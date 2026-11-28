@@ -271,6 +271,7 @@ import Testing
   /// match); a watcher watches it.
   @Test func aPlayerJoiningPartWayDoesNotPlayAndAWatcherWatches() async throws {
     let fake = FakePitch()
+    fake.revision = 1  // a pitch before revision 2: no log with the whole match
     let (a, b) = try await pair(fake)
     defer {
       a.close()

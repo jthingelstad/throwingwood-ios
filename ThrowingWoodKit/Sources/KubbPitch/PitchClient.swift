@@ -19,8 +19,20 @@ import Foundation
     /// held back and a `resync` sent instead.
     case message(JSONNode)
   }
-  /// The join refusals that end the client (the web's pitch-client.js FINAL).
-  static let final: Set<String> = ["full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message"]
+  /// The join refusals that end the client (the web's pitch-client.js FINAL). `bad-key`
+  /// (revision 2) is final the second time: the first takes a new member id once.
+  static let final: Set<String> = [
+    "full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message", "bad-key",
+  ]
+  /// The protocol revision this client speaks (PROTOCOL.md section 3a): every `join` says it.
+  public static let revision = 2
+  /// A member id the pitch takes: 8 to 40 of `A-Z a-z 0-9 _ -`.
+  nonisolated public static func validMember(_ id: String) -> Bool {
+    id.range(of: "^[A-Za-z0-9_-]{8,40}$", options: .regularExpression) != nil
+  }
+  /// A code made since revision 2 is 12 characters or more: a pitch this device never
+  /// joined under its device-wide id, so it gets a member id of its own (section 3a).
+  nonisolated public static func ownMemberPitch(_ code: String) -> Bool { code.count >= 12 }
 
   public struct Timing: Sendable {
     /// Reconnect backoff (the web's pitch-client.js tune): the first retry at a random
@@ -30,6 +42,9 @@ import Foundation
     public var retryMax: Duration = .seconds(10)
     /// A join, a `set` or a `start` not answered by then counts the socket as gone.
     public var answer: Duration = .seconds(10)
+    /// A full `joined` or `state` whose log the pitch could not send now (`match.log:
+    /// null`, its budget): asked again this long after (the web's logRetryMs).
+    public var logRetry: Duration = .seconds(5)
     /// The keep-alive: the literal `ping` (answered by the runtime, the pitch stays
     /// asleep) this long after the last frame, and the socket counted gone when nothing
     /// comes back within `pong`.
@@ -44,7 +59,28 @@ import Foundation
   public typealias Cursor = @MainActor () -> (n: Int, seq: Int)?
 
   public let code: String
-  public let you: String
+  /// This member's id on the pitch: its own for a pitch of a 12 character code or more,
+  /// else the device's (or the watcher's); a new one once after `bad-key`.
+  public private(set) var you: String
+  /// The key the pitch minted for this member (revision 2), shown on every join; nil for
+  /// a member an older build made, or before the first join. Never logged or shown.
+  private var key: String?
+  /// Where this member is kept per pitch (nil: for this client's life only).
+  private let identities: (any PitchIdentityStore)?
+  /// A refused key has been given up for a new member id once.
+  private var renewed = false
+  /// The host took this member off the pitch (`error replaced` with `why: "kicked"`, or a
+  /// close 4001 `kicked`): the client ends, and never joins again.
+  public private(set) var kicked = false
+  /// The match's start and log as the pitch sent them after the last full `joined` or
+  /// `state` (revision 2, PROTOCOL.md section 7a), for the engine's `rebuild`; nil when
+  /// none came (a resume, a pitch before revision 2, or one still on its way).
+  public private(set) var lastLog: MatchLog?
+  /// The last full `joined` or `state` said its log could not be sent now
+  /// (`match.log: null`): a `resync` goes again after `Timing.logRetry`.
+  public private(set) var logWaiting = false
+  private var logPages: (n: Int, of: Int, pages: [JSONNode])?
+  private var logTimer: Task<Void, Never>?
   /// Joined as an observer: never writes, acts, casts or hosts.
   public let observing: Bool
   public private(set) var status: Status = .closed
@@ -107,7 +143,7 @@ import Foundation
   public init(
     url: URL, pitch: String, appVersion: String, me: [(String, JS)] = [],
     store: any MemberIDStore = DeviceMemberIDStore(), observing: Bool = false,
-    create: Bool = false, timing: Timing = Timing(),
+    create: Bool = false, timing: Timing = Timing(), identities: (any PitchIdentityStore)? = nil,
     factory: @escaping Factory = { WebSocketTransport(request: $0) }
   ) throws {
     guard pitch.range(of: "^[2-9a-hjkmnp-z]{8,24}$", options: .regularExpression) != nil else {
@@ -121,9 +157,15 @@ import Foundation
     self.observing = observing
     self.create = create && !observing
     self.me = me
-    if let id = store.load(),
-      id.range(of: "^[A-Za-z0-9_-]{8,40}$", options: .regularExpression) != nil
-    {
+    self.identities = identities
+    if let kept = identities?.load(pitch: pitch, observing: observing), Self.validMember(kept.member) {
+      // this pitch's own member, and its key, as the last join here kept them
+      you = kept.member
+      key = kept.key
+    } else if Self.ownMemberPitch(pitch) {
+      you = Self.randomID(16)
+    } else if let id = store.load(), Self.validMember(id) {
+      // a shorter code may be one this device joined before revision 2, under its id
       you = id
     } else {
       you = Self.randomID(16)
@@ -199,8 +241,27 @@ import Foundation
           guard let self, self.generation == gen else { return }
           self.receive(frame)
         }
-      } catch { self?.disconnected(gen) }
+      } catch {
+        // a close 4001 is the end of this member's place (kicked: the host took it off)
+        if let e = error as? PitchError, e.code == "kicked" || e.code == "replaced" {
+          guard let self, self.generation == gen else { return }
+          if e.code == "kicked" { self.kicked = true }
+          self.close(as: .replaced, error: e)
+          return
+        }
+        self?.disconnected(gen)
+      }
     }
+    enqueue(joinFrame())
+    joinTimer = Task { [weak self, timing] in
+      do { try await Task.sleep(for: timing.answer) } catch { return }
+      self?.disconnected(gen)
+    }
+  }
+
+  /// The `join` (PROTOCOL.md section 5): the member, its role and presence, what it holds
+  /// to resume from, and (revision 2) `rev` and the member's key when it holds one.
+  private func joinFrame() -> JS {
     var fields: [(String, JS)] = [
       ("t", .string("join")), ("member", .string(you)),
       ("role", .string(observing ? "observer" : "player")), ("me", .object(me)),
@@ -208,11 +269,9 @@ import Foundation
     if version > 0 { fields.append(("v", .int(version))) }
     if let at = cursor?() { fields += [("n", .int(at.n)), ("seq", .int(at.seq))] }
     if create { fields.append(("create", .bool(true))) }
-    enqueue(.object(fields))
-    joinTimer = Task { [weak self, timing] in
-      do { try await Task.sleep(for: timing.answer) } catch { return }
-      self?.disconnected(gen)
-    }
+    fields.append(("rev", .int(Self.revision)))
+    if let key { fields.append(("key", .string(key))) }
+    return .object(fields)
   }
 
   private func disconnected(_ gen: Int) {
@@ -315,6 +374,10 @@ import Foundation
         joinTimer?.cancel()
         attempt = 0
         limits = msg["limits"]
+        // revision 2: the member's key (null for a member an older build made), kept
+        // for this pitch and shown on every later join; a pitch before it sends none
+        if msg["rev"]?.int ?? 1 >= 2 { key = msg["key"]?.string }
+        identities?.save(pitch: code, observing: observing, PitchIdentity(member: you, key: key))
       }
       resyncing = false
       lastJoin = msg
@@ -343,7 +406,10 @@ import Foundation
       joined = true
       joinedOnce = true
       setStatus(.open)
-      emit(.state)
+      // revision 2: a full match's log follows in `log` pages, before any other frame;
+      // the state is told once they are in (or at once when none come)
+      let waitLog = expectLog(msg["match"])
+      if !waitLog { emit(.state) }
       emit(.members)
       if t == "joined" {
         for entry in outbox { enqueue(entry.frame) }
@@ -379,6 +445,9 @@ import Foundation
         finish(&sets, id, .success(false))
         finish(&starts, id, .success(false))
       }
+    case "log":
+      takeLog(msg)
+      return
     case "refused":
       // this one and every later one of this member's: each follows the refused one
       if let id = msg["id"]?.string, let i = outbox.firstIndex(where: { $0.id == id }) {
@@ -388,7 +457,19 @@ import Foundation
       let error = PitchError(
         msg["code"]?.string ?? "bad-message", msg["message"]?.string ?? "", re: msg["re"]?.string)
       let id = msg["id"]?.string ?? msg["id"]?.int.map(String.init)
+      if error.code == "bad-key" && !joined && !renewed {
+        // revision 2: the id this device kept is someone else's on this pitch now (the
+        // pitch wiped and its code used again, or another took the id first): once, a
+        // member id of its own, joined again on the same socket
+        renewed = true
+        identities?.forget(pitch: code, observing: observing)
+        you = Self.randomID(16)
+        key = nil
+        enqueue(joinFrame())
+        return
+      }
       if error.code == "replaced" {
+        if msg["why"]?.string == "kicked" { kicked = true }
         close(as: .replaced, error: error)
       } else if !joined && Self.final.contains(error.code) {
         // a join refused for good: no point trying again (the web's FINAL)
@@ -526,6 +607,78 @@ import Foundation
     if let ids { outbox.removeAll { ids.contains($0.id) } } else { outbox.removeAll() }
   }
 
+  // MARK: - The log (revision 2, PROTOCOL.md section 7a)
+
+  /// The match's start and its actions in order, each with its sender: what the engine's
+  /// `rebuild` makes the match again from. `start` is the match's first snapshot, or nil
+  /// for a match started before revision 2 (then `meta.setup`).
+  public struct MatchLog: Sendable {
+    public let n: Int
+    public let start: String?
+    public let h0: String?
+    public let meta: JSONNode?
+    public let hosts: [String]
+    public let acts: [(seq: Int, m: String, a: JSONText, h: String)]
+  }
+
+  /// After a `joined` or `state`: true when a full match's `log` pages are to follow (the
+  /// state is told when they are in). A full match whose log the pitch could not send now
+  /// is asked for again shortly.
+  private func expectLog(_ match: JSONNode?) -> Bool {
+    logTimer?.cancel()
+    logPages = nil
+    logWaiting = false
+    guard let match, match["full"]?.bool == true else {
+      // a resume: this member keeps its own log; another match: none
+      if let n = match?["n"]?.int, lastLog?.n != n { lastLog = nil }
+      if match == nil || match!.isNull { lastLog = nil }
+      return false
+    }
+    lastLog = nil
+    guard let field = match["log"] else { return false }  // a pitch before revision 2
+    if let of = field.int, of > 0, let n = match["n"]?.int {
+      logPages = (n, of, [])
+      return true
+    }
+    if field.isNull, match["over"]?.bool != true {
+      logWaiting = true
+      let gen = generation
+      logTimer = Task { [weak self, timing] in
+        do { try await Task.sleep(for: timing.logRetry) } catch { return }
+        guard let self, self.generation == gen, self.joined else { return }
+        self.resync()
+      }
+    }
+    return false
+  }
+
+  private func takeLog(_ msg: JSONNode) {
+    guard var P = logPages, msg["n"]?.int == P.n, msg["i"]?.int == P.pages.count else { return }
+    P.pages.append(msg)
+    logPages = P
+    guard P.pages.count >= P.of else { return }
+    logPages = nil
+    let first = P.pages[0]["start"]
+    var acts: [(seq: Int, m: String, a: JSONText, h: String)] = []
+    for page in P.pages {
+      for e in page["acts"]?.items ?? [] {
+        guard let seq = e["seq"]?.int, let m = e["m"]?.string, let a = e["a"] else { continue }
+        acts.append((seq, m, a.raw, e["h"].map { $0.string ?? $0.raw.text } ?? ""))
+      }
+    }
+    lastLog = MatchLog(
+      n: P.n, start: first?["snap"]?.string, h0: first?["h0"].map { $0.string ?? $0.raw.text },
+      meta: first?["meta"], hosts: first?["hosts"]?.items.compactMap(\.string) ?? [], acts: acts)
+    emit(.state)
+  }
+
+  /// The host takes `member` off the pitch (revision 2, `kick`): never itself. False
+  /// when it is not this member's to do.
+  @discardableResult public func kick(_ member: String) -> Bool {
+    guard isHost, !observing, member != you, Self.validMember(member) else { return false }
+    return send("kick", fields: [("member", .string(member))])
+  }
+
   public func resync() {
     guard joined else { return }
     resyncing = true
@@ -571,6 +724,7 @@ import Foundation
     retry?.cancel()
     pinger?.cancel()
     joinTimer?.cancel()
+    logTimer?.cancel()
     socket?.close()
     socket = nil
     for id in Array(sets.keys) { finish(&sets, id, .failure(error)) }

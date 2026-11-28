@@ -7,7 +7,14 @@ extension GameModel {
     let owner = online
     Task {
       do { try await body() } catch {
-        if online === owner { self.error = "The pitch did not take that. Try again." }
+        guard online === owner else { return }
+        // revision 2: a lobby change mid-match is the host's (the pitch's `not-host` on a
+        // `set`), in the web's words
+        if let e = error as? PitchError, e.code == "not-host", e.re == "set" {
+          self.error = TrustWords.hostOnlyDuringMatch
+        } else {
+          self.error = "The pitch did not take that. Try again."
+        }
       }
     }
   }
@@ -93,6 +100,9 @@ struct OnlineCards: View {
     case .replaced:
       Text("Open somewhere else").cardTitle()
       Text("Your place has been opened on another connection.")
+    case .kicked:
+      Text(TrustWords.kickedTitle).cardTitle()
+      Text(TrustWords.kicked)
     case .noGame:
       // an observer's join made the pitch: it has left at once (the web's words, but
       // for where the open games are listed here)

@@ -6,9 +6,10 @@ import Testing
 
 /// A member of a fake pitch with a real engine: the controller as the app runs it.
 @MainActor func player(
-  _ fake: FakePitch, _ id: String, engines: EngineShelf? = nil, observing: Bool = false
+  _ fake: FakePitch, _ id: String, engines: EngineShelf? = nil, observing: Bool = false,
+  identities: (any PitchIdentityStore)? = nil
 ) async throws -> PitchController {
-  let pitch = try makeClient(fake.factory, store: MemoryID(id), observing: observing)
+  let pitch = try makeClient(fake.factory, store: MemoryID(id), observing: observing, identities: identities)
   let p = try PitchController(pitch: pitch, engines: engines ?? EngineShelf(appVersion: "0.0-test"))
   p.connect()
   try await pitch.ready()
@@ -146,6 +147,7 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
 
   @Test func aMemberThatWasAwayResumesFromWhereItWasOrTakesTheWholeMatch() async throws {
     let fake = FakePitch()
+    fake.revision = 1  // a pitch before revision 2 sends no log with the whole match
     let p = try await player(fake, "Native_Member")
     let w = try await player(fake, "Member_W1")
     defer {

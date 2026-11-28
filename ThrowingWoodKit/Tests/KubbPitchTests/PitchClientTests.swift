@@ -62,16 +62,18 @@ func fastTiming() -> PitchClient.Timing {
   t.retryMax = .milliseconds(5)
   t.answer = .seconds(600)
   t.ping = .seconds(600)
+  t.logRetry = .milliseconds(20)
   return t
 }
 
 @MainActor func makeClient(
   _ factory: @escaping PitchClient.Factory, store: any MemberIDStore = MemoryID(),
-  observing: Bool = false, timing: PitchClient.Timing = fastTiming(), code: String = "abcdefghjk"
+  observing: Bool = false, timing: PitchClient.Timing = fastTiming(), code: String = "abcdefghjk",
+  identities: (any PitchIdentityStore)? = nil
 ) throws -> PitchClient {
   try PitchClient(
     url: URL(string: "ws://127.0.0.1:1")!, pitch: code, appVersion: "0.0-test", store: store,
-    observing: observing, timing: timing, factory: factory)
+    observing: observing, timing: timing, identities: identities, factory: factory)
 }
 
 @Suite @MainActor struct PitchClientTests {
@@ -322,16 +324,17 @@ func fastTiming() -> PitchClient.Timing {
     throw PitchError("test-timeout")
   }
 
+  /// The same member (its id and, revision 2, its key, kept on the device) on a second
+  /// connection replaces the first.
   @Test func theSameMemberSomewhereElseReplacesThisOne() async throws {
     let fake = FakePitch()
-    let a = try makeClient(fake.factory)
-    let b = try makeClient(fake.factory)
-    defer {
-      a.close()
-      b.close()
-    }
+    let kept = ObserverPitchIdentities()
+    let a = try makeClient(fake.factory, identities: kept)
+    defer { a.close() }
     a.connect()
     try await a.ready()
+    let b = try makeClient(fake.factory, identities: kept)
+    defer { b.close() }
     b.connect()
     try await b.ready()
     try await eventually { a.status == .replaced }
@@ -384,7 +387,7 @@ func fastTiming() -> PitchClient.Timing {
     let t = PitchClient.Timing()
     #expect(t.firstRetry == .milliseconds(300) && t.retry == .seconds(1) && t.retryMax == .seconds(10))
     #expect(t.ping == .seconds(20) && t.pong == .seconds(10) && t.answer == .seconds(10))
-    #expect(PitchClient.final == ["full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message"])
+    #expect(PitchClient.final == ["full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message", "bad-key"])
   }
 
   /// A refused action takes every later pending one with it: each follows the refused one.

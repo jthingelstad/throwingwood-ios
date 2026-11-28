@@ -86,8 +86,11 @@ import KubbEngine
   /// hash after it: what `rebuild` makes the match again from. Whole only from a start
   /// this member saw (`startSnap`).
   private var log: [(a: JSONText, from: String, h: String)] = []
-  /// The match's first snapshot, as the host sent it and `rebuild` verified it.
+  /// The match's first snapshot, as the host sent it and `rebuild` verified it; or, for a
+  /// match the pitch sent no first snapshot of (started before its revision 2), its options
+  /// (`meta.setup`), which `rebuild` makes it new from.
   private var startSnap: String?
+  private var startSetup: JSONText?
   /// Every member who has been host during this match (`ctx.host` for a rebuild, and
   /// for actions replayed on a resume, whose host at the time this member did not hear).
   private var hosts: [String] = []
@@ -366,6 +369,12 @@ import KubbEngine
       let value = try Self.pitchCall(on, name, [("doc", .raw(doc))] + args)
       return value.isNull ? nil : value.raw
     } != nil
+  }
+  /// The host takes a member off the pitch (the pitch protocol's revision 2, `kick`): it
+  /// is closed and refused for the pitch's life. Never itself, never as an observer.
+  @discardableResult public func kick(_ member: String) -> Bool {
+    guard !observing else { return false }
+    return pitch.kick(member)
   }
   public func joinTeam(_ side: String?) async throws {
     _ = try await reduce("joinTeam", fields: [("side", side.map(JS.string) ?? .null)])
@@ -995,6 +1004,7 @@ import KubbEngine
     partWay = false
     log = []
     startSnap = nil
+    startSetup = nil
     hosts = []
     reveals = [:]
     revealsMatch = nil
@@ -1008,7 +1018,7 @@ import KubbEngine
   /// put on it, its own outstanding actions dropped.
   private func begin(
     n: Int, seq: Int, h: String, over: Bool, meta m: JSONNode, h0 first: String?, snap: String,
-    show: Bool
+    show: Bool, log matchLog: PitchClient.MatchLog? = nil
   ) throws {
     lastN = max(lastN, n)
     meta = m
@@ -1058,18 +1068,30 @@ import KubbEngine
       engine = on
       mismatch = nil
       match = probe
-      if seq == 0 {
+      if seq == 0 || matchLog != nil {
+        // the start, and (revision 2) the pitch's log of the match: made again from the
+        // start and every action in order under the same checks, and the head taken only
+        // when it is the rebuilt one
+        let start = matchLog.map { $0.start } ?? snap
+        let setup = start == nil ? m["setup"]?.raw : nil
+        let entries = (matchLog?.acts ?? []).map { (a: $0.a, from: $0.m, h: $0.h) }
+        for host in matchLog?.hosts ?? [] { noteHost(host) }
         let r: JSONNode
         do {
-          r = try rebuild(start: snap, h0: first ?? h, log: [], head: (h, snap))
+          r = try rebuild(start: start, setup: setup, h0: matchLog?.h0 ?? first ?? h, log: entries, head: (h, snap))
         } catch EngineError.call(_, let message) {
           // not a match's first snapshot (a forged match handed as its start)
           return try goOutOfStep(OutOfStep(kind: .start, why: message))
         }
         guard r["verified"]?.bool == true, r["outOfStep"]?.bool != true else {
-          return try goOutOfStep(OutOfStep(kind: .start, why: r["why"]?.string))
+          return try goOutOfStep(
+            OutOfStep(
+              kind: entries.isEmpty ? .start : .unverified, why: r["why"]?.string, refused: r["refused"]?.string,
+              seq: r["refusedAt"]?.int.map { $0 + 1 }))
         }
-        startSnap = snap
+        startSnap = start
+        startSetup = setup
+        log = entries
         state = .match
       } else {
         do {
@@ -1106,12 +1128,15 @@ import KubbEngine
   /// engine's session whatever it says (`use`). `ctx.host` is every member who has been
   /// host during the match.
   private func rebuild(
-    start: String, h0: String, log entries: [(a: JSONText, from: String, h: String)], head: (h: String, snap: String?)
+    start: String?, setup: JSONText? = nil, h0: String, log entries: [(a: JSONText, from: String, h: String)],
+    head: (h: String, snap: String?)
   ) throws -> JSONNode {
     var headFields: [(String, JS)] = [("h", .string(head.h))]
     if let snap = head.snap { headFields.append(("snap", .string(snap))) }
+    // the match's first snapshot, or (a match started before the pitch kept it) its options
+    let from: (String, JS) = start.map { ("start", .string($0)) } ?? ("setup", .raw(setup ?? JSONText("{}")))
     let args = JS.object([
-      ("start", .string(start)), ("h0", .string(h0)),
+      from, ("h0", .string(h0)),
       ("log", .array(entries.map { JS.object([("a", .raw($0.a)), ("from", .string($0.from)), ("h", .string($0.h))]) })),
       ("ctx", .object([("host", .array(hosts.map(JS.string)))])),
       ("check", .bool(true)), ("head", .object(headFields)), ("use", .bool(true)),
@@ -1425,6 +1450,9 @@ import KubbEngine
       // under any host of the match (this member did not hear who was host when)
       replaying = true
       defer { replaying = false }
+      // revision 2: every host of the match, as the pitch says (one may have changed while
+      // this member was away, and `host` frames are not replayed)
+      for host in m["hosts"]?.items ?? [] { noteHost(host.string) }
       for act in m["acts"]?.items ?? [] {
         try remote(act)
         if awaitingState || state == .outOfStep { return }
@@ -1439,6 +1467,15 @@ import KubbEngine
       return
     }
     guard let meta = m["meta"], let snap = m["snap"]?.string else { return }
+    // revision 2: the pitch could not send the log now; the client asks again shortly, and
+    // a match on an engine that checks is never taken without it
+    if pitch.logWaiting, let mm = Engine.majorMinor(meta["engine"]?.string), engines.carries(mm),
+      (try? engines.engine(mm))?.checksSharedMatches == true
+    {
+      awaitingState = true
+      return
+    }
+    let pitchLog = pitch.lastLog?.n == n ? pitch.lastLog : nil
     if let current = head, current.n == n, self.meta != nil, state == .match {
       if let k = outstanding.firstIndex(where: { $0.seq == seq && $0.h == h }) {
         // the pitch has this member's actions up to k: they are the head now
@@ -1458,11 +1495,19 @@ import KubbEngine
         // its hash (and snapshot) are the rebuilt ones; one past the actions held (missed
         // while away, past what the pitch resumes) cannot be checked until the pitch sends
         // the log with it (kubb-engine docs/CLIENTS.md "1.5 on top", item 2)
-        guard let start = startSnap, let first = h0, seq <= log.count else {
+        if let pitchLog {
+          // the pitch's own log (revision 2): the match made again whole from it
+          try begin(n: n, seq: seq, h: h, over: over, meta: meta, h0: Self.hashOf(m["h0"]), snap: snap, show: true, log: pitchLog)
+          if state == .match { adoptions += 1 }
+          try retakeTogo()
+          try sendReveals()
+          return
+        }
+        guard startSnap != nil || startSetup != nil, let first = h0, seq <= log.count else {
           return try goOutOfStep(OutOfStep(kind: .unverified, seq: seq))
         }
         let held = Array(log.prefix(seq))
-        let r = try rebuild(start: start, h0: first, log: held, head: (h, snap))
+        let r = try rebuild(start: startSnap, setup: startSetup, h0: first, log: held, head: (h, snap))
         guard r["verified"]?.bool == true, r["outOfStep"]?.bool != true else {
           return try goOutOfStep(
             OutOfStep(
@@ -1483,8 +1528,8 @@ import KubbEngine
         return
       }
     }
-    adoptions += 1
-    try begin(n: n, seq: seq, h: h, over: over, meta: meta, h0: Self.hashOf(m["h0"]), snap: snap, show: true)
+    try begin(n: n, seq: seq, h: h, over: over, meta: meta, h0: Self.hashOf(m["h0"]), snap: snap, show: true, log: pitchLog)
+    if state != .outOfStep { adoptions += 1 }
     // a full resync (`state`) as well as a resume takes back a baton a refusal dropped
     try retakeTogo()
   }

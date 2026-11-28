@@ -298,6 +298,39 @@ server authenticates members (its revision 2: member keys), a member able to sen
 another's id can act as them; and a host may still stand in for a side whose player is
 connected until the server refuses that. A cheat who throws well inside the dial passes.
 
+### The pitch server's revision 2
+
+The pitch server speaks revision 2 since 2026-11-28 (the web repository's
+backend/pitch-server/PROTOCOL.md section 12), and the app does too:
+
+- **Keys.** Every `join` says `rev: 2`. The key the pitch mints on a member's first join is
+  kept with its member id for that pitch (`KeychainPitchIdentities`: one Keychain item per
+  pitch, this device only; a watcher's in memory for the app's run) and sent as `key` on
+  every later join and reconnect, the app opened again included. A member id of its own on
+  every pitch of a 12 character code or more (codes the app makes are 12 since
+  `PitchLink.freshLength`); a shorter code keeps the device's id. On `bad-key` the kept
+  member is given up once for a new id, joined again on the same socket; a second is final.
+- **The kick.** `error replaced` with `why: "kicked"` (or a close 4001 `kicked`) ends the
+  client and it never reconnects: "Taken off this pitch", "The host took you off this
+  pitch." (`OnlinePitch.Stage.kicked`, `TrustWords.kickedTitle`, `kicked`). The host may
+  `kick` (`PitchController.kick`; no screen offers it yet, as on the web).
+- **The host's lobby during a match.** A non-host's lobby write mid-match is refused
+  `not-host` (re `set`): a write that did not land, never tried again, and the screen says
+  "Only the host changes the pitch during a match." (`TrustWords.hostOnlyDuringMatch`). A
+  stranger's `act` refused `why: "sender"` is taken as any refusal.
+- **The log.** After a full `joined` or `state` the match's start and its log arrive in
+  `log` pages (`PitchClient.lastLog`); on a 1.5 match the controller makes the match again
+  from them with `rebuild` (the start, or `meta.setup` for a match started before revision
+  2, the hosts, every action with its sender) and takes the head only when it is the
+  rebuilt one. So a player who opens the app again mid-match, a member away past what the
+  pitch resumes and a watcher arriving mid-match all check the match from its start and
+  play or watch on; out of step only when the log does not make the head. A resume takes
+  the match's `hosts`. A log the pitch cannot send now (`log: null`) is asked for again
+  after 5 s, and nothing is taken meanwhile. Against a pitch before revision 2 (no log)
+  the part-way rules above still hold.
+- An observer refused `no-pitch` at a pitch nobody is playing sees "No game here", as at an
+  unused code.
+
 ### On a pitch running an older engine
 
 A pitch with a player on app 1.1.0 (1.4) or the App Store's 1.0.0 (1.0) plays on that
@@ -549,7 +582,10 @@ The web's docs/REEL.md "The share card" is the contract: its words are `ShareWor
 
 ## What travels
 
-- Joining (`/ws?pitch=<code>`, no Origin) sends the persistent random member ID, the
+- Joining (`/ws?pitch=<code>`, no Origin) sends the member ID (on a pitch of a 12
+  character code, one random id of its own for that pitch; on a shorter one the device's
+  persistent random id), `rev: 2`, the key the pitch gave that member (kept per pitch in
+  the Keychain, sent to that pitch only and never logged), the
   role, name and the engines carried (`engine` as the room's engine with
   `+engines`, and `engines`), and on a rejoin the document version and the `n` and `seq`
   of the last action held (own actions in flight not counted). A name change in

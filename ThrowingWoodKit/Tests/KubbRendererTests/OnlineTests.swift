@@ -19,7 +19,7 @@ import Testing
       #expect(PitchLink(s) == nil)
     }
     let fresh = PitchLink.fresh()
-    #expect(fresh.code.utf8.count == 10)
+    #expect(fresh.code.utf8.count == 12)  // the pitch protocol's revision 2
     #expect(PitchLink(fresh.url.absoluteString) == fresh)
   }
 }

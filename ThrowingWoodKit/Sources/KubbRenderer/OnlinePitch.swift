@@ -35,8 +35,12 @@ public struct PitchLink: Equatable, Sendable {
     self.code = code
   }
   private static let alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+  /// A new pitch's code: 12 characters (about 59 bits, the pitch protocol's revision 2), so
+  /// a live pitch cannot be found by trying codes, and its member is one of its own.
+  public static let freshLength = 12
   public static func fresh() -> Self {
-    Self(String((0..<10).map { _ in alphabet.randomElement()! }))!
+    var g = SystemRandomNumberGenerator()
+    return Self(String((0..<freshLength).map { _ in alphabet.randomElement(using: &g)! }))!
   }
 }
 
@@ -78,6 +82,9 @@ public enum LobbyEntry: Identifiable, Equatable {
 @Observable @MainActor public final class OnlinePitch {
   public enum Stage: Equatable {
     case connecting, lobby, match, reconnecting, notFound, full, unreachable, replaced
+    /// The host took this member off the pitch (revision 2, `kick`): "Taken off this
+    /// pitch", and never joined again.
+    case kicked
     /// An observer at a pitch nobody has used: the pitch refuses it `no-pitch` and keeps
     /// nothing. "No game here".
     case noGame
@@ -229,7 +236,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     appVersion: String, store: any MemberIDStore = DeviceMemberIDStore(),
     observerStore: any MemberIDStore = ObserverMemberIDStore.shared,
     timing: PitchClient.Timing = .init(), defaults: UserDefaults = .standard,
-    api: PitchAPI? = nil, factory: PitchClient.Factory? = nil
+    api: PitchAPI? = nil, identities: (any PitchIdentityStore)? = nil, factory: PitchClient.Factory? = nil
   ) throws {
     self.link = link
     self.api = api
@@ -248,7 +255,7 @@ public enum LobbyEntry: Identifiable, Equatable {
       // a watcher joins with an id of its own, never the player's: a member's role is
       // fixed while it is on the pitch
       store: store.joining(observing: link.observe, observer: observerStore),
-      observing: link.observe, create: create, timing: timing,
+      observing: link.observe, create: create, timing: timing, identities: identities,
       factory: factory ?? { WebSocketTransport(request: $0) })
     controller = try PitchController(pitch: client, engines: engines)
     try controller.setMe(name: self.name, throw: level)
@@ -305,7 +312,7 @@ public enum LobbyEntry: Identifiable, Equatable {
         openKey = nil
         switch status {
         case .open: return
-        case .replaced: finish(.replaced)
+        case .replaced: finish(pitch.kicked ? .kicked : .replaced)
         case .closed: stage = .unreachable
         case .reconnecting: stage = .reconnecting
         case .connecting:
