@@ -428,7 +428,7 @@ import UIKit
       let pitch = try OnlinePitch(
         url: PitchConfiguration.server, link: link, create: create,
         name: name, throw: throwLevel, appVersion: Self.version, api: PitchConfiguration.client,
-        identities: KeychainPitchIdentities.shared)
+        identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared)
       if online != nil { leaveOnline() }
       sealed = nil
       feedback.silence()

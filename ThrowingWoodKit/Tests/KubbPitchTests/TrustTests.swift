@@ -378,6 +378,45 @@ import Testing
     #expect(Set(reveals.map(\.m)) == ["Member_A1", "Member_B1"])
   }
 
+  /// The app closed between its commitment and its reveal: the reveal was kept on the
+  /// device before the commitment went, and the member, opened again, still reveals.
+  @Test func aRevealSurvivesTheAppClosingBetweenCommitmentAndReveal() async throws {
+    let fake = FakePitch()
+    let kept = ObserverPitchIdentities()
+    let store = MemoryPitchReveals()
+    let shelf = { try EngineShelf(appVersion: "0.0-test") }
+    var a = try await player(fake, "Member_A1", engines: shelf(), identities: kept, reveals: store)
+    let b = try await player(fake, "Member_B1", engines: shelf(), identities: ObserverPitchIdentities())
+    defer { b.close() }
+    #expect(try await a.prepareLobby(options: [:]))
+    try await a.joinTeam("A")
+    try await b.joinTeam("B")
+    _ = try await a.reduce("setOptions", fields: [("options", .object([("raising", .string("auto"))]))])
+    try await eventually { b.pitch.version == a.pitch.version && a.pitch.version >= 4 }
+    #expect(try await a.start(seed: 7, at: startAt))
+    try await eventually { b.state == .match }
+    func seal(_ p: PitchController) throws -> (commit: JSONText, reveal: JSONText) {
+      let e = try reference(p.engine.call("snapshot"), minor: p.engine.minor, control: p.control.text)
+      _ = try swing(e, whole: true)
+      let sealed = try JSONNode.parse(e.call("togoSeal", json: JS.object([("salt", .string(try TogoSalt.fresh()))]).ascii))
+      return (try #require(sealed["action"]).raw, try #require(sealed["reveal"]).raw)
+    }
+    let mine = try seal(a)
+    #expect(try await a.take(mine.commit, reveal: mine.reveal))
+    #expect(store.load(pitch: fake.code)?.reveals["A"] == mine.reveal, "kept before the commitment went")
+    try await eventually { b.sequence == 1 && a.outstanding.isEmpty }
+    a.close()  // the app closed
+    let theirs = try seal(b)
+    #expect(try await b.take(theirs.commit, reveal: theirs.reveal))
+    try await eventually { fake.match?.seq == 3 && b.outstanding.isEmpty }
+    a = try await player(fake, "Someone_New", engines: shelf(), identities: kept, reveals: store)
+    defer { a.close() }
+    try await eventually { a.sequence == 4 && b.sequence == 4 && a.outstanding.isEmpty }
+    #expect(try hash(a) == hash(b) && a.state == .match)
+    // its baton in (or, after a tie, its round gone): let go
+    try await eventually { store.load(pitch: fake.code) == nil }
+  }
+
   @Test func aSaltIsSixteenFreshBytesAsLowercaseHex() throws {
     let made = try (0..<50).map { _ in try TogoSalt.fresh() }
     #expect(Set(made).count == 50)

@@ -63,13 +63,25 @@ import Testing
     #expect(!app.playing)
   }
 
-  @Test func theOutOfStepWordsNameTheSenderAndTheEnginesReason() {
-    let refused = OutOfStep(kind: .refused, from: "M_B", why: "a throw for the other side", refused: "sender", seq: 3)
+  /// The web's words (its src/ui/out-of-step.js), in the app's casing; what was refused is
+  /// kept for the diagnostics only.
+  @Test func theOutOfStepWordsAreTheWebs() {
+    #expect(TrustWords.title == "Out of step")
+    #expect(TrustWords.line(host: false) == "This match is out of step. Wait for the host, or leave the pitch.")
     #expect(
-      TrustWords.line(refused, name: "Bold Birch")
-        == "This match is out of step. An action from Bold Birch was refused: a throw for the other side.")
-    #expect(TrustWords.line(refused, name: nil).contains("another player"))
-    #expect(TrustWords.line(OutOfStep(kind: .partWay), name: nil).hasPrefix(TrustWords.outOfStep))
+      TrustWords.line(host: true)
+        == "This match is out of step. You can take a player off this pitch, start a new match, or leave.")
+    #expect([TrustWords.wait, TrustWords.leave, TrustWords.newMatch] == ["WAIT", "LEAVE THE PITCH", "NEW MATCH"])
+    #expect(TrustWords.takeOff("Bold Birch") == "TAKE OFF BOLD BIRCH")
+    #expect(TrustWords.status == "THIS MATCH IS OUT OF STEP.")
+    #expect(TrustWords.takeOffLabel("Bold Birch") == "Take Bold Birch off this pitch")
+    #expect(TrustWords.takeOffQuestion == "Take off this pitch?")
+    #expect(
+      TrustWords.takeOffDetail("Bold Birch")
+        == "Bold Birch leaves this pitch and cannot join it again. Anyone else can still join with the link.")
+    #expect(TrustWords.kickedTitle == "Taken off this pitch")
+    #expect(TrustWords.hostOnlyDuringMatch == "Only the host changes the pitch during a match.")
+    let refused = OutOfStep(kind: .refused, from: "M_B", why: "a throw for the other side", refused: "sender", seq: 3)
     #expect(refused.diagnostic == "out of step: refused refused=sender why=a throw for the other side seq=3")
   }
 

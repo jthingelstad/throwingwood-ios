@@ -120,15 +120,23 @@ struct OnlineCards: View {
       Text(NameWords.badMatch).fixedSize(horizontal: false, vertical: true)
     case .outOfStep:
       // engine 1.5.0: an action refused, or a state that could not be checked; nothing
-      // more is sent for this match (TrustWords; the host may start a new one)
+      // more is sent for this match (TrustWords, the web's words): a player waits or leaves,
+      // the host may also take the sender off or start a new match
       if let online = model.online {
         Text("PITCH \(online.link.code)").labelStyle()
         Text(TrustWords.title).cardTitle()
         Text(online.outOfStepLine).fixedSize(horizontal: false, vertical: true)
         if online.isHost, !online.observing {
+          if let sender = online.outOfStepSender {
+            Button(TrustWords.takeOff(sender.name)) { online.takeOff(sender.id) }
+              .buttonStyle(WoodButton())
+          }
           Button(TrustWords.newMatch) { model.runOnline { try await online.rematch() } }
             .buttonStyle(WoodButton(accent: true))
+        } else {
+          Button(TrustWords.wait) { online.waitOutOfStep() }.buttonStyle(WoodButton(accent: true))
         }
+        QuietButton(TrustWords.leave, action: model.home)
       }
     case .reconnecting:
       Text("Reconnecting").cardTitle()
@@ -146,6 +154,8 @@ struct OnlineCards: View {
 struct LobbyCard: View {
   let model: GameModel, online: OnlinePitch
   @State private var copied = false
+  /// The member the host is asked about taking off this pitch.
+  @State private var takingOff: PitchMember?
   var body: some View {
     Text("Pitch lobby").cardTitle()
       // each change the host makes to a seat is said once (SeatWords.says)
@@ -285,6 +295,25 @@ struct LobbyCard: View {
       if m.you { Text("YOU").modifier(Chip(fill: .woodInk, ink: .woodPaper)) }
       if m.host { Text("HOST").modifier(Chip()) }
       if !m.connected { Text("Away").font(bodyFont(14)) }
+      if online.isHost, !online.observing, !m.you {
+        Spacer(minLength: 4)
+        // the host's: take a member off this pitch (the pitch protocol's revision 2, `kick`),
+        // asked first (the web's lobby)
+        QuietButton(TrustWords.takeOffButton) { takingOff = m }
+          .accessibilityLabel(TrustWords.takeOffLabel(m.name))
+      }
+    }
+    .confirmationDialog(
+      TrustWords.takeOffQuestion, isPresented: Binding(get: { takingOff?.id == m.id }, set: { if !$0 { takingOff = nil } }),
+      titleVisibility: .visible
+    ) {
+      Button(TrustWords.takeOffButton, role: .destructive) {
+        online.takeOff(m.id)
+        takingOff = nil
+      }
+      Button(TrustWords.cancel, role: .cancel) { takingOff = nil }
+    } message: {
+      Text(TrustWords.takeOffDetail(m.name))
     }
   }
   /// The device's name (Settings), as the room knows it.
