@@ -1030,7 +1030,15 @@ import KubbEngine
     awaitingState = false
     control = .null
     lastAim = nil
+    // the blind throw to go's reveals this member holds for this very match: the pitch's
+    // log holds only their commitments, so a rebuild of the same match keeps them to send
+    // (Codex on PR #73)
+    let keptReveals = revealsMatch == n ? reveals : [:]
     resetTrust()
+    if !keptReveals.isEmpty {
+      reveals = keptReveals
+      revealsMatch = n
+    }
     noteHost((try? JSONNode.parse(pitch.document))?["match"]?["host"]?.string)
     noteHost(pitch.host)
     // A match plays only on its own engine (kubb-engine docs/PITCH.md "Engines in one
@@ -1532,6 +1540,7 @@ import KubbEngine
     if state != .outOfStep { adoptions += 1 }
     // a full resync (`state`) as well as a resume takes back a baton a refusal dropped
     try retakeTogo()
+    try sendReveals()
   }
 
   /// Whether the match on the pitch is over and has start info a replay is made from:

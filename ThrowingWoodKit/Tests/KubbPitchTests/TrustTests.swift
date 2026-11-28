@@ -342,6 +342,42 @@ import Testing
     #expect(salts.allSatisfy { $0.count == 32 && $0.allSatisfy { "0123456789abcdef".contains($0) } })
   }
 
+  /// A reveal this member holds survives the match made again from the pitch's log (the
+  /// log holds only the commitment): away while the other side committed, it comes back
+  /// to the whole match and still reveals (Codex on PR #73).
+  @Test func aHeldRevealSurvivesARebuildOfTheSameMatch() async throws {
+    let fake = FakePitch()
+    let (a, b) = try await pair(fake, togo: true)
+    defer {
+      a.close()
+      b.close()
+    }
+    func seal(_ p: PitchController) throws -> (commit: JSONText, reveal: JSONText) {
+      let e = try reference(p.engine.call("snapshot"), minor: p.engine.minor, control: p.control.text)
+      _ = try swing(e, whole: true)
+      let sealed = try JSONNode.parse(e.call("togoSeal", json: JS.object([("salt", .string(try TogoSalt.fresh()))]).ascii))
+      return (try #require(sealed["action"]).raw, try #require(sealed["reveal"]).raw)
+    }
+    let mine = try seal(a)
+    #expect(try await a.take(mine.commit, reveal: mine.reveal))
+    try await eventually { b.sequence == 1 && a.outstanding.isEmpty }
+    // A away (its socket deaf) while B commits, then back to the whole match and its log
+    fake.links(of: "Member_A1").last!.deaf = true
+    let theirs = try seal(b)
+    #expect(try await b.take(theirs.commit, reveal: theirs.reveal))
+    // B's commitment, and (every side committed) B's reveal
+    try await eventually { fake.match?.seq == 3 && b.outstanding.isEmpty }
+    fake.resumeMax = -1
+    fake.links(of: "Member_A1").last!.drop()
+    try await eventually {
+      a.pitch.status == .open && a.sequence == 4 && b.sequence == 4 && a.outstanding.isEmpty && b.outstanding.isEmpty
+    }
+    #expect(a.state == .match && a.outOfStep == nil && a.adoptions == 1)
+    #expect(try hash(a) == hash(b))
+    let reveals = fake.match!.acts.filter { (try? JSONNode.parse($0.a))?["type"]?.string == "togoReveal" }
+    #expect(Set(reveals.map(\.m)) == ["Member_A1", "Member_B1"])
+  }
+
   @Test func aSaltIsSixteenFreshBytesAsLowercaseHex() throws {
     let made = try (0..<50).map { _ in try TogoSalt.fresh() }
     #expect(Set(made).count == 50)
