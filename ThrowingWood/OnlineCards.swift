@@ -83,15 +83,16 @@ struct OnlineCards: View {
       } trailing: {
         if model.screen == .onlineEntry, model.update.blocksOnline {
           UpdateButton(model: model, accent: true)
+        } else if model.screen == .pitch, let online = model.online, online.stage == .lobby,
+          VersionWords.asksToUpdate(online.engineLine)
+        {
+          // this app is the one behind on the pitch, host or not: the way to the newest
+          // (START could not start the match anyway: no engine everyone shares)
+          UpdateButton(model: model, accent: true)
         } else if model.screen == .pitch, let online = model.online, online.stage == .lobby, !online.observing,
           online.isHost
         {
           LobbyStart(model: model, online: online)
-        } else if model.screen == .pitch, let online = model.online, online.stage == .lobby,
-          VersionWords.asksToUpdate(online.engineLine)
-        {
-          // this app is the one behind on the pitch: the way to the newest
-          UpdateButton(model: model, accent: true)
         }
       }
     }
