@@ -1,6 +1,6 @@
 # Distribution
 
-Throwing Wood is in the App Store (1.0.0, 2026-11-24) and in TestFlight: build 20 (0.1) went to the Internal group on
+Throwing Wood is in the App Store (1.1.0, in place of 1.0.0 of 2026-11-24) and in TestFlight: build 20 (0.1) went to the Internal group on
 2026-11-18, and the Beta group takes external builds once Apple's Beta App
 Review passes them. Every upload, every tester group and the App Store are
 Jamie's call. Jamie has given a standing go to upload an external build and
@@ -32,20 +32,24 @@ took build 294, the sixteen pictures retaken from that build's code in place of 
 picture; the listing's words, keywords, previews and addresses are 1.0.0's, carried over.
 Version 1.1.0 with build 294 was submitted for App Review on 2026-11-27 at 8:57 PM Central
 (the owner's yes to "Submit 1.1.0 (build 294) for App Review now, or not yet?"), to release
-as soon as it is approved. The day it goes live, change the App Store row in the web
-repository's docs/ENGINES.md (1.1.0, build 294, engine 1.4.1) and say so here; the web can
-then drop engine 1.0 once no row names it.
+as soon as it is approved. Apple approved it: read from App Store Connect on 2026-11-28, its
+review submission is complete and 1.1.0 is ready for sale, the App Store's version in place
+of 1.0.0. The App Store row in the web repository's docs/ENGINES.md was changed that day
+(1.1.0, build 294, engine 1.4.1); no row there names engine 1.0 now, so the web may drop it,
+which is the owner's call.
 
-Version 1.2.0, `1.2.0 (1.5.0)`, is the next release (2026-11-28, a pull request, not yet
-uploaded): engine 1.5.0, which changes how a throw goes and shares no match with 1.4, so a
-new minor of the app, with 1.4 (v1.4.2) and 1.0 carried beside it for a pitch with someone
-on 1.1.0 or 1.0.0 (docs/ENGINES.md). Its build number is the commit count of the commit
-uploaded (`scripts/version.sh stamp`), known only when the owner uploads it. On a pitch
-whose match plays on 1.5 every action from another member is checked before it is applied,
+Version 1.2.0, `1.2.0 (1.5.0)`, is the next release: engine 1.5.0, which changes how a
+throw goes and shares no match with 1.4, so a new minor of the app, with 1.4 (v1.4.2) and
+1.0 carried beside it for a pitch with someone on 1.1.0 or 1.0.0 (docs/ENGINES.md). Build 306, the commit count of main at `137e2ee`
+(`scripts/version.sh stamp`), was uploaded for outside testers on 2026-11-28 at about 4:48
+PM Central with `scripts/testflight.sh --external` (the owner's word), and App Store Connect
+shows it valid. It has not been submitted for App Review: that is the owner's step. On a
+pitch whose match plays on 1.5 every action from another member is checked before it is applied,
 a state the pitch offers is made again from the match's start rather than taken, and the
 throw to go is thrown blind by commitment and reveal (docs/ONLINE.md "A match you do not
-have to trust"). The day it is uploaded or released, change its rows in the web
-repository's docs/ENGINES.md.
+have to trust"). The web repository's docs/ENGINES.md took build 306 for its TestFlight Dev
+row the day it was uploaded (the Internal group sees every build); change the Beta row the
+day Apple passes it for the Beta group, and the App Store row the day 1.2.0 is released.
 
 ### What's New in 1.2.0 (draft, for the owner to edit)
 
@@ -67,8 +71,10 @@ repository's docs/ENGINES.md.
 
 ## The App Store submission
 
-**1.0.0 is in the App Store** since 2026-11-24: Apple approved it and it went live that
-day at <https://apps.apple.com/us/app/kubb-throwing-wood/id6836326990> (app id
+**1.1.0 is in the App Store** (build 294, approved and ready for sale as read on
+2026-11-28, above), in place of 1.0.0. **1.0.0 was in the App Store** from 2026-11-24:
+Apple approved it and it went live that day at
+<https://apps.apple.com/us/app/kubb-throwing-wood/id6836326990> (app id
 6836326990). throwingwood.com shows Apple's badge on `/` and `/ios/`, and keeps the public
 TestFlight link on `/ios/` for testing new versions (the web repository's
 `APP_STORE_URL` and `TESTFLIGHT_URL`).
@@ -93,8 +99,8 @@ Review"), to release as soon as it is approved. What the record holds:
 `scripts/asc.swift` made the record and the submission (a review submission, its item
 for the version, then `submitted`), `tools/asc-upload-media.py` the pictures and
 previews; App Privacy and App Compliance are on the web only. The App Store row in the
-web repository's docs/ENGINES.md was changed on 2026-11-24, the day it went live; change
-it again the day any later version does.
+web repository's docs/ENGINES.md was changed on 2026-11-24, the day it went live, and again
+on 2026-11-28 for 1.1.0; change it again the day any later version does.
 
 ## Once, before the first upload (done 2026-11-18)
 
