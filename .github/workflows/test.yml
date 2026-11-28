@@ -44,7 +44,12 @@ jobs:
       # The golden tests: every hash the same as kubb-engine's golden corpus.
       # test-watch.sh prints where a stalled run is stuck: swift test holds its
       # output until the process ends.
+      # Three engines' golden corpora (1.5's 29 matches beside 1.4's and 1.0's 21 each, app
+      # 1.2.0) and honest throws swung on the dial take the Debug run past 480 s on the runner:
+      # the watch waits longer for it, still well under the job's own timeout.
       - name: ThrowingWoodKit tests
+        env:
+          WATCH_SECONDS: "900"
         run: scripts/test-watch.sh swift test --package-path ThrowingWoodKit
       # TestFlight builds are optimized; the hashes must hold there too.
       - name: ThrowingWoodKit tests, optimized

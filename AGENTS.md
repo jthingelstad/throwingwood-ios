@@ -125,7 +125,7 @@ agrees. So:
 - CI (`.github/workflows/test.yml`) runs these on `macos-26`, all but the simulator's
   test run, with `scripts/vendor-engine.sh check` and `scripts/version.sh test` before
   them; both `swift test` runs go through `scripts/test-watch.sh`, which fails a run
-  still going after `WATCH_SECONDS` (480) and prints where each test process is stuck.
+  still going after `WATCH_SECONDS` (480; 900 for the Debug run, three engines' corpora) and prints where each test process is stuck.
   Add jobs only for a reason.
 
 ## Proving Apple's libm fails (manual, not CI)
