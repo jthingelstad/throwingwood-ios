@@ -62,27 +62,32 @@ speaks the engine's contract for clients that carry several ("The pitch's engine
 - The lobby asks `engineFor` (the host and the lineup; watchers do not count) and
   shows nothing about versions while there is an engine everyone carries. When there
   is none (a player on an older build, which carries no 1.0, or on a newer one) the
-  lobby says who must update in the web's plain words (`VersionWords.lobby`), never
-  naming a version, and START is disabled:
+  lobby says, kindly, that a player needs to update (`VersionWords.lobby`, the web's
+  src/net/update-words.js and its docs/VERSIONS.md "What a pitch says"), never naming a
+  version or anyone as at fault, and START is disabled (since 1.2.0's update check):
   - this device is the one without the room's engine: "This pitch needs the newest
-    version of the game. Update to play.";
-  - players on an older version (or naming none): "Ola has an older version of the
-    game. This pitch needs the newest version of the game. Ola: update to play.";
-  - players on a newer version: "Ola has a newer version of the game than this app.
-    Update the app to play, or Ola can watch."
+    version of Throwing Wood. Update Throwing Wood to keep playing with friends.", with
+    UPDATE (the App Store page) in the card's button row;
+  - players on an older version (or naming none), to the host, by the lobby's names: "Ola
+    needs to update Throwing Wood before this pitch can start." ("Ola and Per need ...");
+    to everyone else: "A player here needs to update Throwing Wood before this pitch can
+    start." ("Some players here need ...");
+  - players on a newer version: "Ola has a newer version of Throwing Wood than this app.
+    Update Throwing Wood to keep playing with friends. Until then, Ola can watch.", with
+    UPDATE.
 - START works the room's engine out again inside the document reducer, from the
   document and presence of that write, and refuses, writing nothing, when there is
   none or this build does not carry it; a refusal by the engine's own `startCheck`
-  says "Ola is on another version of the game. This pitch needs the newest version of
-  the game: update to play." A match is never started on an engine the app does not
-  have.
+  is the host's line: "Ola needs to update Throwing Wood before this pitch can start." A
+  match is never started on an engine the app does not have.
 - Entering a match (a document, a rejoin, a gap) runs it on the engine of its
   `match.engine`, checked by that engine's `mayPlay`. A match on an engine this build
   does not carry is refused and never played: the version card ("A newer version":
-  "This pitch is playing on a newer version of the game. Update to play."; "An older
-  version": "This pitch is playing on an older version of the game, which this app no
-  longer plays. This pitch needs the newest version of the game: the host must update
-  to play.") with WATCH, which shows it from its snapshots as the web does.
+  "This pitch is playing on a newer version of Throwing Wood. Update Throwing Wood to
+  keep playing with friends.", with WATCH and UPDATE; "An older version": "This match is
+  on an older version of Throwing Wood, which this app no longer plays. You can watch it,
+  and play the next one once everyone has updated.", with WATCH), which shows it from its
+  snapshots as the web does.
 - A seated guest whose host carries no engine this build does sees the same card.
 
 The review pictures of the two cards (docs/review/online `newer` and `older`) are the
@@ -195,6 +200,47 @@ at its own level. The web is the reference for every number and word (its docs/S
   with a pro partner each side in step between two controllers, every action stamped) and
   `ComputerSeatLobbyTests` (the phone host's lobby, and a phone joining a pitch that
   already holds seats, through to a computer player's throw).
+
+## Telling a player to update
+
+The owner, 2026-11-28: "we should make sure that Throwing Wood is able to push users to
+update so we can push old Kubb Engines out ASAP." From 1.2.0 the app reads the site's
+`/versions.json` (the web repository's docs/VERSIONS.md is its contract; its one source
+is `IOS` in that repository's src/site/versions.mjs, set by the owner): the newest
+version in the App Store (`ios.appStore`), the oldest that plays online
+(`ios.onlinePlay`) and the oldest supported at all (`ios.supported`, null unless the
+owner sets it). Builds before 1.2.0 (1.0.0 and 1.1.0) have no such check, and no update
+prompt of any kind: what they show today is what they will show.
+
+- **The ask** (`UpdateCheck`, KubbPitch AppUpdate.swift): at launch, on returning to the
+  app and on PLAY ONLINE, at most every six hours after an answer it could read and 30
+  minutes after one it could not, a plain GET of `PitchConfiguration.versions`
+  (`https://throwingwood.com/versions.json`; on the simulator the web's preview on
+  127.0.0.1, as reels) in an ephemeral session: no cookies, no cache, nothing about the
+  player or the device. The last good answer is kept on the device (`update.versions`),
+  so a launch offline says what the last one said. A file it cannot read (another
+  `schema`, a version that is not `1.2.3`, a floor newer than the App Store's, more than
+  16 KB, not JSON) or no answer changes nothing. Tests stub the fetch; none reaches the
+  network (`AppUpdateTests`).
+- **Three states** (`UpdateState.of`, this build's `CFBundleShortVersionString`), each in
+  the app's voice (`UpdateWords`), taught where it matters (UpdateCards.swift):
+  - older than `appStore`: home's play card leads with one quiet line, "A new version is
+    out.", and a plain UPDATE; never in the way of play (a TestFlight
+    build newer than the store's says nothing);
+  - older than `onlinePlay`: PLAY ONLINE, and a pitch link, open one card, "Update to play
+    online": "This version of Throwing Wood can no longer play online. Update Throwing
+    Wood to keep playing with friends. You can still play the computer and practice.",
+    UPDATE as go and HOME quiet; the computer and practice play on; a pitch already open
+    is left to finish;
+  - older than `supported` (only if the owner sets it; App Review's guidelines do not let
+    an app stop working arbitrarily, so it is off by default): one card on launch, "Update
+    to keep playing": "This version of Throwing Wood is too old to play. Update to keep
+    playing.", UPDATE and nothing else.
+- **UPDATE** opens the app's App Store page (`PitchConfiguration.appStore`,
+  `https://apps.apple.com/app/id6836326990`), VoiceOver's hint "Opens Throwing Wood in the
+  App Store".
+- Review pictures: `UPDATE_REVIEW=available|online|keep` on the simulator shows a state
+  without asking.
 
 ## Engine 1.4 on a pitch
 

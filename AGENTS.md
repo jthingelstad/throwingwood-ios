@@ -383,6 +383,18 @@ repository's backend/pitch-server (`npm run dev`, port 8797), then
 `PITCH_LOCAL_URL=ws://127.0.0.1:8797 swift test --package-path ThrowingWoodKit --filter
 LocalPitchServerTests` (off without the variable, and it refuses any other host).
 
+## Telling a player to update
+
+From 1.2.0 the app reads the site's `/versions.json` (the web repository's
+docs/VERSIONS.md is the contract, its src/site/versions.mjs the one source, set by the
+owner) at launch and on PLAY ONLINE, a few times a day at most, and fails silently
+(`UpdateCheck`, `AppVersions`, `UpdateState` in KubbPitch AppUpdate.swift; the cards in
+UpdateCards.swift; the words `UpdateWords` beside `VersionWords`). Three calm states: a
+quiet line on home, a card in place of online play, and a launch card that is off unless
+the owner sets `supported` (an app must not stop working arbitrarily). UPDATE opens the App
+Store page (`PitchConfiguration.appStore`). Never point it at the live site from a test:
+`AppUpdateTests` stub every fetch. Every version from 1.2.0 on must keep the check, since
+it is the only way to move players on. docs/ONLINE.md "Telling a player to update".
 
 ## Home
 

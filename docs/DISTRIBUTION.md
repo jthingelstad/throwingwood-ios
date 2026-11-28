@@ -53,6 +53,14 @@ have to trust"). The web repository's docs/ENGINES.md took build 306 for its Tes
 row the day it was uploaded (the Internal group sees every build); change the Beta row the
 day Apple passes it for the Beta group, and the App Store row the day 1.2.0 is released.
 
+**The build to submit for 1.2.0 must include the update check** (docs/ONLINE.md "Telling a
+player to update", 2026-11-28): build 306, uploaded to TestFlight on 2026-11-28, does not
+have it, so submit a later build made from a commit that does. It is the first version
+that can be told to update: 1.0.0 and 1.1.0 have no update prompt and never will, so
+every version from 1.2.0 on keeps this check. The day a version is released in the App
+Store, set `appStore` in the web repository's src/site/versions.mjs to it (its
+docs/VERSIONS.md "What the owner edits").
+
 ### What's New in 1.2.0 (draft, for the owner to edit)
 
 > Matches with friends are now checked move by move: every throw, raise and resignation is
@@ -70,6 +78,9 @@ day Apple passes it for the Beta group, and the App Store row the day 1.2.0 is r
 >
 > Your match in progress picks up where you left it, and you can still play friends who
 > have not updated yet.
+>
+> When a new version is out, the first screen tells you, and a pitch tells you kindly when
+> a friend needs to update.
 
 ## The App Store submission
 

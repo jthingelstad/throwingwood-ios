@@ -89,8 +89,11 @@ struct GameView: View {
             headerBottom: model.headerBottom
           )
           .id(ObjectIdentifier(pitch)).ignoresSafeArea().allowsHitTesting(live)
-          if let version = model.online?.versionCard {
-            VersionNotice(version: version) { model.online?.watch() }
+          if model.update == .updateToKeepPlaying {
+            // older than the oldest supported at all (only if the owner sets it): one card
+            UpdateKeepCard(model: model)
+          } else if let version = model.online?.versionCard {
+            VersionNotice(version: version, watch: { model.online?.watch() }, update: model.openAppStore)
           } else {
             switch model.screen {
             case .home:
@@ -162,6 +165,7 @@ struct GameView: View {
         model.reel?.hide()  // no asking in the background
       }
       if phase == .active {
+        model.checkForUpdate()  // at launch and on return; a few asks a day at most
         model.online?.connect()
         model.online?.pitch.retryNow()  // the web's visibilitychange: retry or ping at once
         if model.screen == .reel { model.reel?.show() }  // asks once and goes on

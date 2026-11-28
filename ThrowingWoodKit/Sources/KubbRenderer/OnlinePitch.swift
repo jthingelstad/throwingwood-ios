@@ -517,6 +517,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     return VersionWords.lobby(
       missing: ids, you: pitch.you,
       players: members.filter { !$0.you && ($0.side != nil || $0.host) }.map(\.id),
+      host: isHost && !observing,
       isNewer: { newer[$0] ?? false },
       name: { id in members.first { $0.id == id }?.name ?? "Someone" })
   }

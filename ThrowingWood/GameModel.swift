@@ -56,9 +56,15 @@ import UIKit
   static let version =
     Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
 
+  /// What /versions.json says to tell the player (UpdateCards.swift, docs/ONLINE.md
+  /// "Telling a player to update"): `.current` until a file says otherwise.
+  var update = UpdateState.current
+  @ObservationIgnored let updates = UpdateCheck(url: PitchConfiguration.versions, app: GameModel.version)
+
   var screen = Screen.home {
     didSet {
       if screen != .match { hollerOpen = false }
+      if screen == .onlineEntry, oldValue != .onlineEntry { checkForUpdate() }
       feedback.onPitch = screen.usesFeedback
       syncNeighbours()
       syncHome()
@@ -424,6 +430,13 @@ import UIKit
     if revision != pitch.revision { revision = pitch.revision }
   }
   func enter(_ link: PitchLink, create: Bool) {
+    // a build too old to play online (versions.json's onlinePlay) joins nothing: PLAY
+    // ONLINE's card says why, with UPDATE (UpdateCards.swift)
+    guard !update.blocksOnline else {
+      if online != nil { leaveOnline() }
+      screen = .onlineEntry
+      return
+    }
     perform {
       let pitch = try OnlinePitch(
         url: PitchConfiguration.server, link: link, create: create,

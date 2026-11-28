@@ -135,6 +135,10 @@ struct HomePlay: View {
   @Environment(\.dynamicTypeSize) private var type
   var body: some View {
     VStack(spacing: 12) {
+      // a newer version is in the App Store: one quiet line, never in the way of play
+      if model.update == .available {
+        HomeUpdateLine(model: model).accessibilitySortPriority(2.5)
+      }
       if wide {
         // the two plain buttons as wide as their words, the go button the rest
         HStack(spacing: 12) {
