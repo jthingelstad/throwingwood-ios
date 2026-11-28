@@ -1370,22 +1370,30 @@ import KubbEngine
       !reveals.isEmpty || !heldReveals.isEmpty
     else { return }
     let need = try call("need")
+    // the engine is at the confirmed head only when nothing of this member's is on its way:
+    // a kept reveal is let go only then, never on a state that holds an unanswered action of
+    // its own (Codex on PR #73)
+    let confirmed = outstanding.isEmpty
     guard need["kind"]?.string == "togo", let blind = need["blind"], blind.kind == .object else {
       reveals = [:]
-      heldReveals = [:]
-      keepReveals()
+      if confirmed {
+        heldReveals = [:]
+        keepReveals()
+      }
       return
     }
-    // a kept reveal whose baton is in is let go
-    let round = need["round"]?.int
-    for (side, r) in heldReveals {
-      let theirs = (try? JSONNode.parse(r))?["round"]?.int
-      if need["thrown"]?[side]?.bool == true || theirs != round {
-        heldReveals[side] = nil
-        reveals[side] = nil
+    // a kept reveal whose baton is in, or whose round is gone, is let go
+    if confirmed {
+      let round = need["round"]?.int
+      for (side, r) in heldReveals {
+        let theirs = (try? JSONNode.parse(r))?["round"]?.int
+        if need["thrown"]?[side]?.bool == true || theirs != round {
+          heldReveals[side] = nil
+          reveals[side] = nil
+        }
       }
+      keepReveals()
     }
-    keepReveals()
     let all = ["A", "B"].allSatisfy { s in
       need["thrown"]?[s]?.bool == true || blind["committed"]?[s]?.bool == true || need["computer"]?[s]?.bool == true
     }
@@ -1393,8 +1401,10 @@ import KubbEngine
       guard let reveal = reveals[side] else { continue }
       if need["thrown"]?[side]?.bool == true {
         reveals[side] = nil
-        heldReveals[side] = nil
-        keepReveals()
+        if confirmed {
+          heldReveals[side] = nil
+          keepReveals()
+        }
         continue
       }
       guard all, !outstanding.contains(where: { $0.a == reveal }) else { continue }
@@ -1403,8 +1413,10 @@ import KubbEngine
         // in already, or a round gone (a tie throws again): nothing to send
         if ["thrown", "not this round", "no throw to go"].contains(out["why"]?.string ?? "") {
           reveals[side] = nil
-          heldReveals[side] = nil
-          keepReveals()
+          if confirmed {
+            heldReveals[side] = nil
+            keepReveals()
+          }
         }
         continue
       }
