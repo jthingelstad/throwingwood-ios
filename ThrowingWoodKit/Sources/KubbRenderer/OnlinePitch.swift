@@ -236,7 +236,8 @@ public enum LobbyEntry: Identifiable, Equatable {
     appVersion: String, store: any MemberIDStore = DeviceMemberIDStore(),
     observerStore: any MemberIDStore = ObserverMemberIDStore.shared,
     timing: PitchClient.Timing = .init(), defaults: UserDefaults = .standard,
-    api: PitchAPI? = nil, identities: (any PitchIdentityStore)? = nil, factory: PitchClient.Factory? = nil
+    api: PitchAPI? = nil, identities: (any PitchIdentityStore)? = nil, reveals: (any PitchRevealStore)? = nil,
+    factory: PitchClient.Factory? = nil
   ) throws {
     self.link = link
     self.api = api
@@ -258,6 +259,7 @@ public enum LobbyEntry: Identifiable, Equatable {
       observing: link.observe, create: create, timing: timing, identities: identities,
       factory: factory ?? { WebSocketTransport(request: $0) })
     controller = try PitchController(pitch: client, engines: engines)
+    controller.revealStore = reveals
     try controller.setMe(name: self.name, throw: level)
     board.playerSide = { [weak controller] in controller?.playingSide }
     board.acceptsInput = false
@@ -396,11 +398,14 @@ public enum LobbyEntry: Identifiable, Equatable {
       return
     }
     if controller.state == .outOfStep, doc["started"]?.bool == true {
-      stage = .outOfStep
+      // the card, or (WAIT) the match on its last good state under the status line
+      stage = outOfStepWaiting ? .match : .outOfStep
+      if outOfStepWaiting { turnLabel = TrustWords.status }
       board.acceptsInput = false
       board.runsComputer = false
       return
     }
+    outOfStepWaiting = false
     // the board refused this match's snapshot itself (a watch-only match on an engine
     // this build lacks, which the controller hands over unchecked): the refusal stays
     // with that match through every refresh, until another match or the lobby
@@ -533,10 +538,28 @@ public enum LobbyEntry: Identifiable, Equatable {
       "compareEngines", [("a", theirs.map(JS.string) ?? .null), ("b", .string(Engine.newest))])
     return newer?.int == 1 ? .newer : .older
   }
-  /// The out-of-step card's line (TrustWords), with the sender's name as shown.
-  public var outOfStepLine: String {
-    guard let why = controller.outOfStep else { return TrustWords.outOfStep }
-    return TrustWords.line(why, name: why.from.map { controller.nameOf($0) })
+  /// The out-of-step card's line (TrustWords, the web's): the host's or a player's.
+  public var outOfStepLine: String { TrustWords.line(host: isHost && !observing) }
+  /// WAIT on the out-of-step card: the match shown on its last good state, under
+  /// "THIS MATCH IS OUT OF STEP.", with nothing sent.
+  public private(set) var outOfStepWaiting = false
+  public func waitOutOfStep() {
+    outOfStepWaiting = true
+    try? refreshPitch()
+    changed?()
+  }
+  /// The member whose action was refused, for the host's TAKE OFF <NAME> on the card: a
+  /// member on the pitch other than this one; nil otherwise.
+  public var outOfStepSender: (id: String, name: String)? {
+    guard isHost, !observing, let id = controller.outOfStep?.from, id != pitch.you,
+      pitch.members.contains(where: { $0["id"]?.string == id })
+    else { return nil }
+    return (id, controller.nameOf(id))
+  }
+  /// The host takes a member off the pitch (revision 2, `kick`).
+  public func takeOff(_ id: String) {
+    guard isHost, !observing else { return }
+    controller.kick(id)
   }
   public func watch() {
     versionCard = nil

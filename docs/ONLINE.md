@@ -259,11 +259,14 @@ match plays on 1.5 (`Engine.checksSharedMatches`; feature-detected from
   `outOfStep: OutOfStep` with its kind, sender, the engine's `why`, `refused` and the
   action's `seq`, and `OutOfStep.diagnostic` in `lastError`). The engine stays on the last
   good state, nothing more is sent for the match, and the pitch screen shows a card
-  (`OnlinePitch.Stage.outOfStep`): "Out of step", then "This match is out of step. An
-  action from <name> was refused: <why>." (the name as the lobby shows it; `why` is the
-  engine's own fixed sentence), HOME, and for the host NEW MATCH (back to the lobby, as
-  REMATCH). The words are in one place, `TrustWords` (KubbRenderer/TrustWords.swift); the
-  web's are still to come and these are to be made the same when they do.
+  (`OnlinePitch.Stage.outOfStep`) in the web's words (its src/ui/out-of-step.js): "Out of
+  step"; a player's "This match is out of step. Wait for the host, or leave the pitch." with
+  WAIT (the match on its last good state under "THIS MATCH IS OUT OF STEP.") and LEAVE THE
+  PITCH; the host's "This match is out of step. You can take a player off this pitch, start
+  a new match, or leave." with TAKE OFF <NAME> (the member whose action was refused), NEW
+  MATCH (back to the lobby) and LEAVE THE PITCH. What was refused stays in the diagnostics
+  (`OutOfStep.diagnostic`), not on the card, as on the web. The words are in one place,
+  `TrustWords` (KubbRenderer/TrustWords.swift).
 - **Never adopt a head.** A match's start is made again from its own options (`rebuild`
   with `start`, `h0` and an empty log: `checkStart` refuses a match part way or finished
   handed as a start), and the match keeps its whole log from there (`log`, each action with
@@ -287,8 +290,10 @@ match plays on 1.5 (`Engine.checksSharedMatches`; feature-detected from
   `SecRandomCopyBytes` as 32 lowercase hex characters, fresh each time;
   `PitchSession.onlineSealed`) and hands the commitment and the reveal to
   `OnlinePitch.submitTogo`, which sends the commitment (`PitchController.take(_:reveal:)`)
-  and keeps the reveal in the controller (in memory: an online match is never kept on the
-  device). `PitchController.sendReveals` sends each reveal once every person's side has
+  and keeps the reveal in the controller and, before the commitment is sent, on the device
+  (`PitchRevealStore`, `KeychainPitchReveals`: one Keychain item per pitch, this device
+  only, never in iCloud or a log), so an app closed between the commitment and the reveal
+  still reveals when it comes back; it goes once its baton is in or its round is gone. `PitchController.sendReveals` sends each reveal once every person's side has
   committed (or thrown, or is the computer's), applied here first; one the pitch refused
   for its place is sent again on the new head. While the other side's commitment is to
   come the header reads "Waiting for <team>" as before.
@@ -313,7 +318,10 @@ backend/pitch-server/PROTOCOL.md section 12), and the app does too:
 - **The kick.** `error replaced` with `why: "kicked"` (or a close 4001 `kicked`) ends the
   client and it never reconnects: "Taken off this pitch", "The host took you off this
   pitch." (`OnlinePitch.Stage.kicked`, `TrustWords.kickedTitle`, `kicked`). The host may
-  `kick` (`PitchController.kick`; no screen offers it yet, as on the web).
+  `kick` (`PitchController.kick`): the lobby's TAKE OFF on each other member's row
+  (VoiceOver "Take <name> off this pitch"), asked first ("Take off this pitch?", "<Name>
+  leaves this pitch and cannot join it again. Anyone else can still join with the link.",
+  TAKE OFF, CANCEL), and TAKE OFF <NAME> on the out-of-step card, as on the web.
 - **The host's lobby during a match.** A non-host's lobby write mid-match is refused
   `not-host` (re `set`): a write that did not land, never tried again, and the screen says
   "Only the host changes the pitch during a match." (`TrustWords.hostOnlyDuringMatch`). A

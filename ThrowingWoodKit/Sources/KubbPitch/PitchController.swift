@@ -98,6 +98,21 @@ import KubbEngine
   /// (in memory only: an online match is never kept on the device).
   private var reveals: [String: JSONText] = [:]
   private var revealsMatch: Int?
+  /// Every reveal this member made for match `revealsMatch` whose baton is not in yet, sent
+  /// or not, kept in `revealStore` from before its commitment is sent, so an app closed
+  /// between the commitment and the reveal still reveals when it comes back.
+  private var heldReveals: [String: JSONText] = [:]
+  /// Where the held reveals are kept on the device (the app's: the Keychain); nil keeps them
+  /// in memory only.
+  public var revealStore: (any PitchRevealStore)?
+  private func keepReveals() {
+    guard let store = revealStore else { return }
+    if let n = revealsMatch, !heldReveals.isEmpty {
+      store.save(pitch: pitch.code, n: n, reveals: heldReveals)
+    } else {
+      store.forget(pitch: pitch.code)
+    }
+  }
   /// Actions arriving with a resume (`joined`'s missed actions): the host each was sent
   /// under is any host of the match.
   private var replaying = false
@@ -997,6 +1012,7 @@ import KubbEngine
     mismatch = nil
     awaitingState = false
     resetTrust()
+    keepReveals()  // a match gone: its reveals with it
   }
 
   private func resetTrust() {
@@ -1007,6 +1023,7 @@ import KubbEngine
     startSetup = nil
     hosts = []
     reveals = [:]
+    heldReveals = [:]
     revealsMatch = nil
   }
   private func noteHost(_ id: String?) {
@@ -1033,10 +1050,15 @@ import KubbEngine
     // the blind throw to go's reveals this member holds for this very match: the pitch's
     // log holds only their commitments, so a rebuild of the same match keeps them to send
     // (Codex on PR #73)
-    let keptReveals = revealsMatch == n ? reveals : [:]
+    var keptReveals = revealsMatch == n ? heldReveals : [:]
+    if keptReveals.isEmpty, let stored = revealStore?.load(pitch: pitch.code), stored.n == n {
+      keptReveals = stored.reveals  // the app closed between a commitment and its reveal
+    }
     resetTrust()
     if !keptReveals.isEmpty {
+      // each is sent again; one already in is refused "thrown" and let go
       reveals = keptReveals
+      heldReveals = keptReveals
       revealsMatch = n
     }
     noteHost((try? JSONNode.parse(pitch.document))?["match"]?["host"]?.string)
@@ -1165,6 +1187,8 @@ import KubbEngine
     pitch.dropActs()
     droppedTogo = []
     reveals = [:]
+    heldReveals = [:]
+    keepReveals()
     if head != nil { match = composite(snap: try? engine.call("snapshot"), seq: head!.seq, hash: head!.h, over: head!.over) }
   }
 
@@ -1343,13 +1367,25 @@ import KubbEngine
   /// refused for its place is put back by the rollback and sent again on the new head.
   private func sendReveals() throws {
     guard checksMatch, state == .match, !partWay, !awaitingState, !observing, let n = head?.n, revealsMatch == n,
-      !reveals.isEmpty
+      !reveals.isEmpty || !heldReveals.isEmpty
     else { return }
     let need = try call("need")
     guard need["kind"]?.string == "togo", let blind = need["blind"], blind.kind == .object else {
       reveals = [:]
+      heldReveals = [:]
+      keepReveals()
       return
     }
+    // a kept reveal whose baton is in is let go
+    let round = need["round"]?.int
+    for (side, r) in heldReveals {
+      let theirs = (try? JSONNode.parse(r))?["round"]?.int
+      if need["thrown"]?[side]?.bool == true || theirs != round {
+        heldReveals[side] = nil
+        reveals[side] = nil
+      }
+    }
+    keepReveals()
     let all = ["A", "B"].allSatisfy { s in
       need["thrown"]?[s]?.bool == true || blind["committed"]?[s]?.bool == true || need["computer"]?[s]?.bool == true
     }
@@ -1357,13 +1393,19 @@ import KubbEngine
       guard let reveal = reveals[side] else { continue }
       if need["thrown"]?[side]?.bool == true {
         reveals[side] = nil
+        heldReveals[side] = nil
+        keepReveals()
         continue
       }
       guard all, !outstanding.contains(where: { $0.a == reveal }) else { continue }
       let out = try applyOwn(reveal)
       guard out["ok"]?.bool != false else {
         // in already, or a round gone (a tie throws again): nothing to send
-        if ["thrown", "not this round", "no throw to go"].contains(out["why"]?.string ?? "") { reveals[side] = nil }
+        if ["thrown", "not this round", "no throw to go"].contains(out["why"]?.string ?? "") {
+          reveals[side] = nil
+          heldReveals[side] = nil
+          keepReveals()
+        }
         continue
       }
       reveals[side] = nil
@@ -1399,6 +1441,8 @@ import KubbEngine
   private func acknowledged(_ id: String) throws {
     guard outstanding.first?.id == id else { return }
     try confirm()
+    // a reveal in: the kept ones let go once their batons are in
+    if !heldReveals.isEmpty { try sendReveals() }
   }
   /// A refusal of one of this member's actions it has not already given up: back to
   /// the head, and the whole pitch asked for (the head it was refused with may be
@@ -1574,11 +1618,15 @@ import KubbEngine
     guard mayAct || cpuThrow else { return false }
     let out = try applyOwn(action)
     if out["ok"]?.bool == false { return false }
-    try commit(action)
+    // the reveal is kept on the device before its commitment goes
     if let reveal, let side = (try? JSONNode.parse(reveal))?["side"]?.string {
+      if revealsMatch != matchNumber { heldReveals = [:] }
       reveals[side] = reveal
+      heldReveals[side] = reveal
       revealsMatch = matchNumber
+      keepReveals()
     }
+    try commit(action)
     // a baton to go is shown on the board only once it is in the controller's order
     // (OnlinePitch.submit put the board back to the head), so the board plays the two
     // batons in the order every member does and its hashes agree
