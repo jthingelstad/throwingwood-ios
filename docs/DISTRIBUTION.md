@@ -36,6 +36,32 @@ as soon as it is approved. The day it goes live, change the App Store row in the
 repository's docs/ENGINES.md (1.1.0, build 294, engine 1.4.1) and say so here; the web can
 then drop engine 1.0 once no row names it.
 
+Version 1.2.0, `1.2.0 (1.5.0)`, is the next release (2026-11-28, a pull request, not yet
+uploaded): engine 1.5.0, which changes how a throw goes and shares no match with 1.4, so a
+new minor of the app, with 1.4 (v1.4.2) and 1.0 carried beside it for a pitch with someone
+on 1.1.0 or 1.0.0 (docs/ENGINES.md). Its build number is the commit count of the commit
+uploaded (`scripts/version.sh stamp`), known only when the owner uploads it. On a pitch
+whose match plays on 1.5 every action from another member is checked before it is applied,
+a state the pitch offers is made again from the match's start rather than taken, and the
+throw to go is thrown blind by commitment and reveal (docs/ONLINE.md "A match you do not
+have to trust"). The day it is uploaded or released, change its rows in the web
+repository's docs/ENGINES.md.
+
+### What's New in 1.2.0 (draft, for the owner to edit)
+
+> Matches with friends are now checked move by move: every throw, raise and resignation is
+> checked on your phone before it counts, so a match online plays out exactly as it was
+> thrown.
+>
+> Throws arrive squarer: the baton leaves your hand leaning with the release and lands
+> level and end on, on Easy, Standard and Hard alike, and so does a good computer's.
+>
+> The computer plays smarter around the king, and in an online match the throw to go is
+> truly blind: neither team sees the other's baton until both have thrown.
+>
+> Your match in progress picks up where you left it, and you can still play friends who
+> have not updated yet.
+
 ## The App Store submission
 
 **1.0.0 is in the App Store** since 2026-11-24: Apple approved it and it went live that
@@ -113,8 +139,9 @@ App Store (the owner, 2026-11-22: "lets move all four projects to version 1.0.0 
 those releases. We will use that version to submit to the App Store as well."),
 `1.1.0 (1.4.0)` for the first on engine 1.4, with the throw to go, a person's throw
 level, the view from your own end, the computer's speed and tip-up in any order,
-`1.1.0 (1.4.1)` for build 291, on the patch engine with the baseline and raise cameras
-(AGENTS.md "The version a player sees").
+`1.1.0 (1.4.1)` for build 291, on the patch engine with the baseline and raise cameras,
+`1.2.0 (1.5.0)` for the first on engine 1.5, with matches checked move by move, the square
+arrival and the blind throw to go online (AGENTS.md "The version a player sees").
 `scripts/asc.swift` calls the App Store Connect API for the rest (groups,
 What to Test, review submissions).
 

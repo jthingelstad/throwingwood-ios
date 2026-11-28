@@ -36,7 +36,7 @@ import Testing
       defaults: UserDefaults(suiteName: "side-\(UUID().uuidString)")!, factory: fake.factory)
     let start = try fixture("computer")
     try online.board.restore(start, save: nil)
-    let reference = try Engine(appVersion: "test")
+    let reference = try fixtureEngine(start)
     _ = try reference.call("restore", json: start)
     _ = try reference.call("setControl", json: #"{"sides":["A"],"cpu":true}"#)
     for _ in 0..<4000 {

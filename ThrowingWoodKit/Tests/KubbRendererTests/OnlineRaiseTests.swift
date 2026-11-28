@@ -34,7 +34,7 @@ import Testing
       defaults: UserDefaults(suiteName: "raise-\(UUID().uuidString)")!, factory: fake.factory)
     let start = try fixture("raise-many")
     try online.board.restore(start, save: nil)
-    let reference = try Engine(appVersion: "test")
+    let reference = try fixtureEngine(start)
     _ = try reference.call("restore", json: start)
     var actions: [(JSONText, JSONNode)] = []
     func after(_ action: String, seq: Int) throws -> (JSONText, JSONNode) {
@@ -136,7 +136,7 @@ import Testing
     defer { online.close() }
     online.stage = .match
     // the aim at the throw after the raises, as the thrower would cast it
-    let second = try Engine(appVersion: "test")
+    let second = try fixtureEngine(try fixture("raise-many"))
     _ = try second.call("restore", json: try fixture("raise-many"))
     for _ in 0..<2 { _ = try second.call("apply", json: #"{"type":"raise"}"#) }
     let aim = try JSONNode.parse(second.call("aimState"))

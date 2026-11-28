@@ -145,24 +145,39 @@ import Testing
     }
   }
 
-  /// A resync that brings the whole match back as that forgery: refused the same way.
+  /// A resync that would bring the whole match back as that forgery: on an engine before
+  /// 1.5.0 refused the same way (the strict door); on 1.5.0 a head is never taken as it
+  /// comes, so the forgery never reaches a restore: the hash that differs is the match out
+  /// of step, on the last good state.
   @Test func aResyncToAForgedMatchIsRefused() async throws {
-    let fake = FakePitch()
-    let p = try await player(fake, "Native_Member")
-    let w = try await player(fake, "Member_W1")
-    defer {
-      p.close()
-      w.close()
+    for minor in [Engine.newest, "1.4"] {
+      let fake = FakePitch()
+      let shelf = { try EngineShelf(engine: Engine(minor: minor, appVersion: "0.0-test")) }
+      let p = try await player(fake, "Native_Member", engines: shelf())
+      let w = try await player(fake, "Member_W1", engines: shelf())
+      defer {
+        p.close()
+        w.close()
+      }
+      try await p.joinTeam("A")
+      #expect(try await p.start(seed: 1001, at: startAt))
+      try await eventually { w.state == .match }
+      let before = try hash(w)
+      let resign = JSONText(#"{"type":"resign","side":"A"}"#)
+      let peer = try peerAction(fake, resign, minor: minor)
+      // a hash this watcher cannot agree with, and the pitch's head a forgery
+      fake.store(from: "Native_Member", id: "peer-act-1", seq: 1, a: resign,
+        h: "00000000", snap: try Self.forged(peer.snap), over: true, except: fake.links(of: "Native_Member").last)
+      if minor == Engine.newest {
+        try await eventually { w.state == .outOfStep }
+        #expect(w.outOfStep?.kind == .differs && w.outOfStep?.seq == 1)
+        #expect(try hash(w) == before && fake.links(of: "Member_W1").last!.sent("resync").isEmpty)
+      } else {
+        try await eventually { w.corrections == 1 && w.state == .namesRefused }
+        #expect(fake.links(of: "Member_W1").last!.sent("resync").count == 1)
+      }
+      #expect(!w.mayAct)
     }
-    try await p.joinTeam("A")
-    #expect(try await p.start(seed: 1001, at: startAt))
-    try await eventually { w.state == .match }
-    let peer = try peerAction(fake, JSONText(#"{"type":"resign","side":"A"}"#))
-    // a hash this watcher cannot agree with, and the pitch's head a forgery
-    fake.store(from: "Member_P1", id: "peer-act-1", seq: 1, a: JSONText(#"{"type":"resign","side":"A"}"#),
-      h: "00000000", snap: try Self.forged(peer.snap), over: true)
-    try await eventually { w.corrections == 1 && w.state == .namesRefused }
-    #expect(!w.mayAct && fake.links(of: "Member_W1").last!.sent("resync").count == 1)
   }
 
   /// The lobby asks the engine (`names.check` of the document and members): a team name or

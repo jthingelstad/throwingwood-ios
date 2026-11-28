@@ -71,7 +71,7 @@ import Testing
   private func replayed(_ save: MatchSave) throws -> (over: Bool, hash: String) {
     let done = try #require(save.finishedMatch())
     #expect(done.complete && done.winner == "B")
-    let replay = try Engine(appVersion: "test")
+    let replay = try Engine(minor: Engine.majorMinor(done.engine), appVersion: "test")
     _ = try replay.call("replayLoad", json: done.replay.text)
     for _ in 0..<(done.entries.count + 2) { _ = try? replay.call("replayStep") }
     let over = try JSONNode.parse(replay.call("need"))["kind"]?.string == "over"
@@ -122,7 +122,7 @@ import Testing
     #expect(try r.over && r.hash == app.engine.hash())
     // the same turn made on a second engine: the throw that was playing, then the
     // resignation waits while the computer's turn is made, then takes
-    let reference = try Engine(appVersion: "test")
+    let reference = try fixtureEngine(before)
     _ = try reference.call("restore", json: before)
     _ = try reference.call("setControl", json: #"{"sides":["A"],"cpu":true}"#)
     _ = try reference.call("apply", json: #"{"type":"resign","side":"A"}"#)
@@ -164,7 +164,7 @@ import Testing
     try #require(app.raiseShowing)
     try app.resign()
     #expect(app.need?.kind == "over" && !app.raiseShowing && !app.playing)
-    let reference = try Engine(appVersion: "test")
+    let reference = try fixtureEngine(try fixture("raise-many"))
     _ = try reference.call("restore", json: try fixture("raise-many"))
     _ = try reference.call("setControl", json: #"{"sides":["A"],"cpu":true}"#)
     _ = try reference.call("apply", json: #"{"type":"resign","side":"A"}"#)

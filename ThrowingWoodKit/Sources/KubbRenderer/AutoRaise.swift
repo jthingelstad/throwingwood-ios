@@ -238,7 +238,14 @@ struct StoodShow {
     guard t > 0 else { return k.lying }
     let u = k.toward
     let th = t * .pi / 2
-    let q = simd_quatd(angle: th, axis: V3(-u.y, u.x, 0)) * k.lying.rotation
+    let axis = V3(-u.y, u.x, 0)
+    var q = simd_quatd(angle: th, axis: axis) * k.lying.rotation
+    // a kubb is the same block end for end: one lying so that its tip would stand it on
+    // its other end is drawn turned half round its own length, so it ends with its own top
+    // up and settles into its seat without a turn
+    if (simd_quatd(angle: .pi / 2, axis: axis) * k.lying.rotation).act(V3(0, 0, 1)).z < 0 {
+      q = q * simd_quatd(angle: .pi, axis: V3(1, 0, 0))
+    }
     let hl = RaiseTouch.halfLength, hs = RaiseTouch.halfSide
     let px = k.lying.x + u.x * hl, py = k.lying.y + u.y * hl
     let a = -hl * cos(th) + hs * sin(th)

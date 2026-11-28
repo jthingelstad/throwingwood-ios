@@ -152,6 +152,20 @@ public final class Engine {
   /// This engine's major.minor.
   public var minor: String { Self.majorMinor(engineVersion) ?? engineVersion }
 
+  /// What this engine offers a shared match (engine 1.5.0, `engineVersion().features`:
+  /// "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine"); empty on an engine
+  /// before it. A client feature-detects by these, never by comparing versions
+  /// (kubb-engine docs/CLIENTS.md "1.5 on top").
+  public private(set) lazy var features: Set<String> = {
+    struct Version: Decodable { let features: [String]? }
+    let text = (try? call("engineVersion")) ?? "{}"
+    return Set((try? JSONDecoder().decode(Version.self, from: Data(text.utf8)))?.features ?? [])
+  }()
+
+  /// The engine checks a shared match (engine 1.5.0): `applyFrom`, `rebuild` and the
+  /// strict, shape-checked `restore` (docs/ONLINE.md "A match you do not have to trust").
+  public var checksSharedMatches: Bool { features.isSuperset(of: ["applyFrom", "rebuild", "snapshotEngine"]) }
+
   /// An engine from a folder laid out as `Engine/`: engine.json and the Lua
   /// files it names (`core/`, `pitch/` (`room/` before 0.13), `session/`, `tune/`,
   /// `version.lua`). `extra` adds modules beside them (a test driver).

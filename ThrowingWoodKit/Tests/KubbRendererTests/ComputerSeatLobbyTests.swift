@@ -188,12 +188,8 @@ private func quick() -> PitchClient.Timing {
         }
         try #require(released)
       } else if host.mayAct, n["kind"]?.string == "throw" {
-        let seq = try #require(n["throws"]?.int)
-        #expect(
-          try await host.take(
-            JSONText(
-              #"{"type":"throw","seq":\#(seq),"how":"baton","launch":{"speed":5,"loft":20,"swivel":0,"legal":true},"stance":{"x":0,"y":0},"target":{"x":0,"y":8},"scripted":true}"#
-            )))
+        // a person's throw as the dial makes it: the other member checks it (engine 1.5.0)
+        #expect(try await host.take(try #require(try honestThrow(host))))
       } else {
         break
       }

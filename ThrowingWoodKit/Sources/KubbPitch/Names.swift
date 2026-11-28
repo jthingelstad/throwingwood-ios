@@ -179,9 +179,14 @@ public enum NameKind: String, Sendable { case player, team }
   /// `restore`'s strict door for a snapshot someone else sent (kubb-engine docs/SESSION.md
   /// "A match from outside"): `{ snap, names: "check" }`, refused by the engine before
   /// anything changes when `names.check` does not allow it. The device's own kept match
-  /// uses the plain `restore`.
-  nonisolated public static func checkedRestore(_ snap: String) -> String {
-    JS.object([("snap", .string(snap)), ("names", .string("check"))]).ascii
+  /// uses the plain `restore`. `strict` (engine 1.5.0, an engine that `checksSharedMatches`)
+  /// also refuses a top-level field the engine never writes; every 1.5 restore holds the
+  /// snapshot's shape and engine first (kubb-engine docs/SESSION.md "The snapshot names its
+  /// engine"). An older engine reads no `strict` and is never sent one.
+  nonisolated public static func checkedRestore(_ snap: String, strict: Bool = false) -> String {
+    var fields: [(String, JS)] = [("snap", .string(snap)), ("names", .string("check"))]
+    if strict { fields.append(("strict", .bool(true))) }
+    return JS.object(fields).ascii
   }
 
   /// A snapshot from outside (a pitch's), its text: the engine walks it whole.
