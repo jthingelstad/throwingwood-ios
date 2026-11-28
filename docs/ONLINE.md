@@ -45,7 +45,9 @@ on `GET /open` while the host is there.
 
 A match belongs to the engine major.minor it started on, for its whole life
 (kubb-engine docs/PITCH.md "Engines in one match"), and the app carries only the
-engines we decide to support, today 1.4 and 1.0 (docs/ENGINES.md): a pitch with a player
+engines we decide to support, today 1.5, 1.4 and 1.0 (docs/ENGINES.md): a pitch with a
+player on app 1.1.0, which carries 1.4 and 1.0, plays on 1.4, without 1.5's checks ("A
+match you do not have to trust" below); a pitch with a player
 on the App Store's 1.0.0, which carries 1.0 alone, plays on 1.0, with none of 1.4's
 controls (no Throw row, no throw to go row or need, no any-order raise, no view from the
 player's side). It still
@@ -203,7 +205,8 @@ at its own level. The web is the reference for every number and word (its docs/S
   host drops it; `keepTogo`, the web's), never on a 1.0 lobby; the lobby shows the
   engine's Throw to go row. In the match each team throws its baton at
   once, blind: `controlFor {ctx, me, need}` names the batons this member throws, the
-  release is sent at once and nothing of it shows; the header reads "Your throw to go" while
+  release is sent at once (on 1.5 by commitment and reveal, "A match you do not have to
+  trust") and nothing of it shows; the header reads "Your throw to go" while
   this device's baton is to throw, and "Throw to go" over "Waiting for <team>" (every team
   that owes one, joined by "and"; the web's "WAITING FOR <TEAM>") while the other's is to come, and the verdict plays when the second
   baton lands (the recording comes with it). No aim is cast or shown during it. Never in a
@@ -228,6 +231,88 @@ at its own level. The web is the reference for every number and word (its docs/S
   `OnlineSideViewTests` hold the side view through another member's throw arriving as an
   action and through a resync.
 - **The computer's speed** is solo only: on a pitch every member watches the same pace.
+
+## A match you do not have to trust
+
+Engine 1.5.0 (kubb-engine docs/SESSION.md and docs/PITCH.md "... you do not have to
+trust", its docs/CLIENTS.md "1.5 on top"). A security review proved that on a shared pitch
+one member could throw or resign for the other team, throw what no dial could make, forge
+the computer's throw as host, replace the match with a made-up one through the head
+snapshot, and see the other side's baton to go before choosing its own. On a pitch whose
+match plays on 1.5 (`Engine.checksSharedMatches`; feature-detected from
+`engineVersion().features`, never by comparing versions) `PitchController` does this:
+
+- **Every action another member sends** goes through the session's `applyFrom` (in
+  `PitchController.remote`): `from` the relayed `act` frame's `m`, `ctx.host` the host as
+  of that frame (the last `host` this member heard; on a resume's replayed actions, every
+  member who has been host during the match, `hosts`), and `check: true`, which holds a
+  person's throw and baton to go to what the dial can make and makes the computer's throw
+  again and compares it exactly. The hash comparison stays after it. This member's own
+  actions go through `applyFrom` with its own id (`applyOwn`), so it never sends what every
+  other engine refuses. A throw's `launch.tip` (the square arrival) is the engine's: the
+  app passes every action as the engine's JSON text and never builds or copies one field by
+  field (the board, the controller, the pitch's `act`, the kept trail, a feedback report
+  and a share all carry it as it came; `TrustTests` checks it on the wire).
+- **Out of step.** A refusal (`ok: false`, `refused`, `why`), a hash that differs after an
+  action, or a state the pitch offers that cannot be made again from the match's start, is
+  not a resync: the match is out of step (`PitchController.State.outOfStep`,
+  `outOfStep: OutOfStep` with its kind, sender, the engine's `why`, `refused` and the
+  action's `seq`, and `OutOfStep.diagnostic` in `lastError`). The engine stays on the last
+  good state, nothing more is sent for the match, and the pitch screen shows a card
+  (`OnlinePitch.Stage.outOfStep`): "Out of step", then "This match is out of step. An
+  action from <name> was refused: <why>." (the name as the lobby shows it; `why` is the
+  engine's own fixed sentence), HOME, and for the host NEW MATCH (back to the lobby, as
+  REMATCH). The words are in one place, `TrustWords` (KubbRenderer/TrustWords.swift); the
+  web's are still to come and these are to be made the same when they do.
+- **Never adopt a head.** A match's start is made again from its own options (`rebuild`
+  with `start`, `h0` and an empty log: `checkStart` refuses a match part way or finished
+  handed as a start), and the match keeps its whole log from there (`log`, each action with
+  its sender and hash). A full `joined` or `state` for the same match is made again from
+  that start and the log the member holds and taken only when the rebuilt hash and snapshot
+  are the head's (`rebuild` with `head`, `use: true`); otherwise out of step, on its own
+  state. A head past the actions this member holds (away for more than the pitch resumes)
+  cannot be checked until the pitch sends the log with a full resync (the pitch server's
+  revision 2), so today it is out of step too. A member that joins a running match part way
+  holds no log: a watcher watches it from the head through `restore`'s strict door (`{ snap,
+  names: "check", strict: true }`), seated as no side; a player of that match does not play
+  it (out of step, "This phone joined it part way ..."), and plays from the next match. The
+  app's own resync decision is `adoptJoin` (the pitch server's frames, not the engine's
+  document sync), so `pitch.decide` is not called; its `verify` answer, "rebuild" for
+  "adopt", is what `adoptJoin` does. Every snapshot from someone else is restored with
+  `strict: true` on 1.5 (`Names.checkedRestore(_:strict:)`).
+- **The blind throw to go.** The host starts a pitch match with the throw to go on with
+  `togoBlind: true` when the match's engine lists `togoBlind` (`PitchController.build`), so
+  every member's engine plays commit and reveal. The board's release of a baton to go
+  returns `held`; the board seals it (`togoSeal` with `TogoSalt.fresh()`, 16 bytes from
+  `SecRandomCopyBytes` as 32 lowercase hex characters, fresh each time;
+  `PitchSession.onlineSealed`) and hands the commitment and the reveal to
+  `OnlinePitch.submitTogo`, which sends the commitment (`PitchController.take(_:reveal:)`)
+  and keeps the reveal in the controller (in memory: an online match is never kept on the
+  device). `PitchController.sendReveals` sends each reveal once every person's side has
+  committed (or thrown, or is the computer's), applied here first; one the pitch refused
+  for its place is sent again on the new head. While the other side's commitment is to
+  come the header reads "Waiting for <team>" as before.
+
+What 1.5 on the app cannot fix: the engine believes the `m` it is given, so until the pitch
+server authenticates members (its revision 2: member keys), a member able to send as
+another's id can act as them; and a host may still stand in for a side whose player is
+connected until the server refuses that. A cheat who throws well inside the dial passes.
+
+### On a pitch running an older engine
+
+A pitch with a player on app 1.1.0 (1.4) or the App Store's 1.0.0 (1.0) plays on that
+engine, which has none of 1.5's calls. `PitchController.senderRefusal` still refuses, before
+anything is applied, an action whose sender may not send it, by 1.5's rule made from the
+older engine's own calls (`pitch.teamIds` of the match's players, the host as last heard):
+a throw, raise, punishment kubb or baton to go only from a person of that side or a host,
+the computer's throw only from the host, a resignation only from a person of the side
+resigning, nothing from an observer or a stranger. A refusal is the same out-of-step card.
+Not protected there: a throw or baton to go off the dial (1.4.2 refuses only numbers out
+of plain bounds; 1.0 not even those), a forged computer throw from the host, a host
+standing in for a connected player's side, the head snapshot taken on a resync or a join
+part way (adopted as before, through the names door), the open throw to go (the second
+side sees the first baton's action before throwing), and a malformed action breaking a 1.0
+session (1.4.2 refuses those cleanly).
 
 ## One match, two clocks
 

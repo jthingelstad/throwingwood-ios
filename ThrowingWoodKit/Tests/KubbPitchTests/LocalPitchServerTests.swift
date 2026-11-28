@@ -70,7 +70,7 @@ struct LocalPitchServerTests {
     defer { watcher?.close() }
     while made < 10 {
       let actor = a.mayAct ? a : b
-      guard actor.mayAct, let action = try scriptedThrow(actor) else { break }
+      guard actor.mayAct, let action = try honestThrow(actor) else { break }
       // the guest goes away (as the app does in the background) while the host acts
       if awayAt == nil, made >= 2, actor === a {
         b.pitch.close()

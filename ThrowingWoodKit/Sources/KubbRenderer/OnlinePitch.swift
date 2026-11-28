@@ -88,6 +88,11 @@ public enum LobbyEntry: Identifiable, Equatable {
     /// The match on the pitch holds a name the game did not make (a forged start): not
     /// shown, "Cannot show this match" (NameWords).
     case namesRefused
+    /// The match cannot go on here (engine 1.5.0, `PitchController.outOfStep`): an action
+    /// another member sent was refused, or a state the pitch offered could not be checked.
+    /// Nothing more is sent for it; the card says why (`outOfStepLine`) and offers HOME,
+    /// and the host a new match (`rematch`).
+    case outOfStep
   }
   public enum VersionCard: String { case newer, older }
   public let controller: PitchController
@@ -251,6 +256,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     board.acceptsInput = false
     board.runsComputer = false
     board.onlineAction = { [weak self] in try self?.submit($0) }
+    board.onlineSealed = { [weak self] in try self?.submitTogo($0, reveal: $1) }
     controller.present = { [weak self] in try self?.present($0) }
     controller.didReceive = { [weak self] in self?.receive($0) }
     controller.onClock = { [weak self] in self?.clock($0) }
@@ -380,6 +386,12 @@ public enum LobbyEntry: Identifiable, Equatable {
     isOpen = doc["open"]?.bool == true
     if controller.state == .namesRefused, doc["started"]?.bool == true {
       stage = .namesRefused
+      return
+    }
+    if controller.state == .outOfStep, doc["started"]?.bool == true {
+      stage = .outOfStep
+      board.acceptsInput = false
+      board.runsComputer = false
       return
     }
     // the board refused this match's snapshot itself (a watch-only match on an engine
@@ -513,6 +525,11 @@ public enum LobbyEntry: Identifiable, Equatable {
     let newer = try? controller.newestCall(
       "compareEngines", [("a", theirs.map(JS.string) ?? .null), ("b", .string(Engine.newest))])
     return newer?.int == 1 ? .newer : .older
+  }
+  /// The out-of-step card's line (TrustWords), with the sender's name as shown.
+  public var outOfStepLine: String {
+    guard let why = controller.outOfStep else { return TrustWords.outOfStep }
+    return TrustWords.line(why, name: why.from.map { controller.nameOf($0) })
   }
   public func watch() {
     versionCard = nil
@@ -717,7 +734,10 @@ public enum LobbyEntry: Identifiable, Equatable {
     // a snapshot someone else sent: through restore's strict door, refused before the
     // board changes when its names are not all the game's (a spectator's try of a match
     // on an engine this build lacks comes here unchecked by the controller)
-    guard let view: ViewOutput = try? board.read("restore", Names.checkedRestore(snap)) else {
+    guard
+      let view: ViewOutput = try? board.read(
+        "restore", Names.checkedRestore(snap, strict: board.engine.checksSharedMatches))
+    else {
       boardRefused = m["n"]?.int ?? -1
       stage = .namesRefused
       return
@@ -830,33 +850,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     guard board.acceptsInput || cpu, !writing, let n = displayedMatch else {
       throw PitchError("not-acting")
     }
-    if PitchController.isTogo(action) {
-      // a baton to go (engine 1.4.0) has no place in the order and both teams throw at
-      // once: the board goes back to the pitch's state and is shown the baton once the
-      // controller has it in order (PitchController.take), after a peer's that came first
-      writing = true
-      board.acceptsInput = false
-      Task { [weak self] in
-        guard let self else { return }
-        do {
-          guard controller.matchNumber == n else { writing = false; return }
-          if let head = controller.match { try restore(head) }
-          let landed = try await controller.take(action)
-          writing = false
-          guard !ended && !suspended else { return }
-          if !landed, let latest = controller.match { try restore(latest) }
-          try seat()
-          changed?()
-        } catch {
-          writing = false
-          guard !ended && !suspended else { return }
-          if let latest = controller.match { try? restore(latest) }
-          try? seat()
-          changed?()
-        }
-      }
-      return
-    }
+    if PitchController.isTogo(action) { return try submitTogo(action, reveal: nil) }
     writing = true
     released = !cpu
     track(action)
@@ -880,6 +874,34 @@ public enum LobbyEntry: Identifiable, Equatable {
         if let latest = controller.match { try? restore(latest) }
         try? seat()
         note = "The pitch did not take that. Try again."
+        changed?()
+      }
+    }
+  }
+  /// A baton to go (engine 1.4.0), or a blind one's commitment with its reveal (engine
+  /// 1.5.0, `PitchSession.onlineSealed`): it has no place in the order and both teams throw
+  /// at once, so the board goes back to the pitch's state and is shown the baton once the
+  /// controller has it in order (PitchController.take), after a peer's that came first.
+  private func submitTogo(_ action: JSONText, reveal: JSONText?) throws {
+    guard board.acceptsInput, !writing, let n = displayedMatch else { throw PitchError("not-acting") }
+    writing = true
+    board.acceptsInput = false
+    Task { [weak self] in
+      guard let self else { return }
+      do {
+        guard controller.matchNumber == n else { writing = false; return }
+        if let head = controller.match { try restore(head) }
+        let landed = try await controller.take(action, reveal: reveal)
+        writing = false
+        guard !ended && !suspended else { return }
+        if !landed, let latest = controller.match { try restore(latest) }
+        try seat()
+        changed?()
+      } catch {
+        writing = false
+        guard !ended && !suspended else { return }
+        if let latest = controller.match { try? restore(latest) }
+        try? seat()
         changed?()
       }
     }

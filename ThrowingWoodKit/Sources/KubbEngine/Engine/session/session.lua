@@ -42,6 +42,8 @@ import "session/json"
 import "session/throw"
 import "pitch/lobby"
 import "session/namecheck"
+import "session/sha256"
+import "session/shape"
 
 local cmatch, cards, save, autothrow, wind = tw.match, tw.cards, tw.save, tw.autothrow, tw.wind
 local raising, frame, pitch, quat, swing, plan = tw.raising, tw.frame, tw.pitch, tw.quat, tw.swing, tw.plan
@@ -55,7 +57,17 @@ local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
 
 local session = {}
 session.version = tw.engine.version
+-- 1 since 0.1. Since 1.5.0 the snapshot also names its engine (`engine`, below: an added
+-- field, so the format is the one older engines read) and restore holds its shape
+-- (session/shape); one that names no engine, every snapshot from 0.1 to 1.4, is refused with
+-- a why that says to restore it on the engine that made it (docs/SESSION.md "The snapshot
+-- names its engine").
 session.snapshotVersion = 1
+-- The major.minor a match is pinned to (docs/VERSIONING.md "Playing together"): what the
+-- snapshot carries as engine.match. The patch is not in it: a patch is hash-neutral, so
+-- 1.5.0 and 1.5.1 must write the very same snapshot of the same match.
+session.matchEngine = tw.engine.version:match("^(%d+%.%d+)")
+session.engineTag = { name = tw.engine.name, match = session.matchEngine }
 
 -- ---------- what the host sets at start-up ----------
 
@@ -225,6 +237,77 @@ local function I(v)
 	if v == nil then return nil end
 	return math.tointeger(v) or floor(v + 0.5)
 end
+
+-- A host's time stamp for an action it makes (0.18.0): { year, month, day, hour, min } on
+-- the start's clock (docs/SESSION.md "Actions", `at`), whole numbers, or nil. Anything else
+-- is no stamp: the engine never invents one. Since 1.4.2 every action's stamp goes through
+-- here (a throw's and a resignation's were kept as they came), and each field must be a
+-- whole number a clock can show (year 1..9999, month 1..12, day 1..31, hour 0..23, min
+-- 0..59): what every host's clock writes, so an honest stamp is kept exactly as before.
+local STAMP = { { "year", 1, 9999 }, { "month", 1, 12 }, { "day", 1, 31 }, { "hour", 0, 23 }, { "min", 0, 59 } }
+local function stampOf(at)
+	if type(at) ~= "table" then return nil end
+	local o = {}
+	for _, f in ipairs(STAMP) do
+		local v = at[f[1]]
+		v = type(v) == "number" and math.tointeger(v) or nil
+		if not v or v < f[2] or v > f[3] then return nil end
+		o[f[1]] = v
+	end
+	return o
+end
+session.stampOf = stampOf
+
+-- ---------- a throw's numbers, before anything changes (1.4.2) ----------
+-- A throw or a baton to go from another client is held to plain bounds before it touches
+-- the session: every launch, stance, target, swing and verdict number finite and inside
+-- bounds far wider than anything a throw can have (an honest launch is under 100 in every
+-- field, a stance or target inside the pitch's 5 x 8 m; session/check holds a person's
+-- throw to the dial, this only keeps the physics from being handed what it cannot run).
+-- A crash guard, not a check: a throw inside them is run as it always was.
+local LAUNCH_MAX, PLACE_MAX, VERDICT_MAX = 1e4, 1e3, 1e3
+local function saneNumber(v, lim)
+	return type(v) == "number" and v == v and v >= -lim and v <= lim
+end
+local function saneOr(v, lim) return v == nil or saneNumber(v, lim) end
+local function throwProblem(a)
+	if type(a) ~= "table" then return "not an action" end
+	local l = a.launch
+	if type(l) ~= "table" then return "no launch" end
+	for _, k in ipairs { "speed", "loft", "swivel" } do
+		if not saneNumber(l[k], LAUNCH_MAX) then return "launch." .. k .. " is not a number a throw can have" end
+	end
+	for _, k in ipairs { "tilt", "tumble", "noseDown", "rollLand", "spin", "wobble", "scatter", "tip" } do
+		if not saneOr(l[k], LAUNCH_MAX) then return "launch." .. k .. " is not a number a throw can have" end
+	end
+	for _, part in ipairs { "stance", "target" } do
+		local p = a[part]
+		if p ~= nil then
+			if type(p) ~= "table" then return part .. " is not an object" end
+			if not (saneOr(p.x, PLACE_MAX) and saneOr(p.y, PLACE_MAX)) then
+				return part .. " is not a place on the pitch"
+			end
+		end
+	end
+	local tg = a.target
+	if type(tg) == "table" and tg.on ~= nil and type(tg.on) ~= "string" then return "target.on is not a piece" end
+	local sw = a.swing
+	if sw ~= nil then
+		if type(sw) ~= "table" then return "swing is not an object" end
+		if not (saneOr(sw.back, LAUNCH_MAX) and saneOr(sw.stop, LAUNCH_MAX)) then
+			return "swing is not a number a throw can have"
+		end
+	end
+	local v = a.verdicts
+	if v ~= nil then
+		if type(v) ~= "table" then return "verdicts is not an object" end
+		for _, k in ipairs { "powerV", "releaseV", "sideV" } do
+			if not saneOr(v[k], VERDICT_MAX) then return "verdicts." .. k .. " is not a verdict" end
+		end
+	end
+	return nil
+end
+session.throwProblem = throwProblem
 
 local function fnv(text)
 	local h = 0x811c9dc5
@@ -399,6 +482,9 @@ local function matchOptions(o)
 			text = namegen.roll("player", rand)
 			if text and not taken[text] then break end
 		end
+		-- (1.4.2) no roll made a name at all (it never happens with the engine's words):
+		-- the seat's default, where before the match could not be made
+		if text == nil then text = "Player " .. u.i end
 		taken[text] = true
 		teams[u.side].players[u.i].name = text
 	end
@@ -426,6 +512,10 @@ local function matchOptions(o)
 		end
 		if person then out.togo = true end
 	end
+	-- the blind throw to go (1.5.0, docs/SESSION.md "The blind throw to go"): each side
+	-- commits to its baton, then reveals it. Kept only with the throw to go on and asked
+	-- for (a shared pitch's host asks), so every other match has the start it always had
+	if out.togo and o.togoBlind == true then out.togoBlind = true end
 	return out
 end
 -- (session/namecheck reads a replay's setup through it, on a copy: matchOptions fills in
@@ -1206,6 +1296,7 @@ function Session:throwAction(L, how, info)
 		launch = {
 			speed = L.speed, loft = L.loft, swivel = L.swivel, tilt = L.tilt or 0, tumble = L.tumble or 0,
 			legal = L.legal ~= false,
+			tip = L.tip,           -- a baton's lean at the release (plan.squareFor; nil: none, as before)
 			noseDown = L.noseDown, rollLand = L.rollLand, spin = L.spin, wobble = L.wobble,
 			scatter = L.scatter,   -- a drilled kubb's: the hand's steadiness (0.11; nil: 1)
 		},
@@ -1263,6 +1354,10 @@ function Session:applyThrow(a)
 		assert(self.phase == "throw", "no throw set up")
 		assert(I(a.seq) == self.throws, "throw out of step: seq " .. tostring(a.seq) .. ", expected " .. self.throws)
 	end
+	-- (1.4.2) the action's numbers are held to plain bounds before anything changes, so a
+	-- throw refused leaves the session as it was (Session:apply refuses it with ok = false)
+	local problem = throwProblem(a)
+	if problem then error("not a throw: " .. problem, 0) end
 	local ts = self.ts
 	self.togoShow = nil
 	if self.kind == "practice" then self.practiceBefore = practiceCheckpoint(self) end
@@ -1274,7 +1369,7 @@ function Session:applyThrow(a)
 	local l = a.launch
 	local L = {
 		speed = F(l.speed), loft = F(l.loft), swivel = F(l.swivel), tilt = F(l.tilt or 0), tumble = F(l.tumble or 0),
-		legal = l.legal ~= false,
+		legal = l.legal ~= false, tip = F(l.tip),
 		noseDown = F(l.noseDown), rollLand = F(l.rollLand), spin = F(l.spin), wobble = F(l.wobble),
 		scatter = F(l.scatter),
 	}
@@ -1289,6 +1384,9 @@ function Session:applyThrow(a)
 	ts.scripted = a.scripted and true or false
 	-- the playback camera starts from the aim camera as every browser has it
 	local cpuSide = self.kind == "match" and cpuThrow(self, self.setup)
+	-- the computer's reasons for this throw (Session:reasons, 1.5.0): what it needs to make
+	-- the choice again when asked, never in the snapshot or hash; a person's throw clears it
+	self.lastCpu = cpuSide and { setup = self.setup, throws = self.throws, side = self.setup.side } or nil
 	ts.watching, ts.cpuTarget = cpuSide, cpuSide
 	ts.camMix = 0
 	local rec = throw.fire(ts, L, how, { verdicts = verdicts, back = back, stop = stop })
@@ -1298,7 +1396,9 @@ function Session:applyThrow(a)
 	ts.restText = rec.result.restText
 	ts.flagText = rec.result.flag
 	self.throws = self.throws + 1
-	if a.at then self.finish = a.at end
+	-- the host's stamp, as a raise's is kept (1.4.2: through stampOf; before, as it came)
+	local stamp = stampOf(a.at)
+	if stamp then self.finish = stamp end
 	if self.kind == "practice" then
 		throw.afterRest(ts)
 		ts.mode = "aim"
@@ -1330,21 +1430,6 @@ end
 
 -- ---------- the frame ----------
 
--- A host's time stamp for an action it makes (0.18.0): { year, month, day, hour, min } on
--- the start's clock (docs/SESSION.md "Actions", `at`), whole numbers, or nil. Anything else
--- is no stamp: the engine never invents one.
-local function stampOf(at)
-	if type(at) ~= "table" then return nil end
-	local o = {}
-	for _, k in ipairs { "year", "month", "day", "hour", "min" } do
-		local v = at[k]
-		if type(v) ~= "number" or v ~= v or v ~= math.floor(v) then return nil end
-		o[k] = math.tointeger(v) or v
-	end
-	return o
-end
-session.stampOf = stampOf
-
 -- ---------- the throw to go (1.4.0; docs/SESSION.md "The throw to go") ----------
 -- Before turn 1, each team throws one baton from its own baseline at the king (core/togo).
 -- Blind and simultaneous: each side's baton is an action of its own ({ type = "togo",
@@ -1360,8 +1445,23 @@ function Session:togoCpu(side)
 	return cmatch.togoThrower(self.m, side).cpu == true
 end
 
--- The sides that still owe a baton to go (a person's to throw), in A, B order.
+-- The sides that still owe a baton to go (a person's to throw), in A, B order. In a blind
+-- throw to go (1.5.0) a side that has committed owes none: it owes its reveal
+-- (togoPending).
 function Session:togoOwed()
+	local out = {}
+	local tg = self.togo
+	if not tg then return out end
+	local commits = tg.commits or {}
+	for _, side in ipairs { "A", "B" } do
+		if not tg.acts[side] and not commits[side] and not self:togoCpu(side) then out[#out + 1] = side end
+	end
+	return out
+end
+
+-- The people's sides whose baton is not in yet (thrown, or revealed in a blind throw to
+-- go): the round is thrown once there are none.
+function Session:togoPending()
 	local out = {}
 	local tg = self.togo
 	if not tg then return out end
@@ -1378,6 +1478,9 @@ function Session:togoBegin()
 	self.pre = { side = nil, lastThrower = nil, mem = memOf(self.ts) }
 	self.phase = "togo"
 	self.card, self.windInfo, self.settle = nil, nil, nil
+	-- (1.5.0) a blind round's baton held for its seal and the reveals this client made:
+	-- this client's only, never in the snapshot, gone with the round
+	self.togoHeld, self.togoReveals = nil, {}
 	self:togoPrepare()
 end
 
@@ -1386,8 +1489,9 @@ end
 -- `togo` list (a pitch), the first owed side in it.
 function Session:togoMine()
 	local only = self.control.togo
+	local held = self.togoHeld and self.togoHeld.side
 	for _, s2 in ipairs(self:togoOwed()) do
-		if self.control[s2] and (not only or only[s2]) then return s2 end
+		if self.control[s2] and (not only or only[s2]) and s2 ~= held then return s2 end
 	end
 	return nil
 end
@@ -1432,7 +1536,7 @@ function Session:togoCpuAction(side)
 	local a = {
 		type = "togo", side = side, round = tg.round, how = "baton", cpu = true,
 		launch = { speed = L.speed, loft = L.loft, swivel = L.swivel, tilt = L.tilt or 0, tumble = L.tumble or 0,
-			legal = L.legal ~= false },
+			legal = L.legal ~= false, tip = L.tip },
 		stance = { x = c.x, y = c.y, set = true },
 		target = { x = c.tx, y = c.ty, set = true },
 		scripted = true,
@@ -1456,7 +1560,7 @@ function Session:togoFire(a)
 	ts.markerX, ts.markerY, ts.markerSet, ts.markerOnId = F(tg.x), F(tg.y), tg.set and true or false, tg.on
 	local l = a.launch or {}
 	local L = { speed = F(l.speed), loft = F(l.loft), swivel = F(l.swivel), tilt = F(l.tilt or 0),
-		tumble = F(l.tumble or 0), legal = l.legal ~= false }
+		tumble = F(l.tumble or 0), legal = l.legal ~= false, tip = F(l.tip) }
 	local verdicts
 	if a.verdicts then
 		verdicts = { powerV = I(a.verdicts.powerV), releaseV = I(a.verdicts.releaseV), steady = a.verdicts.steady,
@@ -1530,11 +1634,23 @@ function Session:togoResolve()
 	return rec
 end
 
+-- What a baton to go keeps of each part of its action (applyTogo, 1.4.2): field and type.
+local TOGO_KEEP = {
+	launch = { speed = "number", loft = "number", swivel = "number", tilt = "number", tumble = "number",
+		legal = "boolean", noseDown = "number", rollLand = "number", spin = "number", wobble = "number",
+		scatter = "number", tip = "number" },
+	stance = { x = "number", y = "number", set = "boolean" },
+	target = { x = "number", y = "number", set = "boolean", on = "string" },
+	swing = { back = "number", stop = "number" },
+	verdicts = { powerV = "number", releaseV = "number", steady = "boolean", sideV = "number" },
+	plan = { release = "number", tilt = "number", spin = "number" },
+}
+
 -- A baton to go from this client or another: { type = "togo", side, round, launch, stance,
 -- target, swing?, verdicts?, plan?, input?, at? }. Refused (ok = false, why) out of its
 -- phase or round, for a side that has thrown or that the computer throws for. Returns
 -- { ok, recording? (once both are in), need }.
-function Session:applyTogo(a)
+function Session:applyTogo(a, revealed)
 	local tg = self.togo
 	local function no(why) return { ok = false, why = why, need = self:need() } end
 	if self.kind ~= "match" or self.phase ~= "togo" or not tg then return no("no throw to go") end
@@ -1543,16 +1659,36 @@ function Session:applyTogo(a)
 	if side ~= "A" and side ~= "B" then return no("no such side") end
 	if tg.acts[side] then return no("thrown") end
 	if self:togoCpu(side) then return no("the computer's") end
+	-- (1.5.0) a blind throw to go takes a person's baton only as a reveal of its commitment
+	if self.opts.togoBlind and not revealed then return no("blind: commit, then reveal") end
 	if type(a.launch) ~= "table" then return no("no launch") end
+	-- (1.4.2) its numbers held to the bounds a throw's are, before anything changes
+	local problem = throwProblem(a)
+	if problem then return no(problem) end
 	local stamp = stampOf(a.at)
 	-- kept (in the snapshot while the other baton is owed) with only the fields a baton
-	-- reads, so nothing a client added rides along (session/namecheck checks each string)
+	-- reads, so nothing a client added rides along (session/namecheck checks each string).
+	-- Since 1.4.2 inside each part too: only the fields the engine reads (togoFire, and
+	-- session/check's plan), each of the type the engine writes, so a junk field cannot make
+	-- every strict restore refuse the match. An honest baton has nothing else and keeps all.
 	local keep = {}
-	for _, k in ipairs { "type", "side", "round", "how", "launch", "stance", "target", "swing", "verdicts",
-		"plan", "input", "scripted", "at" } do keep[k] = a[k] end
+	for _, k in ipairs { "type", "side", "round", "how", "scripted" } do keep[k] = a[k] end
+	for part, fields in pairs(TOGO_KEEP) do
+		local p = a[part]
+		if type(p) == "table" then
+			local q = {}
+			for k, want in pairs(fields) do
+				if type(p[k]) == want then q[k] = p[k] end
+			end
+			keep[part] = q
+		end
+	end
+	if a.input == "pointer" or a.input == "touch" then keep.input = a.input end
+	keep.at = stamp
 	tg.acts[side] = json.decode(json.encode(keep))
 	if stamp then self.finish = stamp end
-	if #self:togoOwed() > 0 then
+	if self.togoReveals then self.togoReveals[side] = nil end
+	if #self:togoPending() > 0 then
 		-- a new baton only when this client's changes (the side it threw is in): the other
 		-- side's arriving leaves the baton it is aiming or swinging as it is
 		if self:togoMine() ~= self.togoAt then self:togoPrepare() end
@@ -1563,6 +1699,112 @@ function Session:applyTogo(a)
 	end
 	local rec = self:togoResolve()
 	return { ok = true, recording = rec, need = self:need() }
+end
+
+-- ---------- the blind throw to go (1.5.0; docs/SESSION.md "The blind throw to go") ----------
+-- In a match started with togoBlind, each side first sends a commitment to its baton (a
+-- SHA-256 over the baton action's text and a salt only it knows) and reveals the baton and
+-- the salt only once every person's side has committed, so a side that throws second
+-- cannot choose its baton knowing the first. A reveal that is not the baton committed is
+-- refused. The computer's baton is the engine's, made once the people's are revealed, as
+-- in the open form.
+
+-- What a commitment is over: the purpose, the side and round (so a commitment cannot be
+-- used for another side or round), the salt, then the baton action's text, exactly as the
+-- reveal carries it.
+session.TOGO_COMMIT = "kubb-togo-commit-1"
+function session.togoCommitOf(side, round, baton, salt)
+	return tw.web.sha256(session.TOGO_COMMIT .. "|" .. tostring(side) .. "|" .. tostring(round) .. "|"
+		.. tostring(salt) .. "|" .. tostring(baton))
+end
+
+-- A salt: 32 to 128 lowercase hex characters (16 to 64 bytes from the platform's secure
+-- random source). The engine makes none: it has no randomness an opponent cannot work out.
+local function saltOk(v)
+	return type(v) == "string" and #v >= 32 and #v <= 128 and v:match("^[0-9a-f]+$") ~= nil
+end
+session.saltOk = saltOk
+local function commitOk(v) return type(v) == "string" and #v == 64 and v:match("^[0-9a-f]+$") ~= nil end
+session.commitOk = commitOk
+-- The longest baton text a reveal carries (the pitch server takes an action of 4 KB).
+session.TOGO_BATON_MAX = 3072
+
+-- { type = "togoCommit", side, round, commit }: refused (ok = false, why) unless this is a
+-- blind throw to go in this round, for a person's side that has neither committed nor
+-- thrown. Returns { ok, need }.
+function Session:applyTogoCommit(a)
+	local tg = self.togo
+	local function no(why) return { ok = false, why = why, need = self:need() } end
+	if self.kind ~= "match" or self.phase ~= "togo" or not tg then return no("no throw to go") end
+	if not self.opts.togoBlind then return no("not a blind throw to go") end
+	if type(a) ~= "table" or I(a.round) ~= tg.round then return no("not this round") end
+	local side = a.side
+	if side ~= "A" and side ~= "B" then return no("no such side") end
+	if tg.acts[side] then return no("thrown") end
+	if self:togoCpu(side) then return no("the computer's") end
+	if tg.commits and tg.commits[side] then return no("committed") end
+	if not commitOk(a.commit) then return no("not a commitment: 64 lowercase hex characters") end
+	-- (made only here: a refused commitment leaves the snapshot as it was)
+	tg.commits = tg.commits or {}
+	tg.commits[side] = a.commit
+	if self:togoMine() ~= self.togoAt then self:togoPrepare() end
+	return { ok = true, need = self:need() }
+end
+
+-- { type = "togoReveal", side, round, salt, baton }: `baton` the baton action's JSON text
+-- exactly as committed. Refused unless the side committed, every person's side has
+-- committed, and session.togoCommitOf(side, round, baton, salt) is its commitment; then
+-- the baton is taken as applyTogo takes an open one (its own refusals too). Returns
+-- applyTogo's { ok, recording?, need }.
+function Session:applyTogoReveal(a)
+	local tg = self.togo
+	local function no(why) return { ok = false, why = why, need = self:need() } end
+	if self.kind ~= "match" or self.phase ~= "togo" or not tg then return no("no throw to go") end
+	if not self.opts.togoBlind then return no("not a blind throw to go") end
+	if type(a) ~= "table" or I(a.round) ~= tg.round then return no("not this round") end
+	local side = a.side
+	if side ~= "A" and side ~= "B" then return no("no such side") end
+	if tg.acts[side] then return no("thrown") end
+	local commits = tg.commits or {}
+	if not commits[side] then return no("not committed") end
+	for _, s2 in ipairs { "A", "B" } do
+		if not tg.acts[s2] and not commits[s2] and not self:togoCpu(s2) then
+			return no("waiting for the other side's commitment")
+		end
+	end
+	if not saltOk(a.salt) then return no("not a salt: 32 to 128 lowercase hex characters") end
+	if type(a.baton) ~= "string" or #a.baton > session.TOGO_BATON_MAX then return no("not a baton's text") end
+	if session.togoCommitOf(side, tg.round, a.baton, a.salt) ~= commits[side] then
+		return no("not the baton committed")
+	end
+	local ok, b = pcall(json.decode, a.baton)
+	if not ok or type(b) ~= "table" or b.type ~= "togo" or b.side ~= side or I(b.round) ~= tg.round then
+		return no("the baton committed is not this side's baton to go")
+	end
+	return self:applyTogo(b, true)
+end
+
+-- The baton a blind throw to go's release held (Session:frame's `held`), sealed with the
+-- client's salt: its commitment applied here (as every other client will apply it) and its
+-- reveal kept for when every side has committed. Returns { ok, action (the togoCommit to
+-- send now), reveal (the togoReveal to send once need.reveal names the side), need }.
+function Session:togoSeal(salt)
+	local held = self.togoHeld
+	if not held then return { ok = false, why = "no baton held", need = self:need() } end
+	if not saltOk(salt) then
+		return { ok = false, why = "not a salt: 32 to 128 lowercase hex characters", need = self:need() }
+	end
+	local baton = json.encode(held)
+	local c = { type = "togoCommit", side = held.side, round = held.round,
+		commit = session.togoCommitOf(held.side, held.round, baton, salt) }
+	local r = self:applyTogoCommit(c)
+	if not r.ok then return r end
+	self.togoHeld = nil
+	local rev = { type = "togoReveal", side = held.side, round = held.round, salt = salt, baton = baton }
+	self.togoReveals = self.togoReveals or {}
+	self.togoReveals[held.side] = rev
+	if self:togoMine() ~= self.togoAt then self:togoPrepare() end
+	return { ok = true, action = c, reveal = rev, need = self:need() }
 end
 
 -- The throw to go's need (Session:need).
@@ -1576,7 +1818,26 @@ function Session:togoNeed()
 	end
 	local ps = self.togoAt and plainSetup(self.setup) or nil
 	if ps then ps.togo = true end
+	-- (1.5.0) a blind throw to go: which sides have committed, and the sides whose reveal
+	-- this client holds and may send now (every person's side has committed)
+	local blind, reveal = nil, nil
+	if self.opts.togoBlind then
+		local commits = tg.commits or {}
+		blind = { committed = { A = commits.A ~= nil, B = commits.B ~= nil }, reveal = {},
+			held = self.togoHeld and self.togoHeld.side or nil }
+		local all = true
+		for _, s2 in ipairs { "A", "B" } do
+			if not tg.acts[s2] and not commits[s2] and not self:togoCpu(s2) then all = false end
+		end
+		for _, s2 in ipairs { "A", "B" } do
+			if all and self.togoReveals and self.togoReveals[s2] and not tg.acts[s2] then
+				blind.reveal[#blind.reveal + 1] = s2
+			end
+		end
+		reveal = blind.reveal
+	end
 	return {
+		blind = blind, reveal = reveal,
 		kind = "togo", round = tg.round, owe = self:togoOwed(), side = self.togoAt, setup = ps,
 		thrown = { A = tg.acts.A ~= nil, B = tg.acts.B ~= nil },
 		throwers = thrower,
@@ -1666,10 +1927,17 @@ function Session:frame(inp)
 		if at then action.at = at end
 		-- the actor runs the action exactly as every other browser will: through JSON
 		action = json.decode(json.encode(action))
-		out.action = action
-		if togoPhase then
+		if togoPhase and self.opts.togoBlind then
+			-- (1.5.0) a blind throw to go: the baton is held, not sent; togoSeal { salt }
+			-- makes its commitment (the action to send) and its reveal
+			self.togoHeld = action
+			out.held = { side = action.side, round = action.round }
+			self:togoPrepare()
+		elseif togoPhase then
+			out.action = action
 			out.recording = self:applyTogo(action).recording
 		else
+			out.action = action
 			out.recording = self:applyThrow(action)
 		end
 		out.need = self:need()
@@ -1741,12 +2009,25 @@ end
 -- apply(action): any action, from this browser or another. Returns
 -- { ok, recording?, need, error? }.
 function Session:apply(a)
+	if type(a) ~= "table" then return { ok = false, why = "not an action", need = self:need() } end
 	local t = a.type
 	if t == "throw" then
+		-- (1.4.2) a throw whose numbers no throw can have is refused, the session as it was
+		local problem = throwProblem(a)
+		if problem then return { ok = false, why = problem, need = self:need() } end
 		local rec = self:applyThrow(a)
 		return { ok = true, recording = rec, need = self:need() }
 	end
+	local r = self:applyOther(a, t)
+	-- (1.5.0) the computer's reasons are its last throw's while nothing else has happened
+	if type(r) == "table" and r.ok ~= false then self.lastCpu = nil end
+	return r
+end
+
+function Session:applyOther(a, t)
 	if t == "togo" then return self:applyTogo(a) end
+	if t == "togoCommit" then return self:applyTogoCommit(a) end
+	if t == "togoReveal" then return self:applyTogoReveal(a) end
 	assert(self.kind == "match", "only a match takes " .. tostring(t))
 	local g = self.m.game
 	-- a raise or a punishment kubb placed by hand carries the host's stamp as a throw does
@@ -1802,8 +2083,14 @@ function Session:apply(a)
 		return { ok = true, need = self:need() }
 	elseif t == "resign" then
 		if self.phase == "over" then return { ok = false, why = "over", need = self:need() } end
+		-- (1.4.2) a side is "A" or "B" (absent: the side throwing), anything else refused;
+		-- the stamp goes through stampOf as every action's does
+		if a.side ~= nil and a.side ~= "A" and a.side ~= "B" then
+			return { ok = false, why = "no such side", need = self:need() }
+		end
 		local side = a.side or g.attacker
-		if a.at then self.finish = a.at end
+		local stamp = stampOf(a.at)
+		if stamp then self.finish = stamp end
 		if g.attacker == side and self.phase == "throw" then
 			cmatch.resign(self.m)
 			self:over()
@@ -1874,6 +2161,31 @@ function Session:cpuPlay(o)
 		steps[#steps + 1] = st
 	end
 	return { steps = steps, need = self:need(), view = self:view() }
+end
+
+-- The computer's reasons for its last choice (1.5.0; docs/SESSION.md "The computer's
+-- reasons"): when the last action applied was the computer's throw, { kind ("toss" or
+-- "baton"), play (an id in core/plays, or nil when no play covers it), facts, text (the
+-- play's sentence with its facts in it, core/plays; nil with no play), side, seq }; nil when
+-- it was a person's action (or nothing since a restore). Read only: the choice is made again
+-- from the throw's set-up and seed (autothrow.choose on mix(seed, 1, throws), as the throw
+-- was), so every client gives the same reasons whoever threw; never in the snapshot or hash.
+function Session:reasons()
+	local lc = self.lastCpu
+	if not lc then return nil end
+	if not lc.out then
+		local cpu = tw.cpu
+		local saved = cpu.last
+		cpu.last = nil
+		autothrow.choose(lc.setup, rngFor(self, 1, lc.throws), tw.web.tune.throw.cpuScatter)
+		local d = cpu.last
+		cpu.last = saved
+		if type(d) ~= "table" then return nil end
+		local why = type(d.why) == "table" and d.why or {}
+		lc.out = json.decode(json.encode({ kind = d.kind, play = why.play, facts = why.facts or json.object(),
+			text = cpu.text(why), side = lc.side, seq = lc.throws }))
+	end
+	return lc.out
 end
 
 -- Standing kubbs in each half now, by role, and the king: { A = { field, base }, B = ...,
@@ -1996,6 +2308,9 @@ function Session:snapshotTable()
 	local pre = self.pre
 	return {
 		v = session.snapshotVersion,
+		-- (1.5.0) the engine that made it: its name and the major.minor the match is pinned
+		-- to (session.engineTag; the patch is the save's to keep beside it, engineVersion)
+		engine = session.engineTag,
 		opts = self.opts,
 		save = save.pack(self.m, nil),
 		throws = self.throws,
@@ -2005,7 +2320,9 @@ function Session:snapshotTable()
 		settle = self.settle and { raised = self.settle.raised, placed = self.settle.placed,
 			raiseTotal = self.settle.raiseTotal, punishTotal = self.settle.punishTotal } or nil,
 		-- the throw to go while it is undecided (1.4.0): its round and the batons in
-		togo = self.togo and { round = self.togo.round, A = self.togo.acts.A, B = self.togo.acts.B } or nil,
+		-- and (1.5.0) a blind round's commitments
+		togo = self.togo and { round = self.togo.round, A = self.togo.acts.A, B = self.togo.acts.B,
+			commits = self.togo.commits } or nil,
 	}
 end
 
@@ -2021,10 +2338,15 @@ end
 -- with a name (or any text) that session/namecheck does not allow: for a match that came
 -- from someone else. Absent, every snapshot of this version restores as before (a
 -- person's own kept match with typed names too).
+-- Since 1.5.0 every restore first holds what it is given to the shape the engine writes
+-- (session/shape: its engine, version, phase, pieces, counts and numbers), before any of
+-- it is used, and opts.strict = true also refuses a top-level field the engine never
+-- writes. A snapshot of another engine, or of another major.minor, is refused saying so.
 function session.restore(text, control, opts)
 	needTune()
 	local d = type(text) == "string" and json.decode(text) or text
-	assert(type(d) == "table" and d.v == session.snapshotVersion, "not a snapshot of this version")
+	local bad = tw.web.shape.snapshot(d, opts and opts.strict == true)
+	if bad then error("restore: " .. bad, 0) end
 	if opts and opts.names ~= nil then
 		tw.web.namecheck.strict(opts.names, "restore", function() return tw.web.namecheck.snapshot(d) end)
 	end
@@ -2057,7 +2379,8 @@ function session.restore(text, control, opts)
 	if s.opts.togo and not m.game.firstBy then
 		-- (1.4.0) the throw to go is undecided: its round and the batons already in
 		local t = type(d.togo) == "table" and d.togo or {}
-		s.togo = { round = I(t.round or 1), acts = { A = t.A, B = t.B } }
+		s.togo = { round = I(t.round or 1), acts = { A = t.A, B = t.B },
+			commits = type(t.commits) == "table" and { A = t.commits.A, B = t.commits.B } or nil }
 		s:togoBegin()
 		if control then s:setControl(control) end
 		return s
@@ -2067,4 +2390,7 @@ function session.restore(text, control, opts)
 	return s
 end
 
+-- (1.5.0) the session's methods, for a tool or test that watches every action applied
+-- (tests/golden/drive.lua checks each one, tools/trustcheck.lua times the check)
+session.Session = Session
 tw.web.session = session

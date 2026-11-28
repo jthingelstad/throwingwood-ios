@@ -108,6 +108,18 @@ struct OnlineCards: View {
       if let online = model.online { Text("PITCH \(online.link.code)").labelStyle() }
       Text(NameWords.badMatchTitle).cardTitle()
       Text(NameWords.badMatch).fixedSize(horizontal: false, vertical: true)
+    case .outOfStep:
+      // engine 1.5.0: an action refused, or a state that could not be checked; nothing
+      // more is sent for this match (TrustWords; the host may start a new one)
+      if let online = model.online {
+        Text("PITCH \(online.link.code)").labelStyle()
+        Text(TrustWords.title).cardTitle()
+        Text(online.outOfStepLine).fixedSize(horizontal: false, vertical: true)
+        if online.isHost, !online.observing {
+          Button(TrustWords.newMatch) { model.runOnline { try await online.rematch() } }
+            .buttonStyle(WoodButton(accent: true))
+        }
+      }
     case .reconnecting:
       Text("Reconnecting").cardTitle()
       Text("Rejoining your place on the pitch…")

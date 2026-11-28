@@ -5,7 +5,9 @@ import Testing
 @testable import KubbPitch
 
 /// The throw to go on a pitch (engine 1.4.0): a baton the pitch refused is thrown again
-/// from the pitch's head, after a resume and after a full resync alike.
+/// from the pitch's head, after a resume and after a full resync alike. Played on the
+/// carried 1.4 engine, whose throw to go is open; engine 1.5.0's pitch match throws it
+/// blind, by commitment and reveal (TrustTests).
 @Suite @MainActor struct TogoRetakeTests {
   /// A legal fixed baton to go for whoever this member throws it for.
   func baton(_ p: PitchController) throws -> JSONText? {
@@ -18,7 +20,7 @@ import Testing
 
   @Test func aRefusedBatonIsThrownAgainAfterTheWholeMatchIsTaken() async throws {
     let fake = FakePitch()
-    let p = try await player(fake, "Native_Member")
+    let p = try await player(fake, "Native_Member", engines: EngineShelf(engine: Engine(minor: "1.4", appVersion: "0.0-test")))
     defer { p.close() }
     #expect(try await p.prepareLobby(options: [:]))
     try await p.joinTeam("A")

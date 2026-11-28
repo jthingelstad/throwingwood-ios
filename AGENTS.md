@@ -67,8 +67,8 @@ agrees. So:
   golden corpus, v0.5.1 and v0.7.1 to v0.7.4 the 0.5.0 one, v0.8.1 and v0.8.2 the 0.8.0 one, v0.13.1 to v0.13.4 the 0.13.0 one;
   v0.15.0 carries its own, 19 matches, and v0.15.1 keeps it; v0.16.0 its own, 19
   matches and 724 actions; v0.18.0 its own, 21 matches and 854 actions; v1.0.0, the
-  released engine, its own, 21 matches and 880 actions; v1.4.0 and v1.4.1 keep v1.3.0's, 21
-  matches and 886 actions;
+  released engine, its own, 21 matches and 880 actions; v1.4.0 to v1.4.2 keep v1.3.0's, 21
+  matches and 886 actions; v1.5.0 its own, 29 matches and 1173 actions;
   arbitrary older corpora are not accepted). Never edit the
   vendored files; a fix belongs
   in kubb-engine, then here by moving to its next tag. Never write in the
@@ -77,11 +77,12 @@ agrees. So:
   decide it is supported, never because it was once released (the owner,
   2026-11-21: "We should only support engines that we decide are worth supporting
   not just ones that have published so that we can push players to the new
-  engines."). Today that is 1.4 and 1.0: 1.0 stays (app 1.1.0, 2026-11-26) for a pitch
-  with an App Store 1.0.0 player in it and a kept 1.0 match, and every control 1.4 brings
-  is absent on a 1.0 match (docs/ENGINES.md). The decision is written in one place,
+  engines."). Today that is 1.5, 1.4 and 1.0: 1.4 (v1.4.2) stays (app 1.2.0, 2026-11-28)
+  for a pitch with an app 1.1.0 player in it and a kept 1.4 match, 1.0 (app 1.1.0,
+  2026-11-26) for a pitch with an App Store 1.0.0 player in it and a kept 1.0 match, and
+  every control 1.4 brings is absent on a 1.0 match (docs/ENGINES.md). The decision is written in one place,
   `TAG` and `OLDER` in `scripts/vendor-engine.sh`: `OLDER` names any older minor we
-  keep (`v1.0.0`; `check` fails on an engine folder it does not name, and unless
+  keep (`v1.4.2 v1.0.0`; `check` fails on an engine folder it does not name, and unless
   `Package.swift` copies `Engines` exactly when it names one; `sync` writes it as
   compiled code too, `Supported.swift`, so a stale bundle never adds an engine). A match belongs to
   the engine it was started on (its `match.engine` major.minor), so a match on an
@@ -327,6 +328,15 @@ code says "pitch", and so does the bridge: the engine's `pitch.*` calls (`room.`
 their old spelling, which only engines before 0.13 needed). Lobby, seat and sync rules
 are exclusively the engine's `pitch.*` API. Keep engine JSON as raw text. Use the
 tagged record/report helpers. Close the controller/client when its owner ends.
+On a pitch whose match plays on engine 1.5 nothing another member sends is trusted (the
+owner's security release, 2026-11-28): every incoming action goes through the engine's
+`applyFrom` with its sender, the host and the live check, a head is never adopted (the
+start and every resync are made again with `rebuild`), the throw to go is blind by
+commitment and reveal (`TogoSalt`, `SecRandomCopyBytes`), and a refusal is the match out
+of step (`OutOfStep`, `TrustWords`), never a resync. On an older engine's pitch the sender
+is still checked first (`senderRefusal`). Tests make honest throws (`honestThrow`, the
+dial's swing or the computer's own frames), never a scripted launch, wherever another
+member checks them. docs/ONLINE.md "A match you do not have to trust".
 HOLLER (on the wire still `shout`) sends one of a fixed set of phrases and emoji: their one
 copy is `Holler` in KubbPitch, the web's docs/MULTIPLAYER.md "What the iPhone app mirrors",
 pinned by `HollerTests`; a receiver shows only exact list members. docs/ONLINE.md "HOLLER".

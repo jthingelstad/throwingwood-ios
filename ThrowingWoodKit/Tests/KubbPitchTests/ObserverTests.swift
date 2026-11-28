@@ -40,7 +40,7 @@ import Testing
     p.tick(now: 60_000)
     // it watches the host's play
     fake.links(of: "Host_0001").last!.swallow = false
-    let action = try #require(try scriptedThrow(host))
+    let action = try #require(try honestThrow(host))
     #expect(try await host.take(action))
     try await eventually { p.sequence == 1 }
     #expect(try hash(p) == hash(host))

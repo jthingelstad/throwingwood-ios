@@ -5,14 +5,27 @@
 An engine is carried only while we decide it is supported, never because it was once
 released (the owner, 2026-11-21: "Let's force all clients to the most recent engine. We
 should only support engines that we decide are worth supporting not just ones that have
-published so that we can push players to the new engines."). Today that is two:
+published so that we can push players to the new engines."). Today that is three:
 
-- **1.4** (v1.4.1, the newest, golden corpus 1.3.0, 21 matches and 886 actions: a person's
-  throw level, the throw to go, raising in any order, the view from one side and the
-  computer's turn fast; kubb-engine docs/VERSIONING.md 1.1.0 to 1.4.0; 1.4.1, a patch, the
-  end camera on the player's baseline following the throw and a raise camera that frames
-  the lying kubbs, shares matches with 1.4.0). Every new match
-  plays on it: solo, practice and every pitch whose players all carry it.
+- **1.5** (v1.5.0, the newest, golden corpus 1.5.0, 29 matches and 1173 actions; app
+  1.2.0): the square arrival for the club and pro computers and a person's Easy, Standard
+  and Hard throw (the baton leaves the hand leaning with the release, `launch.tip`, and
+  arrives level), the computer's king-safe throw (`field.king`), and a shared match you do
+  not have to trust (`applyFrom`, `rebuild`, the blind throw to go, the snapshot that names
+  its engine; docs/ONLINE.md "A match you do not have to trust"). It shares no match with
+  1.4. Every new match plays on it: solo, practice and every pitch whose players all carry
+  it.
+- **1.4** (v1.4.2, golden corpus 1.3.0, 21 matches and 886 actions: a person's throw
+  level, the throw to go, raising in any order, the view from one side and the computer's
+  turn fast; kubb-engine docs/VERSIONING.md 1.1.0 to 1.4.0; 1.4.1, a patch, the end
+  camera on the player's baseline and the raise camera over the lying kubbs; 1.4.2, a
+  patch, a malformed action refused cleanly), kept with app 1.2.0 because app 1.1.0
+  (build 294, in App Review on 2026-11-28, and the TestFlight builds 284 to 294) carries
+  1.4 and 1.0 and no 1.5: a pitch with one of its players plays on 1.4, and a solo match
+  kept on 1.1.0 resumes on 1.4. 1.4.2 shares every match with 1.4.1 and 1.4.0. On a 1.4
+  pitch the engine has no `applyFrom`: the sender is still checked before an action is
+  applied (docs/ONLINE.md "On a pitch running an older engine"). It goes once no build
+  people have plays only 1.4.
 - **1.0** (v1.0.0, golden corpus 1.0.0, 21 matches and 880 actions), kept with app 1.1.0 on
   2026-11-26 because the App Store's 1.0.0 carries 1.0 alone: a pitch with a 1.0.0 player
   in it plays on 1.0 (`pitch.engineFor`, the newest every player carries), and a solo match
@@ -23,7 +36,8 @@ published so that we can push players to the new engines."). Today that is two:
 
 The decision is written in one place, `TAG` and `OLDER` in `scripts/vendor-engine.sh`:
 `TAG` is the newest and `OLDER` the older minors we have decided to keep supporting,
-one per major.minor. `OLDER` is `(v1.0.0)`. Moving to a new minor drops the last one unless
+one per major.minor. `TAG` is `v1.5.0` and `OLDER` is `(v1.4.2 v1.0.0)` (app 1.2.0,
+2026-11-28: the web carries 1.5, 1.4 and 1.0 for the same builds). Moving to a new minor drops the last one unless
 we decide otherwise. 0.9, 0.8 and 0.7 went on 2026-11-21 (app 0.8); 0.13 went with app 0.10, which moved
 straight to 0.15; no iPhone build shipped 0.10 to 0.12 or 0.14. 0.15 went with app 0.11 on
 2026-11-22: 0.16 shares no match with it (a person's default throws and the drive move the
@@ -35,7 +49,8 @@ kept 0.16 match says `VersionWords.oldMatch` too. 0.18 went with app 1.0.0 on 20
 use that version to submit to the App Store as well."): 1.0 shares no match with 0.18 (the
 seat and pairRoll move every golden hash), so a kept 0.18 match says
 `VersionWords.oldMatch` (`SoloTrailTests`). 1.4 came with app 1.1.0 on 2026-11-26 and 1.0
-stayed beside it (above).
+stayed beside it (above). 1.5 came with app 1.2.0 on 2026-11-28, and 1.4 (moved to its
+patch 1.4.2) and 1.0 stayed beside it.
 
 A match still belongs to the engine it was started on, its `match.engine` major.minor,
 for its whole life (kubb-engine docs/VERSIONING.md), because a new minor can change how a
@@ -116,8 +131,13 @@ replayed."
   needed to read it). On an engine not carried, `PitchSession.restore` throws `OldMatch`
   and changes nothing; the app drops the save and its trail (`MatchSave.dropOld`), says
   the sentence over the screen, and PLAY THE COMPUTER opens the options card for a fresh
-  match. A save nothing names (a build before the trail) plays on the newest, as it
-  always did.
+  match. A save nothing names (a build before the trail, or a trail lost) plays on the
+  engine its snapshot names (engine 1.5.0: a snapshot names its own engine,
+  `engine.match`); one that names none was made by 1.4 or older, which 1.5 refuses to
+  restore, and plays on the newest carried engine before 1.5, 1.4, as it played on the
+  build that made it (`PitchSession.engineOf`). A kept 1.4 match from app 1.1.0 (its trail
+  names 1.4.x) keeps playing on the carried 1.4, without 1.5's square arrival; the next
+  match is on 1.5.
 - **A finished solo match reopened on its winner card**: the same, through its
   finished-match file, which goes with it. Its share is refused too
   (`shareableMatch` needs the finished match's engine to be the session's).

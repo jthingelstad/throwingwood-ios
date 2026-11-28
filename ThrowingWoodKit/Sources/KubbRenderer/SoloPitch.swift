@@ -86,11 +86,21 @@ extension PitchSession {
   /// seen only by its owner) and fixtures; a match someone else sent goes through
   /// `restoreFromOutside`.
   public func restore(_ snapshot: String, save: MatchSave?, engine: String? = nil) throws {
-    let named = engine ?? save?.engineNamed(for: snapshot)
+    let named = engine ?? save?.engineNamed(for: snapshot) ?? Self.engineOf(snapshot)
     let mm = Engine.majorMinor(named)
     if let mm, !Engine.carried.contains(mm) { throw OldMatch(engine: mm) }
     try useEngine(minor: mm)
     try openMatch("restore", json: snapshot, save: save)
+  }
+
+  /// The engine a snapshot nothing else names was made on (engine 1.5.0: a snapshot names
+  /// its own, `engine.match`). One that names none was made by engine 1.4 or older, which
+  /// 1.5 refuses to restore: it plays on the newest carried engine before 1.5, as it played
+  /// on the build that made it (that build's newest). Nil when the snapshot is not JSON.
+  nonisolated static func engineOf(_ snapshot: String) -> String? {
+    guard let snap = try? JSONNode.parse(snapshot), snap.kind == .object else { return nil }
+    if let mm = snap["engine"]?["match"]?.string { return mm }
+    return Engine.carried.first { $0.compare("1.5", options: .numeric) == .orderedAscending }
   }
 
   /// A match someone else sent (a sealed pitch's kept replay) put on the pitch, on its own
@@ -106,7 +116,7 @@ extension PitchSession {
     guard names.check(snap: snapshot).allowed else { throw BadNamesMatch() }
     try useEngine(minor: mm)
     do {
-      try openMatch("restore", json: Names.checkedRestore(snapshot), save: nil)
+      try openMatch("restore", json: Names.checkedRestore(snapshot, strict: self.engine.checksSharedMatches), save: nil)
     } catch EngineError.call(_, let message) where message.contains("names not allowed") {
       throw BadNamesMatch()
     }

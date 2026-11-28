@@ -15,11 +15,26 @@ import Testing
 /// must give every hash of its own corpus identically: then a match started on a
 /// phone and one in a browser are the same match, throw for throw.
 struct Corpus: Decodable {
+  /// The winner's record, or (engine 1.5.0's m27, a record-mode game played from its
+  /// notation) only the winning side, as a string.
   struct Winner: Decodable, Equatable {
     let winner: String
-    let turns: Int
-    let thrown: Int
-    let hits: Int
+    let turns: Int?
+    let thrown: Int?
+    let hits: Int?
+
+    init(from decoder: Decoder) throws {
+      if let side = try? decoder.singleValueContainer().decode(String.self) {
+        (winner, turns, thrown, hits) = (side, nil, nil, nil)
+        return
+      }
+      let c = try decoder.container(keyedBy: Keys.self)
+      winner = try c.decode(String.self, forKey: .winner)
+      turns = try c.decode(Int.self, forKey: .turns)
+      thrown = try c.decode(Int.self, forKey: .thrown)
+      hits = try c.decode(Int.self, forKey: .hits)
+    }
+    private enum Keys: String, CodingKey { case winner, turns, thrown, hits }
   }
 
   struct Action: Decodable, Equatable {
@@ -56,6 +71,7 @@ func goldenFolder(_ minor: String) -> String {
 /// The corpus each carried engine is pinned to, and its size: a new engine, or one we
 /// decide to support again (docs/ENGINES.md), changes this on purpose.
 let pinnedCorpora: [String: (corpus: String, matches: Int)] = [
+  "1.5": ("1.5.0", 29),
   "1.4": ("1.3.0", 21),
   "1.0": ("1.0.0", 21),
 ]
@@ -124,18 +140,19 @@ let appleLibmProof = ProcessInfo.processInfo.environment["KUBB_APPLE_LIBM_PROOF"
   @Test func corpusIsForTheVendoredEngine() throws {
     let engine = try Engine(appVersion: testAppVersion)
     // Hash-neutral releases retain the exact corpus from the last change to match physics.
-    let expected = ["0.4.1": "0.2.0", "0.5.1": "0.5.0", "0.7.1": "0.5.0", "0.7.2": "0.5.0", "0.7.3": "0.5.0", "0.7.4": "0.5.0", "0.8.1": "0.8.0", "0.8.2": "0.8.0", "0.13.1": "0.13.0", "0.13.2": "0.13.0", "0.13.3": "0.13.0", "0.13.4": "0.13.0", "0.15.1": "0.15.0", "1.4.0": "1.3.0", "1.4.1": "1.3.0"][engine.engineVersion] ?? engine.engineVersion
+    let expected = ["0.4.1": "0.2.0", "0.5.1": "0.5.0", "0.7.1": "0.5.0", "0.7.2": "0.5.0", "0.7.3": "0.5.0", "0.7.4": "0.5.0", "0.8.1": "0.8.0", "0.8.2": "0.8.0", "0.13.1": "0.13.0", "0.13.2": "0.13.0", "0.13.3": "0.13.0", "0.13.4": "0.13.0", "0.15.1": "0.15.0", "1.4.0": "1.3.0", "1.4.1": "1.3.0", "1.4.2": "1.3.0"][engine.engineVersion] ?? engine.engineVersion
     #expect(corpus.version == expected, "run scripts/vendor-engine.sh sync")
     #expect(corpus.tune == Engine.tune)
     #expect(corpus.matches.count == pinnedCorpora[Engine.newest]?.matches)
     #expect(engine.luaVersion == "Lua 5.4.5")
   }
 
-  /// Every engine the build carries, each with the corpus it is pinned to: the newest
-  /// and 1.0, which the App Store's 1.0.0 plays (docs/ENGINES.md). An engine it once
+  /// Every engine the build carries, each with the corpus it is pinned to: the newest,
+  /// 1.4, which app 1.1.0 plays, and 1.0, which the App Store's 1.0.0 plays
+  /// (docs/ENGINES.md). An engine it once
   /// carried (0.18, 0.9, 0.8, 0.7) is not carried.
   @Test func everyCarriedEngineHasItsOwnCorpus() throws {
-    #expect(Engine.carried == ["1.4", "1.0"])
+    #expect(Engine.carried == ["1.5", "1.4", "1.0"])
     #expect(Set(pinnedCorpora.keys) == Set(Engine.carried))
     for mm in Engine.carried {
       let engine = try Engine(minor: mm, appVersion: testAppVersion)

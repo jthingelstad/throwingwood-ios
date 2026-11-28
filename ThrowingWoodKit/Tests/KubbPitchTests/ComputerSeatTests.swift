@@ -170,7 +170,7 @@ import Testing
         let action: JSONText
         switch n["kind"]?.string {
         case "throw":
-          action = try #require(try scriptedThrow(me))
+          action = try #require(try honestThrow(me))
           personThrows += 1
           throwers.insert(n["setup"]?["thrower"]?["key"]?.string ?? "")
         case "raise": action = JSONText(#"{"type":"raise"}"#)

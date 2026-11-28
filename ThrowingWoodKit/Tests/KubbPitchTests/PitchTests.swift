@@ -27,8 +27,8 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
 }
 
 /// A peer's action the test plays itself: from the pitch's head, its hash and snapshot.
-@MainActor func peerAction(_ fake: FakePitch, _ action: JSONText) throws -> (h: String, snap: String) {
-  let peer = try Engine(appVersion: "0.0-test")
+@MainActor func peerAction(_ fake: FakePitch, _ action: JSONText, minor: String? = nil) throws -> (h: String, snap: String) {
+  let peer = try Engine(minor: minor, appVersion: "0.0-test")
   _ = try peer.call("restore", json: fake.match!.snap)
   _ = try peer.call("apply", json: action.text)
   return (try peer.hash(), try peer.call("snapshot"))
@@ -88,13 +88,16 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
     try await a.joinTeam("A")
     try await b.joinTeam("B")
     try await eventually { a.pitch.version == 2 }
+    // raised by the engine, so every action here is a throw (each checked by the other)
+    _ = try await a.reduce("setOptions", fields: [("options", .object([("raising", .string("auto"))]))])
+    try await eventually { b.pitch.version == 3 }
     #expect(try await a.start(seed: 7, at: startAt))
     try await eventually { b.state == .match }
     #expect(try hash(a) == hash(b))
     var made = 0
     for _ in 0..<40 where made < 8 {
       let actor = a.mayAct ? a : b.mayAct ? b : nil
-      guard let actor, let action = try scriptedThrow(actor) else { break }
+      guard let actor, let action = try honestThrow(actor) else { break }
       #expect(try await actor.take(action))
       made += 1
       try await eventually { a.sequence == made && b.sequence == made && a.outstanding.isEmpty && b.outstanding.isEmpty }
@@ -102,6 +105,7 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
     }
     #expect(made >= 6)
     #expect(a.applied + b.applied == made && a.corrections + b.corrections == 0)
+    #expect(a.state == .match && b.state == .match && a.outOfStep == nil && b.outOfStep == nil)
     #expect(fake.match?.seq == made)
   }
 
@@ -119,9 +123,9 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
     #expect(try await p.start(seed: 1001, at: startAt))
     try await eventually { watcher.state == .match }
     fake.links(of: "Native_Member").last!.deaf = true
-    let first = try #require(try scriptedThrow(p))
+    let first = try #require(try honestThrow(p))
     #expect(try await p.take(first))
-    let second = try #require(try scriptedThrow(p))
+    let second = try #require(try honestThrow(p))
     #expect(try await p.take(second))
     #expect(p.outstanding.count == 2 && p.sequence == 2)
     try await eventually { fake.match?.seq == 2 && watcher.sequence == 2 }
@@ -155,7 +159,7 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
     fake.links(of: "Member_W1").last!.swallow = true
     fake.links(of: "Member_W1").last!.deaf = true
     for _ in 0..<2 {
-      let action = try #require(try scriptedThrow(p))
+      let action = try #require(try honestThrow(p))
       #expect(try await p.take(action, computer: true))
     }
     try await eventually { fake.match?.seq == 2 }
@@ -165,12 +169,16 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
     // further behind than the pitch resumes: the whole match, from its head snapshot
     fake.resumeMax = 0
     fake.links(of: "Member_W1").last!.deaf = true
-    let action = try #require(try scriptedThrow(p))
+    let action = try #require(try honestThrow(p))
     #expect(try await p.take(action, computer: true))  // the computer's throw, the host's to make
     try await eventually { fake.match?.seq == 3 }
     fake.links(of: "Member_W1").last!.drop()
-    try await eventually { w.pitch.status == .open && w.sequence == 3 }
-    #expect(try w.adoptions == 1 && (hash(w)) == fake.match?.h && w.state == .match)
+    // engine 1.5.0: a head past the actions this member holds cannot be made again from
+    // the match's start, so it is not taken: out of step (until the pitch server sends
+    // the log with a full resync); on an engine before it the head is taken as before
+    try await eventually { w.pitch.status == .open && w.state == .outOfStep }
+    #expect(w.outOfStep?.kind == .unverified && w.adoptions == 0 && w.sequence == 2)
+    #expect(!w.mayAct && fake.links(of: "Member_W1").last!.sent("act").isEmpty)
   }
 
   /// Two actions for one place: the peer's reached the pitch first. This member's is
@@ -178,19 +186,30 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
   @Test func aPeerFirstWinsAndOwnActionsRollBack() async throws {
     let fake = FakePitch()
     let p = try await player(fake, "Native_Member")
-    defer { p.close() }
+    let b = try await player(fake, "Member_P1")
+    defer {
+      p.close()
+      b.close()
+    }
     try await p.joinTeam("A")
+    try await b.joinTeam("B")
+    try await eventually { p.pitch.version == 2 }
     #expect(try await p.start(seed: 1001, at: startAt))
+    try await eventually { b.state == .match }
     fake.links(of: "Native_Member").last!.swallow = true  // on its way, not there yet
-    let mine = try #require(try scriptedThrow(p))
+    let mine = try #require(try honestThrow(p))
     #expect(try await p.take(mine))
     #expect(p.outstanding.count == 1)
-    let peer = try peerAction(fake, resign)
-    fake.store(from: "Member_P1", id: "peer-act-1", seq: 1, a: resign, h: peer.h, snap: peer.snap, over: true)
+    // the other team's player resigns for its own side, and the pitch has it first
+    let resignB = JSONText(#"{"type":"resign","side":"B"}"#)
+    let peer = try peerAction(fake, resignB)
+    fake.store(from: "Member_P1", id: "peer-act-1", seq: 1, a: resignB, h: peer.h, snap: peer.snap, over: false)
     try await eventually { p.conflicts == 1 }
     #expect(p.outstanding.isEmpty && p.pitch.outbox.isEmpty)
     #expect(try p.sequence == 1 && (hash(p)) == peer.h)
-    #expect(try JSONNode.parse(p.need)["kind"]?.string == "over")
+    // B resigns on its own turn, which comes next (the rules')
+    #expect(try JSONNode.parse(p.need)["resignPending"]?.string == "B")
+    #expect(p.state == .match && p.outOfStep == nil)
     #expect(fake.match?.acts.count == 1)
   }
 
@@ -202,30 +221,37 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
     #expect(try await p.start(seed: 1001, at: startAt))
     let before = try hash(p)
     fake.refuseNext = "seq"
-    let action = try #require(try scriptedThrow(p))
+    let action = try #require(try honestThrow(p))
     #expect(try await p.take(action))
     try await eventually { p.outstanding.isEmpty && p.mayAct && !p.awaitingState }
     #expect(try p.sequence == 0 && (hash(p)) == before)
     #expect(fake.links(of: "Native_Member").last!.sent("resync").count == 1)
     // and plays on
-    let again = try #require(try scriptedThrow(p))
+    let again = try #require(try honestThrow(p))
     #expect(try await p.take(again))
     try await eventually { fake.match?.seq == 1 && p.outstanding.isEmpty }
   }
 
-  @Test func aHashThatDiffersIsAResyncAndTheWholeMatchIsTaken() async throws {
+  /// On an engine before 1.5.0 (a pitch on 1.4) a hash that differs is a resync and the
+  /// whole match is taken, as before; on 1.5.0 it is the match out of step, on the last
+  /// good state (TrustTests).
+  @Test func aHashThatDiffersIsAResyncAndTheWholeMatchIsTakenOnAnOlderEngine() async throws {
     let fake = FakePitch()
-    let p = try await player(fake, "Native_Member")
-    let w = try await player(fake, "Member_W1")
+    let shelf = { try EngineShelf(engine: Engine(minor: "1.4", appVersion: "0.0-test")) }
+    let p = try await player(fake, "Native_Member", engines: shelf())
+    let w = try await player(fake, "Member_W1", engines: shelf())
     defer {
       p.close()
       w.close()
     }
     try await p.joinTeam("A")
+    try await w.joinTeam("B")
+    try await eventually { p.pitch.version == 2 }
     #expect(try await p.start(seed: 1001, at: startAt))
     try await eventually { w.state == .match }
-    let peer = try peerAction(fake, resign)
-    fake.store(from: "Member_P1", id: "peer-act-1", seq: 1, a: resign, h: "00000000", snap: peer.snap, over: true)
+    #expect(p.engine.minor == "1.4" && !w.checksMatch)
+    let peer = try peerAction(fake, resign, minor: "1.4")
+    fake.store(from: "Native_Member", id: "peer-act-1", seq: 1, a: resign, h: "00000000", snap: peer.snap, over: true, except: fake.links(of: "Native_Member").last)
     try await eventually { w.corrections == 1 && w.adoptions == 1 }
     #expect(fake.links(of: "Member_W1").last!.sent("resync").count == 1)
     #expect(w.state == .match && w.sequence == 1 && w.head?.h == "00000000")

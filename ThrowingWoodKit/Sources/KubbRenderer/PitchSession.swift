@@ -247,6 +247,10 @@ public final class PitchSession {
   public internal(set) var practiceThrow: String?
   var cursor: GroundMark?
   var onlineAction: ((JSONText) throws -> Void)?
+  /// A blind throw to go's baton sealed (engine 1.5.0, a pitch match started `togoBlind`):
+  /// its commitment, already applied here, to send, and its reveal, to keep until every
+  /// side has committed (kubb-engine docs/SESSION.md "The blind throw to go").
+  var onlineSealed: ((_ commit: JSONText, _ reveal: JSONText) throws -> Void)?
   public internal(set) var acceptsInput = true
   var runsComputer = true
   var playerSide: () -> String? = { "A" } // solo seat; online asks pitch.playingSide at the win
@@ -863,6 +867,20 @@ public final class PitchSession {
       // and nothing of it shows; the recording comes with the second baton
       input.reset()
       try committed(action.raw)
+      try adopt(read("view"))
+    } else if need?.kind == "togo", let sealed = onlineSealed,
+      let held = try JSONNode.parse(text)["held"], held.kind == .object
+    {
+      // a blind baton to go (engine 1.5.0): the release holds it; sealed with a fresh salt
+      // from the system's secure random source, its commitment goes now and its reveal
+      // once every side has committed. Nothing of it shows, as before.
+      input.reset()
+      let out = try JSONNode.parse(
+        engine.call("togoSeal", json: JS.object([("salt", .string(try TogoSalt.fresh()))]).ascii))
+      guard out["ok"]?.bool == true, let commit = out["action"], let reveal = out["reveal"] else {
+        throw PitchError("seal", out["why"]?.string ?? "")
+      }
+      try sealed(commit.raw, reveal.raw)
       try adopt(read("view"))
     }
     return true

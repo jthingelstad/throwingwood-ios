@@ -196,8 +196,10 @@ import Testing
     try plain.restore(snapshot, save: nil)
     #expect(try app.engine.hash() == plain.engine.hash())
     #expect(!app.trailComplete)
-    // an unrelated trail names nothing: the save plays on the newest, not on 0.7
-    #expect(app.engine.minor == Engine.newest)
+    // an unrelated trail names nothing: the save plays on the engine its snapshot was made
+    // on (`PitchSession.engineOf`: one that names none is from before 1.5, so the carried
+    // 1.4), not on 0.7
+    #expect(app.engine.minor == PitchSession.engineOf(snapshot) && app.engine.minor == "1.4")
     try computerThrows(app)
     try computerThrows(plain)
     #expect(try app.engine.hash() == plain.engine.hash())
@@ -205,7 +207,7 @@ import Testing
     // the trail from here on is kept, lines up on the next resume, and stays incomplete
     let kept = try #require(save.readTrail()?.trail)
     #expect(!kept.complete && kept.start == snapshot && kept.entries.count == 1)
-    #expect(Engine.majorMinor(kept.engine) == Engine.newest)
+    #expect(Engine.majorMinor(kept.engine) == "1.4")
     let again = try PitchSession(appVersion: "test")
     try again.restore(#require(try save.read()), save: save)
     #expect(!again.trailComplete && save.readTrail()?.trail.entries.count == 1)
@@ -291,27 +293,31 @@ import Testing
     save.dropOld(engine: old)
     #expect(try save.read() == nil && save.finishedMatch() == nil)
 
-    // a finished file of the newest is not an older match's, and stays
-    let (kept, keptSnapshot, keptDir) = try keptOn(Engine.carriedVersions[0], finished: true)
+    // a finished file of a carried engine is not an older match's, and stays (the fixture
+    // is a match kept before engine 1.5, so the carried 1.4's)
+    let (kept, keptSnapshot, keptDir) = try keptOn(Engine.carriedVersions[1], finished: true)
     defer { try? FileManager.default.removeItem(at: keptDir) }
     try app.restore(keptSnapshot, save: kept)
-    #expect(app.engine.minor == Engine.newest)
+    #expect(app.engine.minor == "1.4")
     kept.dropOld(engine: old)
     #expect(kept.finishedMatch() != nil)
   }
 
   /// A shared match's kept replay names its engine: one this build does not carry is
-  /// refused, the newest's (any patch) is shown, and one naming none is shown on the newest.
+  /// refused, a carried one's (any patch) is shown on it, and one naming none is shown on the
+  /// engine its snapshot was made on (the fixture's, from before 1.5: the carried 1.4). The
+  /// newest refuses a snapshot of another engine's match.
   @Test func aSharedReplayOnAnOlderEngineIsRefused() throws {
     let snapshot = try fixture("computer")
     let app = try PitchSession(appVersion: "test")
     #expect(throws: OldMatch(engine: "0.9")) { try app.restore(snapshot, save: nil, engine: "0.9.0") }
     #expect(throws: OldMatch(engine: "0.6")) { try app.restore(snapshot, save: nil, engine: "0.6") }
     #expect(app.need == nil)
-    try app.restore(snapshot, save: nil, engine: Engine.newest + ".0")
-    #expect(app.engine.minor == Engine.newest && app.need != nil)
+    try app.restore(snapshot, save: nil, engine: "1.4.0")
+    #expect(app.engine.minor == "1.4" && app.need != nil)
     try app.restore(snapshot, save: nil, engine: nil)
-    #expect(app.engine.minor == Engine.newest)
+    #expect(app.engine.minor == "1.4")
+    #expect(throws: EngineError.self) { try app.restore(snapshot, save: nil, engine: Engine.newest + ".0") }
   }
 
   private func startSolo(_ save: MatchSave, name: String) throws -> PitchSession {

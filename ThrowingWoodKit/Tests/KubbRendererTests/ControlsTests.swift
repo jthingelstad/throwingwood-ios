@@ -93,7 +93,8 @@ import simd
   /// On 0.9 the slider sends where the finger is (`setTilt`): any value, no steps.
   @Test func tiltSliderTakesAnyValue() throws {
     let app = try aiming()
-    #expect(app.engine.minor == Engine.newest)
+    // the fixture is a match kept before engine 1.5: it plays on the carried 1.4
+    #expect(app.engine.minor == PitchSession.engineOf(try fixture("aim")))
     let c = try #require(app.sideControl)
     #expect(c.min == -20 && c.max == 20 && c.tick == 1 && c.step == 5 && c.scope == "throw")
     #expect(try #require(app.arcControl).min == 15)
@@ -416,8 +417,8 @@ import simd
   @Test func automaticRaisingStandsEveryKubbByTheEnginesChoice() throws {
     for mode in ["setting", "autoAll"] {
       let app = try PitchSession(appVersion: "test")
-      let reference = try Engine(appVersion: "test")
       let start = try fixture("raise-many")
+      let reference = try fixtureEngine(start)
       try app.restore(start, save: nil)
       _ = try reference.call("restore", json: start)
       let first = try #require(app.need)
@@ -463,8 +464,8 @@ import simd
   /// action the same and in the same order.
   @Test func aWatchedRaiseCanBeSkipped() throws {
     let app = try PitchSession(appVersion: "test")
-    let reference = try Engine(appVersion: "test")
     let start = try fixture("raise-many")
+    let reference = try fixtureEngine(start)
     try app.restore(start, save: nil)
     _ = try reference.call("restore", json: start)
     let first = try #require(app.need)
