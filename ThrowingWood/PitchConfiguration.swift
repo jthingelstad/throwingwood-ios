@@ -20,6 +20,11 @@ enum PitchConfiguration {
   static let productionServer = URL(string: "wss://throwingwood-pitches.throwingwood.workers.dev")!
   static let productionAPI = URL(string: "https://throwingwood.com/api/")!
   static let productionSite = URL(string: "https://throwingwood.com")!
+  /// The app's App Store page (app id 6836326990, public): where UPDATE goes.
+  static let appStore = URL(string: "https://apps.apple.com/app/id6836326990")!
+  /// What is current (the web's docs/VERSIONS.md): the site's /versions.json, on this
+  /// machine's preview on the simulator, as reels are.
+  static var versions: URL { site.appending(path: "versions.json") }
 
   static var server: URL {
     if let url = debugOverride("PITCH_SERVER_URL") { return url }

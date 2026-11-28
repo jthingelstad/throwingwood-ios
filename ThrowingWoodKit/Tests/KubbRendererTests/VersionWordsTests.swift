@@ -6,47 +6,81 @@ import Testing
 /// (VersionWords.swift): the web's, plain, never naming a version.
 struct VersionWordsTests {
   let names = ["me": "Ada", "bo": "Bo", "cy": "Cy", "di": "Di"]
-  func line(missing: [String], players: [String], newer: Set<String> = []) -> String {
+  func line(missing: [String], players: [String], newer: Set<String> = [], host: Bool = false) -> String {
     VersionWords.lobby(
-      missing: missing, you: "me", players: players, isNewer: { newer.contains($0) },
+      missing: missing, you: "me", players: players, host: host, isNewer: { newer.contains($0) },
       name: { names[$0] ?? "Someone" })
   }
 
-  /// The two sides of one pitch: the newer side names the older player, who must update;
-  /// the older side (this app, were it the old one) is told to update.
-  @Test func eachSideIsToldPlainlyWhoUpdates() {
+  /// Kindly (the web's src/net/update-words.js, its docs/VERSIONS.md "What a pitch says"):
+  /// the host hears who needs to update, by the lobby's names; everyone else that a player
+  /// does; the player whose app is behind is told to update, with UPDATE.
+  @Test func eachSideIsToldKindlyWhoUpdates() {
+    #expect(
+      line(missing: ["bo"], players: ["bo"], host: true)
+        == "Bo needs to update Throwing Wood before this pitch can start.")
+    #expect(
+      line(missing: ["bo", "cy"], players: ["bo", "cy", "di"], host: true)
+        == "Bo and Cy need to update Throwing Wood before this pitch can start.")
     #expect(
       line(missing: ["bo"], players: ["bo"])
-        == "Bo has an older version of the game. This pitch needs the newest version of the game. Bo: update to play.")
+        == "A player here needs to update Throwing Wood before this pitch can start.")
     #expect(
       line(missing: ["bo", "cy"], players: ["bo", "cy", "di"])
-        == "Bo and Cy have an older version of the game. This pitch needs the newest version of the game. Bo and Cy: update to play.")
+        == "Some players here need to update Throwing Wood before this pitch can start.")
     // this device is the odd one out among newer players: it updates
     #expect(line(missing: ["me"], players: ["bo"], newer: ["bo"]) == VersionWords.needsNewest)
-    #expect(VersionWords.needsNewest == "This pitch needs the newest version of the game. Update to play.")
-    // the host on an older engine leaves this device out: the host is told to update
+    #expect(
+      VersionWords.needsNewest
+        == "This pitch needs the newest version of Throwing Wood. Update Throwing Wood to keep playing with friends.")
+    #expect(VersionWords.asksToUpdate(VersionWords.needsNewest))
+    // the host on an older engine leaves this device out: a player needs to update
     #expect(
       line(missing: ["me"], players: ["bo"])
-        == "Bo has an older version of the game. This pitch needs the newest version of the game. Bo: update to play.")
+        == "A player here needs to update Throwing Wood before this pitch can start.")
+    #expect(!VersionWords.asksToUpdate(line(missing: ["me"], players: ["bo"])))
     // a newer player while this device has the room's engine: update, or they watch
     #expect(
       line(missing: ["bo"], players: ["bo"], newer: ["bo"])
-        == "Bo has a newer version of the game than this app. Update the app to play, or Bo can watch.")
+        == "Bo has a newer version of Throwing Wood than this app. Update Throwing Wood to keep playing with friends. Until then, Bo can watch.")
+    #expect(VersionWords.asksToUpdate(line(missing: ["bo"], players: ["bo"], newer: ["bo"])))
+    #expect(VersionWords.another(["Bo"]) == "Bo needs to update Throwing Wood before this pitch can start.")
     #expect(VersionWords.names(["Ada", "Bo", "Cy"]) == "Ada, Bo and Cy")
+    #expect(!VersionWords.asksToUpdate(nil))
   }
 
-  @Test func noLineNamesAVersion() {
+  @Test func noLineNamesAVersionOrAFault() {
     let all = [
-      VersionWords.oldMatch, VersionWords.needsNewest, VersionWords.older(["Bo"]),
-      VersionWords.newer(["Bo"]), VersionWords.another(["Bo"]),
+      VersionWords.oldMatch, VersionWords.needsNewest, VersionWords.older(["Bo"], host: true),
+      VersionWords.older(["Bo"], host: false), VersionWords.newer(["Bo"]), VersionWords.another(["Bo"]),
       VersionWords.cardText(newer: true), VersionWords.cardText(newer: false),
+      UpdateWords.available, UpdateWords.onlineTitle, UpdateWords.onlineText, UpdateWords.keepTitle,
+      UpdateWords.keepText,
     ]
     for text in all {
       #expect(text.firstMatch(of: /\d+\.\d+/) == nil, "\(text)")
       #expect(!text.contains("reload"), "\(text)")
+      for word in ["deprecated", "unsupported", "engine", "must", "fault", "build"] {
+        #expect(!text.lowercased().contains(word), "\(text)")
+      }
     }
     #expect(
       VersionWords.oldMatch
         == "This match was made on an older version of the game and can no longer be replayed.")
+    #expect(
+      VersionWords.cardText(newer: false)
+        == "This match is on an older version of Throwing Wood, which this app no longer plays. You can watch it, and play the next one once everyone has updated.")
+  }
+
+  /// The three states' words (UpdateCards.swift), each a sentence or two, with UPDATE.
+  @Test func theUpdateWords() {
+    #expect(UpdateWords.available == "A new version is out.")
+    #expect(UpdateWords.onlineTitle == "Update to play online")
+    #expect(
+      UpdateWords.onlineText
+        == "This version of Throwing Wood can no longer play online. Update Throwing Wood to keep playing with friends. You can still play the computer and practice.")
+    #expect(UpdateWords.keepTitle == "Update to keep playing")
+    #expect(UpdateWords.keepText == "This version of Throwing Wood is too old to play. Update to keep playing.")
+    #expect(UpdateWords.button == "UPDATE")
   }
 }

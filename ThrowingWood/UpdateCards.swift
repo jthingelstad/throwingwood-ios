@@ -1,0 +1,120 @@
+import KubbPitch
+import KubbRenderer
+import SwiftUI
+import UIKit
+
+// Telling the player to update (the owner, 2026-11-28: "make sure that Throwing Wood is
+// able to push users to update so we can push old Kubb Engines out ASAP"): what
+// /versions.json says (UpdateCheck, KubbPitch), taught on the surface where it matters, in
+// three calm states (docs/ONLINE.md "Telling a player to update"):
+//
+// - an update is available: a quiet line at the head of home's play card, with UPDATE;
+//   it never stands in the way of play;
+// - update to play online: PLAY ONLINE opens one card that says why, with UPDATE and HOME;
+//   the computer and practice play on;
+// - update to keep playing (only if the owner sets it, off by default): one card on
+//   launch with UPDATE and nothing else.
+//
+// UPDATE opens the app's App Store page.
+
+extension GameModel {
+  /// Asks the site, when it is time to (at launch, on returning to the app and on PLAY
+  /// ONLINE; UpdateCheck keeps to a few asks a day), and shows what it says. Quiet on
+  /// every failure: what was shown stays.
+  func checkForUpdate() {
+    #if targetEnvironment(simulator)
+      if let review = Self.reviewUpdate {
+        update = review
+        return
+      }
+    #endif
+    update = updates.state
+    Task { [weak self] in
+      guard let self else { return }
+      await updates.ask()
+      update = updates.state
+    }
+  }
+
+  /// The app's App Store page.
+  func openAppStore() {
+    UIApplication.shared.open(PitchConfiguration.appStore)
+  }
+
+  #if targetEnvironment(simulator)
+    /// The review pictures' state (`UPDATE_REVIEW`: available, online or keep), with no ask.
+    static var reviewUpdate: UpdateState? {
+      switch ProcessInfo.processInfo.environment["UPDATE_REVIEW"] {
+      case "available": .available
+      case "online": .updateToPlayOnline
+      case "keep": .updateToKeepPlaying
+      default: nil
+      }
+    }
+  #endif
+}
+
+/// UPDATE: the one way to the App Store, plain or (where it is the card's way on) go.
+struct UpdateButton: View {
+  let model: GameModel
+  var accent = false
+  var body: some View {
+    Button(UpdateWords.button, action: model.openAppStore)
+      .buttonStyle(WoodButton(accent: accent, side: accent ? 14 : 10))
+      .accessibilityHint(UpdateWords.hint)
+  }
+}
+
+/// Home's quiet line at the head of the play card: the words in the card's muted body type,
+/// UPDATE plain beside them (the card's go stays PLAY THE COMPUTER).
+struct HomeUpdateLine: View {
+  let model: GameModel
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 10) {
+        words
+        Spacer(minLength: 0)
+        UpdateButton(model: model).fixedSize()
+      }
+      VStack(alignment: .leading, spacing: 8) {
+        words
+        UpdateButton(model: model)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .accessibilityElement(children: .contain)
+  }
+  private var words: some View {
+    Text(UpdateWords.available)
+      .font(bodyFont(15, .semibold, relativeTo: .subheadline)).foregroundStyle(Color.woodInk)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+/// The card in place of online play, for a build older than the oldest that plays online.
+struct UpdateOnlineRows: View {
+  var body: some View {
+    Text(UpdateWords.onlineTitle).cardTitle()
+    Text(UpdateWords.onlineText).fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+/// The one card on launch, for a build older than the oldest supported at all: UPDATE and
+/// nothing else.
+struct UpdateKeepCard: View {
+  let model: GameModel
+  var body: some View {
+    CardScreen(width: 400) {
+      VStack(alignment: .leading, spacing: 12) {
+        Text(UpdateWords.keepTitle).cardTitle()
+        Text(UpdateWords.keepText).fixedSize(horizontal: false, vertical: true)
+      }
+    } buttons: {
+      ButtonRow {
+        EmptyView()
+      } trailing: {
+        UpdateButton(model: model, accent: true)
+      }
+    }
+  }
+}

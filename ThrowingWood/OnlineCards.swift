@@ -44,6 +44,9 @@ struct OnlineCards: View {
     CardScreen(width: 400) {
      VStack(alignment: .leading, spacing: 12) {
       switch model.screen {
+      case .onlineEntry where model.update.blocksOnline:
+        // older than the oldest that plays online (versions.json): one card, why and UPDATE
+        UpdateOnlineRows()
       case .onlineEntry:
         Text("Play online").cardTitle()
         Button("START A PITCH") { model.enter(.fresh(), create: true) }.buttonStyle(
@@ -78,10 +81,17 @@ struct OnlineCards: View {
       ButtonRow {
         QuietButton("HOME", action: model.home)
       } trailing: {
-        if model.screen == .pitch, let online = model.online, online.stage == .lobby, !online.observing,
+        if model.screen == .onlineEntry, model.update.blocksOnline {
+          UpdateButton(model: model, accent: true)
+        } else if model.screen == .pitch, let online = model.online, online.stage == .lobby, !online.observing,
           online.isHost
         {
           LobbyStart(model: model, online: online)
+        } else if model.screen == .pitch, let online = model.online, online.stage == .lobby,
+          VersionWords.asksToUpdate(online.engineLine)
+        {
+          // this app is the one behind on the pitch: the way to the newest
+          UpdateButton(model: model, accent: true)
         }
       }
     }
@@ -479,12 +489,23 @@ struct ChoiceList: View {
 
 struct VersionNotice: View {
   let version: OnlinePitch.VersionCard, watch: () -> Void
+  /// UPDATE's action, where the app is the one behind (nil in a review picture).
+  var update: (() -> Void)? = nil
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text(VersionWords.cardTitle(newer: version == .newer)).cardTitle()
       Text(VersionWords.cardText(newer: version == .newer)).fixedSize(horizontal: false, vertical: true)
-      Button("WATCH", action: watch).buttonStyle(WoodButton(accent: true))
-        .frame(maxWidth: .infinity, alignment: .trailing)
+      HStack(spacing: 12) {
+        Spacer(minLength: 0)
+        if version == .newer, let update {
+          // this app is the one behind: UPDATE, and WATCH meanwhile
+          Button("WATCH", action: watch).buttonStyle(WoodButton())
+          Button(UpdateWords.button, action: update).buttonStyle(WoodButton(accent: true))
+            .accessibilityHint(UpdateWords.hint)
+        } else {
+          Button("WATCH", action: watch).buttonStyle(WoodButton(accent: true))
+        }
+      }
     }.frame(maxWidth: 340).padding(TW.cardPadding).modifier(CardFace()).padding(20)
   }
 }
