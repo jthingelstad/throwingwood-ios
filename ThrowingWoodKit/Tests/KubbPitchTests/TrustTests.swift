@@ -417,6 +417,43 @@ import Testing
     try await eventually { store.load(pitch: fake.code) == nil }
   }
 
+  /// Committing second, this member's reveal goes at once, behind its commitment: the
+  /// kept reveal stays on the device until the pitch has both, never let go on the state
+  /// the unanswered actions make (Codex on PR #73).
+  @Test func aKeptRevealStaysUntilThePitchHasIt() async throws {
+    let fake = FakePitch()
+    let store = MemoryPitchReveals()
+    let shelf = { try EngineShelf(appVersion: "0.0-test") }
+    let a = try await player(fake, "Member_A1", engines: shelf(), identities: ObserverPitchIdentities())
+    let b = try await player(fake, "Member_B1", engines: shelf(), identities: ObserverPitchIdentities(), reveals: store)
+    defer {
+      a.close()
+      b.close()
+    }
+    #expect(try await a.prepareLobby(options: [:]))
+    try await a.joinTeam("A")
+    try await b.joinTeam("B")
+    _ = try await a.reduce("setOptions", fields: [("options", .object([("raising", .string("auto"))]))])
+    try await eventually { b.pitch.version == a.pitch.version && a.pitch.version >= 4 }
+    #expect(try await a.start(seed: 7, at: startAt))
+    try await eventually { b.state == .match }
+    func seal(_ p: PitchController) throws -> (commit: JSONText, reveal: JSONText) {
+      let e = try reference(p.engine.call("snapshot"), minor: p.engine.minor, control: p.control.text)
+      _ = try swing(e, whole: true)
+      let sealed = try JSONNode.parse(e.call("togoSeal", json: JS.object([("salt", .string(try TogoSalt.fresh()))]).ascii))
+      return (try #require(sealed["action"]).raw, try #require(sealed["reveal"]).raw)
+    }
+    let first = try seal(a)
+    #expect(try await a.take(first.commit, reveal: first.reveal))
+    try await eventually { b.sequence == 1 && a.outstanding.isEmpty }
+    // B's answers lost on the way: its commitment and its reveal stay unanswered
+    fake.links(of: "Member_B1").last!.swallow = true
+    let second = try seal(b)
+    #expect(try await b.take(second.commit, reveal: second.reveal))
+    #expect(b.outstanding.count == 2, "the commitment, and the reveal at once behind it")
+    #expect(store.load(pitch: fake.code)?.reveals["B"] == second.reveal, "kept while unanswered")
+  }
+
   @Test func aSaltIsSixteenFreshBytesAsLowercaseHex() throws {
     let made = try (0..<50).map { _ in try TogoSalt.fresh() }
     #expect(Set(made).count == 50)
