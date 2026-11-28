@@ -35,8 +35,10 @@ Version 1.1.0 with build 294 was submitted for App Review on 2026-11-27 at 8:57 
 as soon as it is approved. Apple approved it: read from App Store Connect on 2026-11-28, its
 review submission is complete and 1.1.0 is ready for sale, the App Store's version in place
 of 1.0.0. The App Store row in the web repository's docs/ENGINES.md was changed that day
-(1.1.0, build 294, engine 1.4.1); no row there names engine 1.0 now, so the web may drop it,
-which is the owner's call.
+(1.1.0, build 294, engine 1.4.1); no row there names engine 1.0 now, and the web drops it
+in web 1.9.0 (the owner: "now that 1.1 is in the App Store I would like to deprecate 1.0
+out of the web side"), so an iPhone on 1.0.0 is told to update before it can share a pitch
+with the web.
 
 Version 1.2.0, `1.2.0 (1.5.0)`, is the next release: engine 1.5.0, which changes how a
 throw goes and shares no match with 1.4, so a new minor of the app, with 1.4 (v1.4.2) and
