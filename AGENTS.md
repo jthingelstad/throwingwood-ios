@@ -336,7 +336,11 @@ commitment and reveal (`TogoSalt`, `SecRandomCopyBytes`), and a refusal is the m
 of step (`OutOfStep`, `TrustWords`), never a resync. On an older engine's pitch the sender
 is still checked first (`senderRefusal`). Tests make honest throws (`honestThrow`, the
 dial's swing or the computer's own frames), never a scripted launch, wherever another
-member checks them. docs/ONLINE.md "A match you do not have to trust".
+member checks them. The pitch server's revision 2 (its PROTOCOL.md section 12): `rev: 2` on
+every join, the member's key kept per pitch in the Keychain (`KeychainPitchIdentities`;
+never log it), a member id of its own on a 12 character code, `bad-key` once then final,
+kicked ends the client, and the match's `log` pages feed `rebuild` on every full join.
+docs/ONLINE.md "A match you do not have to trust".
 HOLLER (on the wire still `shout`) sends one of a fixed set of phrases and emoji: their one
 copy is `Holler` in KubbPitch, the web's docs/MULTIPLAYER.md "What the iPhone app mirrors",
 pinned by `HollerTests`; a receiver shows only exact list members. docs/ONLINE.md "HOLLER".

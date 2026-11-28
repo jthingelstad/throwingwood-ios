@@ -27,7 +27,19 @@ import Foundation
 
   public func send(_ text: String) async throws { try await socket.send(.string(text)) }
   public func receive() async throws -> String {
-    switch try await socket.receive() {
+    let message: URLSessionWebSocketTask.Message
+    do {
+      message = try await socket.receive()
+    } catch {
+      // 4001: this member's place was opened on another connection, or (revision 2,
+      // reason `kicked`) the host took it off the pitch: not a drop to reconnect from
+      if socket.closeCode.rawValue == 4001 {
+        let reason = socket.closeReason.map { String(decoding: $0, as: UTF8.self) }
+        throw PitchError(reason == "kicked" ? "kicked" : "replaced")
+      }
+      throw error
+    }
+    switch message {
     case .string(let text): return text
     case .data: throw PitchError("bad-message", "The pitch uses text frames.")
     @unknown default: throw PitchError("bad-message", "Unknown frame.")

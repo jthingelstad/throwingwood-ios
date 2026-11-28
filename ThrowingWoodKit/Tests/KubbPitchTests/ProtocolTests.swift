@@ -25,7 +25,7 @@ import Testing
         t.onSend = { m in
           guard m["t"]?.string == "join" else { return }
           t.push(
-            #"{"t":"joined","pitch":"abcdefghjk","you":"Member_A1","role":"player","host":"Member_A1","s":0,"ts":1,"members":[],"v":3,"by":"Member_A1","doc":{"teams":{}},"match":null}"#
+            #"{"t":"joined","pitch":"abcdefghjk","you":"Member_A1","role":"player","host":"Member_A1","s":0,"ts":1,"members":[],"v":3,"by":"Member_A1","doc":{"teams":{}},"match":null,"rev":2,"key":"KeyOfMemberA1KeyOfMemberA1KeyOfMe"}"#
           )
         }
         return t
@@ -39,7 +39,9 @@ import Testing
     try await eventually { sockets.count == 2 && pitch.status == .open }
     let join = sockets[1].sent[0]
     #expect(keys(join) == example("join"))
-    #expect(keys(sockets[0].sent[0]) == ["t", "member", "role", "me", "create"])
+    // the first join holds no key yet; every later one shows the key the pitch gave
+    #expect(keys(sockets[0].sent[0]) == ["t", "member", "role", "me", "create", "rev"])
+    #expect(join["key"]?.string == "KeyOfMemberA1KeyOfMemberA1KeyOfMe" && join["rev"]?.int == 2)
 
     let t = sockets[1]
     pitch.setMe([("level", .string("club"))])

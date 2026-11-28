@@ -14,6 +14,8 @@ import Foundation
     weak var pitch: FakePitch?
     let request: URLRequest
     var member: String?
+    /// The revision its `join` spoke (revision 2: keys, the log).
+    var rev = 1
     var closed = false
     /// What the client sent on this socket (parsed; the literal keep-alive as `{t:"ping"}`).
     var sent: [JSONNode] = []
@@ -81,6 +83,8 @@ import Foundation
     var joined: Int
     var since: Int
     var link: Link?
+    /// The key minted on its first revision 2 join (nil: a revision 1 member).
+    var key: String? = nil
   }
   struct Act {
     let id: String
@@ -103,6 +107,10 @@ import Foundation
     var snap: String
     var over = false
     var acts: [Act] = []
+    /// The first snapshot the host sent (revision 2 keeps it for the log).
+    var start: String? = nil
+    /// Every member who has been host during the match, in order.
+    var hosts: [String] = []
   }
 
   let code: String
@@ -121,6 +129,16 @@ import Foundation
   var resumeMax = 64
   /// The next `act` is refused with this reason whatever it is.
   var refuseNext: String?
+  /// Revision 2 (PROTOCOL.md section 3a): ids bound to a key after their member went, and
+  /// the members the host took off.
+  var retired: [String: String] = [:]
+  var kicked: Set<String> = []
+  /// A full join's log cannot be sent now (`match.log: null`) this many more times.
+  var logBusy = 0
+  /// The revision this pitch speaks: 1 is the pitch before 2026-11-28 (no keys, no log).
+  var revision = 2
+  /// Every join is refused `bad-key` (a test of the second refusal being final).
+  var refuseKeys = false
 
   init(code: String = "abcdefghjk") { self.code = code }
 
@@ -177,24 +195,60 @@ import Foundation
     if r.over { f.append(("over", .bool(true))) }
     return .object(f)
   }
-  func matchView(n: Int?, seq: Int?, full force: Bool = false) -> JS {
+  func matchView(n: Int?, seq: Int?, full force: Bool = false, rev: Int = 1) -> JS {
     guard let M = match else { return .null }
     var f: [(String, JS)] = [("n", .int(M.n)), ("seq", .int(M.seq)), ("h", .string(M.h)), ("over", .bool(M.over))]
     if !force, n == M.n, let seq, seq >= 0, seq <= M.seq, M.seq - seq <= resumeMax {
       f += [("full", .bool(false)), ("acts", .array(M.acts.filter { $0.seq > seq }.map { relay(M.n, $0) }))]
+      if rev >= 2 { f.append(("hosts", .array(M.hosts.map(JS.string)))) }
     } else {
       f += [
         ("full", .bool(true)), ("at", .int(M.at)), ("h0", .string(M.h0)), ("meta", .raw(M.meta)),
         ("snap", .string(M.snap)),
       ]
+      if rev >= 2 {
+        if logBusy > 0 {
+          logBusy -= 1
+          f.append(("log", .null))
+        } else {
+          f.append(("log", .int(1)))
+        }
+      }
     }
     return .object(f)
   }
-  func stateFrame() -> JS {
+  /// The match's log as one page (PROTOCOL.md section 7a), after a full join or state.
+  func logPage() -> JS? {
+    guard let M = match else { return nil }
+    let acts = M.acts.map { r -> JS in
+      var e: [(String, JS)] = [
+        ("seq", .int(r.seq)), ("id", .string(r.id)), ("m", .string(r.m)), ("a", .raw(r.a)), ("h", .string(r.h)),
+        ("ts", .int(r.ts)),
+      ]
+      if r.over { e.append(("over", .bool(true))) }
+      return .object(e)
+    }
+    let start = JS.object([
+      ("snap", M.start.map(JS.string) ?? .null), ("h0", .string(M.h0)), ("meta", .raw(M.meta)), ("at", .int(M.at)),
+      ("hosts", .array(M.hosts.map(JS.string))),
+    ])
+    return .object([
+      ("t", .string("log")), ("n", .int(M.n)), ("i", .int(0)), ("of", .int(1)), ("start", start), ("acts", .array(acts)),
+    ])
+  }
+  /// The whole match's frame, and its log after it for a revision 2 socket.
+  func pushWhole(_ link: Link, _ frame: JS) {
+    link.push(frame)
+    let node = try? JSONNode.parse(frame.ascii)
+    if link.rev >= 2, node?["match"]?["full"]?.bool == true, node?["match"]?["log"]?.int == 1, let page = logPage() {
+      link.push(page)
+    }
+  }
+  func stateFrame(rev: Int = 1) -> JS {
     .object([
       ("t", .string("state")), ("s", .int(s)), ("ts", .int(tick())), ("host", host.map(JS.string) ?? .null),
       ("members", membersJS), ("v", .int(v)), ("by", by.map(JS.string) ?? .null), ("doc", .raw(doc)),
-      ("match", matchView(n: nil, seq: nil, full: true)),
+      ("match", matchView(n: nil, seq: nil, full: true, rev: rev)),
     ])
   }
 
@@ -217,6 +271,10 @@ import Foundation
       let (s, ts) = stamp()
       broadcast(.object([("t", .string("member")), ("member", view(id, members[id]!)), ("host", host.map(JS.string) ?? .null), ("s", .int(s)), ("ts", .int(ts))]))
     case "set":
+      // every client (section 3a): while a match runs only the host writes the lobby
+      if let M = match, !M.over, id != host, (try? JSONNode.parse(doc))?["started"]?.bool == true {
+        return error(link, "not-host", re: "set", id: msg["id"])
+      }
       guard msg["base"]?.int == v else { return no(link, msg) }
       write(id, msg)
       let (s, ts) = stamp()
@@ -230,7 +288,7 @@ import Foundation
       write(id, msg)
       let h = msg["h"]!.string!
       let snap = msg["snap"]!.string!
-      match = Match(n: n, meta: msg["meta"]?.raw ?? JSONText("{}"), h0: h, at: now, h: h, snap: snap)
+      match = Match(n: n, meta: msg["meta"]?.raw ?? JSONText("{}"), h0: h, at: now, h: h, snap: snap, start: snap, hosts: [id])
       let (s, ts) = stamp()
       broadcast(
         .object([
@@ -247,8 +305,25 @@ import Foundation
     case "open":
       guard id == host else { return error(link, "not-host", re: "open", id: nil) }
       open = msg["open"]?.raw
-    case "resync": link.push(stateFrame())
+    case "resync": pushWhole(link, stateFrame(rev: link.rev))
+    case "kick":
+      // revision 2: the host takes a member off, for the pitch's life
+      guard id == host else { return error(link, "not-host", re: "kick", id: nil) }
+      guard let who = msg["member"]?.string, who != id, let gone = members[who] else {
+        return error(link, "bad-member", re: "kick", id: nil)
+      }
+      kicked.insert(who)
+      if let key = gone.key { retired[who] = key }
+      members[who] = nil
+      let (s, ts) = stamp()
+      broadcast(.object([("t", .string("left")), ("id", .string(who)), ("host", host.map(JS.string) ?? .null), ("kicked", .bool(true)), ("s", .int(s)), ("ts", .int(ts))]))
+      if let l = gone.link {
+        l.member = nil
+        l.push(.object([("t", .string("error")), ("code", .string("replaced")), ("message", .string("replaced")), ("why", .string("kicked"))]))
+        l.close()
+      }
     case "leave":
+      if let key = members[id]?.key { retired[id] = key }
       members[id] = nil
       link.member = nil
       if host == id { host = nil; succeed() }
@@ -286,6 +361,7 @@ import Foundation
   /// The host passes to `to` (the pitch decides; PROTOCOL.md section 4).
   func passHost(to id: String) {
     host = id
+    if match != nil, !match!.hosts.contains(id) { match!.hosts.append(id) }
     let (s, ts) = stamp()
     broadcast(.object([("t", .string("host")), ("host", .string(id)), ("s", .int(s)), ("ts", .int(ts))]))
   }
@@ -293,12 +369,23 @@ import Foundation
   private func join(_ link: Link, _ msg: JSONNode) {
     let role = msg["role"]?.string ?? "player"
     guard let id = msg["member"]?.string else { return error(link, "bad-member", re: "join", id: nil) }
+    let rev = revision >= 2 ? (msg["rev"]?.int ?? 1) : 1
+    if refuseKeys { return error(link, "bad-key", re: "join", id: nil) }
+    if kicked.contains(id) {
+      return link.push(.object([("t", .string("error")), ("code", .string("replaced")), ("message", .string("replaced")), ("re", .string("join")), ("why", .string("kicked"))]))
+    }
     if fresh && role == "observer" { return error(link, "no-pitch", re: "join", id: nil) }
+    // revision 2 (section 3a): a member with a key is joined only with it
+    if let want = members[id]?.key ?? retired[id], msg["key"]?.string != want {
+      return error(link, "bad-key", re: "join", id: nil)
+    }
     if let m = members[id], m.role != role { return error(link, "bad-role", re: "join", id: nil) }
     if members[id] == nil {
       let last = members.values.map(\.joined).max() ?? 0
       members[id] = Member(role: role, me: [], joined: max(now, last + 1), since: now, link: nil)
+      if rev >= 2 { members[id]!.key = PitchClient.randomID(32) }
     }
+    link.rev = rev
     merge(id, msg["me"])
     let old = members[id]!.link
     members[id]!.link = link
@@ -320,8 +407,9 @@ import Foundation
       ("v", .int(v)), ("by", by.map(JS.string) ?? .null),
     ]
     if !(msg["v"]?.int == v && v > 0) { f.append(("doc", .raw(doc))) }
-    f.append(("match", matchView(n: msg["n"]?.int, seq: msg["seq"]?.int)))
-    link.push(.object(f))
+    f.append(("match", matchView(n: msg["n"]?.int, seq: msg["seq"]?.int, rev: rev)))
+    if rev >= 2 { f += [("rev", .int(2)), ("key", members[id]!.key.map(JS.string) ?? .null)] }
+    pushWhole(link, .object(f))
   }
 
   private func act(_ link: Link, _ who: String, _ msg: JSONNode) {
@@ -335,8 +423,13 @@ import Foundation
           ("s", .int(r.s)), ("ts", .int(r.ts)), ("dup", .bool(true)),
         ]))
     }
+    // every client (section 3a): only the match's players and the host act, when the
+    // document's header names the players
+    let players = (try? JSONNode.parse(doc))?["match"]?["players"]
+    let plays = ["A", "B"].contains { players?[$0]?.items.contains { $0["id"]?.string == who } == true }
+    let sender = players?.kind == .object && !plays && who != host
     let why: String? =
-      refuseNext ?? (match == nil ? "no-match" : n != match!.n ? "match" : match!.over ? "over" : seq != match!.seq + 1 ? "seq" : nil)
+      refuseNext ?? (match == nil ? "no-match" : n != match!.n ? "match" : match!.over ? "over" : sender ? "sender" : seq != match!.seq + 1 ? "seq" : nil)
     refuseNext = nil
     if let why {
       let head: JS = match.map { .object([("n", .int($0.n)), ("seq", .int($0.seq)), ("h", .string($0.h)), ("over", .bool($0.over))]) } ?? .null
@@ -368,7 +461,7 @@ import Foundation
     let n = (match?.n ?? 0) + 1
     v += 1
     by = who
-    match = Match(n: n, meta: meta, h0: h, at: now, h: h, snap: snap)
+    match = Match(n: n, meta: meta, h0: h, at: now, h: h, snap: snap, start: snap, hosts: [who])
     let (s, ts) = stamp()
     broadcast(
       .object([

@@ -59,6 +59,9 @@ repository's docs/ENGINES.md.
 > The computer plays smarter around the king, and in an online match the throw to go is
 > truly blind: neither team sees the other's baton until both have thrown.
 >
+> Your place on a pitch is yours alone: nobody else can take it. New pitch links are a
+> little longer.
+>
 > Your match in progress picks up where you left it, and you can still play friends who
 > have not updated yet.
 
@@ -162,7 +165,9 @@ name is generated from the game's own word lists ("Mighty Maple", "Birch Batons"
 picked in a name row (AGENTS.md "Names are generated"). The pitch server drops any
 other name it is sent and refuses a document or a start that names one.
 
-- The pitch code, the persistent random member ID, the device's generated name, the
+- The pitch code, the member ID (random: one of its own for each pitch of a 12 character
+  code, else the device's persistent one), the key the pitch gave that member (kept in the
+  Keychain for that pitch and sent only to it), the device's generated name, the
   connection presence and the engines carried travel to the pitch server
   (`throwingwood-pitches`, first party). No level is sent. People on the pitch see the
   generated names, teams and connection state.
@@ -201,7 +206,7 @@ Answer **Yes** to data collection and **No** to tracking. There are no ad or ana
 | App Store Connect type | Purpose | What travels or is kept |
 | --- | --- | --- |
 | Identifiers — User ID | App Functionality | The generated display name acts as a screen name on the pitch and in its replay. The member key links someone to their seat when reconnecting. |
-| Identifiers — Device ID | App Functionality | A persistent random key in this installation's defaults identifies the member to the service across pitches. |
+| Identifiers — Device ID | App Functionality | A persistent random id in this installation's defaults identifies the member on a pitch of an older, shorter code; a pitch of a 12 character code gets a random id of its own. The key the pitch gives each member is kept in the Keychain for that pitch. |
 | User Content — Gameplay Content | App Functionality, Analytics | Teams, generated names, actions, board state and scores support play, shared replays and analysis of recorded games. |
 | User Content — Customer Support | App Functionality | A player can send free text privately to the developer: two answers about a throw, or one box of any other feedback. |
 | Diagnostics — Other Diagnostic Data | App Functionality | The report includes build, engine, viewport, time, and game state needed to reproduce the throw. |

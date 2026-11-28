@@ -18,7 +18,11 @@ which only engines before 0.13 needed).
   version, the frame stamp `s` and the outbox of actions not yet answered. Its
   Foundation adapter is `URLSessionWebSocketTask`; tests inject `PitchTransport` and
   `MemberIDStore`. The device keeps its member id in UserDefaults (an observer's its own
-  for the app's run, `ObserverMemberIDStore`). Call `close()` when its owner ends;
+  for the app's run, `ObserverMemberIDStore`). Since the pitch protocol's revision 2 a
+  pitch of a 12 character code or more has a member id of its own, and every pitch's member
+  and the key the pitch minted for it are kept per pitch (`PitchIdentityStore`: the
+  Keychain for a player, `KeychainPitchIdentities`; memory for a watcher), the key shown on
+  every later join and never logged. Call `close()` when its owner ends;
   `leave()` sends `leave` and closes once it has gone.
 - `PitchController` owns the engine effects, the match head and the actions this member
   has made that the pitch has not stored yet (`outstanding`), cached control and seat,
@@ -50,7 +54,8 @@ before any socket.
 Client messages, in these key orders (`ProtocolTests` checks them against the
 protocol's examples):
 
-- `join {member, role, me, v?, n?, seq?, create?}`: `role` is `player` or `observer`;
+- `join {member, role, me, v?, n?, seq?, create?, rev, key?}`: `rev` is 2 (revision 2), `key`
+  the member's key once the pitch has given one; `role` is `player` or `observer`;
   `v` the document version held (the pitch leaves the document out when it is the
   same); `n` and `seq` the match and last action held, own actions in flight not
   counted. `me` is the presence: name and `pitch.announce`'s engines (no level)
@@ -98,9 +103,15 @@ its head snapshot with its `meta`, adopted.
 at a random wait under 300 ms, then 1 s doubling to 10 s, each a quarter either way at
 random. `retryNow()` (the device came online, the app became active) skips the wait, or
 sends a `ping` on an open socket. `ping` after 20 s with nothing heard, 10 s to answer.
-For good, with no more tries: `replaced`, and a join refused as `full`, `no-pitch`,
-`bad-member`, `bad-role`, `already-joined` or `bad-message` (`PitchClient.final`). Any
-other join error (busy, rate) tries again after the backoff.
+For good, with no more tries: `replaced` (with `why: "kicked"`, or a close 4001 `kicked`:
+the host took this member off, `kicked`), and a join refused as `full`, `no-pitch`,
+`bad-member`, `bad-role`, `already-joined`, `bad-message` or a second `bad-key`
+(`PitchClient.final`); the first `bad-key` gives up the kept member for a new id and joins
+again on the same socket. Any other join error (busy, rate) tries again after the backoff.
+After a full `joined` or `state` a revision 2 pitch sends the match's log in `log` pages
+(`match.log` of them, before any other frame): the client holds the state until they are
+in (`lastLog`, its start and every action with its sender), and a `match.log` of null asks
+again with `resync` after `Timing.logRetry` (5 s, `logWaiting`).
 
 ## Aim
 
