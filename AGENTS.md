@@ -124,30 +124,23 @@ agrees. So:
 - The app: `xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`.
 - `scripts/check-libm.sh`: no Apple libm in the engine's C, Debug and release.
-- CI has a budget: **5 minutes of wall clock for a pull request's run**, much less for a
-  small or docs-only one (the owner, 2026-11-29). A change that adds tests to the pull
-  request's run stays inside it or says why. So the full suite runs on a Mac, not on
-  the pull request's runners:
-  - **Before asking for a merge, run `scripts/local-check.sh`** (default HEAD; the
-    commit must be pushed). It builds a fresh worktree of exactly that commit and runs
-    everything: `scripts/vendor-engine.sh check`, `scripts/version.sh test`, both
-    `swift test` runs (Debug with `WATCH_SECONDS=900`; optimized built first with
-    `swift build --build-tests`, then its 480 s watch), `scripts/check-libm.sh` and the
-    app's build. It posts the `local-tests` commit status on that SHA as its last step,
-    success only when every phase passed in that run, with the time and the Xcode
-    version. It boots no simulator. `scripts/test-watch.sh` fails a run still going
-    after `WATCH_SECONDS` (480 by default) and samples only test processes descended from its own command. When proving the
-    gate, read the posted status back from GitHub on the exact pull request head.
-  - It is an honour-system gate: the status is posted by whoever ran it. It is backed by
-    `.github/workflows/full.yml`, the same suite on `macos-26` after every push to main
-    (about 10 minutes, in parallel jobs: the Debug run in three shards by test target,
-    `--filter KubbEngineTests`, `--filter KubbPitchTests` and the rest by `--skip`, the
-    optimized run, and the checks with the app's build), so a wrong local result shows
-    soon after a merge. It is not a required check.
-  - The pull request's own run (`.github/workflows/test.yml`) is the fast part, on
-    `macos-26` (the vendor check needs BSD tools): the vendored engine check and the version arithmetic. `test`, the required
-    check, passes when that passed, or at once for a pull request of Markdown only at the
-    top or under `docs/`.
+- Budget five minutes of wall clock for the hosted pull request check, less for
+  small changes. Its required name is `test`. It checks the vendored engines and
+  version arithmetic, and skips the Mac job for Markdown-only changes in the
+  top level or `docs/`. Run focused local tests for the behavior being changed.
+- Record the full Mac suite once for each build actually uploaded to TestFlight
+  (internal or external). Promoting that binary to the App Store reuses the same
+  result. `scripts/testflight.sh` runs `scripts/local-check.sh <sha>` before
+  archiving, retains the log under `build/testflight/`, and posts `release-tests`
+  on the tested SHA after a successful upload. A failed phase stops the release.
+  Routine merges need only the fast check. The full suite can also be run locally
+  for diagnosis without posting a status.
+- The full suite uses a fresh worktree of a pushed commit. It checks the vendors
+  and version, runs every Debug and optimized kit test, scans both configurations'
+  C objects for Apple libm and builds the app for a generic simulator. The
+  watchdog samples only its own command's descendants. An optional hosted
+  comparison (`.github/workflows/full.yml`) accepts the full SHA of a build
+  with an existing successful release record.
 
 ## Proving Apple's libm fails (manual, not CI)
 

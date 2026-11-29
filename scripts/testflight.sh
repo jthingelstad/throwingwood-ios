@@ -45,6 +45,12 @@ if ! git merge-base --is-ancestor HEAD origin/main; then
   exit 1
 fi
 
+sha=$(git rev-parse HEAD)
+build=$(git rev-list --count "$sha")
+version=$(scripts/version.sh)
+# Identify the destination before uploading so an unavailable GitHub client is
+# found while the operation can still be retried without another Apple build.
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 auth=()
 if [[ -f Config/AppStoreConnect.local ]]; then
   key_id=$(sed -nE 's/^ASC_KEY_ID=([A-Z0-9]+)$/\1/p' Config/AppStoreConnect.local)
@@ -57,9 +63,14 @@ if [[ -f Config/AppStoreConnect.local ]]; then
   auth=(-authenticationKeyPath "$key" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer")
 fi
 
-out=$root/build/testflight
-rm -rf "$out"
-mkdir -p "$out"
+build_dir=$root/build/testflight/$version-$build
+mkdir -p "$build_dir"
+out=$(mktemp -d "$build_dir/run.XXXXXX")
+scripts/local-check.sh "$sha" 2>&1 | tee "$out/release-tests.log"
+if [[ $(git rev-parse HEAD) != "$sha" || -n $(git status --porcelain) ]]; then
+  echo "The checkout changed during the full suite. Start the release again." >&2
+  exit 1
+fi
 if [[ -n ${external:-} ]]; then
   # Apple: builds uploaded as internal only "can only be added to internal
   # tester groups", so an outside testers' build leaves the key out.
@@ -68,11 +79,26 @@ if [[ -n ${external:-} ]]; then
   /usr/libexec/PlistBuddy -c "Delete :testFlightInternalTestingOnly" "$options"
   echo "For outside testers too, once Beta App Review passes it."
 fi
-echo "Throwing Wood $(scripts/version.sh), build $(git rev-list --count HEAD) ($(git rev-parse --short HEAD))"
+echo "Throwing Wood $version, build $build ($sha)"
 xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/ThrowingWood.xcarchive" \
   -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} -quiet archive
+archived=$(/usr/libexec/PlistBuddy -c 'Print :ThrowingWoodCommit' "$out/ThrowingWood.xcarchive/Products/Applications/ThrowingWood.app/Info.plist")
+if [[ $archived != "$sha" || $(git rev-parse HEAD) != "$sha" || -n $(git status --porcelain) ]]; then
+  echo "The archive or checkout differs from the tested commit. Start the release again." >&2
+  exit 1
+fi
 xcodebuild -exportArchive -archivePath "$out/ThrowingWood.xcarchive" \
   -exportOptionsPlist "$options" -exportPath "$out/export" \
   -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}
 echo "Uploaded. App Store Connect takes a few minutes to process it; then it is in TestFlight."
+# App Store promotion uses this same binary and commit. If GitHub is down
+# after upload, repeat only the command printed here.
+status=(gh api --silent -X POST "repos/$repo/statuses/$sha"
+  -f state=success -f context=release-tests -f description="Full Mac suite passed for Throwing Wood $version build $build")
+if ! "${status[@]}"; then
+  echo "Build $build uploaded. Restore the release record without uploading again:" >&2
+  printf ' %q' "${status[@]}" >&2
+  printf '\n' >&2
+  exit 1
+fi
