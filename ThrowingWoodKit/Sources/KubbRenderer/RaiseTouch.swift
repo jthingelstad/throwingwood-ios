@@ -83,11 +83,12 @@ public enum RaiseTouch {
 
   static func geometry(_ need: MatchNeed, piece: Piece, projection: PitchProjection) -> Geometry? {
     guard let pose = need.pose, need.ends?.count == 2 else { return nil }
-    let r = piece.rotation
+    let placed = piece.placed(in: projection)
+    let r = placed.rotation
     let x = r.act(V3(1, 0, 0)), y = r.act(V3(0, 1, 0)), z = r.act(V3(0, 0, 1))
     var outline: [CGPoint] = []
     for k in 0..<8 {
-      let c = corner(k, of: piece, x: x, y: y, z: z)
+      let c = corner(k, of: placed, x: x, y: y, z: z)
       guard let p = projection.project(c) else { return nil }
       outline.append(p)
     }
@@ -96,7 +97,7 @@ public enum RaiseTouch {
       let u = axis(need, i)
       guard
         let p = projection.project(
-          V3(pose.x + u.x * halfLength, pose.y + u.y * halfLength, halfSide))
+          V3(pose.x + u.x * halfLength, pose.y + u.y * halfLength, placed.z))
       else { return nil }
       caps.append(p)
     }
@@ -302,8 +303,8 @@ extension PitchSession {
     let points: [RaiseEndPoint] = (n.ends ?? []).enumerated().compactMap { i, e in
       let d = V2(e.pose.x - pose.x, e.pose.y - pose.y)
       let l = simd_length(d) == 0 ? 1 : simd_length(d)
-      guard let f = p.project(V3(e.pose.x, e.pose.y, 0)),
-        let q = p.project(V3(e.pose.x + d.x / l * 0.07, e.pose.y + d.y / l * 0.07, 0))
+      guard let f = p.project(p.surfacePoint(V3(e.pose.x, e.pose.y, 0))),
+        let q = p.project(p.surfacePoint(V3(e.pose.x + d.x / l * 0.07, e.pose.y + d.y / l * 0.07, 0)))
       else { return nil }
       return RaiseEndPoint(
         index: i, which: e.which, footprint: f, label: q, ok: e.ok != false, lit: i == raiseLit,

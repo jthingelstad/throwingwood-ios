@@ -66,8 +66,8 @@ extension PitchSession {
     for piece in scene.items where piece.kind == "kubb" || piece.kind == "king" {
       let axis = piece.rotation.act(V3(0, 0, 1))
       guard axis.z > 0.9, piece.y > 0.5,
-        let foot = p.project(V3(piece.x, piece.y, 0)),
-        let top = p.project(V3(piece.x, piece.y, piece.z * 2))
+        let foot = p.project(V3(piece.x, piece.y, p.height(piece.x, piece.y))),
+        let top = p.project(V3(piece.x, piece.y, piece.z * 2 - p.height(piece.x, piece.y)))
       else { continue }
       let a = V2(foot.x, foot.y), b = V2(top.x, top.y)
       let ab = b - a

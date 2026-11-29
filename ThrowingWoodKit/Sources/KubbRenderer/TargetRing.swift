@@ -66,11 +66,11 @@ extension PitchSession {
   public func targetRing(in size: CGSize) -> TargetRing? {
     guard let m = scene.marker, m.shown != false, let r = m.r, r > 0 else { return nil }
     let projection = scene.projection(size, camera)
-    guard let c = projection.project(m.point) else { return nil }
+    guard let c = projection.project(projection.surfacePoint(m.point)) else { return nil }
     let n = 48
     let outline = (0..<n).compactMap { i -> CGPoint? in
       let a = Double(i) / Double(n) * 2 * .pi
-      return projection.project(V3(m.x + r * cos(a), m.y + r * sin(a), 0))
+      return projection.project(projection.surfacePoint(V3(m.x + r * cos(a), m.y + r * sin(a), 0)))
     }
     guard outline.count >= 3 else { return nil }
     return TargetRing(center: c, outline: outline)

@@ -53,7 +53,7 @@ extension MatchNeed.Pose {
     return Piece(
       id: id, kind: king ? "king" : "kubb", team: team, x: x, y: y,
       z: down ? 0.035 : (king ? 0.15 : 0.075), qw: rotation.real,
-      qx: rotation.imag.x, qy: rotation.imag.y, qz: rotation.imag.z)
+      qx: rotation.imag.x, qy: rotation.imag.y, qz: rotation.imag.z, aboveGround: true)
   }
 }
 
@@ -81,9 +81,9 @@ extension PitchSession {
     let r = m.r ?? 0.3
     var points: [CGPoint] = (0..<16).compactMap { k in
       let a = Double(k) / 16 * 2 * .pi
-      return pr.project(V3(m.x + r * cos(a), m.y + r * sin(a), 0))
+      return pr.project(pr.surfacePoint(V3(m.x + r * cos(a), m.y + r * sin(a), 0)))
     }
-    if let top = pr.project(V3(m.x, m.y, 0.3)) { points.append(top) }
+    if let top = pr.project(V3(m.x, m.y, pr.height(m.x, m.y) + 0.3)) { points.append(top) }
     for p in scene.arc ?? [] where hypot(p.x - m.x, p.y - m.y) < 1.5 {
       if let q = pr.project(p) { points.append(q) }
     }
@@ -92,7 +92,8 @@ extension PitchSession {
 
   /// Where the ground point (x, y) is drawn on a screen of `size` (review tools).
   public func groundPoint(x: Double, y: Double, in size: CGSize) -> CGPoint? {
-    scene.projection(size, camera).project(V3(x, y, 0))
+    let p = scene.projection(size, camera)
+    return p.project(V3(x, y, p.height(x, y)))
   }
 
   func settleScene() throws {

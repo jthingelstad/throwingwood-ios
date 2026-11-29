@@ -71,19 +71,48 @@ struct Painter {
     stroke(p, paint, width)
   }
   func poly(_ world: [V3]) -> CGPath { path(projection.polygon(world)) }
+  /// Drape the painted boundary over the samples; the legacy plane keeps its original path.
+  func groundPath(_ world: [V3], closed: Bool = true) -> CGPath {
+    guard world.count >= 2 else { return CGMutablePath() }
+    guard let terrain = projection.terrain, !terrain.flat else {
+      return closed ? poly(world) : path(projection.polygon(world), closed: false)
+    }
+    var points: [V3] = []
+    for i in 0..<(closed ? world.count : world.count - 1) {
+      let a = world[i], b = world[(i + 1) % world.count], delta = b - a
+      let count = max(1, min(96, Int(ceil(max(abs(delta.x), abs(delta.y)) / terrain.step))))
+      for j in 0..<count {
+        points.append(projection.surfacePoint(a + delta * (Double(j) / Double(count))))
+      }
+    }
+    if !closed {
+      points.append(projection.surfacePoint(world.last!))
+      let p = CGMutablePath()
+      for i in 1..<points.count {
+        var a = projection.view(points[i - 1]), b = projection.view(points[i])
+        let near = PitchProjection.near
+        if a.z < near && b.z < near { continue }
+        if a.z < near { a += (b - a) * ((near - a.z) / (b.z - a.z)) }
+        if b.z < near { b += (a - b) * ((near - b.z) / (a.z - b.z)) }
+        p.move(to: projection.screen(a))
+        p.addLine(to: projection.screen(b))
+      }
+      return p
+    }
+    return poly(points)
+  }
   func quad(_ x: Double, _ y: Double, _ X: Double, _ Y: Double) -> CGPath {
-    poly([V3(x, y, 0), V3(X, y, 0), V3(X, Y, 0), V3(x, Y, 0)])
+    groundPath([V3(x, y, 0), V3(X, y, 0), V3(X, Y, 0), V3(x, Y, 0)])
   }
   func ring(_ center: V3, _ r: Double) -> CGPath {
-    poly(
+    groundPath(
       (0..<48).map { i in
         let a = Double(i) * .pi / 24
         return center + r * V3(cos(a), sin(a), 0)
       })
   }
   func line(_ a: V3, _ b: V3) -> CGPath {
-    let points = projection.polygon([a, b])
-    return path(points, closed: false)
+    return groundPath([a, b], closed: false)
   }
 }
 
@@ -104,6 +133,10 @@ public enum PitchRenderer {
     context.setLineJoin(.round)
     context.setLineCap(.round)
     let p = Painter(ctx: context, projection: scene.projection(size, camera))
+    if scene.surface == .acrylic || scene.surface == .regolith {
+      p.venue(scene)
+      return
+    }
     let shown = SceneID.shown(look ?? scene.look)
     if Daylit.looks.contains(shown) {
       p.daylit(
@@ -149,6 +182,14 @@ struct GroundColors {
     case .snow:
       (pitch, stripe, rough, speck, sky, haze, line) = (
         0xeef3f8, 0xf7fafd, 0xd3dfec, 0xb4c6da, 0xc9d9ea, 0xdfe8f2, 0x4f86c6
+      )
+    case .acrylic:
+      (pitch, stripe, rough, speck, sky, haze, line) = (
+        0x25827f, 0x2d6383, 0x6e9e94, 0x6e9e94, 0xeceddb, 0xe0dfcc, 0xfff8dc
+      )
+    case .regolith:
+      (pitch, stripe, rough, speck, sky, haze, line) = (
+        0xbe7151, 0xbe7151, 0xaf6349, 0x91533f, 0xe9b78f, 0xda9472, 0xffddaa
       )
     case .grid:
       // Techno's floor seen by daylight: only a match from before scenes decided the
@@ -240,9 +281,16 @@ extension Painter {
     }
     beyond?()
 
-    specks(scene.surface, g.speck, inside: specksUpTo.map { (-400, 400, -400, $0) })
+    if scene.surface != .acrylic {
+      specks(scene.surface, g.speck, inside: specksUpTo.map { (-400, 400, -400, $0) })
+    }
     fill(quad(-2.5, 0, 2.5, 8), g.pitch)
-    for x in [-2.5, -0.5, 1.5] { fill(quad(x, 0, x + 1, 8), g.stripe) }
+    if scene.surface == .acrylic {
+      courtPaint(g)
+    } else if scene.surface != .regolith {
+      for x in [-2.5, -0.5, 1.5] { fill(quad(x, 0, x + 1, 8), g.stripe) }
+    }
+    terrainPatches()
     func stripe(_ x: Double, _ y: Double, _ X: Double, _ Y: Double) {
       let w = 0.006
       fill(quad(x - w, y - w, X + w, Y + w), g.line)
@@ -253,7 +301,7 @@ extension Painter {
     func dashed(_ y: Double, _ on: Double, _ off: Double) {
       for x in stride(from: -2.5, to: 2.5, by: on + off) { stripe(x, y, min(x + on, 2.5), y) }
     }
-    dashed(4, 0.24, 0.16)
+    if scene.surface == .acrylic { stripe(-2.5, 4, 2.5, 4) } else { dashed(4, 0.24, 0.16) }
     if let adv = scene.advantageY { dashed(adv, 0.1, 0.1) }
     if let kid = scene.shownKidY { dashed(kid, KidLine.dot, KidLine.gap) }
   }
@@ -274,9 +322,10 @@ extension Painter {
     var count = 0
     ctx.beginPath()
     let visible = bounds.insetBy(dx: -4, dy: -4)
-    for m in grass ? grassMarks : otherMarks {
+    for var m in grass ? grassMarks : otherMarks {
+      if projection.terrain != nil, projection.turned { m = V3(-m.x, 8 - m.y, m.z) }
       if let r = inside, m.x < r.x0 || m.x > r.x1 || m.y < r.y0 || m.y > r.y1 { continue }
-      let eye = projection.view(V3(m.x, m.y, 0))
+      let eye = projection.view(projection.surfacePoint(m))
       guard eye.z > 0.3, eye.z < 30 else { continue }
       let point = projection.screen(eye)
       guard visible.contains(point) else { continue }
@@ -321,7 +370,7 @@ extension Painter {
       let u = V3(cos(a), sin(a), 0) * 0.035
       let v = V3(-sin(a), cos(a), 0) * 0.035
       let c = m.point
-      let p = poly([c - u - v, c + u - v, c + u + v, c - u + v])
+      let p = groundPath([c - u - v, c + u - v, c + u + v, c - u + v])
       if m.allowed == false {
         for mark in [p, line(c - u - v, c + u + v), line(c - u + v, c + u - v)] {
           outlined(mark, 0xe5484d, 2.5)
@@ -339,7 +388,7 @@ extension Painter {
     if let t = scene.thrower {
       outlined(ring(t.point, 0.2), white, 2.5)
       let sign = t.facing == -1 ? -1.0 : 1.0
-      let p = poly([
+      let p = groundPath([
         t.point + V3(0, 0.42 * sign, 0), t.point + V3(-0.12, 0.24 * sign, 0),
         t.point + V3(0.12, 0.24 * sign, 0),
       ])
@@ -365,7 +414,7 @@ extension Painter {
     for var v in arc {
       var stop = false
       if ground {
-        v.z = 0
+        v.z = projection.height(v.x, v.y)
       } else if let last {
         func distance(_ q: V3) -> Double { hypot(q.x - end.x, q.y - end.y) }
         let da = distance(last)

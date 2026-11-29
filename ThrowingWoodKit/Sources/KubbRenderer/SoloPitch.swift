@@ -249,7 +249,8 @@ extension PitchSession {
   }
 
   public func stancePoint(in size: CGSize) -> CGPoint? {
-    scene.thrower.flatMap { scene.projection(size, camera).project($0.point) }
+    let p = scene.projection(size, camera)
+    return scene.thrower.flatMap { p.project(p.surfacePoint($0.point)) }
   }
 
   public func stance(at point: CGPoint, size: CGSize) throws {
