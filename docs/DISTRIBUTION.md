@@ -57,8 +57,13 @@ Version 1.3.0, `1.3.0 (1.7.0)`, comes after it: engine 1.7.0, whose faithful pie
 rare helicopters change how a throw goes and share no match with 1.5, so a new minor of the
 app (as 1.2.0 was for 1.5), with 1.5, 1.4 and 1.0 carried beside it for a pitch with
 someone on 1.2.0, 1.1.0 or 1.0.0 (docs/ENGINES.md). It computes every throw a slice a frame
-(docs/RENDER.md "Sliced throws"), which the faithful pieces need. No build of 1.3.0 has been
-uploaded yet; record the build here, and the web's TestFlight rows, the day one is.
+(docs/RENDER.md "Sliced throws"), which the faithful pieces need. Build 319, the commit
+count of main at `00cbd7c`, was uploaded for outside testers on 2026-11-29 at about 4:35 AM
+Central with `scripts/testflight.sh --external` (the owner's word: "Please push a dev
+release to Test Flight when we land everything"). It has not been submitted for Beta App
+Review or App Review: both are the owner's steps. The web repository's docs/ENGINES.md took
+build 319 for its TestFlight Dev row the same day; change the Beta row the day Apple passes
+a build for the Beta group, and the App Store row the day a version is released.
 
 **The build to submit for 1.2.0 must include the update check** (docs/ONLINE.md "Telling a
 player to update", 2026-11-28): build 306, uploaded to TestFlight on 2026-11-28, does not
