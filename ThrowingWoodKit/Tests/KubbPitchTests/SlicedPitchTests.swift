@@ -42,6 +42,12 @@ import Testing
     throw PitchError("test-timeout")
   }
 
+  /// What the test saw, kept on the main actor (a closure and a task write it).
+  @MainActor final class Seen {
+    var remote = false, own = false, rebuilt = false
+    var landed: Bool?
+  }
+
   struct Played: Equatable {
     var hashes: [String] = []
     var rejoined = ""
@@ -50,24 +56,25 @@ import Testing
   func play(sliced: Bool) async throws -> (Played, remoteInFlight: Bool, ownInFlight: Bool, rebuildInFlight: Bool) {
     let fake = FakePitch()
     let keptB = ObserverPitchIdentities()
-    var (a, b) = try await pair(fake, sliced: sliced, keptB: keptB)
+    let (a, first) = try await pair(fake, sliced: sliced, keptB: keptB)
+    var b = first
     defer { a.close() }
     var out = Played()
-    var remote = false, own = false
+    let seen = Seen()
     var made = 0
     func throwOnce() async throws {
       let actor = a.mayAct ? a : b.mayAct ? b : nil
       let peer = actor === a ? b : a
       guard let actor, let action = try honestThrow(actor) else { throw PitchError("no throw") }
-      var landed: Bool?
-      let take = Task { @MainActor in landed = try await actor.take(action) }
-      try await pumping([a, b], sawInFlight: { p in if p === actor { own = true } else if p === peer { remote = true } }) {
-        landed != nil
+      let taken = Seen()
+      let take = Task { @MainActor in taken.landed = try await actor.take(action) }
+      try await pumping([a, b], sawInFlight: { p in if p === actor { seen.own = true } else if p === peer { seen.remote = true } }) {
+        taken.landed != nil
       }
       _ = try await take.value
-      #expect(landed == true)
+      #expect(taken.landed == true)
       made += 1
-      try await pumping([a, b], sawInFlight: { p in if p === peer { remote = true } }) {
+      try await pumping([a, b], sawInFlight: { p in if p === peer { seen.remote = true } }) {
         a.sequence == made && b.sequence == made && a.outstanding.isEmpty && b.outstanding.isEmpty && !a.inFlight
           && !b.inFlight
       }
@@ -85,8 +92,8 @@ import Testing
     b.connect()
     try await pitch.ready()
     defer { b.close() }
-    var rebuilt = false
-    try await pumping([a, b], sawInFlight: { p in if p === b { rebuilt = true } }) {
+    let rejoin = b
+    try await pumping([a, b], sawInFlight: { p in if p === rejoin { seen.rebuilt = true } }) {
       b.state == .match && b.sequence == made && !b.inFlight
     }
     #expect(!b.partWay && b.outOfStep == nil && b.adoptions == 1)
@@ -95,7 +102,7 @@ import Testing
     // and plays on
     for _ in 0..<2 { try await throwOnce() }
     #expect(a.state == .match && b.state == .match)
-    return (out, remote, own, rebuilt)
+    return (out, seen.remote, seen.own, seen.rebuilt)
   }
 
   @Test func aSlicedPitchMatchIsTheWholeOne() async throws {
@@ -122,12 +129,12 @@ import Testing
     let actor = a.mayAct ? a : b
     let peer = actor === a ? b : a
     let action = try #require(try honestThrow(actor))
-    var landed: Bool?
-    let take = Task { @MainActor in landed = try await actor.take(action) }
+    let taken = Seen()
+    let take = Task { @MainActor in taken.landed = try await actor.take(action) }
     // only the actor is pumped: the peer's checked apply stays in flight once the act comes
-    try await pumping([actor]) { landed != nil }
+    try await pumping([actor]) { taken.landed != nil }
     _ = try await take.value
-    #expect(landed == true)
+    #expect(taken.landed == true)
     try await eventually { peer.inFlight }
     let before = peer.sequence
     #expect(throws: EngineError.self) { try peer.engine.hash() }
