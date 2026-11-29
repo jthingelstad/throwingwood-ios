@@ -160,10 +160,12 @@ struct Impacts {
       let grow = reduced ? 1 - u : (u < 0.4 ? 0.6 + Self.ease(u / 0.4) * 0.6 : 1.2 * (1 - Self.ease((u - 0.4) / 0.6)))
       guard grow > 0.02 else { continue }
       let rise = reduced ? 0 : Tune.puffRise * Self.ease(u) * k
+      let groundZ = projection.height(l.impact.x, l.impact.y)
       var discs: [(CGPoint, Double, Int)] = []
       for j in 0..<3 {
         let ox = Double(j - 1) * Tune.puffSize * 1.1 * k
-        let v = projection.view(V3(l.impact.x + ox, l.impact.y, Tune.puffSize * k * (j == 1 ? 1.3 : 0.9) + rise))
+        let z = groundZ + Tune.puffSize * k * (j == 1 ? 1.3 : 0.9) + rise
+        let v = projection.view(V3(l.impact.x + ox, l.impact.y, z))
         guard v.z >= 0.05 else { continue }
         // never larger than puffMaxPt on the screen: a strike under a close camera stays
         // a small cloud

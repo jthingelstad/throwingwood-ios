@@ -4,7 +4,7 @@ import simd
 // The web's court.js and mars.js. The hall and expedition are scenery outside
 // the pitch. All solid obstacles on the field come from the engine.
 extension Painter {
-  func venue(_ scene: PitchScene) {
+  func venue(_ scene: PitchScene, reduced: Bool) {
     let court = scene.surface == .acrylic
     let turn = projection.turned ? -1.0 : 1.0
     let sun = V3(-0.55 * turn, 0.75 * turn, 0.32)
@@ -27,7 +27,7 @@ extension Painter {
                 transform: nil), 0xfff2c4)
           }
         }, beyond: { marsRim() })
-      rover(scene)
+      rover(reduced ? nil : scene.projectileCentre)
       lighting.light = simd_normalize(sun)
       lighting.shadowX = -sun.x / sun.z
       lighting.shadowY = -sun.y / sun.z
@@ -116,10 +116,11 @@ extension Painter {
     }
   }
 
-  private func rover(_ scene: PitchScene) {
+  private func rover(_ target: V3?) {
     let x = projection.turned ? 4.35 : -4.35
     let y = projection.turned ? 0.6 : 7.4
-    billboard(V3(x, y, projection.height(x, y))) { u in
+    let base = V3(x, y, projection.height(x, y))
+    billboard(base) { u in
       func slab(_ corners: [V2], _ rgb: Int) {
         cutout(corners.map { CGPoint(x: $0.x, y: $0.y) }, rgb, u, w: 1)
       }
@@ -138,18 +139,45 @@ extension Painter {
             ellipseIn: CGRect(x: wx - 0.075, y: 0.105, width: 0.15, height: 0.15), transform: nil),
           0xb6ae93)
       }
-      slab([V2(-0.31, 0.72), V2(-0.22, 0.72), V2(-0.19, 1.2), V2(-0.28, 1.2)], 0xd1be99)
-      let target =
-        scene.items.first { $0.kind == "baton" } ?? scene.items.first { $0.kind == "king" }
-      let dx = (target?.x ?? 0) - x
-      let dy = (target?.y ?? 4) - y
-      let heading = (dx * projection.c.rx + dy * projection.c.ry) / max(0.01, hypot(dx, dy))
-      let cx = -0.24 + 0.08 * heading
-      slab(
-        [V2(cx - 0.16, 1.32), V2(cx + 0.17, 1.32), V2(cx + 0.17, 1.13), V2(cx - 0.16, 1.13)],
-        0xf4e9cc)
-      ctx.setFillColor(color(0x364654))
-      ctx.fill(CGRect(x: cx + heading * 0.07 - 0.055, y: 1.185, width: 0.11, height: 0.10))
+    }
+    guard projection.view(base).z > Self.sceneryNear else { return }
+    let pivot = base + V3(0, 0, 1.22)
+    let across = projection.c.right * 0.05
+    let foot = base + V3(0, 0, 0.73) - across
+    let mast = poly([foot - across, foot + across, pivot + across, pivot - across])
+    fill(mast, 0xd1be99)
+    stroke(mast, ink, 1)
+    cameraHead(pivot, toward: target ?? V3(0, 4, projection.height(0, 4)))
+  }
+
+  private func cameraHead(_ pivot: V3, toward target: V3) {
+    let ray = target - pivot
+    let range = hypot(ray.x, ray.y)
+    let yaw = range > 0 ? V3(ray.x, ray.y, 0) / range : V3(projection.turned ? -1 : 1, 0, 0)
+    let forward = simd_length_squared(ray) > 0 ? simd_normalize(ray) : yaw
+    let right = V3(-yaw.y, yaw.x, 0)
+    let up = simd_cross(forward, right)
+    let eye = projection.c.eye - pivot
+    func panel(_ vertices: [V3], _ paint: Int) {
+      let face = poly(vertices.map { pivot + forward * $0.x + right * $0.y + up * $0.z })
+      fill(face, paint)
+      stroke(face, ink, 1)
+    }
+    let n = 0.21, w = 0.275, h = 0.125
+    let side = simd_dot(eye, right) >= 0 ? w : -w
+    let lid = simd_dot(eye, up) >= 0 ? h : -h
+    let front = simd_dot(eye, forward) > 0
+    let end = front ? n : -n
+    panel([V3(-n, side, -h), V3(n, side, -h), V3(n, side, h), V3(-n, side, h)], 0xc1af90)
+    panel([V3(-n, -w, lid), V3(n, -w, lid), V3(n, w, lid), V3(-n, w, lid)], 0xf4e9cc)
+    panel([V3(end, -w, -h), V3(end, w, -h), V3(end, w, h), V3(end, -w, h)], front ? 0x364654 : 0xd9cbb0)
+    if front {
+      for offset in [-0.128, 0.128] {
+        panel((0..<8).map { i in
+          let angle = Double(i) * .pi / 4
+          return V3(end, offset + 0.073 * cos(angle), 0.073 * sin(angle))
+        }, 0x9fc5ca)
+      }
     }
   }
 }

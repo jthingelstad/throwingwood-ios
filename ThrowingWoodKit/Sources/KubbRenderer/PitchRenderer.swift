@@ -134,7 +134,10 @@ public enum PitchRenderer {
     context.setLineCap(.round)
     let p = Painter(ctx: context, projection: scene.projection(size, camera))
     if scene.surface == .acrylic || scene.surface == .regolith {
-      p.venue(scene)
+      p.venue(scene, reduced: reduced)
+      if scene.surface == .regolith, effects?.look == "mars" {
+        effects?.draw(context, p.projection)
+      }
       return
     }
     let shown = SceneID.shown(look ?? scene.look)

@@ -101,6 +101,7 @@ private struct Shown: Decodable {
   let camera: Camera, speed: Double, done: Bool, dial: DialState
   /// The pieces at that moment, un-turned into the world frame while the wide view is on.
   let items: [Piece]?
+  let projectileIds: [String]?
 }
 /// The engine's `setWide` answer: the wide camera and its smallest base kubb (frame px).
 struct WideOutput: Decodable {
@@ -320,6 +321,7 @@ public final class PitchSession {
   }
   private var afterPlay: (@MainActor () -> Void)?
   private func playedOut() {
+    scene.projectileIds = nil
     guard let f = afterPlay else { return }
     afterPlay = nil
     DispatchQueue.main.async { MainActor.assumeIsolated { f() } }
@@ -1024,6 +1026,7 @@ public final class PitchSession {
       scene.items = scene.wide || sideViewOn ? (shown.items ?? p.pieces(at: t)) : p.pieces(at: t)
       // a piece turning faster than the frames can show is drawn as a spin (Spin.swift),
       // from its pose the frame before
+      scene.projectileIds = shown.projectileIds ?? p.recording.projectileIds
       scene.spins = SpinTune.spins(from: p.lastShown, to: scene.items)
       p.lastShown = Dictionary(scene.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
       effects?.observe(scene.items, t)
@@ -1196,6 +1199,7 @@ extension PitchSession {
     let shown: FlightShown = try read("showAt", #"{"t":\#(f.t)}"#)
     if shown.pending != true, let items = shown.items {
       scene.items = items
+      scene.projectileIds = shown.projectileIds
       scene.spins = SpinTune.spins(from: f.lastShown, to: items)
       f.lastShown = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
       if let c = shown.camera {

@@ -60,6 +60,19 @@ public struct PitchScene: Decodable, Sendable {
   public internal(set) var surface: Surface
   var set: String
   var items: [Piece]
+  /// IDs in the displayed recording frame. A throw to go can show both batons.
+  var projectileIds: [String]? = nil
+  var projectileCentre: V3? {
+    guard let ids = projectileIds else { return nil }
+    var sum = V3.zero, count = 0
+    for id in ids {
+      if let piece = items.first(where: { $0.id == id }) {
+        sum += piece.center
+        count += 1
+      }
+    }
+    return count > 0 ? sum / Double(count) : nil
+  }
   var advantageY: Double?
   /// The Kid line (a Kid match, engine 0.15's `aim.kidY`): every kubb and every baton at a
   /// kubb is thrown from it. Drawn as short dots with a cone at each end.
