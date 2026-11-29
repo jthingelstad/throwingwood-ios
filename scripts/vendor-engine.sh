@@ -51,9 +51,11 @@ set -euo pipefail
 # not just ones that have published so that we can push players to the new
 # engines."). 1.0 is kept with app 1.1.0 (2026-11-26): the App Store's 1.0.0 plays
 # only 1.0, so a pitch with one of its players, and a 1.0 match kept on the device,
-# play on it (docs/ENGINES.md).
-TAG=v1.5.0
-OLDER=(v1.4.2 v1.0.0)
+# play on it (docs/ENGINES.md). 1.5 is kept with app 1.3.0 (engine 1.7.0): TestFlight's
+# 1.2.0 plays 1.5 and no 1.7, so a pitch with one of its players, and a 1.5 match kept on
+# the device, play on it.
+TAG=v1.7.0
+OLDER=(v1.5.0 v1.4.2 v1.0.0)
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 source_dir=${KUBB_ENGINE_SOURCE:-$root/../kubb-engine}

@@ -33,6 +33,12 @@ func honestThrow(_ snapshot: String, minor: String = Engine.newest) throws -> JS
     return nil
   }
   let e = try reference(snapshot, minor: minor, control: #"{"sides":["\#(side)"],"cpu":false}"#)
+  // a baton aimed at the far corner's base kubb, well clear of the king: with engine 1.7's
+  // pieces the default aim at the field kubbs round the king topples it within the first
+  // turn, and the tests need a match that goes on (a dial throw is honest at any target)
+  if need["setup"]?["projectile"]?.string == "baton", need["setup"]?["kingShot"]?.bool != true {
+    _ = try? e.call("setTarget", json: #"{"x":2,"y":8,"snap":true}"#)
+  }
   return try swing(e)
 }
 

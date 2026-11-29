@@ -68,7 +68,8 @@ agrees. So:
   v0.15.0 carries its own, 19 matches, and v0.15.1 keeps it; v0.16.0 its own, 19
   matches and 724 actions; v0.18.0 its own, 21 matches and 854 actions; v1.0.0, the
   released engine, its own, 21 matches and 880 actions; v1.4.0 to v1.4.2 keep v1.3.0's, 21
-  matches and 886 actions; v1.5.0 its own, 29 matches and 1173 actions;
+  matches and 886 actions; v1.5.0 its own, 29 matches and 1173 actions; v1.7.0 its own, 29
+  matches and 1162 actions (the faithful pieces);
   arbitrary older corpora are not accepted). Never edit the
   vendored files; a fix belongs
   in kubb-engine, then here by moving to its next tag. Never write in the
@@ -77,12 +78,13 @@ agrees. So:
   decide it is supported, never because it was once released (the owner,
   2026-11-21: "We should only support engines that we decide are worth supporting
   not just ones that have published so that we can push players to the new
-  engines."). Today that is 1.5, 1.4 and 1.0: 1.4 (v1.4.2) stays (app 1.2.0, 2026-11-28)
+  engines."). Today that is 1.7, 1.5, 1.4 and 1.0: 1.5 (v1.5.0) stays (app 1.3.0) for a pitch
+  with an app 1.2.0 player in it and a kept 1.5 match, 1.4 (v1.4.2) stays (app 1.2.0, 2026-11-28)
   for a pitch with an app 1.1.0 player in it and a kept 1.4 match, 1.0 (app 1.1.0,
   2026-11-26) for a pitch with an App Store 1.0.0 player in it and a kept 1.0 match, and
   every control 1.4 brings is absent on a 1.0 match (docs/ENGINES.md). The decision is written in one place,
   `TAG` and `OLDER` in `scripts/vendor-engine.sh`: `OLDER` names any older minor we
-  keep (`v1.4.2 v1.0.0`; `check` fails on an engine folder it does not name, and unless
+  keep (`v1.5.0 v1.4.2 v1.0.0`; `check` fails on an engine folder it does not name, and unless
   `Package.swift` copies `Engines` exactly when it names one; `sync` writes it as
   compiled code too, `Supported.swift`, so a stale bundle never adds an engine). A match belongs to
   the engine it was started on (its `match.engine` major.minor), so a match on an
@@ -125,7 +127,7 @@ agrees. So:
 - CI (`.github/workflows/test.yml`) runs these on `macos-26`, all but the simulator's
   test run, with `scripts/vendor-engine.sh check` and `scripts/version.sh test` before
   them; both `swift test` runs go through `scripts/test-watch.sh`, which fails a run
-  still going after `WATCH_SECONDS` (480; 900 for the Debug run, three engines' corpora) and prints where each test process is stuck.
+  still going after `WATCH_SECONDS` (480; 900 for the Debug run, four engines' corpora) and prints where each test process is stuck.
   Add jobs only for a reason.
 
 ## Proving Apple's libm fails (manual, not CI)

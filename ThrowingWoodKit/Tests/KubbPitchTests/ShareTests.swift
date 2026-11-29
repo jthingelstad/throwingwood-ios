@@ -195,7 +195,7 @@ let carriesVectors = Engine.carried.contains(shareVectorMinor())
   @Test func anotherVersionsMatchIsRefusedHere() throws {
     let engine = try Engine(appVersion: "0.0-test")
     #expect(try ShareMessage.make(engine: engine, source: source(engine: "0.6.0"), name: "Brave Birch") == .refused(.engine))
-    #expect(try ShareMessage.make(engine: engine, source: source(engine: "1.7.2"), name: "Brave Birch") == .refused(.engine))
+    #expect(try ShareMessage.make(engine: engine, source: source(engine: "1.9.2"), name: "Brave Birch") == .refused(.engine))
   }
 
   @Test(.enabled(if: carriesVectors)) func aMatchPastTheLimitsIsTooLongBeforeAnythingIsSent() throws {
