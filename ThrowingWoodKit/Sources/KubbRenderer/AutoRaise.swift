@@ -1,4 +1,5 @@
 import Foundation
+import KubbEngine
 import KubbPitch
 import simd
 
@@ -164,6 +165,7 @@ struct StoodShow {
   let before: [Piece]
   /// The view the board takes when the show ends.
   let after: ViewOutput
+  let ground: PitchGround?
   var k = 0
   var age = 0.0
   /// The first kubb lies `Pacing.autoRaiseWait` s; each then takes `beat`.
@@ -171,7 +173,8 @@ struct StoodShow {
   var lead: Double { k == 0 ? Pacing.autoRaiseWait : 0 }
   var total: Double { lead + beat }
 
-  init(kubbs: [Kubb], before: [Piece], after: ViewOutput) {
+  init(kubbs: [Kubb], before: [Piece], after: ViewOutput, ground: PitchGround? = nil) {
+    self.ground = ground
     self.kubbs = kubbs
     self.before = before
     self.after = after
@@ -194,22 +197,34 @@ struct StoodShow {
     var p = kb.standing
     p.x = top.x + (kb.standing.x - top.x) * u
     p.y = top.y + (kb.standing.y - top.y) * u
-    p.z = top.z + (kb.standing.z - top.z) * u
+    // 1.8.1 gives an absolute endpoint. Start that slide at the tipped piece’s
+    // displayed absolute height. Older entries keep both heights surface-relative.
+    var topZ = top.z
+    if kb.standing.aboveGround != true && top.aboveGround == true {
+      topZ += ground?.height(top.x, top.y, turned: kb.frame == "B") ?? 0
+    }
+    p.z = topZ + (kb.standing.z - topZ) * u
     let q = simd_slerp(top.rotation, kb.standing.rotation, u)
     (p.qw, p.qx, p.qy, p.qz) = (q.real, q.imag.x, q.imag.y, q.imag.z)
     return p
   }
 
-  /// A standing kubb at `seat` (engine 1.0.0): that orientation, resting on its lowest
-  /// corner as the engine rests it (core/world addPiece, `-lowestZ`).
-  static func seated(_ p: Piece, _ seat: MatchNeed.Settled.Seat?) -> Piece {
-    guard let seat else { return p }
+  /// A watched kubb ends at the prepared body's orientation and absolute centre height.
+  /// Older engines provide only the seat, whose lowest corner rests on the plane.
+  static func seated(_ p: Piece, _ seat: MatchNeed.Settled.Seat?, restZ: Double?) -> Piece {
     var out = p
-    let q = simd_normalize(simd_quatd(ix: seat.qx, iy: seat.qy, iz: seat.qz, r: seat.qw))
-    (out.qw, out.qx, out.qy, out.qz) = (q.real, q.imag.x, q.imag.y, q.imag.z)
-    // the world z of each body axis, times its half extent
-    let ax = q.act(V3(1, 0, 0)).z, ay = q.act(V3(0, 1, 0)).z, az = q.act(V3(0, 0, 1)).z
-    out.z = RaiseTouch.halfSide * (abs(ax) + abs(ay)) + RaiseTouch.halfLength * abs(az)
+    if let seat {
+      let q = simd_normalize(simd_quatd(ix: seat.qx, iy: seat.qy, iz: seat.qz, r: seat.qw))
+      (out.qw, out.qx, out.qy, out.qz) = (q.real, q.imag.x, q.imag.y, q.imag.z)
+      if restZ == nil {
+        let ax = q.act(V3(1, 0, 0)).z, ay = q.act(V3(0, 1, 0)).z, az = q.act(V3(0, 0, 1)).z
+        out.z = RaiseTouch.halfSide * (abs(ax) + abs(ay)) + RaiseTouch.halfLength * abs(az)
+      }
+    }
+    if let restZ {
+      out.z = restZ
+      out.aboveGround = nil
+    }
     return out
   }
 
@@ -297,7 +312,7 @@ struct StoodShow {
           Kubb(
             id: e.id, lying: MatchNeed.Pose(x: l.x, y: l.y, angle: l.angle, standing: false).piece(id: e.id),
             standing: Self.seated(
-              MatchNeed.Pose(x: st.x, y: st.y, angle: st.angle, standing: true).piece(id: e.id), e.seat),
+              MatchNeed.Pose(x: st.x, y: st.y, angle: st.angle, standing: true).piece(id: e.id), e.seat, restZ: e.restZ),
             toward: V2(cos(a), sin(a)) * sign, frame: frame, around: around))
       case "punish":
         guard let p = e.pose else { continue }
@@ -306,7 +321,7 @@ struct StoodShow {
           Kubb(
             id: e.id, lying: MatchNeed.Pose(x: p.x, y: p.y, angle: p.angle, standing: false).piece(id: e.id),
             standing: Self.seated(
-              MatchNeed.Pose(x: p.x, y: p.y, angle: p.angle, standing: true).piece(id: e.id), e.seat),
+              MatchNeed.Pose(x: p.x, y: p.y, angle: p.angle, standing: true).piece(id: e.id), e.seat, restZ: e.restZ),
             toward: V2(cos(a), sin(a)), placed: true, frame: frame, around: around))
       default: continue
       }
@@ -538,7 +553,7 @@ extension PitchSession {
   func beginStoodShow(view: ViewOutput) -> Bool {
     guard need != nil, let raised = StoodShow.engineRaised(view, wide: scene.wide), !raised.kubbs.isEmpty
     else { return false }
-    stoodShow = StoodShow(kubbs: raised.kubbs, before: raised.others, after: view)
+    stoodShow = StoodShow(kubbs: raised.kubbs, before: raised.others, after: view, ground: scene.terrain)
     let stood = raised.kubbs.filter { !$0.placed }.count, placed = raised.kubbs.count - stood
     announce(StoodShow.news(stood: stood, placed: placed))
     _ = try? stoodShowTick(0)

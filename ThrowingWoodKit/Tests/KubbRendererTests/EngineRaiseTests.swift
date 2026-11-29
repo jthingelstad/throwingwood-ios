@@ -38,6 +38,27 @@ import simd
     "kind": "punish", "id": "b4", "side": "B", "pose": ["x": -0.6, "y": 3.1, "standing": true, "angle": 0],
   ]
 
+  @Test(arguments: ["A", "B"]) func aPlumbPunishmentSlidesToItsAbsoluteCentre(_ side: String) throws {
+    let app = try PitchSession(appVersion: "test")
+    try app.openMatch("new", json: #"{"mode":"match","scene":"beach","seed":7}"#, save: nil)
+    let ground = try #require(app.scene.terrain)
+    var entry = punish
+    entry["side"] = side
+    entry["restZ"] = 0.081
+    let v = try view(app, settled: [entry])
+    let r = try #require(StoodShow.engineRaised(v))
+    var show = StoodShow(kubbs: r.kubbs, before: r.others, after: v, ground: ground)
+    var projection = app.scene.projection(CGSize(width: 400, height: 240), app.camera)
+    projection.turned = side == "B"
+    let top = StoodShow.tilt(r.kubbs[0], t: 1).placed(in: projection)
+    show.age = show.lead + show.beat * RaisePace.tipOf
+    #expect(abs(show.shown(reduced: false).placed(in: projection).z - top.z) < 1e-9)
+    show.age = show.total
+    for reduced in [false, true] {
+      #expect(abs(show.shown(reduced: reduced).placed(in: projection).z - 0.081) < 1e-9)
+    }
+  }
+
   @Test func theListIsPlayedInItsOrderWithAPunishmentKubbPlacedLast() throws {
     let app = try PitchSession(appVersion: "test")
     try app.restore(fixture("aim"), save: nil)
@@ -134,26 +155,31 @@ import simd
   }
 
   /// Engine 1.0.0's seat: a kubb standing plumb leans up to its surface's seat in the turf,
-  /// and each entry carries the `seat` it will stand at. A real match on grass, the
-  /// computer raising for both sides: every watched raise and punishment kubb ends on the
+  /// and each entry carries the pose it will stand at. In seeded Park and Beach matches
+  /// with the computer raising for both sides, every watched placement ends on the
   /// pose the next throw's items draw it at (its seat, resting on its lowest corner), so
   /// nothing steps when the board moves on; the tip itself starts plumb.
-  @Test func anEngineRaiseEndsOnItsSeat() throws {
+  @Test(arguments: [("1.7", "day", 11), (Engine.newest, "day", 11), (Engine.newest, "beach", 7)])
+  func anEngineRaiseEndsOnItsSeat(_ fixture: (String, String, Int)) throws {
+    let (minor, scene, seed) = fixture
     let app = try PitchSession(appVersion: "test")
-    try app.openMatch("new", json: #"{"mode":"match","seed":11,"cpu":"both"}"#, save: nil)
+    try app.useEngine(minor: minor)
+    try app.openMatch("new", json: #"{"mode":"match","seed":\#(seed),"scene":"\#(scene)","cpu":"both"}"#, save: nil)
     app.watching = true
     var checked = 0
     for _ in 0..<(60 * 60 * 3) where checked == 0 {
       try app.tick(1.0 / 60)
       guard let show = app.stoodShow else { continue }
       let list = try #require(show.after.need.setup?.settled?.list)
-      #expect(list.contains { $0.seat != nil }, "grass seats a standing kubb")
+      if minor == "1.7" { #expect(list.contains { $0.seat != nil }, "legacy grass seats a standing kubb") }
       for (k, kb) in show.kubbs.enumerated() {
         let entry = try #require(list.first { $0.id == kb.id })
         var s = show
         s.k = k
         s.age = s.total - 1e-9
-        let end = s.shown(reduced: false)
+        var projection = app.scene.projection(CGSize(width: 400, height: 240), app.camera)
+        projection.turned = kb.frame == "B"
+        let end = s.shown(reduced: false).placed(in: projection)
         // the next throw's items are in its thrower's frame: turned half round about the
         // pitch's centre (core/frame) when that is not the raiser's (test only)
         var drawn = try #require(show.after.items.first { $0.id == kb.id })
@@ -165,17 +191,20 @@ import simd
         #expect(abs(end.x - drawn.x) < 1e-6 && abs(end.y - drawn.y) < 1e-6, "\(kb.id) where it stands")
         #expect(abs(end.z - drawn.z) < 1e-4, "\(kb.id) on its lowest corner")
         #expect(abs(abs(simd_dot(end.rotation.vector, drawn.rotation.vector)) - 1) < 1e-9, "\(kb.id) at its seat")
-        if entry.seat != nil {
-          // seated, it is off plumb by at most 3 degrees
+        if minor == "1.7", entry.seat != nil {
           let up = end.rotation.act(V3(0, 0, 1)).z
           #expect(up < 1 && up >= cos(3 * Double.pi / 180))
+        }
+        if entry.seat != nil {
           // and the tip ends plumb before it settles
           let top = StoodShow.tilt(kb, t: 1)
           #expect(abs(top.rotation.act(V3(0, 0, 1)).z - 1) < 1e-9)
         }
         // under Reduce Motion it stands at its seat at once
         s.age = s.lead + s.beat * 0.75
-        #expect(abs(abs(simd_dot(s.shown(reduced: true).rotation.vector, drawn.rotation.vector)) - 1) < 1e-9)
+        let reduced = s.shown(reduced: true).placed(in: projection)
+        #expect(abs(reduced.z - drawn.z) < 1e-4)
+        #expect(abs(abs(simd_dot(reduced.rotation.vector, drawn.rotation.vector)) - 1) < 1e-9)
         checked += 1
       }
     }
