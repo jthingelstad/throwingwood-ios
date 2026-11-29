@@ -1,0 +1,138 @@
+import Foundation
+import KubbEngine
+import Testing
+
+@testable import KubbPitch
+
+/// The pitch's engine computing throws a slice a frame (engine 1.7.0, `PitchController.slicing`;
+/// kubb-engine docs/CLIENTS.md "1.7.0: sliced throws"): another member's checked throw
+/// (`applyFrom`), this member's own as the pitch takes it, and the rebuild of a match from
+/// the pitch's log, each pumped a slice at a time, play exactly the match the whole calls
+/// play, and nothing of the pitch is handled while one is in flight.
+@Suite @MainActor struct SlicedPitchTests {
+  /// Two people, A the host and B, raised by the engine, started on seed 7; `sliced` on both.
+  func pair(_ fake: FakePitch, sliced: Bool, keptB: ObserverPitchIdentities) async throws -> (PitchController, PitchController) {
+    let a = try await player(fake, "Member_A1", identities: ObserverPitchIdentities())
+    let b = try await player(fake, "Member_B1", identities: keptB)
+    a.slicing = sliced
+    b.slicing = sliced
+    // a small budget, so each throw is surely in flight for a while, whatever the machine
+    a.sliceBudgetMs = 0.3
+    b.sliceBudgetMs = 0.3
+    try await a.joinTeam("A")
+    try await b.joinTeam("B")
+    _ = try await a.reduce("setOptions", fields: [("options", .object([("raising", .string("auto"))]))])
+    try await eventually { b.pitch.version == a.pitch.version && a.pitch.version >= 3 }
+    #expect(try await a.start(seed: 7, at: startAt))
+    try await pumping([a, b]) { b.state == .match && !a.inFlight && !b.inFlight }
+    return (a, b)
+  }
+
+  /// Until `test` holds, each controller pumped a slice (as the app's frames pump it) every
+  /// millisecond. `sawInFlight` notes any controller with a job in flight meanwhile.
+  func pumping(_ ps: [PitchController], sawInFlight: ((PitchController) -> Void)? = nil, _ test: () -> Bool) async throws {
+    for _ in 0..<20_000 {
+      if test() { return }
+      for p in ps {
+        if p.inFlight { sawInFlight?(p) }
+        p.pump()
+      }
+      try await Task.sleep(for: .milliseconds(1))
+    }
+    throw PitchError("test-timeout")
+  }
+
+  struct Played: Equatable {
+    var hashes: [String] = []
+    var rejoined = ""
+  }
+
+  func play(sliced: Bool) async throws -> (Played, remoteInFlight: Bool, ownInFlight: Bool, rebuildInFlight: Bool) {
+    let fake = FakePitch()
+    let keptB = ObserverPitchIdentities()
+    var (a, b) = try await pair(fake, sliced: sliced, keptB: keptB)
+    defer { a.close() }
+    var out = Played()
+    var remote = false, own = false
+    var made = 0
+    func throwOnce() async throws {
+      let actor = a.mayAct ? a : b.mayAct ? b : nil
+      let peer = actor === a ? b : a
+      guard let actor, let action = try honestThrow(actor) else { throw PitchError("no throw") }
+      var landed: Bool?
+      let take = Task { @MainActor in landed = try await actor.take(action) }
+      try await pumping([a, b], sawInFlight: { p in if p === actor { own = true } else if p === peer { remote = true } }) {
+        landed != nil
+      }
+      _ = try await take.value
+      #expect(landed == true)
+      made += 1
+      try await pumping([a, b], sawInFlight: { p in if p === peer { remote = true } }) {
+        a.sequence == made && b.sequence == made && a.outstanding.isEmpty && b.outstanding.isEmpty && !a.inFlight
+          && !b.inFlight
+      }
+      #expect(try hash(a) == hash(b))
+      out.hashes.append(try hash(a))
+    }
+    for _ in 0..<4 { try await throwOnce() }
+    // B opens the app again: the match is rebuilt from the pitch's log, sliced too
+    b.close()
+    // (made as `player` makes it, slicing before it connects: the join brings the log)
+    let pitch = try makeClient(fake.factory, store: MemoryID("Someone_New"), identities: keptB)
+    b = try PitchController(pitch: pitch, engines: EngineShelf(appVersion: "0.0-test"))
+    b.slicing = sliced
+    b.sliceBudgetMs = 0.3
+    b.connect()
+    try await pitch.ready()
+    defer { b.close() }
+    var rebuilt = false
+    try await pumping([a, b], sawInFlight: { p in if p === b { rebuilt = true } }) {
+      b.state == .match && b.sequence == made && !b.inFlight
+    }
+    #expect(!b.partWay && b.outOfStep == nil && b.adoptions == 1)
+    out.rejoined = try hash(b)
+    #expect(out.rejoined == (try hash(a)))
+    // and plays on
+    for _ in 0..<2 { try await throwOnce() }
+    #expect(a.state == .match && b.state == .match)
+    return (out, remote, own, rebuilt)
+  }
+
+  @Test func aSlicedPitchMatchIsTheWholeOne() async throws {
+    let whole = try await play(sliced: false)
+    #expect(!whole.remoteInFlight && !whole.ownInFlight && !whole.rebuildInFlight)
+    let sliced = try await play(sliced: true)
+    #expect(sliced.0 == whole.0)
+    // each kind of call was in flight at least once: another member's throw checked, this
+    // member's own taken, and the rebuild from the log
+    #expect(sliced.remoteInFlight)
+    #expect(sliced.ownInFlight)
+    #expect(sliced.rebuildInFlight)
+  }
+
+  /// While a job is in flight nothing of the pitch is handled: events wait, in order, and
+  /// `finishFlight` (the app going to the background) completes it and handles them.
+  @Test func eventsWaitForTheJobAndFinishCompletesIt() async throws {
+    let fake = FakePitch()
+    let (a, b) = try await pair(fake, sliced: true, keptB: ObserverPitchIdentities())
+    defer {
+      a.close()
+      b.close()
+    }
+    let actor = a.mayAct ? a : b
+    let peer = actor === a ? b : a
+    let action = try #require(try honestThrow(actor))
+    var landed: Bool?
+    let take = Task { @MainActor in landed = try await actor.take(action) }
+    // only the actor is pumped: the peer's checked apply stays in flight once the act comes
+    try await pumping([actor]) { landed != nil }
+    _ = try await take.value
+    #expect(landed == true)
+    try await eventually { peer.inFlight }
+    let before = peer.sequence
+    #expect(throws: EngineError.self) { try peer.engine.hash() }
+    peer.finishFlight()
+    #expect(!peer.inFlight && peer.sequence == before + 1)
+    #expect(try hash(peer) == hash(actor))
+  }
+}

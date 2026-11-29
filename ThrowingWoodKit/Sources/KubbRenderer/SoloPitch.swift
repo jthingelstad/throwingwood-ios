@@ -13,6 +13,8 @@ extension PitchSession {
   /// `throw` is the person's throw (Easy, Standard or Hard, engine 1.3, `ThrowChoice`): on
   /// an engine that knows it (`options.throwLevels`), and never Standard, the engine's own.
   public func practice(scene: String? = nil, surface: Surface = .grass, throw level: String? = nil) throws {
+    // a throw still being computed lands first, its action kept as at any landing
+    try finishFlight()
     try useEngine(minor: nil)  // practice is always on the newest
     resetPresentation()
     trail = ReportTrail()
@@ -123,6 +125,7 @@ extension PitchSession {
   }
 
   func openMatch(_ method: String, json: String, save: MatchSave?) throws {
+    try finishFlight()  // the match before keeps its last action
     let view: ViewOutput = try read(method, json)
     _ = try engine.call("setControl", json: #"{"sides":["A"],"cpu":true}"#)
     resetPresentation()
@@ -230,6 +233,8 @@ extension PitchSession {
   }
 
   public func resign() throws {
+    // a throw in flight completes first: the engine takes no action until it has
+    try finishFlight()
     guard need != nil, need?.kind != "over" else { return }
     let action = JSONText(stamped(#"{"type":"resign","side":"A"}"#))
     let r: PlacementCheck = try read("apply", action.text)

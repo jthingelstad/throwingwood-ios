@@ -107,6 +107,7 @@ import Testing
     app.dismissHandoff()
     for _ in 0..<4000 where !app.playing { try app.tick(1.0 / 60) }
     try #require(app.playing && app.computerTurn)
+    try app.finishFlight()  // (engine 1.7.0) the computer's throw complete, still playing
     let before = try app.engine.call("snapshot")
     var cues = 0, cancelled = 0
     app.onFeedback = { _ in cues += 1 }

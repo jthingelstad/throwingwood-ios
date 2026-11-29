@@ -92,7 +92,8 @@ import Testing
 }
 
 /// The Tournament's neighbours (engine 0.15.1) run in a Lua state of their own, with the
-/// host's clock and none of the session's host calls.
+/// host's clock (which every state has since engine 1.7.0's sliced throws) and none of the
+/// session's host calls.
 @Suite struct NeighboursEngineTests {
   /// The neighbours' state has the clock (`budgetMs` works) and no tune: a match will not
   /// start on it, and the player's engine is untouched by it.
@@ -113,14 +114,12 @@ import Testing
     #expect(throws: (any Error).self) {
       _ = try field.call("new", json: #"{"mode":"match","seed":7,"cpu":"both"}"#)
     }
-    // the player's engine has no clock and no neighbours
+    // the player's engine has the clock too (engine 1.7.0: a sliced throw's budget) and no
+    // neighbours of its own
     let player = try Engine(appVersion: testAppVersion)
     #expect(player.role == .session)
-    try player.run("assert(__kubbClock == nil)", name: "=probe")
+    try player.run("assert(type(__kubbClock) == 'function')", name: "=probe")
     _ = try player.call("neighbours.open", json: "{}")
-    #expect(throws: (any Error).self) {
-      _ = try player.call("neighbours.advance", json: #"{"now":1,"budgetMs":2}"#)
-    }
     _ = try field.call("neighbours.close", json: "{}")
   }
 }

@@ -222,6 +222,9 @@ import Testing
     linearPitch.sample(nil)
     try clockPitch.tick(dt)
     try linearPitch.tick(dt)
+    // (engine 1.7.0) the throw is computed a slice a frame: completed here at once
+    try clockPitch.finishFlight()
+    try linearPitch.finishFlight()
     let c = try #require(clockPitch.playback), l = try #require(linearPitch.playback)
     let cv = c.recording.result.verdicts, lv = l.recording.result.verdicts
     #expect(cv?.power == lv?.power && cv?.release == lv?.release && cv?.steady == lv?.steady)
@@ -260,6 +263,7 @@ import Testing
       }
       pitch.sample(nil)
       try pitch.tick(dt)
+      try pitch.finishFlight()  // (engine 1.7.0) the sliced throw completed at once
       let result = try #require(pitch.playback).recording.result
       #expect(result.verdicts?.release == release && result.verdicts?.side == side, "\(past)")
       #expect(result.words.prefix(2).map(\.text) == [release, side])
