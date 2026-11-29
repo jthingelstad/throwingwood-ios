@@ -304,6 +304,8 @@ public enum LobbyEntry: Identifiable, Equatable {
     board.runsComputer = false
   }
   public func close() {
+    // a throw still being computed is completed and handed over first (Codex on PR #76)
+    finishFlights()
     ended = true
     timeout?.cancel()
     holding?.cancel()
@@ -312,6 +314,9 @@ public enum LobbyEntry: Identifiable, Equatable {
     board.onlineAction = nil
   }
   public func leave() async {
+    // HOME with this device's throw still being computed (the menu stops the board's frames):
+    // it is completed and handed to the pitch, which takes it before the leave (Codex on PR #76)
+    finishFlights()
     ended = true
     timeout?.cancel()
     await pitch.leave()
