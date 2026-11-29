@@ -76,6 +76,24 @@ struct SceneTests {
     let ctx = bitmap(960, 640)
     PitchRenderer.draw(in: ctx, size: size, camera: camera, scene: scene, look: "night", time: 0.3)
     keep(ctx, "camping-seed77")
+    scene.frameSide = "B"
+    scene.items = scene.items.map { item in
+      var turned = item
+      turned.x = -item.x
+      turned.y = 8 - item.y
+      (turned.qw, turned.qx, turned.qy, turned.qz) = (-item.qz, -item.qy, item.qx, item.qw)
+      return turned
+    }
+    let back = bitmap(960, 640)
+    PitchRenderer.draw(in: back, size: size, camera: camera, scene: scene, look: "night", time: 0.3)
+    keep(back, "camping-seed77-b")
+    // The bright inner flame is present in both views of the seeded clearing.
+    for image in [ctx, back] {
+      let pixels = bytes(image)
+      #expect(stride(from: 0, to: pixels.count, by: 4).contains { i in
+        pixels[i] == 255 && pixels[i + 1] == 231 && pixels[i + 2] == 161
+      })
+    }
   }
 
   @Test func sceneIds() {
