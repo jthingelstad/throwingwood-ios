@@ -36,7 +36,7 @@ private func quick() -> PitchClient.Timing {
 /// handed to the pitch before it closes, never left to a restore from the pitch, which
 /// never got it.
 @Suite @MainActor struct OnlineFlightTests {
-  @Test func backgroundingMidThrowStillSendsIt() async throws {
+  @Test(arguments: [false, true]) func backgroundingMidThrowStillSendsIt(leaving: Bool) async throws {
     let fake = FakePitch()
     let host = try PitchController(
       pitch: PitchClient(
@@ -97,6 +97,15 @@ private func quick() -> PitchClient.Timing {
     try #require(online.board.inFlight, "the release did not slice")
     #expect(online.controller.outstanding.isEmpty, "nothing sent before the throw is complete")
 
+    if leaving {
+      // HOME from the menu, which stops the board's frames: the throw is completed and the
+      // pitch takes it before the leave (Codex on PR #76)
+      await online.leave()
+      try await soon { host.sequence == before + 1 }
+      #expect(fake.match?.acts.count == before + 1)
+      #expect(try host.engine.hash() == online.controller.engine.hash())
+      return
+    }
     // the app goes to the background: the throw is completed and handed to the pitch
     online.background()
     #expect(!online.board.inFlight && !online.controller.inFlight)
