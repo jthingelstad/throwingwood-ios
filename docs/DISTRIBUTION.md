@@ -53,6 +53,13 @@ have to trust"). The web repository's docs/ENGINES.md took build 306 for its Tes
 row the day it was uploaded (the Internal group sees every build); change the Beta row the
 day Apple passes it for the Beta group, and the App Store row the day 1.2.0 is released.
 
+Version 1.3.0, `1.3.0 (1.7.0)`, comes after it: engine 1.7.0, whose faithful pieces and
+rare helicopters change how a throw goes and share no match with 1.5, so a new minor of the
+app (as 1.2.0 was for 1.5), with 1.5, 1.4 and 1.0 carried beside it for a pitch with
+someone on 1.2.0, 1.1.0 or 1.0.0 (docs/ENGINES.md). It computes every throw a slice a frame
+(docs/RENDER.md "Sliced throws"), which the faithful pieces need. No build of 1.3.0 has been
+uploaded yet; record the build here, and the web's TestFlight rows, the day one is.
+
 **The build to submit for 1.2.0 must include the update check** (docs/ONLINE.md "Telling a
 player to update", 2026-11-28): build 306, uploaded to TestFlight on 2026-11-28, does not
 have it, so submit a later build made from a commit that does. It is the first version
@@ -163,7 +170,9 @@ those releases. We will use that version to submit to the App Store as well."),
 level, the view from your own end, the computer's speed and tip-up in any order,
 `1.1.0 (1.4.1)` for build 291, on the patch engine with the baseline and raise cameras,
 `1.2.0 (1.5.0)` for the first on engine 1.5, with matches checked move by move, the square
-arrival and the blind throw to go online (AGENTS.md "The version a player sees").
+arrival and the blind throw to go online, `1.3.0 (1.7.0)` for the first on engine 1.7,
+with the faithful pieces and every throw computed a slice a frame (AGENTS.md "The version a
+player sees").
 `scripts/asc.swift` calls the App Store Connect API for the rest (groups,
 What to Test, review submissions).
 
