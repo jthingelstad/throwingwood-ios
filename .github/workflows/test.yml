@@ -46,13 +46,14 @@ jobs:
           echo "docs only: $docs"
           echo "docs=$docs" >> "$GITHUB_OUTPUT"
 
-  # The fast part, on Linux: the vendored engine against its manifest and the
-  # version arithmetic. The Swift build and tests are the local check's
+  # The fast part: the vendored engine against its manifest and the version
+  # arithmetic, on macOS (the vendor check uses BSD tools; on Linux it misreads
+  # every file). The Swift build and tests are the local check's
   # (scripts/local-check.sh, the `local-tests` status) and main's full run.
   fast:
     needs: [changes]
     if: needs.changes.outputs.docs != 'true'
-    runs-on: ubuntu-latest
+    runs-on: macos-26
     timeout-minutes: 5
     permissions:
       contents: read

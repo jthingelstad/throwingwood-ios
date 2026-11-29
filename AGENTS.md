@@ -144,7 +144,7 @@ agrees. So:
     optimized run, and the checks with the app's build), so a wrong local result shows
     soon after a merge. It is not a required check.
   - The pull request's own run (`.github/workflows/test.yml`) is the fast part, on
-    Linux: the vendored engine check and the version arithmetic. `test`, the required
+    `macos-26` (the vendor check needs BSD tools): the vendored engine check and the version arithmetic. `test`, the required
     check, passes when that passed, or at once for a pull request of Markdown only at the
     top or under `docs/`.
 
