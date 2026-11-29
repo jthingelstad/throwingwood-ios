@@ -555,6 +555,10 @@ black world on a grid of light, no film names), Minnesota, Tournament and Black 
 - **The catalogue** is the engine's; `SceneID.catalogue` is the app's copy for the
   renderer, held to the engine's `scenes()` by a test. `SceneID.drawn` lists the scenes
   this build draws besides the day (the other six: all seven are drawn).
+- Read selectable scenes and their defaults from the engine that owns the match or
+  lobby. The renderer also knows scenes played by other carried engines. When a
+  menu reopens, validate the stored choice against its current engine's option row.
+  At nine scenes, preserve the engine's three rows of three at every regular width.
 - **The options cards are scene first** (the engine's `pitch.optionRows({ scene })`):
   the solo card (`SoloOptions.cardRows`), the practice menu and the lobby (the room's
   `settings.scene`) show Scene first, Surface only where the scene leaves one (Black &

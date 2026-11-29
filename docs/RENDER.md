@@ -445,3 +445,9 @@ Release took 12.07 ms in the full suite. The Kit's slowest frame crossed the 8.3
 
 
 For the solo snapshots, build the simulator app with `xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build` (the review set is a Release build; the review hooks are the simulator's, in either configuration). `tools/review-set.sh <group>` takes a group ("Retaking the review set" above). Run by hand, `python3 tools/solo-snapshots.py build/dd/Build/Products/Release-iphonesimulator/ThrowingWood.app` waits for each scene, captures to `build/solo-snapshots/` and checks every 24-point tile against the corresponding review PNG (mean RGB error below 4/255). The comparison masks the simulator-composited home indicator and Pro Max camera cutout. Use `--capture-only` to inspect a proposed new set before copying it, `--only` and `--skip` to pick shots, `--scene`, `--landscape`, `--ipad`, `--text-size accessibility-extra-extra-extra-large` (the `ax3` pictures) and `--player <name>` (the store's: a generated name for the fixtures' "You"). See [the session contract](MATCH.md) for checkpoint provenance.
+
+With engine 1.8 the scene card lays out the engine's nine choices in three rows. Court
+previews show acrylic and Mars previews use regolith and the NASA set. Snow keeps the
+Minnesota-painted set. Engines that still offer Minnesota keep its winter renderer.
+The default practice session can supply a ground grid without an explicit scene id.
+The renderer accepts that grid on the first launch before a scene has been selected.

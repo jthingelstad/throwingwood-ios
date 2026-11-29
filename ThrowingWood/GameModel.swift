@@ -142,7 +142,7 @@ import UIKit
   var selections = [String: String]()
   /// The practice pitch's scene (its menu's Scene), kept on the device: one of the
   /// engine's catalogue (an id it does not list is Park).
-  var practiceScene = SceneID.entry(UserDefaults.standard.string(forKey: "pitch.practiceScene")).id {
+  var practiceScene = "day" {
     didSet {
       guard practiceScene != oldValue else { return }
       UserDefaults.standard.set(practiceScene, forKey: "pitch.practiceScene")
@@ -287,6 +287,11 @@ import UIKit
     pitch.cpuSpeed = cpuSpeed
     feedback.attach(pitch)
     let defaults = UserDefaults.standard
+    let remembered = defaults.string(forKey: "pitch.practiceScene")
+    practiceScene = pitch.options.card(remembered)?.scene ?? "day"
+    if let remembered, remembered != practiceScene {
+      defaults.set(practiceScene, forKey: "pitch.practiceScene")
+    }
     selections = pitch.options.load(defaults)
     name = PlayerName.load(defaults, names: pitch.names)
     let row = NameRowModel(names: pitch.names, kind: .player, text: name, label: "Your name")
