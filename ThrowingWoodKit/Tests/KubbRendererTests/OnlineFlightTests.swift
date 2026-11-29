@@ -110,4 +110,59 @@ private func quick() -> PitchClient.Timing {
     #expect(fake.match?.acts.count == before + 1)
     #expect(try host.engine.hash() == online.controller.engine.hash())
   }
+
+  /// The same for a baton to go released the moment before the app leaves the screen: its
+  /// commitment (a 1.7 pitch throws it blind) is handed to the controller and is in the
+  /// outbox before the pitch closes, never left to a task that runs after it.
+  @Test func backgroundingJustAfterABatonToGoStillSendsIt() async throws {
+    let fake = FakePitch()
+    let host = try PitchController(
+      pitch: PitchClient(
+        url: URL(string: "ws://127.0.0.1:1")!, pitch: fake.code, appVersion: "0.0-test",
+        store: FlightID("Host_Member"), timing: quick(), factory: fake.factory),
+      engines: EngineShelf(appVersion: "0.0-test"))
+    host.connect()
+    try await host.pitch.ready()
+    defer { host.close() }
+    #expect(try await host.prepareLobby(options: [:]))  // the throw to go on, as the game has it
+    try await host.joinTeam("B")
+    let online = try OnlinePitch(
+      url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)), create: false,
+      name: "Brave Birch", appVersion: "0.0-test", store: FlightID("Phone_Member"), timing: quick(),
+      defaults: UserDefaults(suiteName: "flight-\(UUID().uuidString)")!, factory: fake.factory)
+    defer { online.close() }
+    online.connect()
+    try await soon { online.stage == .lobby }
+    try await online.team("A")
+    try await soon { host.pitch.members.count == 2 && online.players("A").count == 1 }
+    let start = JSONText(#"{"year":2026,"month":11,"day":22,"hour":12,"min":0,"utcOffset":-360}"#)
+    #expect(try await host.start(seed: 4242, at: start))
+    try await soon { online.stage == .match && online.controller.state == .match }
+    for _ in 0..<600 where !online.board.togoToThrow || !online.board.canAim {
+      online.board.dismissHandoff()
+      try online.tick(1.0 / 60)
+      await Task.yield()
+    }
+    try #require(online.board.togoToThrow && online.board.canAim, "the phone's baton to go")
+    // the swing, released: the baton is sealed and its commitment waits for the next turn
+    // of the main queue; the app goes to the background before that turn comes
+    var sealed = false
+    for p in try SliceTests.armPoints(online.board.dial) + [nil] {
+      online.board.sample(p)
+      try online.tick(1.0 / 60)
+      if online.board.togoWaiting {
+        sealed = true
+        break
+      }
+    }
+    try #require(sealed, "the baton was not released")
+    #expect(online.controller.outstanding.isEmpty, "not handed over yet")
+    online.background()
+    let commit = online.pitch.outbox.filter { $0.frame.ascii.contains("togoCommit") }
+    #expect(commit.count == 1, "the commitment is in the outbox")
+    #expect(online.pitch.status == .closed)
+    online.connect()
+    try await soon { fake.match?.acts.contains { $0.a.text.contains("togoCommit") } == true }
+    #expect(online.controller.outstanding.isEmpty || online.controller.state == .match)
+  }
 }

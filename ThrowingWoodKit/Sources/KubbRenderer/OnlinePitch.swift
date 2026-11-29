@@ -285,8 +285,12 @@ public enum LobbyEntry: Identifiable, Equatable {
     guard !ended else { return }
     controller.finishFlight()
     try? board.finishFlight()
+    // a baton to go released this frame, not yet handed over (`submitTogo`)
+    sendWaitingTogo()
     controller.finishFlight()
   }
+  /// A baton to go released and not yet handed to the controller (`submitTogo`).
+  private var togoWaiting: (() throws -> Void)?
   public func background() {
     guard !ended else { return }
     finishFlights()
@@ -965,29 +969,40 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// 1.5.0, `PitchSession.onlineSealed`): it has no place in the order and both teams throw
   /// at once, so the board goes back to the pitch's state and is shown the baton once the
   /// controller has it in order (PitchController.take), after a peer's that came first.
+  ///
+  /// The board is put back on the next turn of the main queue (it is mid-frame here), and
+  /// the baton handed to the controller then. A baton still waiting for that turn when the
+  /// app leaves the screen is handed over at once by `finishFlights`, so it is in the pitch
+  /// client's outbox before the pitch closes, as a throw is.
   private func submitTogo(_ action: JSONText, reveal: JSONText?) throws {
     guard board.acceptsInput, !writing, let n = displayedMatch else { throw PitchError("not-acting") }
     writing = true
     board.acceptsInput = false
-    Task { [weak self] in
+    togoWaiting = { [weak self] in
       guard let self else { return }
-      do {
-        guard controller.matchNumber == n else { writing = false; return }
-        if let head = controller.match { try restore(head) }
-        let landed = try await controller.take(action, reveal: reveal)
+      guard controller.matchNumber == n else {
         writing = false
-        guard !ended && !suspended else { return }
-        if !landed, let latest = controller.match { try restore(latest) }
-        try seat()
-        changed?()
-      } catch {
-        writing = false
-        guard !ended && !suspended else { return }
-        if let latest = controller.match { try? restore(latest) }
-        try? seat()
-        changed?()
+        return
+      }
+      if let head = controller.match { try restore(head) }
+      controller.submit(action, reveal: reveal) { [weak self] result in
+        Task { @MainActor [weak self] in self?.submittedTogo(result) }
       }
     }
+    Task { [weak self] in self?.sendWaitingTogo() }
+  }
+  /// The baton to go waiting for its turn of the main queue, handed to the controller now.
+  private func sendWaitingTogo() {
+    guard let send = togoWaiting else { return }
+    togoWaiting = nil
+    do { try send() } catch { submittedTogo(.failure(error)) }
+  }
+  private func submittedTogo(_ result: Result<Bool, Error>) {
+    writing = false
+    guard !ended && !suspended else { return }
+    if case .success(true) = result {} else if let latest = controller.match { try? restore(latest) }
+    try? seat()
+    changed?()
   }
   public func skip() throws {
     try board.skipPlayback()

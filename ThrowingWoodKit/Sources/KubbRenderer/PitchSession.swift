@@ -813,13 +813,14 @@ public final class PitchSession {
       eased = freeCamera.tick(dt)
       if was != freeCamera.moved { revision += 1 }
     }
-    if resignationWaits {
-      try endResignation()
+    if flight != nil {
+      // a throw being computed (engine 1.7.0): its next slice, then the picture so far; a
+      // resignation waiting takes it once it has landed
+      try playFlight(playbackCpu ? dt * Double(fastFactor) : dt, budgetMs: budgetMs ?? sliceBudgetMs)
       return true
     }
-    if flight != nil {
-      // a throw being computed (engine 1.7.0): its next slice, then the picture so far
-      try playFlight(playbackCpu ? dt * Double(fastFactor) : dt, budgetMs: budgetMs ?? sliceBudgetMs)
+    if resignationWaits {
+      try endResignation()
       return true
     }
     if playback != nil {
@@ -1126,9 +1127,11 @@ extension PitchSession {
   /// going to the background, the match closing or moving, a skip or a resignation. Its
   /// action is committed (and the match saved) as at any landing. Nothing in flight: nothing.
   public func finishFlight() throws {
-    guard flight != nil else { return }
-    let text = try engine.call("finish")
-    try land(text, JSONNode.parse(text))
+    // a landing may start the next job (a resignation's next computer turn): each to its end
+    for _ in 0..<200 where flight != nil {
+      let text = try engine.call("finish")
+      try land(text, JSONNode.parse(text))
+    }
   }
 
   /// The job in flight let go without landing, where what comes next replaces the match
@@ -1170,6 +1173,9 @@ extension PitchSession {
     case .cpuPlay:
       try cpuPlayed(text)
       try adopt(read("view"))
+    case .resign:
+      // the computer's turn made: the resignation goes on, or (none made) it ends here
+      if try cpuPlayed(text) { try resignOn() } else { try adopt(read("view")) }
     case .apply(let done):
       try done(text)
     }
@@ -1204,12 +1210,14 @@ extension PitchSession {
     flight = f
   }
 
-  /// `cpuPlay`'s complete answer: every action it made into the trail and the save.
-  func cpuPlayed(_ text: String) throws {
+  /// `cpuPlay`'s complete answer: every action it made into the trail and the save. False
+  /// when it made none.
+  @discardableResult func cpuPlayed(_ text: String) throws -> Bool {
     let steps = try JSONNode.parse(text)["steps"]?.items ?? []
     var made: [(action: JSONText, hash: String?)] = []
     for st in steps { if let a = st["a"] { made.append((a.raw, st["h"]?.string)) } }
     try committedSteps(made)
+    return !made.isEmpty
   }
 }
 
@@ -1220,7 +1228,12 @@ extension PitchSession {
   /// need. A throw already playing ends where it rests.
   public func skipComputer() throws {
     // a SKIP already being computed takes no second; a throw in flight is completed first
-    if let f = flight, case .cpuPlay = f.job { return }
+    if let f = flight {
+      switch f.job {
+      case .cpuPlay, .resign: return
+      default: break
+      }
+    }
     try finishFlight()
     guard computerTurn else { return }
     cancelFeedback?()
@@ -1283,17 +1296,25 @@ extension PitchSession {
     endSlide()
     endStand()
     resetRaiseTouch()
+    try resignOn()
+  }
+
+  /// The rest of a resignation against the computer from where the match stands: each
+  /// computer turn (engine 1.7.0: computed a slice a frame, `Flight.Job.resign`, the pitch
+  /// standing still meanwhile; its landing comes back here), each of this side's raises and
+  /// punishment kubbs, until the engine takes the resignation; then the winner card.
+  func resignOn() throws {
     // each pass makes at least one action or stops; a match has far fewer than this
     for _ in 0..<200 {
       let n: MatchNeed = try read("need")
       guard n.kind != "over", n.resignPending != nil else { break }
       if n.kind == "throw" && n.cpu == true {
-        let text = try engine.call("cpuPlay", json: stamped(#"{"recordings":false}"#))
-        let steps = try JSONNode.parse(text)["steps"]?.items ?? []
-        var made: [(action: JSONText, hash: String?)] = []
-        for st in steps { if let a = st["a"] { made.append((a.raw, st["h"]?.string)) } }
-        guard !made.isEmpty else { break }
-        try committedSteps(made)
+        let args = stamped(#"{"recordings":false}"#)
+        let text = try engine.call("cpuPlay", json: slices ? Engine.slicing(args, ms: sliceBudgetMs) : args)
+        if (try? JSONNode.parse(text))?["inFlight"]?.bool == true {
+          return try startFlight(.resign, shows: false)
+        }
+        guard try cpuPlayed(text) else { break }
       } else if n.kind == "raise" || n.kind == "punish" {
         let action: String
         if n.kind == "raise" {

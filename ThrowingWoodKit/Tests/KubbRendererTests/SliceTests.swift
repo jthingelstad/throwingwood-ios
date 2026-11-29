@@ -186,3 +186,75 @@ import Testing
     #expect(try save.read() == app.engine.call("snapshot"))
   }
 }
+
+extension SliceTests {
+  /// The web's advantage position (`Fixtures/solo/advantage.json`: four field kubbs lying
+  /// together off the advantage line) with a fifth moved in beside them and the match put
+  /// on the newest engine: a group of five for a baton (engine 1.7.0's faithful pieces are
+  /// dearest where pieces touch).
+  static func groupOfFive() throws -> String {
+    let url = try #require(Bundle.module.url(forResource: "advantage", withExtension: "json", subdirectory: "Fixtures/solo"))
+    var snap = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    var save = try #require(snap["save"] as? [String: Any])
+    var game = try #require(save["game"] as? [String: Any])
+    var kubbs = try #require(game["kubbs"] as? [String: Any])
+    var b1 = try #require(kubbs["b1"] as? [String: Any]), b2 = try #require(kubbs["b2"] as? [String: Any])
+    var pose = try #require(b1["pose"] as? [String: Any])
+    pose["x"] = (pose["x"] as! Double) - 0.10
+    pose["y"] = (pose["y"] as! Double) - 0.21
+    b2["pose"] = pose
+    b2["half"] = b1["half"]
+    kubbs["b2"] = b2
+    game["kubbs"] = kubbs
+    save["game"] = game
+    var debris = try #require(save["debris"] as? [String: Any])
+    var exact = try #require(debris["exact"] as? [String: Any])
+    var d = try #require(exact["b1"] as? [String: Any])
+    for k in ["x", "ex"] { d[k] = (d[k] as! Double) - 0.10 }
+    for k in ["y", "ey"] { d[k] = (d[k] as! Double) - 0.21 }
+    exact["b2"] = d
+    debris["exact"] = exact
+    save["debris"] = debris
+    snap["save"] = save
+    snap["engine"] = ["name": "kubb-engine", "match": Engine.newest]
+    return String(decoding: try JSONSerialization.data(withJSONObject: snap, options: [.sortedKeys]), as: UTF8.self)
+  }
+
+  /// The frame time of a baton into the group of five, once whole and once sliced at the
+  /// app's budget: the longest frame of each and the longest slice, printed.
+  @Test func aBatonIntoAGroup() throws {
+    let snapshot = try Self.groupOfFive()
+    struct Result { var worstFrame = 0.0, worstSlice = 0.0, frames = 0, inFlight = 0, hash = "", down = 0 }
+    func run(sliced: Bool) throws -> Result {
+      let app = try PitchSession(appVersion: "test")
+      app.slicing = sliced
+      try app.restore(snapshot, save: nil)
+      #expect(app.engine.minor == Engine.newest)
+      app.dismissHandoff()
+      try app.replan("setTarget", #"{"x":1.75,"y":4.45,"snap":true}"#)
+      let points = try Self.armPoints(app.dial)
+      var r = Result()
+      var i = 0
+      while r.frames < 4000 {
+        if i < points.count { app.sample(points[i]) } else if i == points.count { app.sample(nil) }
+        i += 1
+        let t0 = DispatchTime.now().uptimeNanoseconds
+        try app.tick(1.0 / 60)
+        r.worstFrame = max(r.worstFrame, Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e6)
+        r.frames += 1
+        if app.inFlight { r.inFlight += 1 }
+        if let w = app.lastFlight?.worstMs { r.worstSlice = max(r.worstSlice, w) }
+        if i > points.count + 1, !app.playing { break }
+      }
+      r.hash = try app.engine.hash()
+      return r
+    }
+    let whole = try run(sliced: false)
+    let sliced = try run(sliced: true)
+    #expect(sliced.hash == whole.hash)
+    #expect(sliced.inFlight > 0)
+    print(
+      "group: whole worst frame \(whole.worstFrame) ms; sliced worst frame \(sliced.worstFrame) ms, worst slice \(sliced.worstSlice) ms, \(sliced.inFlight) frames in flight of \(sliced.frames)"
+    )
+  }
+}

@@ -113,6 +113,14 @@ import Testing
     app.onFeedback = { _ in cues += 1 }
     app.cancelFeedback = { cancelled += 1 }
     try app.resign()
+    // (engine 1.7.0) the computer's turn is computed a slice a frame, the pitch standing still,
+    // nothing watched or heard: then the winner card
+    var frames = 0
+    while app.inFlight, frames < 100_000 {
+      #expect(!app.computerTurn && app.result == nil)
+      try app.tick(1.0 / 60)
+      frames += 1
+    }
     #expect(app.need?.kind == "over" && app.need?.winner?.winner == "B")
     #expect(!app.playing && !app.raiseShowing && !app.computerTurn && app.result == nil && app.handoff == nil)
     #expect(cancelled >= 1)
@@ -184,9 +192,15 @@ import Testing
     app.dismissHandoff()
     try app.resign()
     #expect(app.need?.resignPending == "A" && app.canAim)
-    for _ in 0..<6 where app.need?.kind == "togo" {
+    // the baton thrown when the dial is there to throw it (engine 1.7.0: a throw and the
+    // computer's turn after it are computed a slice a frame), the frames played meanwhile
+    var batons = 0
+    for _ in 0..<100_000 where app.need?.kind != "over" || app.playing {
       app.dismissHandoff()
-      try personThrows(app)
+      if app.need?.kind == "togo", app.canAim, batons < 6 {
+        try personThrows(app)
+        batons += 1
+      }
       try app.tick(1.0 / 60)
     }
     #expect(app.need?.kind == "over" && !app.playing && !app.raiseShowing)
@@ -202,6 +216,8 @@ import Testing
     try again.restore(snapshot, save: nil)
     #expect(again.need?.resignPending == "A")
     try again.tick(1.0 / 60)
+    // (engine 1.7.0) the computer's turn it waited for, computed a slice a frame
+    for _ in 0..<100_000 where again.inFlight { try again.tick(1.0 / 60) }
     #expect(again.need?.kind == "over" && !again.playing)
   }
 }
