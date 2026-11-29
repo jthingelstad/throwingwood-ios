@@ -20,24 +20,27 @@ public enum AppIconArt {
   }
 
   /// Every icon, the primary first. A scene's icon is one line here, once the scene
-  /// is drawn (`SceneID.drawn`) and named (`SceneID.shownNames`); `AppIconTests` checks
+  /// is drawn and named by `SceneID`. `AppIconTests` checks
   /// the table against both and against the asset catalogue.
   public static let icons: [Icon] = [
     Icon(scene: "day", asset: primary),
     Icon(scene: "beach", asset: "AppIcon-Beach"),
     Icon(scene: "night", asset: "AppIcon-Camping"),
-    Icon(scene: "neon", asset: "AppIcon-Techno"),
-    Icon(scene: "minnesota", asset: "AppIcon-Minnesota"),
     Icon(scene: "tournament", asset: "AppIcon-Tournament"),
+    Icon(scene: "court", asset: "AppIcon-Court"),
+    // iOS persists this asset name for people who already selected the winter king.
+    Icon(scene: "snow", asset: "AppIcon-Minnesota"),
     Icon(scene: "bw", asset: "AppIcon-BlackWhite"),
+    Icon(scene: "neon", asset: "AppIcon-Techno"),
+    Icon(scene: "mars", asset: "AppIcon-Mars"),
   ]
 
   /// The primary icon's set, the one the store shows.
   public static let primary = "AppIcon"
 
-  /// The scene's name a player sees (Park, Camping, Techno), from `SceneID.shownNames`.
+  /// The scene's name a player sees (Park, Camping, Techno), from the renderer catalogue.
   public static func name(_ icon: Icon) -> String {
-    SceneID.shownNames.first { $0.id == icon.scene }?.name ?? icon.scene
+    SceneID.entry(icon.scene).name
   }
 
   /// What VoiceOver reads for its tile in Settings: "Park icon".
@@ -109,7 +112,7 @@ public enum AppIconArt {
     let size = CGSize(width: layout, height: layout)
     // a stake of its own far under the ground keeps the pitch's stakes out of the frame
     let hidden = Piece(id: "stake", kind: "stake", team: nil, x: 0, y: -50, z: -50, qw: 1, qx: 0, qy: 0, qz: 0)
-    // the scene's own ground and kubb set (the engine's catalogue): Minnesota's king on
+    // the scene's own ground and kubb set (the engine's catalogue): the winter king on
     // snow, the Tournament's in the USA colours, Techno's on the grid
     let entry = SceneID.entry(icon.scene)
     let scene = PitchScene(surface: entry.surface, set: entry.set, items: [king, hidden], look: icon.scene)

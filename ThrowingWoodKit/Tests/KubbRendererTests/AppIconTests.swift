@@ -13,17 +13,17 @@ struct AppIconTests {
       .appending(path: "../../../ThrowingWood/Assets.xcassets").standardized
   }
 
-  /// Every scene the app draws has its icon, and no icon is for a scene it does not:
-  /// the day and `SceneID.drawn`, in the order of `SceneID.shownNames`.
+  /// The current nine-scene grid has one icon per scene. Legacy Minnesota matches
+  /// use the same winter king as Snow.
   @Test func oneIconPerSceneThatExists() {
-    let scenes = SceneID.shownNames.map(\.id).filter { $0 == "day" || SceneID.drawn.contains($0) }
-    #expect(AppIconArt.icons.map(\.scene) == scenes)
+    let scenes = SceneID.drawn.subtracting(["minnesota"]).union(["day"])
+    #expect(Set(AppIconArt.icons.map(\.scene)) == scenes)
     #expect(AppIconArt.icons.first?.scene == "day")
     #expect(AppIconArt.icons.first?.asset == AppIconArt.primary)
     #expect(Set(AppIconArt.icons.map(\.asset)).count == AppIconArt.icons.count)
     #expect(
       AppIconArt.icons.map(AppIconArt.name)
-        == ["Park", "Beach", "Camping", "Techno", "Minnesota", "Tournament", "Black & White"])
+        == ["Park", "Beach", "Camping", "Tournament", "Court", "Snow", "Black & White", "Techno", "Mars"])
     #expect(AppIconArt.spokenName(AppIconArt.icons[0]) == "Park icon")
     #expect(AppIconArt.spokenName(AppIconArt.icons[6]) == "Black & White icon")
   }
@@ -38,9 +38,10 @@ struct AppIconTests {
     #expect(
       AppIconArt.icons.dropFirst().map(AppIconArt.alternateName)
         == [
-          "AppIcon-Beach", "AppIcon-Camping", "AppIcon-Techno", "AppIcon-Minnesota", "AppIcon-Tournament",
-          "AppIcon-BlackWhite",
+          "AppIcon-Beach", "AppIcon-Camping", "AppIcon-Tournament", "AppIcon-Court",
+          "AppIcon-Minnesota", "AppIcon-BlackWhite", "AppIcon-Techno", "AppIcon-Mars",
         ])
+    #expect(AppIconArt.icon(alternateName: "AppIcon-Minnesota").scene == "snow")
     #expect(AppIconArt.icon(alternateName: nil).scene == "day")
     #expect(AppIconArt.icon(alternateName: "AppIcon-Gone").scene == "day")
     #expect(AppIconArt.icon(alternateName: "AppIcon").scene == "day")
