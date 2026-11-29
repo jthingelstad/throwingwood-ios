@@ -96,6 +96,65 @@ struct SceneTests {
     }
   }
 
+  @Test func beachSeed77RenderedFromBothEnds() throws {
+    struct Beach: Decodable { let ground: PitchGround, scene: PitchScene }
+    let url = try #require(Bundle.module.url(forResource: "beach", withExtension: "json", subdirectory: "Fixtures/ground"))
+    let decoded = try Data(contentsOf: url)
+    let fixture = try JSONDecoder().decode(Beach.self, from: decoded)
+    let object = try #require(JSONSerialization.jsonObject(with: decoded) as? [String: Any])
+    var grid = try #require(object["ground"] as? [String: Any])
+    grid.removeValue(forKey: "detail")
+    let coarse = try JSONDecoder().decode(PitchGround.self, from: JSONSerialization.data(withJSONObject: grid))
+    let patches = try #require(fixture.ground.detail)
+    var scene = fixture.scene
+    scene.terrain = fixture.ground
+    let size = CGSize(width: 960, height: 640)
+    let camera = FreeCam.lookAt(px: 0.1, py: -0.45, pz: 2.7, tx: 0, ty: 4.2, tz: 0, f: 290, cx: 200, cy: 120)
+    for side in ["A", "B"] {
+      scene.frameSide = side
+      if side == "B" {
+        scene.items = scene.items.map { item in
+          var turned = item
+          turned.x = -item.x
+          turned.y = 8 - item.y
+          (turned.qw, turned.qx, turned.qy, turned.qz) = (-item.qz, -item.qy, item.qx, item.qw)
+          return turned
+        }
+      }
+      let ctx = bitmap(960, 640)
+      PitchRenderer.draw(in: ctx, size: size, camera: camera, scene: scene, look: "beach")
+      keep(ctx, "beach-seed77-" + side)
+      var oldScene = scene
+      oldScene.terrain = coarse
+      let old = bitmap(960, 640)
+      PitchRenderer.draw(in: old, size: size, camera: camera, scene: oldScene, look: "beach")
+      let full = bytes(ctx), background = bytes(old)
+      let projection = scene.projection(size, camera)
+      var visible = 0
+      for patch in patches {
+        // Look for the actual steep, shaded side of each heel in screen space.
+        let k = try #require(patch.h.indices.max {
+          0.13 * Double(patch.slopeX[$0]) - 0.07 * Double(patch.slopeY[$0])
+            < 0.13 * Double(patch.slopeX[$1]) - 0.07 * Double(patch.slopeY[$1])
+        })
+        let x = patch.x0 + Double(k % patch.nx) * patch.step
+        let y = patch.y0 + Double(k / patch.nx) * patch.step
+        let at = V3(side == "A" ? x : -x, side == "A" ? y : 8 - y, Double(patch.h[k]) / 1000)
+        guard let pixel = projection.project(at), pixel.x >= 0, pixel.x < CGFloat(old.width),
+          pixel.y >= 0, pixel.y < CGFloat(old.height) else { continue }
+        var darkened = 0
+        for row in max(0, Int(pixel.y) - 4)...min(old.height - 1, Int(pixel.y) + 4) {
+          for col in max(0, Int(pixel.x) - 4)...min(old.width - 1, Int(pixel.x) + 4) {
+            let i = row * old.bytesPerRow + 4 * col
+            if Int(background[i]) - Int(full[i]) >= 8 { darkened += 1 }
+          }
+        }
+        if darkened >= 2 { visible += 1 }
+      }
+      #expect(visible >= 5, "Projected footprints from side \(side)")
+    }
+  }
+
   @Test func sceneIds() {
     #expect(SceneID.shown(nil) == "day")
     #expect(SceneID.shown("day") == "day")

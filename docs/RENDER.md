@@ -98,7 +98,22 @@ On an engine advertising `ground`, the native renderer reads the immutable heigh
 
 Court draws two painted halves, six stake items and all four board boxes, including boards crossing the camera's near plane. Mars draws the five seeded rock boxes in depth order with the wood, along with the NASA-painted set, a distant rim and the rover outside the pitch. Its sun and shadows turn with the field. The fixtures follow the engine’s collision boxes, and the six ordinary stake items remain in its piece list. The existing pinned engine continues to supply its original scenes and plane.
 
-`PitchGroundTests` uses the engine’s local development JSON at commit `181ca99`, pointer tune, match seed 77, `togo=false`. Each fixture takes the items, surface, set and camera from `new({mode:"match", scene, seed:77, first, togo:false})` with `first="A"` and `"B"`, and the pitch from `ground({step:0.5})`. Live rendering requests the default 0.25 m spacing. Run the focused simulator tests from `ThrowingWoodKit` with `xcodebuild test -scheme ThrowingWoodKit-Package -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' -parallel-testing-enabled NO -only-testing:KubbRendererTests/PitchGroundTests CODE_SIGNING_ALLOWED=NO`. The result bundle contains a picture of each pitch from each side.
+`PitchGroundTests` uses the engine’s local development JSON at commit `181ca99`, pointer tune, match seed 77, `togo=false`. The Court and Mars fixtures take the items, surface, set and camera from `new({mode:"match", scene, seed:77, first, togo:false})` with `first="A"` and `"B"`, and the pitch from `ground({step:0.5})`. Live rendering requests the default 0.25 m spacing. Run the focused simulator tests from `ThrowingWoodKit` with `xcodebuild test -scheme ThrowingWoodKit-Package -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' -parallel-testing-enabled NO -only-testing:KubbRendererTests/PitchGroundTests CODE_SIGNING_ALLOWED=NO`. The result bundle contains a picture of each pitch from each side.
+
+Beach can supply six local 2 cm grids in `ground().pitch.detail`. Their heights
+are absolute millimetres and their two slopes are millimetres per metre, all in
+Team A's frame. The mesh, tap ray and raised-piece previews sample the heights
+bilinearly. Shading uses the local slopes and the coarse hardness and
+thickness channels. A one-fine-cell border interpolates from each fine edge to
+the coarse field, multiplying the two axis weights at an exterior corner.
+The mesh joins the fine strip to adjacent coarse edges with shared vertices.
+
+The Beach fixture is the sand pitch derived from match seed 77 (pitch seed
+1794638074) in engine `87b61f1`, with the default 25 cm base grid. The focused
+`PitchGroundTests` check the heel, both player frames and every interior mesh
+edge. `SceneTests.beachSeed77RenderedFromBothEnds` compares the rendered heel
+locations with the coarse-only field and writes both pictures when
+`PITCH_RENDER_OUT` points to an existing directory on macOS.
 
 ## The Tournament's neighbours
 
