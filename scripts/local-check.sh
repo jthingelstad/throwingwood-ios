@@ -28,8 +28,8 @@ command -v timeout >/dev/null || die "timeout (coreutils) is needed"
 gh auth status >/dev/null 2>&1 || die "gh is not signed in"
 
 sha=$(git -C "$here" rev-parse --verify --quiet "${1:-HEAD}^{commit}") || die "no commit ${1:-HEAD}"
-git -C "$here" fetch --quiet origin || die "could not fetch origin"
-[[ -n $(git -C "$here" branch -r --contains "$sha" 2>/dev/null) ]] ||
+git -C "$here" fetch --quiet --prune origin || die "could not fetch origin"
+[[ -n $(git -C "$here" for-each-ref --contains="$sha" --format="%(refname)" refs/remotes/origin/ 2>/dev/null) ]] ||
   die "$sha is on no branch on origin: push it first, so the status lands on what others see"
 slug=$(cd "$here" && gh repo view --json nameWithOwner --jq .nameWithOwner) || die "could not name the repository"
 xcode=$(xcodebuild -version 2>/dev/null | tr '\n' ' ' | sed -E 's/ Build version / (/; s/ $/)/')
@@ -96,6 +96,6 @@ if [[ $result == success ]]; then
   say "local-check: posted success to $sha"
   exit 0
 fi
-post failure "$failed failed, after $((took / 60))m$((took % 60))s, $xcode" || say "local-check: could not post the failure"
+post failure "$failed failed, after $((took / 60))m$((took % 60))s, $xcode" || die "the suite failed at $failed and the status could not be posted"
 say "local-check: posted failure to $sha ($failed)"
 exit 1
