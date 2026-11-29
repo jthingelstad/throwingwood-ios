@@ -233,9 +233,10 @@ struct RendererTests {
     // (engine 0.13: the default arc goes by distance since 0.10, and the person's
     // throw is on the one meter, so the baton is elsewhere 22 frames in; engine 1.4's
     // baton flight moved it 2.8 pt; engine 1.5's square arrival, the baton leaving the
-    // hand leaning with the release, about 9 pt more).
-    #expect(abs(old.x * 0.975 - 265.45) < 1)
-    #expect(abs((old.y - 120) * 0.975 + 422 - 632.83) < 1)
+    // hand leaning with the release, about 9 pt more; engine 1.7's faithful pieces, a
+    // baton of 320 g in the air's drag those masses give, 1.5 pt lower).
+    #expect(abs(old.x * 0.975 - 265.00) < 1)
+    #expect(abs((old.y - 120) * 0.975 + 422 - 634.30) < 1)
     let center = try #require(pitch.scene.projection(size, pitch.camera).project(shadow))
     var ground = pitch.scene
     ground.items.removeAll { $0.kind == "baton" }

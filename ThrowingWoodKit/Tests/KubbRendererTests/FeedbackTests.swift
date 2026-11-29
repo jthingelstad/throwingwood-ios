@@ -21,36 +21,29 @@ struct FeedbackTests {
   @Test(arguments: ["clean", "multi", "king", "miss-grass", "miss-sand", "miss-snow"])
   func recordedCues(name: String) throws {
     // Independent expected strikes, in 240 Hz solver steps, from the six fixture throws.
-    // Recorded again under wasmoon on engine 1.0.0 (`node tools/feel-fixtures.mjs`): the
-    // seat (a kubb leans in the turf), pairRoll from the first step and the plan's newer
-    // defaults (an aim's release and loft since the drive) move every throw, so each
-    // strike's step and strength moved with them. The double now knocks three times (b2
-    // takes the baton itself after b3 knocks it).
-    typealias Strike = (tick: Int, gain: Double?, haptic: PitchHaptic)
-    let land: Strike = (292, nil, .landing(.grass, 0.4808307002851642))
-    let first: Strike = (208, 0.3989623088144916, .contact(0.4054857570638731))
+    // Recorded again under wasmoon on engine 1.7.0 (`node tools/feel-fixtures.mjs`): the
+    // faithful pieces (a weighed set's masses and shapes, the turf holding a kubb, the
+    // touching pieces stepped in substeps) move every throw, and a strike now falls between
+    // two 240 Hz steps where the substeps put it (209.625: the fifth eighth of step 209). The
+    // double knocks twice; the clean hit's baton lands a few substeps after its strike.
+    typealias Strike = (tick: Double, gain: Double?, haptic: PitchHaptic)
+    let land: Strike = (212.875, nil, .landing(.grass, 0.32536622944846966))
+    let first: Strike = (209.625, 0.7200000000000001, .contact(1.0))
     let strikes: [Strike]
     switch name {
     case "clean": strikes = [first, land]
     case "multi":
-      strikes = [
-        first, (211, 0.23839082141453838, .contact(0.10813115076766355)),
-        (215, 0.4133023153561007, .contact(0.4320413247335196)),
-        (410, nil, .landing(.grass, 0.0123038558133205)),
-      ]
+      strikes = [first, (210.625, 0.31549026204601144, .contact(0.25090789267779895)), land]
     case "king":
-      strikes = [
-        (89, 0.7085830109810256, .contact(0.8476383516350426)), (89, nil, .king),
-        (350, nil, .landing(.grass, 0.062442996432164895)),
-      ]
-    case "miss-grass": strikes = [(125, nil, .landing(.grass, 0.6230518111576101))]
-    case "miss-sand": strikes = [(125, nil, .landing(.sand, 0.3758358513691508))]
-    default: strikes = [(125, nil, .landing(.snow, 0.28356467203863456))]
+      strikes = [(92.125, 0.8, .contact(1.0)), (92.125, nil, .king), (109, nil, .landing(.grass, 0.049505334617114795))]
+    case "miss-grass": strikes = [(133, nil, .landing(.grass, 0.445760345746024))]
+    case "miss-sand": strikes = [(133, nil, .landing(.sand, 0.35977754849788984))]
+    default: strikes = [(133, nil, .landing(.snow, 0.35431976566735224))]
     }
     let cues = try fixture(name).cues
     try #require(cues.count == strikes.count)
     for (cue, strike) in zip(cues, strikes) {
-      #expect(abs(cue.time - Double(strike.tick) / 240) < 1e-10)
+      #expect(abs(cue.time - strike.tick / 240) < 1e-10)
       #expect(cue.cue.haptic == strike.haptic)
       if let gain = strike.gain {
         guard case .knock(let value) = cue.cue.sound else {

@@ -295,7 +295,7 @@ import Testing
 
     // a finished file of a carried engine is not an older match's, and stays (the fixture
     // is a match kept before engine 1.5, so the carried 1.4's)
-    let (kept, keptSnapshot, keptDir) = try keptOn(Engine.carriedVersions[1], finished: true)
+    let (kept, keptSnapshot, keptDir) = try keptOn(#require(Engine.carriedVersions.first { $0.hasPrefix("1.4.") }), finished: true)
     defer { try? FileManager.default.removeItem(at: keptDir) }
     try app.restore(keptSnapshot, save: kept)
     #expect(app.engine.minor == "1.4")
