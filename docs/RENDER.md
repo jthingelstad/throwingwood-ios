@@ -100,6 +100,8 @@ Court draws two painted halves, six stake items and all four board boxes, includ
 
 `PitchGroundTests` uses the engine’s local development JSON at commit `181ca99`, pointer tune, match seed 77, `togo=false`. The Court and Mars fixtures take the items, surface, set and camera from `new({mode:"match", scene, seed:77, first, togo:false})` with `first="A"` and `"B"`, and the pitch from `ground({step:0.5})`. Live rendering requests the default 0.25 m spacing. Run the focused simulator tests from `ThrowingWoodKit` with `xcodebuild test -scheme ThrowingWoodKit-Package -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' -parallel-testing-enabled NO -only-testing:KubbRendererTests/PitchGroundTests CODE_SIGNING_ALLOWED=NO`. The result bundle contains a picture of each pitch from each side.
 
+When a committed view changes its optional `groundRevision`, the next aim scene fetches the samples again. Each recording plays over the pitch at release, including on the Home screen. A practice reset or replay seek can replace the ground even when the revision number is the same. Older engines can omit this field.
+
 Beach can supply six local 2 cm grids in `ground().pitch.detail`. Their heights
 are absolute millimetres and their two slopes are millimetres per metre, all in
 Team A's frame. The mesh, tap ray and raised-piece previews sample the heights

@@ -341,7 +341,7 @@ public final class Engine {
     // A sliced rebuild installs its session on completion. The engine refuses
     // ground() while a job is running, so the cache can be cleared at its start.
     switch method {
-    case "new", "restore", "restorePractice", "rebuild", "replayLoad", "setSurface", "useTune":
+    case "new", "restore", "restorePractice", "rebuild", "replayLoad", "replayBack", "replayRewind", "reset", "setSurface", "useTune":
       cachedGround = nil
     default: break
     }
@@ -350,10 +350,12 @@ public final class Engine {
 
   private var cachedGround: GroundReply?
 
-  /// Fetch the samples once per pitch. Legacy sessions draw the original plane.
-  public func pitchGround() throws -> PitchGround? {
+  private var cachedGroundRevision: Int?
+
+  /// Reuse this session’s samples until a committed view reports a changed pitch.
+  public func pitchGround(revision: Int? = nil) throws -> PitchGround? {
     guard features.contains("ground") else { return nil }
-    if cachedGround == nil {
+    if cachedGround == nil || cachedGroundRevision != revision {
       let reply = try JSONDecoder().decode(GroundReply.self, from: Data(call("ground").utf8))
       if reply.on {
         guard let g = reply.pitch, g.nx >= 2, g.ny >= 2, g.step > 0,
@@ -363,6 +365,7 @@ public final class Engine {
         else { throw EngineError.call(method: "ground", message: "invalid sample grid") }
       }
       cachedGround = reply
+      cachedGroundRevision = revision
     }
     return cachedGround?.on == true ? cachedGround?.pitch : nil
   }

@@ -21,17 +21,32 @@ private final class GroundMaterial {
   }
 
   struct Face {
-    let points: [V3]
+    let corners: Range<Int>
     let tone: Int
   }
+  let vertices: [V3]
   let faces: [Face]
+  let indices: [Int]
 
   private init(_ g: PitchGround) {
     typealias Sample = SIMD4<Double>
     var faces: [Face] = []
+    var vertices: [V3] = []
+    var indices: [Int] = []
+    var ids: [V3: Int] = [:]
     func save(_ points: [Sample], _ tone: Int) {
       guard points.count >= 3, tone != 0 else { return }
-      faces.append(Face(points: points.map { V3($0.x, $0.y, $0.z) }, tone: tone))
+      let start = indices.count
+      for p in points {
+        let vertex = V3(p.x, p.y, p.z)
+        if let id = ids[vertex] { indices.append(id) }
+        else {
+          ids[vertex] = vertices.count
+          indices.append(vertices.count)
+          vertices.append(vertex)
+        }
+      }
+      faces.append(Face(corners: start..<indices.count, tone: tone))
     }
     func triangle(_ a: Sample, _ b: Sample, _ c: Sample) {
       var upper = [a, b, c]
@@ -59,6 +74,8 @@ private final class GroundMaterial {
     }
     GroundMesh.triangles(g, emit: triangle)
     self.faces = faces
+    self.vertices = vertices
+    self.indices = indices
   }
 }
 
@@ -67,9 +84,24 @@ extension Painter {
     guard let g = projection.terrain, !g.flat, !mono else { return }
     let levels = g.detail?.isEmpty == false ? 10 : 4
     let bands = (0..<(2 * levels)).map { _ in CGMutablePath() }
-    for face in GroundMaterial.drawing(g).faces {
-      let corners = projection.turned ? face.points.map { V3(-$0.x, 8 - $0.y, $0.z) } : face.points
-      let shape = projection.polygon(corners)
+    let material = GroundMaterial.drawing(g)
+    let view = material.vertices.map { p in
+      projection.view(projection.turned ? V3(-p.x, 8 - p.y, p.z) : p)
+    }
+    let near = PitchProjection.near
+    let screen = view.map { $0.z >= near ? projection.screen($0) : .zero }
+    var shape: [CGPoint] = []
+    for face in material.faces {
+      shape.removeAll(keepingCapacity: true)
+      var a = view[material.indices[face.corners.upperBound - 1]]
+      for i in face.corners {
+        let k = material.indices[i], b = view[k]
+        if (a.z >= near) != (b.z >= near) {
+          shape.append(projection.screen(a + (b - a) * ((near - a.z) / (b.z - a.z))))
+        }
+        if b.z >= near { shape.append(screen[k]) }
+        a = b
+      }
       if shape.count >= 3 {
         let path = bands[face.tone + levels]
         path.addLines(between: shape)

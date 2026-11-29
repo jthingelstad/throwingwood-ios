@@ -134,6 +134,7 @@ private final class HomeEngine: @unchecked Sendable {
         inMatch = false
         continue
       }
+      let terrain = try e.pitchGround(revision: v.groundRevision)
       var aimed: AimOutput?
       var released: AimOutput?
       let step = #"{"dt":\#(HomeTune.thinkStep),"speed":\#(HomeTune.thinkSpeed)}"#
@@ -164,7 +165,7 @@ private final class HomeEngine: @unchecked Sendable {
       let aim = aimed?.aim ?? v.aim
       let camera = aimed?.camera ?? v.camera
       var scene = PitchScene(surface: v.surface, set: v.set, items: v.items, look: v.scene)
-      scene.terrain = try e.pitchGround()
+      scene.terrain = terrain
       scene.frameSide = v.need.frame ?? v.need.side
       scene.farFrameY = PitchProjection.farFrame(camera)
       var reference = PitchProjection(size: CGSize(width: 400, height: 240), camera: camera)

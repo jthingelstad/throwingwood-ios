@@ -92,6 +92,7 @@ struct AimOutput: Decodable {
   let dial: DialState?, recording: Recording?, event: String?
 }
 struct ViewOutput: Decodable {
+  let groundRevision: Int?
   let need: MatchNeed
   let aim: Aim, camera: Camera, items: [Piece], surface: Surface, set: String, dial: DialState
   /// The match's scene (0.9 on; absent before), carried untouched.
@@ -385,7 +386,7 @@ public final class PitchSession {
             #"{"mode":"practice","drill":false,"surface":"grass"}"#
         ).utf8))
     scene = PitchScene(surface: v.surface, set: v.set, items: v.items, look: v.scene)
-    scene.terrain = try engine.pitchGround()
+    scene.terrain = try engine.pitchGround(revision: v.groundRevision)
     scene.farFrameY = PitchProjection.farFrame(v.camera)
     camera = v.camera
     dial = v.dial
@@ -671,7 +672,7 @@ public final class PitchSession {
   func adopt(_ v: ViewOutput, keep: Bool = false) throws {
     let wide = scene.wide, far = scene.farFrameY
     scene = PitchScene(surface: v.surface, set: v.set, items: v.items, look: v.scene)
-    scene.terrain = try engine.pitchGround()
+    scene.terrain = try engine.pitchGround(revision: v.groundRevision)
     scene.wide = wide
     // a throw's aim camera fits the tall screen by its far baseline until the next throw
     scene.farFrameY =
