@@ -167,6 +167,22 @@ extension Painter {
     fill(quad(-2.5, 0, 2.5, 8), g.pitch, alpha: g.pitchAlpha)
     if night { for x in [-2.5, -0.5, 1.5] { fill(quad(x, 0, x + 1, 8), g.stripe) } }
     terrainPatches()
+    let fire = night ? projection.campfire(time: time) : nil
+    if let fire {
+      // Warm ground on the fire side of the clearing, under the lines and shadows.
+      let clearing = Night.clearing
+      ctx.saveGState()
+      ctx.addPath(quad(clearing.x0, clearing.y0, clearing.x1, clearing.y1))
+      ctx.clip()
+      for radius in stride(from: 6.0, through: 0.75, by: -0.75) {
+        let patch = (0..<32).map { i in
+          let angle = Double(i) * .pi / 16
+          return projection.surfacePoint(V3(fire.x + radius * cos(angle), fire.y + radius * sin(angle), 0))
+        }
+        fill(poly(patch), 0xffae64, alpha: 0.018)
+      }
+      ctx.restoreGState()
+    }
     let segs = segments(scene)
     let bands: [(w: Double, a: Double, pt: Double)] =
       night
@@ -188,7 +204,7 @@ extension Painter {
     kidCones(scene, KidLine.cone(look))
     if g.reflect > 0 { reflections(scene, paint: .of(look), alpha: g.reflect) }
     pieces(
-      scene, paint: .of(look),
+      scene, paint: .of(look), fire: fire,
       before: { halos($0, neon: !night) },
       baton: { s, _ in night ? moonlitBaton(s) : neonBaton(s) })
     effects?.draw(ctx, projection)
