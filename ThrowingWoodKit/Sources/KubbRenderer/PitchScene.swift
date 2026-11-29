@@ -29,6 +29,12 @@ public struct Camera: Decodable, Sendable {
   var up: V3 { V3(ux, uy, uz) }
 }
 
+extension PitchGround {
+  func height(_ x: Double, _ y: Double, turned: Bool) -> Double {
+    height(x: turned ? -x : x, y: turned ? 8 - y : y)
+  }
+}
+
 public struct Piece: Decodable, Sendable {
   let id, kind: String
   let team: String?
@@ -228,7 +234,7 @@ public struct PitchProjection {
   var terrain: PitchGround?
   var turned = false
   func height(_ x: Double, _ y: Double) -> Double {
-    terrain?.height(x: turned ? -x : x, y: turned ? 8 - y : y) ?? 0
+    terrain?.height(x, y, turned: turned) ?? 0
   }
   func surfacePoint(_ p: V3) -> V3 { V3(p.x, p.y, height(p.x, p.y)) }
 
