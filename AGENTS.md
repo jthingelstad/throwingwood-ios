@@ -128,7 +128,14 @@ agrees. So:
   test run, with `scripts/vendor-engine.sh check` and `scripts/version.sh test` before
   them; both `swift test` runs go through `scripts/test-watch.sh`, which fails a run
   still going after `WATCH_SECONDS` (480; 900 for the Debug run, four engines' corpora) and prints where each test process is stuck.
-  Add jobs only for a reason.
+  Add jobs only for a reason. The reason for today's (2026-11-29, the owner: "Our CI is
+  getting too long"; one job took 24 minutes): they run side by side. `kit` is the
+  Debug run in three shards, a test target each (`--filter KubbEngineTests`,
+  `--filter KubbPitchTests`, and the rest by `--skip` of those two, so a new target
+  runs); `kit-optimized` the release run; `checks` the vendor and version checks, the
+  libm check and the app's build. `test`, the required check, needs them all and fails
+  unless each passed. A pull request of Markdown only, at the top or under `docs/`,
+  runs none of them and `test` passes; main always runs them all.
 
 ## Proving Apple's libm fails (manual, not CI)
 
