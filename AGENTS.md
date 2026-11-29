@@ -136,7 +136,8 @@ agrees. So:
     app's build. It posts the `local-tests` commit status on that SHA as its last step,
     success only when every phase passed in that run, with the time and the Xcode
     version. It boots no simulator. `scripts/test-watch.sh` fails a run still going
-    after `WATCH_SECONDS` (480 by default) and prints where each test process is stuck.
+    after `WATCH_SECONDS` (480 by default) and samples only test processes descended from its own command. When proving the
+    gate, read the posted status back from GitHub on the exact pull request head.
   - It is an honour-system gate: the status is posted by whoever ran it. It is backed by
     `.github/workflows/full.yml`, the same suite on `macos-26` after every push to main
     (about 10 minutes, in parallel jobs: the Debug run in three shards by test target,
