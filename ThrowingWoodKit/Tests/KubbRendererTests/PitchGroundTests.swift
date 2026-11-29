@@ -168,6 +168,40 @@ final class PitchGroundTests: XCTestCase {
     if !e.features.contains("ground") { XCTAssertNil(try e.pitchGround()) }
   }
 
+  func testRoverTracksOnlyTheRecordedPiecesAndParksUnderReducedMotion() throws {
+    let field = try fixture("mars")
+    var scene = field.A
+    scene.terrain = field.ground
+    // A spent baton is first in the item list during this kubb throw.
+    let baton = Piece(id: "spent", kind: "baton", team: nil, x: 1, y: 2, z: 0.03,
+      qw: 1, qx: 0, qy: 0, qz: 0)
+    let kubb = Piece(id: "drilled", kind: "kubb", team: nil, x: -4.35, y: 6.4, z: 3,
+      qw: 1, qx: 0, qy: 0, qz: 0)
+    scene.items = [baton, kubb] + scene.items
+    scene.projectileIds = ["spent", "drilled"]
+    XCTAssertEqual(scene.projectileCentre, (baton.center + kubb.center) / 2)
+    scene.projectileIds = ["missing", "drilled"]
+    XCTAssertEqual(scene.projectileCentre, kubb.center)
+    let size = CGSize(width: 480, height: 288)
+    let camera = FreeCam.lookAt(px: -3.1, py: 3.2, pz: 1.6, tx: -4.35, ty: 7.4, tz: 0.9,
+      f: 285, cx: 200, cy: 120)
+    func render(_ reduced: Bool) throws -> Data {
+      let ctx = try XCTUnwrap(CGContext(data: nil, width: 480, height: 288,
+        bitsPerComponent: 8, bytesPerRow: 480 * 4, space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+      ctx.translateBy(x: 0, y: size.height)
+      ctx.scaleBy(x: 1, y: -1)
+      PitchRenderer.draw(in: ctx, size: size, camera: camera, scene: scene, reduced: reduced)
+      return Data(bytes: try XCTUnwrap(ctx.data), count: ctx.bytesPerRow * ctx.height)
+    }
+    let tracking = try render(false)
+    let parked = try render(true)
+    XCTAssertFalse(tracking == parked)
+    scene.projectileIds = nil
+    XCTAssertNil(scene.projectileCentre)
+    XCTAssertTrue(try render(false) == parked)
+  }
+
   func testCourtAndMarsFromBothSides() throws {
     let size = CGSize(width: 840, height: 504)
     let camera = FreeCam.lookAt(

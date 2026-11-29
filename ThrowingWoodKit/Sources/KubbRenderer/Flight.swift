@@ -43,6 +43,7 @@ struct FlightShown: Decodable {
   let pending: Bool?, held: Bool?
   let t: Double?, computed: Double?, speed: Double?
   let camera: Camera?, items: [Piece]?, dial: DialState?
+  let projectileIds: [String]?
 }
 
 /// A job's figures (`flight` in every answer about it): its longest slice so far on the

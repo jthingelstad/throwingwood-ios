@@ -111,6 +111,11 @@ struct Recording: Decodable {
     let impacts: [Impact]?
   }
   let projectile: Projectile
+  var projectiles: [String: Projectile]? = nil
+  var projectileIds: [String] {
+    if let projectiles { return ["A", "B"].compactMap { projectiles[$0]?.id } }
+    return [projectile.id]
+  }
   let frameDt, duration, poseScale: Double
   let items: [Piece], bodies: [Body], timeline: Timeline, result: ThrowResult
 }
