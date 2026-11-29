@@ -119,8 +119,12 @@ jobs:
             kit-${{ runner.os }}-
       - name: Drop built resource bundles from the cache
         run: find ThrowingWoodKit/.build -type d -name 'ThrowingWoodKit_*.bundle' -prune -exec rm -rf {} + 2>/dev/null || true
+      # The optimized build takes 150 to 200 s on the runner and is built first, so
+      # the watch (480 s) times the test run it is there for, not the compiler.
+      - name: Build ThrowingWoodKit and its tests, optimized
+        run: swift build --build-tests -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
       - name: ThrowingWoodKit tests, optimized
-        run: scripts/test-watch.sh swift test -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
+        run: scripts/test-watch.sh swift test --skip-build -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
 
   # The vendored engine, the version arithmetic, no Apple libm, and the app's build.
   checks:
