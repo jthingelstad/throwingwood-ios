@@ -19,6 +19,21 @@ final class PitchGroundTests: XCTestCase {
     return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
   }
 
+  func testWorldLineRetainsHeightAboveSampledGround() throws {
+    let f = try fixture("mars")
+    var scene = f.A
+    scene.terrain = f.ground
+    let projection = scene.projection(CGSize(width: 640, height: 384), f.camera)
+    let ctx = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+      bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let painter = Painter(ctx: ctx, projection: projection)
+    let foot = projection.surfacePoint(V3(0, 4, 0)), top = foot + V3(0, 0, 1.35)
+    let world = painter.line(foot, top)
+    XCTAssertEqual(world.currentPoint, try XCTUnwrap(projection.project(top)))
+    XCTAssertGreaterThan(world.boundingBoxOfPath.height, 1)
+    XCTAssertEqual(painter.groundLine(foot, top).currentPoint, try XCTUnwrap(projection.project(foot)))
+  }
+
   func testPitchCoordinatesAndTap() throws {
     let f = try fixture("mars")
     let g = f.ground

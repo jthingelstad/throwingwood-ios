@@ -112,7 +112,10 @@ struct Painter {
       })
   }
   func line(_ a: V3, _ b: V3) -> CGPath {
-    return groundPath([a, b], closed: false)
+    path(projection.polygon([a, b]), closed: false)
+  }
+  func groundLine(_ a: V3, _ b: V3) -> CGPath {
+    groundPath([a, b], closed: false)
   }
 }
 
@@ -297,7 +300,7 @@ extension Painter {
     func stripe(_ x: Double, _ y: Double, _ X: Double, _ Y: Double) {
       let w = 0.006
       fill(quad(x - w, y - w, X + w, Y + w), g.line)
-      stroke(line(V3(x, y, 0), V3(X, Y, 0)), g.line, 0.6 * projection.k)
+      stroke(groundLine(V3(x, y, 0), V3(X, Y, 0)), g.line, 0.6 * projection.k)
     }
     for x in [-2.5, 2.5] { stripe(x, 0, x, 8) }
     for y in [0.0, 8.0] { stripe(-2.5, y, 2.5, y) }
@@ -375,7 +378,7 @@ extension Painter {
       let c = m.point
       let p = groundPath([c - u - v, c + u - v, c + u + v, c - u + v])
       if m.allowed == false {
-        for mark in [p, line(c - u - v, c + u + v), line(c - u + v, c + u - v)] {
+        for mark in [p, groundLine(c - u - v, c + u + v), groundLine(c - u + v, c + u - v)] {
           outlined(mark, 0xe5484d, 2.5)
         }
       } else if m.chosen == true {
@@ -404,7 +407,7 @@ extension Painter {
       outlined(p, 0xfff6c8, 3)
       let d = r * 0.45
       for v in [V3(d, 0, 0), V3(0, d, 0)] {
-        outlined(line(m.point - v, m.point + v), 0xfff6c8, 2.5)
+        outlined(groundLine(m.point - v, m.point + v), 0xfff6c8, 2.5)
       }
     }
   }

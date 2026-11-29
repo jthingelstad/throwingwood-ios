@@ -498,7 +498,7 @@ extension Painter {
       fill(quad(n.dx - 2.5, n.dy, n.dx + 2.5, n.dy + 8), 0x579a35)
       for x in [-2.5, -0.5, 1.5] { fill(quad(n.dx + x, n.dy, n.dx + x + 1, n.dy + 8), 0x5fa43c) }
       for (a, b) in [((-2.5, 0.0), (-2.5, 8.0)), ((2.5, 0), (2.5, 8)), ((-2.5, 0), (2.5, 0)), ((-2.5, 8), (2.5, 8))] {
-        stroke(line(o + V3(a.0, a.1, 0), o + V3(b.0, b.1, 0)), 0xffffff, max(1, 0.5 * projection.k))
+        stroke(groundLine(o + V3(a.0, a.1, 0), o + V3(b.0, b.1, 0)), 0xffffff, max(1, 0.5 * projection.k))
       }
       var s = PitchScene(surface: .grass, set: "usa", items: n.pieces.map { p in
         var q = p
@@ -697,10 +697,10 @@ extension Painter {
     let lw = max(1, 2 * pd)
     let lines = CGMutablePath()
     for (a, b) in [((-2.5, 0.0), (-2.5, 8.0)), ((2.5, 0), (2.5, 8)), ((-2.5, 0), (2.5, 0)), ((-2.5, 8), (2.5, 8))] {
-      lines.addPath(line(V3(a.0, a.1, 0), V3(b.0, b.1, 0)))
+      lines.addPath(groundLine(V3(a.0, a.1, 0), V3(b.0, b.1, 0)))
     }
     func dashed(_ y: Double, _ on: Double, _ off: Double) {
-      for x in stride(from: -2.5, to: 2.5, by: on + off) { lines.addPath(line(V3(x, y, 0), V3(min(2.5, x + on), y, 0))) }
+      for x in stride(from: -2.5, to: 2.5, by: on + off) { lines.addPath(groundLine(V3(x, y, 0), V3(min(2.5, x + on), y, 0))) }
     }
     dashed(4, 0.24, 0.16)
     if let adv = scene.advantageY { dashed(adv, 0.1, 0.1) }

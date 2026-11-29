@@ -56,7 +56,7 @@ extension Painter {
     for y in 1...7 {
       for x in [-2.5, 2.5] {
         stroke(
-          line(V3(x, Double(y), 0), V3(x + (x > 0 ? 0.18 : -0.18), Double(y), 0)), g.line,
+          groundLine(V3(x, Double(y), 0), V3(x + (x > 0 ? 0.18 : -0.18), Double(y), 0)), g.line,
           projection.k)
       }
     }
