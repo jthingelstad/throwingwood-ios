@@ -212,12 +212,25 @@ private struct NotationFile: FileDocument {
   }
 }
 
+private struct PitchsideShareSheet: UIViewControllerRepresentable {
+  let file: PitchsideScoreFile
+  @Environment(\.dismiss) private var dismiss
+  func makeUIViewController(context: Context) -> UIActivityViewController {
+    let controller = UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
+    controller.completionWithItemsHandler = { _, _, _, _ in dismiss() }
+    return controller
+  }
+  func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
 struct SheetCard: View {
   let sheet: ScoreSheet, done: () -> Void
   @State private var positions = false
   @State private var copied = false
   @State private var exporting = false
   @State private var exportError: String?
+  @State private var errorTitle = "Save failed"
+  @State private var pitchsideFile: PitchsideScoreFile?
   var body: some View {
     // an iPad's: the web's .sheet, min(640px, 100%); a phone keeps its whole width
     CardScreen(width: UIDevice.current.userInterfaceIdiom == .pad ? 640 : 760, fill: true) {
@@ -242,6 +255,19 @@ struct SheetCard: View {
       FormRow("Show positions") { full in
         Segmented(onOff: "Show positions", value: $positions, full: full)
       }
+      if sheet.canShareWithPitchside {
+        Button {
+          do { pitchsideFile = try PitchsideScoreFile(sheet: sheet) }
+          catch {
+            errorTitle = "Could not share score sheet"
+            exportError = error.localizedDescription
+          }
+        } label: {
+          Label("SHARE WITH PITCHSIDE", systemImage: "square.and.arrow.up")
+        }
+        .buttonStyle(WoodButton())
+        .accessibilityHint("Choose Pitchside in the share sheet to send a copy of this game.")
+      }
      }
     } buttons: {
       HStack(spacing: 12) {
@@ -258,10 +284,14 @@ struct SheetCard: View {
         isPresented: $exporting, document: NotationFile(sheet.text),
         contentType: .plainText, defaultFilename: sheet.name
       ) { result in
-        if case .failure(let error) = result { exportError = error.localizedDescription }
+        if case .failure(let error) = result {
+          errorTitle = "Save failed"
+          exportError = error.localizedDescription
+        }
       }
+      .sheet(item: $pitchsideFile) { file in PitchsideShareSheet(file: file) }
       .alert(
-        "Save failed",
+        errorTitle,
         isPresented: Binding(
           get: { exportError != nil },
           set: { if !$0 { exportError = nil } })

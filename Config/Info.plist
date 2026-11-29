@@ -18,6 +18,22 @@
 		<string>LondrinaSolid-Black.ttf</string>
 		<string>Inter.ttf</string>
 	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.throwingwood.planet-kubb-notation</string>
+			<key>UTTypeDescription</key>
+			<string>Planet Kubb Notation</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.plain-text</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>pkn</string></array>
+			</dict>
+		</dict>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>
