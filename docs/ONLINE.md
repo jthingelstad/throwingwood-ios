@@ -485,7 +485,8 @@ budget (`Engine.sliceBudgetMs`) is shared: `OnlinePitch.tick` pumps the controll
   match from its start or the pitch's log. While one is in flight every pitch event waits,
   in order, and is handled once it is complete (the match cannot change under it: the
   engine refuses an action, a snapshot or `setControl` meanwhile); its seat is not read
-  again until then. A resume's missed actions are applied whole, as they come all at once.
+  again until then. A resume's missed actions are applied one after another, each throw
+  sliced, the next once the last is complete.
   Its own 200 ms clock pumps a slice when nothing else does. An engine error in a later
   slice is taken as the same error from the whole call: a rebuild refusing its start is the
   match out of step (`.start`), this member's own action is answered as not taken.
@@ -493,7 +494,14 @@ budget (`Engine.sliceBudgetMs`) is shared: `OnlinePitch.tick` pumps the controll
   never behind a task): applied now, or queued behind the job in flight and the events it
   held, and sent the moment it is complete. `finishFlight` completes every job and what
   queued behind it, so when it returns the action is in the pitch client's outbox, which
-  sends it on the reconnect if the socket closed first (`OnlineFlightTests`).
+  sends it on the reconnect if the socket closed first (`OnlineFlightTests`). A baton to go
+  (a 1.7 pitch's blind commitment, or an open baton on an older engine's pitch) waits one
+  turn of the main queue for the board to be put back on the pitch's state; one still
+  waiting when the app leaves the screen is handed over at once, the same guarantee.
+- **What stays whole**: a reveal of the blind throw to go applied here (`sendReveals`) and a
+  baton to go taken again after a lost race (`retakeTogo`), each one or two batons at the
+  king: at most 7.4 ms on an Apple-silicon Mac with engine 1.7's pieces (`WholeCostTests`,
+  the golden match of the blind throw to go), twice a match at most.
 - **The board** applies another member's throw with `apply {a, slice}` and plays it from the
   release while it is computed (docs/RENDER.md "Sliced throws"); its hash is compared and
   the action kept once it is complete, and the queue waits behind it as behind a playback.

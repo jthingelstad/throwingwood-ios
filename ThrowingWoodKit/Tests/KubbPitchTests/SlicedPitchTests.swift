@@ -198,4 +198,53 @@ import Testing
     }
     throw PitchError("test-timeout")
   }
+
+  /// The actions missed while away (a resume, `joined` with `full: false`) are applied one
+  /// after another, each throw a slice a frame, and the member ends in step.
+  @Test func aResumeIsAppliedSliceBySlice() async throws {
+    let fake = FakePitch()
+    let (a, b) = try await pair(fake, sliced: true, keptB: ObserverPitchIdentities())
+    defer {
+      a.close()
+      b.close()
+    }
+    var made = 0
+    func throwOnce(_ ps: [PitchController]) async throws {
+      let actor = a.mayAct ? a : b
+      let action = try #require(try honestThrow(actor))
+      let taken = Seen()
+      let take = Task { @MainActor in taken.landed = try await actor.take(action) }
+      try await pumping(ps) { taken.landed != nil }
+      _ = try await take.value
+      made += 1
+    }
+    // the first throws, then B away while A's go on
+    for _ in 0..<2 {
+      try await throwOnce([a, b])
+      try await pumping([a, b]) { a.sequence == made && b.sequence == made && !a.inFlight && !b.inFlight }
+    }
+    // B goes when A is to throw (A's batons, the host's own)
+    for _ in 0..<12 where !a.mayAct {
+      try await throwOnce([a, b])
+      try await pumping([a, b]) { a.sequence == made && b.sequence == made && !a.inFlight && !b.inFlight }
+    }
+    b.pitch.close()
+    var away = 0
+    for _ in 0..<12 where away < 2 {
+      try await pumping([a]) { a.mayAct || !a.outstanding.isEmpty }
+      guard a.mayAct else { break }
+      try await throwOnce([a])
+      try await pumping([a]) { a.outstanding.isEmpty && !a.inFlight }
+      away += 1
+    }
+    try #require(away >= 1, "A threw while B was away")
+    let seen = Seen()
+    b.pitch.connect()
+    try await pumping([a, b], sawInFlight: { p in if p === b { seen.remote = true } }) {
+      b.sequence == made && !b.inFlight && b.state == .match
+    }
+    #expect(seen.remote, "the missed throws were computed a slice at a time")
+    #expect(b.adoptions == 0 && b.outOfStep == nil)
+    #expect(try hash(b) == hash(a))
+  }
 }

@@ -18,6 +18,9 @@ struct Flight {
     case release(action: JSONText, own: Bool, drive: Bool, rail: String?)
     /// SKIP of the computer's turn (`cpuPlay` with `slice`): every throw it has left.
     case cpuPlay
+    /// A resignation against the computer playing out the computer's turn before the engine
+    /// takes it (`cpuPlay` with `slice`, PitchSession.resignOn).
+    case resign
     /// An action from elsewhere (`apply` with `slice`: OnlinePitch's queue): `done` takes
     /// the complete answer.
     case apply(done: @MainActor (String) throws -> Void)

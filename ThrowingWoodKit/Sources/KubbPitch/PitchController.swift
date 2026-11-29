@@ -1391,8 +1391,8 @@ import KubbEngine
       // engine 1.5.0: who sent it, and the throw itself, checked before anything changes
       // (`applyFrom`, kubb-engine docs/SESSION.md "The checked apply"); a refusal is not a
       // resync but the match out of step, and so is a hash that differs after it. Engine
-      // 1.7.0: computed a slice a frame, the rest once it is complete (a resume's actions,
-      // all at once, are not sliced)
+      // 1.7.0: computed a slice a frame, the rest once it is complete (a resume's actions
+      // too, one after another)
       let args = checkedApply(a.raw, from: from)
       let checked: (JSONNode) throws -> Void = { [weak self] out in
         guard let self else { return }
@@ -1407,7 +1407,6 @@ import KubbEngine
         self.log.append((a.raw, from, h))
         try self.played(a.raw, n: n, seq: seq, h: h, over: over)
       }
-      if replaying { return try checked(JSONNode.parse(engine.call("applyFrom", json: args.ascii))) }
       return try sliced("applyFrom", args, then: checked)
     } else if let why = try senderRefusal(a, from: from) {
       // an older engine (1.4, 1.0) has no applyFrom: the sender is checked here first, by
@@ -1672,23 +1671,12 @@ import KubbEngine
     if m["full"]?.bool == false {
       // Resuming: exactly the actions missed (this member's own among them, by id), each
       // under any host of the match (this member did not hear who was host when)
-      replaying = true
-      defer { replaying = false }
       // revision 2: every host of the match, as the pitch says (one may have changed while
       // this member was away, and `host` frames are not replayed)
       for host in m["hosts"]?.items ?? [] { noteHost(host.string) }
-      for act in m["acts"]?.items ?? [] {
-        try remote(act)
-        if awaitingState || state == .outOfStep { return }
-      }
-      if let current = head, current.n == n, current.seq == seq, current.h != h {
-        if checksMatch { return try goOutOfStep(OutOfStep(kind: .differs, seq: seq)) }
-        corrections += 1
-        resync()
-      }
-      try retakeTogo()
-      try sendReveals()
-      return
+      // (engine 1.7.0) one at a time, each throw computed a slice a frame: the next once the
+      // last is complete, the pitch's events held meanwhile
+      return try resume(ArraySlice(m["acts"]?.items ?? []), n: n, seq: seq, h: h)
     }
     guard let meta = m["meta"], let snap = m["snap"]?.string else { return }
     // revision 2: the pitch could not send the log now; the client asks again shortly, and
@@ -1764,6 +1752,35 @@ import KubbEngine
       // a full resync (`state`) as well as a resume takes back a baton a refusal dropped
       try self.retakeTogo()
       try self.sendReveals()
+    }
+  }
+
+  /// The actions missed while away, from the first of `acts`, each applied as it arrives
+  /// would be (`remote`, under any host of the match), then the head checked against the
+  /// pitch's (`n`, `seq`, `h`).
+  private func resume(_ acts: ArraySlice<JSONNode>, n: Int, seq: Int, h: String) throws {
+    guard let act = acts.first else {
+      if let current = head, current.n == n, current.seq == seq, current.h != h {
+        if checksMatch { return try goOutOfStep(OutOfStep(kind: .differs, seq: seq)) }
+        corrections += 1
+        resync()
+      }
+      try retakeTogo()
+      try sendReveals()
+      return
+    }
+    // the host as of the action is any host of the match: read when the call is made
+    replaying = true
+    do {
+      try remote(act)
+    } catch {
+      replaying = false
+      throw error
+    }
+    replaying = false
+    try later { [weak self] in
+      guard let self, !self.awaitingState, self.state != .outOfStep else { return }
+      try self.resume(acts.dropFirst(), n: n, seq: seq, h: h)
     }
   }
 
