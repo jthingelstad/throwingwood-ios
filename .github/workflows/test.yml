@@ -1,21 +1,20 @@
 name: test
 
-# The `test` job is the required check. It needs every part below, which run side
-# by side, and passes only when every one of them passed: the ThrowingWoodKit tests
-# in three shards, the optimized tests, and the checks with the app's build. A pull
-# request that changes only Markdown in docs/ or at the top (nothing built or
-# tested reads it) runs none of them, and `test` passes. main always runs them all.
+# The pull request check, inside the 5-minute budget. `test` is the required
+# check today: it passes when the fast part below passed, or at once for a pull
+# request of Markdown only at the top or under docs/. The full suite is not run
+# here: an agent runs scripts/local-check.sh on the pull request's head, which
+# posts the `local-tests` status on that commit, and main's full run
+# (.github/workflows/full.yml) runs it on GitHub after every merge.
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions: {}
 
 concurrency:
   group: test-${{ github.ref }}
-  # A newer push to a pull request supersedes its run; main's runs finish.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push to a pull request supersedes its run.
+  cancel-in-progress: true
 
 jobs:
   changes:
@@ -47,124 +46,30 @@ jobs:
           echo "docs only: $docs"
           echo "docs=$docs" >> "$GITHUB_OUTPUT"
 
-  # The golden tests and the rest of ThrowingWoodKit in Debug, a test target a
-  # shard; the third shard is everything the first two skip, so a new target runs.
-  kit:
+  # The fast part, on Linux: the vendored engine against its manifest and the
+  # version arithmetic. The Swift build and tests are the local check's
+  # (scripts/local-check.sh, the `local-tests` status) and main's full run.
+  fast:
     needs: [changes]
     if: needs.changes.outputs.docs != 'true'
-    runs-on: macos-26
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - shard: engine
-            select: --filter KubbEngineTests
-          - shard: pitch
-            select: --filter KubbPitchTests
-          - shard: rest
-            select: --skip KubbEngineTests --skip KubbPitchTests
-    name: kit (${{ matrix.shard }})
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # SwiftPM rebuilds by content, so a restored .build compiles only what
-      # changed (Lua and musl are most of the build).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ThrowingWoodKit/.build
-          key: kit-debug-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('ThrowingWoodKit/Package.swift', 'ThrowingWoodKit/Sources/**', 'ThrowingWoodKit/Tests/**') }}
-          restore-keys: |
-            kit-debug-${{ matrix.shard }}-${{ runner.os }}-
-            kit-${{ runner.os }}-
-      # SwiftPM rebuilds code by content but never removes a resource folder that
-      # Package.swift stopped copying: a cache from before such a change would keep it in
-      # the built bundles (in 2026-11, the dropped engines 0.9, 0.8 and 0.7 stayed in
-      # ThrowingWoodKit_KubbEngine.bundle). Resources are cheap to copy again, so every
-      # built resource bundle goes; the vendor check fails on any that stays.
-      - name: Drop built resource bundles from the cache
-        run: find ThrowingWoodKit/.build -type d -name 'ThrowingWoodKit_*.bundle' -prune -exec rm -rf {} + 2>/dev/null || true
-      # The golden tests: every hash the same as kubb-engine's golden corpus.
-      # test-watch.sh prints where a stalled run is stuck: swift test holds its
-      # output until the process ends. The watch is the whole Debug run's, 900 s.
-      - name: ThrowingWoodKit tests (${{ matrix.shard }})
-        env:
-          WATCH_SECONDS: "900"
-          SELECT: ${{ matrix.select }}
-        run: |
-          # shellcheck disable=SC2086 # SELECT is the shard's flags
-          scripts/test-watch.sh swift test --package-path ThrowingWoodKit $SELECT
-
-  # TestFlight builds are optimized; the hashes must hold there too.
-  kit-optimized:
-    needs: [changes]
-    if: needs.changes.outputs.docs != 'true'
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ThrowingWoodKit/.build
-          key: kit-release-${{ runner.os }}-${{ hashFiles('ThrowingWoodKit/Package.swift', 'ThrowingWoodKit/Sources/**', 'ThrowingWoodKit/Tests/**') }}
-          restore-keys: |
-            kit-release-${{ runner.os }}-
-            kit-${{ runner.os }}-
-      - name: Drop built resource bundles from the cache
-        run: find ThrowingWoodKit/.build -type d -name 'ThrowingWoodKit_*.bundle' -prune -exec rm -rf {} + 2>/dev/null || true
-      # The optimized build takes 150 to 200 s on the runner and is built first, so
-      # the watch (480 s) times the test run it is there for, not the compiler.
-      - name: Build ThrowingWoodKit and its tests, optimized
-        run: swift build --build-tests -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
-      - name: ThrowingWoodKit tests, optimized
-        run: scripts/test-watch.sh swift test --skip-build -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
-
-  # The vendored engine, the version arithmetic, no Apple libm, and the app's build.
-  checks:
-    needs: [changes]
-    if: needs.changes.outputs.docs != 'true'
-    runs-on: macos-26
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ThrowingWoodKit/.build
-          key: kit-checks-${{ runner.os }}-${{ hashFiles('ThrowingWoodKit/Package.swift', 'ThrowingWoodKit/Sources/**', 'ThrowingWoodKit/Tests/**') }}
-          restore-keys: |
-            kit-checks-${{ runner.os }}-
-            kit-${{ runner.os }}-
-      - name: Drop built resource bundles from the cache
-        run: find ThrowingWoodKit/.build -type d -name 'ThrowingWoodKit_*.bundle' -prune -exec rm -rf {} + 2>/dev/null || true
       # The vendored engine must be the kubb-engine release scripts/vendor-engine.sh
       # names, every file as its engine.json says, byte for byte.
       - name: Vendored engine matches its manifest
         run: scripts/vendor-engine.sh check
       - name: Version arithmetic
         run: scripts/version.sh test
-      # Neither build of the engine's C calls Apple's libm.
-      - name: No Apple libm in CLua or CMusl
-        run: scripts/check-libm.sh
-      - name: Build the app for the simulator
-        run: >
-          xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood
-          -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build
 
   # The required check: every part passed, or the pull request is docs only.
   test:
-    needs: [changes, kit, kit-optimized, checks]
+    needs: [changes, fast]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -173,15 +78,13 @@ jobs:
       - env:
           CHANGES: ${{ needs.changes.result }}
           DOCS: ${{ needs.changes.outputs.docs }}
-          KIT: ${{ needs.kit.result }}
-          OPTIMIZED: ${{ needs.kit-optimized.result }}
-          CHECKS: ${{ needs.checks.result }}
+          FAST: ${{ needs.fast.result }}
         run: |
-          echo "changes=$CHANGES docs=$DOCS kit=$KIT kit-optimized=$OPTIMIZED checks=$CHECKS"
+          echo "changes=$CHANGES docs=$DOCS fast=$FAST"
           [ "$CHANGES" = success ] || exit 1
-          for r in "$KIT" "$OPTIMIZED" "$CHECKS"; do
+          for r in "$FAST"; do
             [ "$r" = success ] && continue
             [ "$r" = skipped ] && [ "$DOCS" = true ] && continue
             exit 1
           done
-          if [ "$DOCS" = true ]; then echo "Docs only: nothing built or tested changed"; else echo "Every part passed"; fi
+          if [ "$DOCS" = true ]; then echo "Docs only: nothing built or tested changed"; else echo "The fast part passed; the full suite is the local-tests status"; fi
