@@ -28,14 +28,6 @@ private final class GroundMaterial {
 
   private init(_ g: PitchGround) {
     typealias Sample = SIMD4<Double>
-    let samples: [Sample] = g.h.indices.map { i in
-      let texture = 0.10 * Double(g.thick[i]) - 0.065 * Double(g.hard[i])
-      let light = -0.13 * Double(g.slopeX[i]) + 0.07 * Double(g.slopeY[i])
-      let tone = max(-3.99, min(3.99, (texture + light) / 4))
-      return Sample(
-        g.x0 + Double(i % g.nx) * g.step, g.y0 + Double(i / g.nx) * g.step, Double(g.h[i]) / 1000,
-        tone)
-    }
     var faces: [Face] = []
     func save(_ points: [Sample], _ tone: Int) {
       guard points.count >= 3, tone != 0 else { return }
@@ -65,13 +57,7 @@ private final class GroundMaterial {
       }
       save(upper, high)
     }
-    for row in 0..<(g.ny - 1) {
-      for col in 0..<(g.nx - 1) {
-        let i = row * g.nx + col
-        triangle(samples[i], samples[i + 1], samples[i + g.nx + 1])
-        triangle(samples[i], samples[i + g.nx + 1], samples[i + g.nx])
-      }
-    }
+    GroundMesh.triangles(g, emit: triangle)
     self.faces = faces
   }
 }
@@ -79,12 +65,13 @@ private final class GroundMaterial {
 extension Painter {
   func terrainPatches() {
     guard let g = projection.terrain, !g.flat, !mono else { return }
-    let bands = (0..<8).map { _ in CGMutablePath() }
+    let levels = g.detail?.isEmpty == false ? 10 : 4
+    let bands = (0..<(2 * levels)).map { _ in CGMutablePath() }
     for face in GroundMaterial.drawing(g).faces {
       let corners = projection.turned ? face.points.map { V3(-$0.x, 8 - $0.y, $0.z) } : face.points
       let shape = projection.polygon(corners)
       if shape.count >= 3 {
-        let path = bands[face.tone + 4]
+        let path = bands[face.tone + levels]
         path.addLines(between: shape)
         path.closeSubpath()
       }
@@ -92,7 +79,7 @@ extension Painter {
     ctx.saveGState()
     ctx.setShouldAntialias(false)
     for (i, band) in bands.enumerated() where !band.isEmpty {
-      fill(band, i > 4 ? white : ink, alpha: 0.018 * Double(abs(i - 4)))
+      fill(band, i > levels ? white : ink, alpha: 0.018 * Double(abs(i - levels)))
     }
     ctx.restoreGState()
   }

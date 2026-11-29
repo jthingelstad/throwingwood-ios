@@ -54,6 +54,82 @@ final class PitchGroundTests: XCTestCase {
     }
   }
 
+  func testBeachFineHeightsAndMaterialFromBothEnds() throws {
+    struct Beach: Decodable { let ground: PitchGround, scene: PitchScene }
+    let url = try XCTUnwrap(Bundle.module.url(forResource: "beach", withExtension: "json", subdirectory: "Fixtures/ground"))
+    let data = try Data(contentsOf: url)
+    let f = try JSONDecoder().decode(Beach.self, from: data)
+    var root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    var base = try XCTUnwrap(root["ground"] as? [String: Any])
+    base.removeValue(forKey: "detail")
+    root["ground"] = base
+    let coarse = try JSONDecoder().decode(Beach.self, from: JSONSerialization.data(withJSONObject: root)).ground
+    let g = f.ground
+    let patches = try XCTUnwrap(g.detail)
+    XCTAssertEqual(patches.count, 6)
+    let p = patches[4]  // Quarter-cell in x and three quarters in y at the heel.
+    let x = p.x0 + 10.25 * p.step, y = p.y0 + 5.75 * p.step
+    let s = g.surface(x: x, y: y)
+    XCTAssertEqual(s.height, 0.0104375, accuracy: 1e-12)
+    XCTAssertEqual(s.slopeX, 245.25, accuracy: 1e-8)
+    XCTAssertEqual(s.slopeY, 128.8125, accuracy: 1e-8)
+    XCTAssertEqual(s.hard, -25.6684, accuracy: 1e-8)
+    XCTAssertEqual(s.thick, -8.3744, accuracy: 1e-8)
+    XCTAssertEqual(coarse.height(x: x, y: y) - s.height, 0.0114889, accuracy: 1e-10)
+    // The half-cell diagonal corner transition weights both axes.
+    let ax = p.x0 - p.step / 2, ay = p.y0 - p.step / 2
+    XCTAssertEqual(g.height(x: ax, y: ay),
+      0.75 * coarse.height(x: ax, y: ay) + 0.25 * Double(p.h[0]) / 1000, accuracy: 1e-12)
+    XCTAssertEqual(g.height(x: p.x0 - p.step, y: p.y0), coarse.height(x: p.x0 - p.step, y: p.y0), accuracy: 1e-12)
+    for side in ["A", "B"] {
+      var scene = f.scene
+      scene.frameSide = side
+      scene.terrain = g
+      let camera = FreeCam.lookAt(px: 0, py: -3, pz: 2, tx: 0, ty: 4, tz: 0, f: 280, cx: 200, cy: 120)
+      let projection = scene.projection(CGSize(width: 800, height: 480), camera)
+      let at = V3(side == "A" ? x : -x, side == "A" ? y : 8 - y, s.height)
+      let actor = MatchNeed.Pose(x: at.x, y: at.y, angle: 0, standing: true).piece(id: "a1")
+      XCTAssertEqual(actor.placed(in: projection).z, at.z + 0.075, accuracy: 1e-12)
+      let screen = try XCTUnwrap(projection.project(at))
+      let tap = try XCTUnwrap(projection.ground(screen))
+      XCTAssertEqual(tap.x, at.x, accuracy: 1e-7)
+      XCTAssertEqual(tap.y, at.y, accuracy: 1e-7)
+    }
+  }
+
+  func testBeachMeshSharesEveryInteriorEdge() throws {
+    struct Beach: Decodable { let ground: PitchGround }
+    let url = try XCTUnwrap(Bundle.module.url(forResource: "beach", withExtension: "json", subdirectory: "Fixtures/ground"))
+    let g = try JSONDecoder().decode(Beach.self, from: Data(contentsOf: url)).ground
+    struct Edge: Hashable {
+      let a, b: SIMD3<Double>
+      init(_ p: GroundMesh.Vertex, _ q: GroundMesh.Vertex) {
+        let v = SIMD3(p.x, p.y, p.z), w = SIMD3(q.x, q.y, q.z)
+        (a, b) = (v.x < w.x || (v.x == w.x && v.y < w.y)) ? (v, w) : (w, v)
+      }
+    }
+    var counts: [Edge: Int] = [:]
+    var area = 0.0
+    GroundMesh.triangles(g) { a, b, c in
+      let twice = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+      XCTAssertGreaterThan(twice, 0)
+      area += twice / 2
+      for e in [Edge(a, b), Edge(b, c), Edge(c, a)] { counts[e, default: 0] += 1 }
+    }
+    let right = g.x0 + Double(g.nx - 1) * g.step, far = g.y0 + Double(g.ny - 1) * g.step
+    XCTAssertEqual(area, (right - g.x0) * (far - g.y0), accuracy: 1e-8)
+    for (edge, count) in counts {
+      let boundary = (edge.a.x == edge.b.x && [g.x0, right].contains(edge.a.x))
+        || (edge.a.y == edge.b.y && [g.y0, far].contains(edge.a.y))
+      XCTAssertEqual(count, boundary ? 1 : 2)
+    }
+  }
+
+  func testIncompleteBeachDetailIsRejectedAtDecode() {
+    let data = Data(#"{"x0":0,"y0":0,"step":0.02,"nx":2,"ny":2,"h":[0,0,0,0],"slopeX":[0,0,0],"slopeY":[0,0,0,0]}"#.utf8)
+    XCTAssertThrowsError(try JSONDecoder().decode(PitchGround.Detail.self, from: data))
+  }
+
   func testDefaultPracticePitchCanOmitItsScene() throws {
     let data = Data(#"{"flat":true,"x0":0,"y0":0,"step":1,"nx":2,"ny":2,"bottom":0,"top":0,"h":[0,0,0,0],"hard":[0,0,0,0],"thick":[0,0,0,0],"slopeX":[0,0,0,0],"slopeY":[0,0,0,0]}"#.utf8)
     let ground = try JSONDecoder().decode(PitchGround.self, from: data)
