@@ -177,6 +177,37 @@ final class PitchGroundTests: XCTestCase {
     XCTAssertNotNil(Projected(shape, p))
   }
 
+  func testSuppliedStakesFollowLocalGroundFromBothEnds() throws {
+    let field = try fixture("mars")
+    for side in ["A", "B"] {
+      var scene = side == "A" ? field.A : field.B
+      scene.terrain = field.ground
+      scene.frameSide = side
+      let size = CGSize(width: 640, height: 384)
+      let projection = scene.projection(size, field.camera)
+      let supplied = scene.items.filter { $0.kind == "stake" }
+      XCTAssertEqual(supplied.count, 6)
+      XCTAssertTrue(supplied.contains { abs(projection.height($0.x, $0.y)) > 0.001 })
+      for stake in supplied {
+        let fitted = stake.placed(in: projection)
+        XCTAssertEqual(fitted.z, 0.075 + projection.height(stake.x, stake.y), accuracy: 1e-12)
+        XCTAssertEqual(fitted.placed(in: projection).z, fitted.z)
+      }
+      func pixels(_ scene: PitchScene) throws -> Data {
+        let ctx = try XCTUnwrap(CGContext(data: nil, width: 640, height: 384, bitsPerComponent: 8,
+          bytesPerRow: 640 * 4, space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.translateBy(x: 0, y: size.height)
+        ctx.scaleBy(x: 1, y: -1)
+        PitchRenderer.draw(in: ctx, size: size, camera: field.camera, scene: scene, reduced: true)
+        return Data(bytes: try XCTUnwrap(ctx.data), count: ctx.height * ctx.bytesPerRow)
+      }
+      let original = try pixels(scene)
+      scene.items.removeAll { $0.kind == "stake" }
+      XCTAssertTrue(try original == pixels(scene), "Supplied and fallback stakes in frame \(side)")
+    }
+  }
+
   func testPracticeUsesSampledGroundOnlyOnTheNewMinor() throws {
     let current = try Engine(appVersion: "test")
     _ = try current.call("new", json: #"{"mode":"practice"}"#)

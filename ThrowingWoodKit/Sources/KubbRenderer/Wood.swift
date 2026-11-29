@@ -162,11 +162,7 @@ extension Painter {
   ) {
     var all = scene.items
     if !all.contains(where: { $0.kind == "stake" }) {
-      all += stakes.map { stake in
-        var s = stake
-        s.z += projection.height(s.x, s.y)
-        return s
-      }
+      all += stakes
     }
     var solids = all.map { Solid($0.placed(in: projection), projection.c) }
     for box in scene.terrain?.obstacles ?? [] {

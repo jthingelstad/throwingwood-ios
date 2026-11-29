@@ -40,13 +40,14 @@ public struct Piece: Decodable, Sendable {
   let team: String?
   var x, y, z, qw, qx, qy, qz: Double
   /// Raise and punishment needs give 2D poses. Their preview height is above the
-  /// surface; complete items and recording frames already have absolute z.
+  /// surface. Stakes also carry a centre height above the surface. Complete wood
+  /// items and recording frames already have absolute z.
   var aboveGround: Bool? = nil
   func placed(in projection: PitchProjection) -> Piece {
-    guard aboveGround == true else { return self }
+    guard aboveGround ?? (kind == "stake") else { return self }
     var shown = self
     shown.z += projection.height(x, y)
-    shown.aboveGround = nil
+    shown.aboveGround = false
     return shown
   }
   var center: V3 { V3(x, y, z) }
