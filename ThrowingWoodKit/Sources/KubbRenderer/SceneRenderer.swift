@@ -228,7 +228,7 @@ extension Painter {
         let a = V3(s.x0 + (s.x1 - s.x0) * Double(i) / Double(n), s.y0 + (s.y1 - s.y0) * Double(i) / Double(n), 0)
         let b = V3(
           s.x0 + (s.x1 - s.x0) * Double(i + 1) / Double(n), s.y0 + (s.y1 - s.y0) * Double(i + 1) / Double(n), 0)
-        cores.addPath(line(a, b))
+        cores.addPath(groundLine(a, b))
       }
     }
     ctx.setAlpha(alpha)
