@@ -1,25 +1,37 @@
 name: full
 
-# The full suite on GitHub after every push to main, so a wrong local result
-# (scripts/local-check.sh, the `local-tests` status a pull request carries) is
-# found soon after a merge. Not on pull requests and not a required check: it
-# runs what the local check runs, in parallel jobs on macOS runners (about 10
-# minutes), and `full` fails unless every part passed.
+# Optional hosted comparison for a build already uploaded to Apple.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA of an uploaded build
+        required: true
+        type: string
 
 permissions: {}
 
 concurrency:
-  group: full-${{ github.ref }}
+  group: full-${{ inputs.commit }}
   cancel-in-progress: false
 
 jobs:
+  released:
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: read
+    steps:
+      - env:
+          SHA: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" --paginate \
+            --jq '.statuses[] | select(.context == "release-tests") | .state' | grep -Fx success
   # The golden tests and the rest of ThrowingWoodKit in Debug, a test target a
   # shard; the third shard is everything the first two skip, so a new target runs.
   kit:
+    needs: released
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -38,6 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       # SwiftPM rebuilds by content, so a restored .build compiles only what
       # changed (Lua and musl are most of the build).
@@ -68,6 +81,7 @@ jobs:
 
   # TestFlight builds are optimized; the hashes must hold there too.
   kit-optimized:
+    needs: released
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -75,6 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -94,6 +109,7 @@ jobs:
 
   # The vendored engine, the version arithmetic, no Apple libm, and the app's build.
   checks:
+    needs: released
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -101,6 +117,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

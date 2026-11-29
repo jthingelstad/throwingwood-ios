@@ -1,11 +1,6 @@
 name: test
 
-# The pull request check, inside the 5-minute budget. `test` is the required
-# check today: it passes when the fast part below passed, or at once for a pull
-# request of Markdown only at the top or under docs/. The full suite is not run
-# here: an agent runs scripts/local-check.sh on the pull request's head, which
-# posts the `local-tests` status on that commit, and main's full run
-# (.github/workflows/full.yml) runs it on GitHub after every merge.
+# Five-minute PR check. The release upload runs and records the full suite.
 on:
   pull_request:
 
@@ -46,10 +41,7 @@ jobs:
           echo "docs only: $docs"
           echo "docs=$docs" >> "$GITHUB_OUTPUT"
 
-  # The fast part: the vendored engine against its manifest and the version
-  # arithmetic, on macOS (the vendor check uses BSD tools; on Linux it misreads
-  # every file). The Swift build and tests are the local check's
-  # (scripts/local-check.sh, the `local-tests` status) and main's full run.
+  # The vendor check uses BSD tools and runs on macOS.
   fast:
     needs: [changes]
     if: needs.changes.outputs.docs != 'true'
@@ -88,4 +80,4 @@ jobs:
             [ "$r" = skipped ] && [ "$DOCS" = true ] && continue
             exit 1
           done
-          if [ "$DOCS" = true ]; then echo "Docs only: nothing built or tested changed"; else echo "The fast part passed; the full suite is the local-tests status"; fi
+          if [ "$DOCS" = true ]; then echo "Docs only: nothing built or tested changed"; else echo "The fast checks passed"; fi

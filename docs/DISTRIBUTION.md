@@ -153,6 +153,13 @@ names it.
 
 ## Internal testers
 
+Each TestFlight upload first runs the complete Mac suite on the exact commit
+being released. The run log stays in the build's folder under
+`build/testflight/`. The upload posts a successful `release-tests` status on
+that commit after export succeeds. If GitHub is unavailable at that point,
+the script prints the status command to retry on its own. App Store promotion
+uses the record for the uploaded binary.
+
 `scripts/testflight.sh` archives a clean commit on main and uploads it,
 internal only (`testFlightInternalTestingOnly` in
 `Config/ExportOptions-TestFlight.plist`). The version is `VERSION`, set by
