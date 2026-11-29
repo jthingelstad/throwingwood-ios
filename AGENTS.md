@@ -138,6 +138,11 @@ agrees. So:
   libm check and the app's build. `test`, the required check, needs them all and fails
   unless each passed. A pull request of Markdown only, at the top or under `docs/`,
   runs none of them and `test` passes; main always runs them all.
+  The budget (the owner, 2026-11-29) is 5 minutes of wall clock for a pull request's
+  full run, much less for a small or docs-only one; today it is about 10 minutes, the
+  `kit (engine)` shard (the golden corpora) and `kit-optimized` the long poles, and
+  getting under 5 needs more macOS runners than the account runs at once. A change that
+  adds tests stays inside today's time or says why.
 
 ## Proving Apple's libm fails (manual, not CI)
 
