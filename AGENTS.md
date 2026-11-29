@@ -132,7 +132,9 @@ agrees. So:
   getting too long"; one job took 24 minutes): they run side by side. `kit` is the
   Debug run in three shards, a test target each (`--filter KubbEngineTests`,
   `--filter KubbPitchTests`, and the rest by `--skip` of those two, so a new target
-  runs); `kit-optimized` the release run; `checks` the vendor and version checks, the
+  runs); `kit-optimized` the release run (built first, `swift build --build-tests`, so its
+  480 s watch times the tests, not the optimizer: on its own runner the build took 204 s
+  and the watch fired at 480 with the tests still going); `checks` the vendor and version checks, the
   libm check and the app's build. `test`, the required check, needs them all and fails
   unless each passed. A pull request of Markdown only, at the top or under `docs/`,
   runs none of them and `test` passes; main always runs them all.
