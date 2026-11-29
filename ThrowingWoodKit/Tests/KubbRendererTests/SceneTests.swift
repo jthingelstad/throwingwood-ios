@@ -51,6 +51,33 @@ private func render(_ f: Fixture, look: String?, effects: SceneEffects? = nil, t
 }
 
 struct SceneTests {
+  // Ground and initial wood from engine 9247990, pointer match, scene night, seed 77. A buried root lifts the ground at (1.25, 7).
+  @Test func fireShadowsMeetTheSeededForestFloorFromBothEnds() throws {
+    struct Camping: Decodable { let ground: PitchGround, scene: PitchScene, camera: Camera }
+    let url = try #require(Bundle.module.url(forResource: "camping", withExtension: "json", subdirectory: "Fixtures/ground"))
+    let fixture = try JSONDecoder().decode(Camping.self, from: Data(contentsOf: url))
+    var scene = fixture.scene
+    scene.terrain = fixture.ground
+    let size = CGSize(width: 960, height: 640)
+    let a = scene.projection(size, fixture.camera)
+    let light = a.campfire(time: 0)
+    let target = a.surfacePoint(V3(1.25, 7, 0))
+    let wood = light + 0.84 * (target - light)
+    let shadow = a.fireShadow(wood, light: light)
+    #expect(abs(shadow.x - target.x) < 0.002 && abs(shadow.y - target.y) < 0.002)
+    #expect(a.campfire(time: 0.3) != light)
+    scene.frameSide = "B"
+    let b = scene.projection(size, fixture.camera)
+    let shadowB = b.fireShadow(V3(-wood.x, 8 - wood.y, wood.z), light: b.campfire(time: 0))
+    #expect(abs(shadowB.x + shadow.x) < 1e-8 && abs(shadowB.y + shadow.y - 8) < 1e-8)
+
+    scene.frameSide = "A"
+    let camera = FreeCam.lookAt(px: 2.8, py: -4.7, pz: 2.5, tx: 0, ty: 3.7, tz: 0, f: 280, cx: 200, cy: 120)
+    let ctx = bitmap(960, 640)
+    PitchRenderer.draw(in: ctx, size: size, camera: camera, scene: scene, look: "night", time: 0.3)
+    keep(ctx, "camping-seed77")
+  }
+
   @Test func sceneIds() {
     #expect(SceneID.shown(nil) == "day")
     #expect(SceneID.shown("day") == "day")
