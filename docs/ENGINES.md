@@ -167,3 +167,5 @@ The tests: `SoloTrailTests` (`aKeptMatchOnAnOlderEngineIsRefused`,
 `theSavesHashIsTheEnginesWithoutAnEngine`), `EnginesTests`
 (`aPlayerOnAnOlderEngineIsNamedAndNothingStarts`, `aMatchOnAnOlderEngineIsNeverPlayedHere`)
 and `VersionWordsTests`.
+
+Throwaway line for a CI proof; this pull request is closed unmerged.
