@@ -11,10 +11,12 @@ repository's docs/ENGINES.md.
 
 | Engine | Reference corpus | Why the app carries it |
 | --- | --- | --- |
-| 1.8.0 | 1.8.0, 33 matches / 1,334 actions | New solo, practice and shared matches among 1.8 players. Nine scenes, seeded terrain, Court boards, Mars rocks and grass that retains settled wear. |
+| 1.8.1 | 1.8.0, 33 matches / 1,334 actions | New solo, practice and shared matches among 1.8 players. Nine scenes, seeded terrain, Court boards, Mars rocks and grass that retains settled wear. |
 | 1.7.0 | 1.7.0, 29 matches / 1,162 actions | App 1.3.0, internal TestFlight build 319. Matches on this minor retain their original terrain and Minnesota scene. |
 | 1.5.0 | 1.5.0, 29 / 1,173 | App 1.2.0, build 306. It was uploaded for outside testers. Their availability remains unconfirmed, so the web and iPhone retain the minor. |
 | 1.4.2 | 1.3.0, 21 / 886 | App Store and TestFlight Beta app 1.1.0, build 294, uses the compatible patch 1.4.1. |
+
+Patch 1.8.1 supplies the absolute height and orientation of watched placements. It shares the 1.8.0 corpus and match hashes.
 
 The newest common minor plays a shared pitch. A kept match or replay that names engine
 1.0 now gets the existing old-match message. App 1.0.0 (build 260) was replaced on the
