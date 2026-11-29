@@ -486,13 +486,21 @@ budget (`Engine.sliceBudgetMs`) is shared: `OnlinePitch.tick` pumps the controll
   in order, and is handled once it is complete (the match cannot change under it: the
   engine refuses an action, a snapshot or `setControl` meanwhile); its seat is not read
   again until then. A resume's missed actions are applied whole, as they come all at once.
-  Its own 200 ms clock pumps a slice when nothing else does.
+  Its own 200 ms clock pumps a slice when nothing else does. An engine error in a later
+  slice is taken as the same error from the whole call: a rebuild refusing its start is the
+  match out of step (`.start`), this member's own action is answered as not taken.
+- **This member's own action** goes to the controller at once (`PitchController.submit`,
+  never behind a task): applied now, or queued behind the job in flight and the events it
+  held, and sent the moment it is complete. `finishFlight` completes every job and what
+  queued behind it, so when it returns the action is in the pitch client's outbox, which
+  sends it on the reconnect if the socket closed first (`OnlineFlightTests`).
 - **The board** applies another member's throw with `apply {a, slice}` and plays it from the
   release while it is computed (docs/RENDER.md "Sliced throws"); its hash is compared and
   the action kept once it is complete, and the queue waits behind it as behind a playback.
   This device's own release is sent once its throw is complete.
-- **The background**: both are finished (`finishFlight`) when the scene leaves `.active`
-  and before the pitch closes; a restore to the pitch's state lets the board's go
+- **The background**: both are finished (`OnlinePitch.finishFlights`: the board's
+  landing hands this device's throw to the controller, which takes it) when the scene leaves
+  `.active` and before the pitch closes; a restore to the pitch's state lets the board's go
   (`dropFlight`). A carried 1.4 or 1.0 engine has no slices: its pitch computes every throw
   whole, as before.
 

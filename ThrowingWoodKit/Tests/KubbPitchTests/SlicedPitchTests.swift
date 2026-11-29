@@ -1,6 +1,7 @@
 import Foundation
-import KubbEngine
 import Testing
+
+@testable import KubbEngine
 
 @testable import KubbPitch
 
@@ -141,5 +142,60 @@ import Testing
     peer.finishFlight()
     #expect(!peer.inFlight && peer.sequence == before + 1)
     #expect(try hash(peer) == hash(actor))
+  }
+
+  /// An engine refusal from a rebuild's later slice (a log the engine cannot take, met only
+  /// part way through) is what the same refusal from the whole call is: the match out of
+  /// step as a start that is not one (`.start`, with the engine's words), never a failed
+  /// pitch. The refusal is made here by the test, in the rejoining member's engine.
+  @Test func aRebuildRefusedInALaterSliceIsOutOfStepAsTheWholeOne() async throws {
+    var seen: [OutOfStep?] = []
+    for sliced in [false, true] {
+      let fake = FakePitch()
+      let keptB = ObserverPitchIdentities()
+      var (a, b) = try await pair(fake, sliced: false, keptB: keptB)
+      defer { a.close() }
+      var made = 0
+      for _ in 0..<20 where made < 4 {
+        let actor = a.mayAct ? a : b.mayAct ? b : nil
+        guard let actor, let action = try honestThrow(actor) else { break }
+        #expect(try await actor.take(action))
+        made += 1
+        try await eventually { a.sequence == made && b.sequence == made && a.outstanding.isEmpty && b.outstanding.isEmpty }
+      }
+      #expect(made == 4)
+      b.close()
+      let shelf = try EngineShelf(appVersion: "0.0-test")
+      let refuse = #"tw.web.trust.apply = function() error("rebuild: the start is not one this test allows", 0) end"#
+      if !sliced { try shelf.newest.run(refuse, name: "=forged") }
+      let pitch = try makeClient(fake.factory, store: MemoryID("Someone_New"), identities: keptB)
+      b = try PitchController(pitch: pitch, engines: shelf)
+      b.slicing = sliced
+      b.sliceBudgetMs = 0  // one physics step a slice: the rebuild is surely still in flight
+      b.connect()
+      try await pitch.ready()
+      defer { b.close() }
+      if sliced {
+        try await eventually { b.inFlight }
+        // the rebuild has begun (its start was taken): the next log entry is refused
+        try b.engine.run(refuse, name: "=forged")
+        try await pumpingOne(b) { !b.inFlight }
+      }
+      try await eventually { b.state == .outOfStep || b.state == .failed }
+      #expect(b.state == .outOfStep, "\(sliced ? "sliced" : "whole"): \(b.lastError ?? "")")
+      #expect(b.outOfStep?.kind == .start)
+      #expect(!b.mayAct)
+      seen.append(b.outOfStep)
+    }
+    #expect(seen[0]?.why == seen[1]?.why && seen[0]?.why?.contains("not one this test allows") == true)
+  }
+
+  func pumpingOne(_ p: PitchController, _ test: () -> Bool) async throws {
+    for _ in 0..<200_000 {
+      if test() { return }
+      p.pump()
+      await Task.yield()
+    }
+    throw PitchError("test-timeout")
   }
 }

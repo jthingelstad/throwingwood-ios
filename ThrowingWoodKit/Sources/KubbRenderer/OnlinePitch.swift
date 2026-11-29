@@ -278,11 +278,18 @@ public enum LobbyEntry: Identifiable, Equatable {
     suspended = false
     controller.connect()
   }
-  public func background() {
+  /// (engine 1.7.0) Every throw in flight completes now, on the board and the pitch's
+  /// engine: this device's own is applied and in the pitch client's outbox when this
+  /// returns (the board's landing hands it to the controller, which takes it at once).
+  public func finishFlights() {
     guard !ended else { return }
-    // (engine 1.7.0) a throw in flight completes now, on the pitch's engine and the board's
     controller.finishFlight()
     try? board.finishFlight()
+    controller.finishFlight()
+  }
+  public func background() {
+    guard !ended else { return }
+    finishFlights()
     suspended = true
     timeout?.cancel()
     pitch.close()
@@ -929,25 +936,30 @@ public enum LobbyEntry: Identifiable, Equatable {
     displayedSeq += 1
     board.acceptsInput = false
     board.runsComputer = false
-    Task { [weak self] in
-      guard let self else { return }
-      do {
-        let ok = controller.matchNumber == n && controller.sequence == base
-        let landed = ok ? try await controller.take(action, computer: cpu) : false
-        writing = false
-        guard !ended && !suspended else { return }
-        if !landed, let latest = controller.match { try restore(latest) }
-        try seat()
-        changed?()
-      } catch {
-        writing = false
-        guard !ended && !suspended else { return }
-        if let latest = controller.match { try? restore(latest) }
-        try? seat()
-        note = "The pitch did not take that. Try again."
-        changed?()
-      }
+    // in the controller's hands now, never behind a task: it is applied and in the pitch
+    // client's outbox before any `finishFlights` returns, so the app going to the background
+    // with the throw just computed still sends it (on the reconnect if not before)
+    let landed: (Result<Bool, Error>) -> Void = { [weak self] result in
+      // the screen follows on the next turn of the main queue, as it always did
+      Task { @MainActor [weak self] in self?.submitted(result) }
     }
+    guard controller.matchNumber == n && controller.sequence == base else { return landed(.success(false)) }
+    controller.submit(action, computer: cpu, done: landed)
+  }
+  /// The pitch took this member's action, or did not: the board follows.
+  private func submitted(_ result: Result<Bool, Error>) {
+    writing = false
+    guard !ended && !suspended else { return }
+    switch result {
+    case .success(let ok):
+      if !ok, let latest = controller.match { try? restore(latest) }
+      try? seat()
+    case .failure:
+      if let latest = controller.match { try? restore(latest) }
+      try? seat()
+      note = "The pitch did not take that. Try again."
+    }
+    changed?()
   }
   /// A baton to go (engine 1.4.0), or a blind one's commitment with its reveal (engine
   /// 1.5.0, `PitchSession.onlineSealed`): it has no place in the order and both teams throw

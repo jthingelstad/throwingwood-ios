@@ -1,0 +1,113 @@
+import CoreGraphics
+import Foundation
+import KubbEngine
+import Testing
+
+@testable import KubbPitch
+@testable import KubbRenderer
+
+@MainActor private final class FlightID: MemberIDStore {
+  var id: String?
+  init(_ id: String) { self.id = id }
+  func load() -> String? { id }
+  func save(_ id: String) { self.id = id }
+}
+
+@MainActor private func soon(_ test: () -> Bool) async throws {
+  for _ in 0..<5000 {
+    if test() { return }
+    try await Task.sleep(for: .milliseconds(2))
+  }
+  throw PitchError("test-timeout")
+}
+
+private func quick() -> PitchClient.Timing {
+  var t = PitchClient.Timing()
+  t.firstRetry = .milliseconds(2)
+  t.retry = .milliseconds(2)
+  t.retryMax = .milliseconds(5)
+  t.answer = .seconds(600)
+  t.ping = .seconds(600)
+  return t
+}
+
+/// Sliced throws online (engine 1.7.0, docs/ONLINE.md "Sliced throws on a pitch"): this
+/// device's own throw still being computed when the app leaves the screen is completed and
+/// handed to the pitch before it closes, never left to a restore from the pitch, which
+/// never got it.
+@Suite @MainActor struct OnlineFlightTests {
+  @Test func backgroundingMidThrowStillSendsIt() async throws {
+    let fake = FakePitch()
+    let host = try PitchController(
+      pitch: PitchClient(
+        url: URL(string: "ws://127.0.0.1:1")!, pitch: fake.code, appVersion: "0.0-test",
+        store: FlightID("Host_Member"), timing: quick(), factory: fake.factory),
+      engines: EngineShelf(appVersion: "0.0-test"))
+    host.connect()
+    try await host.pitch.ready()
+    defer { host.close() }
+    try await host.joinTeam("B")
+    _ = try await host.reduce("setOptions", fields: [("options", .object([("raising", .string("auto"))]))])
+
+    let online = try OnlinePitch(
+      url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)), create: false,
+      name: "Brave Birch", appVersion: "0.0-test", store: FlightID("Phone_Member"), timing: quick(),
+      defaults: UserDefaults(suiteName: "flight-\(UUID().uuidString)")!, factory: fake.factory)
+    defer { online.close() }
+    // a small budget: the phone's throw is surely still being computed a frame after it
+    online.board.sliceBudgetMs = 0.2
+    online.controller.sliceBudgetMs = 0.2
+    online.connect()
+    try await soon { online.stage == .lobby }
+    try await online.team("A")
+    try await soon { host.pitch.members.count == 2 && online.players("A").count == 1 }
+    let start = JSONText(#"{"year":2026,"month":11,"day":22,"hour":12,"min":0,"utcOffset":-360}"#)
+    #expect(try await host.start(seed: 4242, at: start))
+    try await soon { online.stage == .match && online.controller.state == .match }
+
+    // the host's throws until it is the phone's turn
+    for _ in 0..<6 where !online.controller.mayAct {
+      if host.mayAct, let a = try honestThrow(host) {
+        #expect(try await host.take(a))
+        try await soon { host.outstanding.isEmpty && online.controller.sequence == host.sequence }
+      }
+      for _ in 0..<600 where online.board.playing || online.board.raiseShowing {
+        try online.tick(1.0 / 20)
+      }
+      try online.tick(1.0 / 60)
+    }
+    for _ in 0..<600 where !online.board.canAim {
+      online.board.dismissHandoff()
+      try online.tick(1.0 / 60)
+      await Task.yield()
+    }
+    try #require(online.board.canAim && online.controller.mayAct, "the phone's turn")
+    let before = host.sequence
+
+    // the phone's swing, released; its throw then in flight on the board
+    for p in try SliceTests.armPoints(online.board.dial) {
+      online.board.sample(p)
+      try online.tick(1.0 / 60)
+      if online.board.inFlight { break }
+    }
+    if !online.board.inFlight {
+      online.board.sample(nil)
+      try online.tick(1.0 / 60)
+    }
+    try #require(online.board.inFlight, "the release did not slice")
+    #expect(online.controller.outstanding.isEmpty, "nothing sent before the throw is complete")
+
+    // the app goes to the background: the throw is completed and handed to the pitch
+    online.background()
+    #expect(!online.board.inFlight && !online.controller.inFlight)
+    #expect(online.controller.outstanding.count == 1, "taken by the controller")
+    #expect(online.pitch.outbox.count == 1, "in the outbox, sent again on the reconnect")
+    #expect(online.pitch.status == .closed)
+
+    // back: the reconnect sends it, and the pitch and the other member have it
+    online.connect()
+    try await soon { host.sequence == before + 1 && online.controller.outstanding.isEmpty }
+    #expect(fake.match?.acts.count == before + 1)
+    #expect(try host.engine.hash() == online.controller.engine.hash())
+  }
+}

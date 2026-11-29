@@ -416,8 +416,11 @@ import UIKit
   /// going inactive or to the background (kubb-engine docs/CLIENTS.md "1.7.0: sliced
   /// throws", item 6). Leaving a match does it in the session itself (`practice`, `openMatch`).
   func finishFlights() {
-    online?.controller.finishFlight()
-    perform { try pitch?.finishFlight() }
+    if let online {
+      online.finishFlights()  // the board's and the pitch's, this device's own throw sent
+    } else {
+      perform { try pitch?.finishFlight() }
+    }
   }
 
   func perform(_ body: () throws -> Void) {
