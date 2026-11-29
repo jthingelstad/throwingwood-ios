@@ -151,6 +151,26 @@ public final class PitchSession {
   private let decoder = JSONDecoder()
   var input: any ThrowInput
   private(set) var playback: Playback?
+  /// A throw the engine is computing a slice a frame (engine 1.7.0, Flight.swift): played
+  /// from its pending recording until it is complete.
+  private(set) var flight: Flight?
+  /// The flight that just landed, while its job's own `done` runs: a playback begun then
+  /// carries on from the picture already shown.
+  private var landing: Flight?
+  /// The engine computes each throw a slice a frame where it can (engine 1.7.0's `slices`).
+  /// Off, every throw is computed whole at its call, as before (tests compare the two).
+  public var slicing = true
+  /// This session's calls are sliced now: slicing on, on an engine that slices.
+  public var slices: Bool { slicing && engine.slices }
+  /// The engine's milliseconds a frame for a throw in flight (`Engine.sliceBudgetMs`; a
+  /// test may make it smaller, so a throw is surely in flight on a fast machine).
+  public var sliceBudgetMs = Engine.sliceBudgetMs
+  /// A job is in flight: the match is between two states (no snapshot, hash or action
+  /// until it is complete).
+  public var inFlight: Bool { flight != nil }
+  /// The engine's figures for the last job that completed (its longest slice), for the
+  /// tests and the frame-time measure.
+  public private(set) var lastFlight: FlightFigures?
   public internal(set) var scene: PitchScene, camera: Camera, dial: DialState
   public private(set) var result: ThrowResult?, bursts: [HitBurst] = []
   private var resultAge = 0.0
@@ -285,7 +305,8 @@ public final class PitchSession {
   /// The set-up tray's open plate (TrayLayout.swift), one at a time; nil: all closed.
   /// ARC open shows the side view (`plan`).
   public internal(set) var openPlate: TrayPlate?
-  public var playing: Bool { playback != nil }
+  /// A throw plays, or one is in flight (being computed, drawn as far as it goes).
+  public var playing: Bool { playback != nil || flight != nil }
   /// How far the throw playing is through its recording, 0 to 1 (nil: none plays). The
   /// review tools' frozen moments of a watched throw.
   public var playbackProgress: Double? {
@@ -295,7 +316,7 @@ public final class PitchSession {
   /// main queue; at once when none plays (the web's afterPlay: a practice's throw level
   /// changed in the menu waits for the throw to finish).
   public func whenPlayedOut(_ f: @escaping @MainActor () -> Void) {
-    if playback == nil { f() } else { afterPlay = f }
+    if !playing { f() } else { afterPlay = f }
   }
   private var afterPlay: (@MainActor () -> Void)?
   private func playedOut() {
@@ -376,6 +397,8 @@ public final class PitchSession {
   public func useEngine(minor: String?) throws {
     let mm = minor ?? Engine.newest
     if engine.minor == mm { return }
+    // a job is bound to its own Lua state: completed there before this session moves
+    try finishFlight()
     defer {
       try? carryWide()
       carrySideView()
@@ -498,7 +521,7 @@ public final class PitchSession {
   /// as it always was. Sent again only when the side or the box changes, never mid-throw.
   public func sideView(size: CGSize, safe: ScreenInsets) {
     sideScreen = (size, safe)
-    guard size.width > 0, size.height > 0, playback == nil, stoodShow == nil, raiseShow == nil else { return }
+    guard size.width > 0, size.height > 0, !playing, stoodShow == nil, raiseShow == nil else { return }
     var side = need != nil && !watching ? playerSide() : nil
     // aiming for the other side (a host standing in for a player who left): the aim calls
     // take the thrower's frame, so that throw is seen from the thrower's end, and the view
@@ -566,7 +589,7 @@ public final class PitchSession {
   public func controlChanged() throws { try reread(keep: true) }
 
   private func reread(keep: Bool = false) throws {
-    guard playback == nil, need != nil else { return }
+    guard !playing, need != nil else { return }
     try adopt(read("view"), keep: keep)
   }
 
@@ -696,13 +719,15 @@ public final class PitchSession {
   /// throw (the owner, 2026-11-22: "the display stays on the screen for a while keeping the
   /// player from being able to aim at times"). VoiceOver has said it once already.
   public func verdictAway() {
-    guard result != nil, playback == nil else { return }
+    guard result != nil, !playing else { return }
     result = nil
     revision += 1
   }
 
   func resetPresentation() {
     cancelFeedback?()
+    // what replaces the match takes its job with it (`new`, `restore`): nothing to land
+    flight = nil
     raiseShow = nil
     stoodShow = nil
     raiseCatchUp = 0
@@ -776,7 +801,9 @@ public final class PitchSession {
   }
 
   /// One display tick. Returns true only when the screen needs repainting.
-  @discardableResult public func tick(_ delta: Double) throws -> Bool {
+  /// `budgetMs`: the engine's milliseconds for a throw in flight this frame
+  /// (`Engine.sliceBudgetMs`; less where the frame's budget is shared, OnlinePitch).
+  @discardableResult public func tick(_ delta: Double, budgetMs: Double? = nil) throws -> Bool {
     let dt = min(max(delta, 0.00001), 0.05)
     lookTime += dt
     knockAge += dt
@@ -788,6 +815,11 @@ public final class PitchSession {
     }
     if resignationWaits {
       try endResignation()
+      return true
+    }
+    if flight != nil {
+      // a throw being computed (engine 1.7.0): its next slice, then the picture so far
+      try playFlight(playbackCpu ? dt * Double(fastFactor) : dt, budgetMs: budgetMs ?? sliceBudgetMs)
       return true
     }
     if playback != nil {
@@ -842,12 +874,24 @@ public final class PitchSession {
     // the computer's throws come through here too: only the player's own
     // carry verdicts and may change what the coach says next
     let own = need?.cpu != true
-    let text = try engine.call("frame", json: stamped(args))
-    let a = try decoder.decode(AimOutput.self, from: Data(text.utf8))
+    // (engine 1.7.0) every frame may release: sliced, a release comes back at once with its
+    // action, and the throw is computed a slice a frame from the next (Flight.swift)
+    let text = try engine.call("frame", json: slices ? Engine.slicing(stamped(args), ms: sliceBudgetMs) : stamped(args))
     let railBefore = railAt
     // read before the answer's aim is taken: a release's answer already carries the next
     // throw's aim, and the coach judges the throw that was made
     let wasDrive = isDrive
+    if let node = try? JSONNode.parse(text), node["inFlight"]?.bool == true, let action = node["action"] {
+      struct Released: Decodable { let dial: DialState?, event: String? }
+      let r = try decoder.decode(Released.self, from: Data(text.utf8))
+      if let d = r.dial { dial = d }
+      if inputFrame, let onFeedback {
+        for cue in input.feedback(crossings: r.dial?.crossings ?? [], released: r.event == "release") { onFeedback(cue) }
+      }
+      try beginFlight(action.raw, own: own, drive: own && wasDrive, rail: railBefore)
+      return true
+    }
+    let a = try decoder.decode(AimOutput.self, from: Data(text.utf8))
     aim(a.aim, camera: a.camera)
     // the release's aim already counts what the throw will fell: the header keeps the
     // count it had until the throw has played (the web's does)
@@ -898,7 +942,17 @@ public final class PitchSession {
     endSlide()
     endStand()
     input.reset()
-    playback = Playback(recording, rings: effects?.rings == true)
+    var p = Playback(recording, rings: effects?.rings == true)
+    if let f = landing, f.shows {
+      // the throw was drawn while it was computed: its playback goes on from there (a knock
+      // or a burst whose moment has already been shown starts now)
+      p.nextTime = min(f.t, recording.duration)
+      p.realTime = f.realTime
+      p.lastShown = f.lastShown
+      p.heldEnd = f.heldEnd
+      landing = nil
+    }
+    playback = p
     effects?.watch(recording)
     result = nil
     scene.arc = nil
@@ -908,6 +962,8 @@ public final class PitchSession {
   }
 
   public func skipPlayback() throws {
+    // a throw still being computed is completed first, then skipped as a playback is
+    try finishFlight()
     guard let p = playback else { return }
     cancelFeedback?()
     result = shownResult(p.recording.result)
@@ -1021,12 +1077,151 @@ public final class PitchSession {
   }
 }
 
+// MARK: - Sliced throws (engine 1.7.0, Flight.swift)
+
+extension PitchSession {
+  /// This board's release, sliced: the throw plays from its pending recording while it is
+  /// computed (a baton to go shows nothing, as before); its action is held until it is
+  /// complete, then committed as an unsliced release's is at once.
+  func beginFlight(_ action: JSONText, own: Bool, drive: Bool, rail: String?) throws {
+    let togo = need?.kind == "togo"
+    playbackLocal = own
+    playbackCpu = !own && need?.cpu == true && soloComputer
+    playbackDrive = drive
+    plan = false
+    openPlate = nil
+    endSlide()
+    endStand()
+    input.reset()
+    result = nil
+    try startFlight(.release(action: action, own: own, drive: drive, rail: rail), shows: !togo)
+  }
+
+  /// A job begun on this session's engine (its first slice already run by the call that
+  /// made it): drawn from the next frame on, or waited for when it shows nothing.
+  func startFlight(_ job: Flight.Job, shows: Bool) throws {
+    flight = Flight(job: job, shows: shows)
+    // the aim's marks go, as at a playback's start
+    scene.arc = nil
+    scene.marker = nil
+    scene.thrower = nil
+    if shows { try drawFlight(0) }
+    revision += 1
+  }
+
+  /// One frame of the job in flight: its next slice, then the picture so far; or, once
+  /// the answer is complete, the throw landed.
+  func playFlight(_ dt: Double, budgetMs: Double) throws {
+    guard flight != nil else { return }
+    let text = try engine.call("advance", json: Engine.budget(budgetMs))
+    let node = try JSONNode.parse(text)
+    if node["inFlight"]?.bool == true {
+      try drawFlight(dt)
+    } else {
+      try land(text, node)
+    }
+  }
+
+  /// The job in flight completed now, with no budget, as its last slice would: the app
+  /// going to the background, the match closing or moving, a skip or a resignation. Its
+  /// action is committed (and the match saved) as at any landing. Nothing in flight: nothing.
+  public func finishFlight() throws {
+    guard flight != nil else { return }
+    let text = try engine.call("finish")
+    try land(text, JSONNode.parse(text))
+  }
+
+  /// The job in flight let go without landing, where what comes next replaces the match
+  /// anyway (OnlinePitch's restore to the pitch's state): completed in the engine, so its
+  /// Lua state takes calls again, and nothing of it shown or committed here.
+  public func dropFlight() {
+    guard flight != nil else { return }
+    _ = try? engine.call("finish")
+    flight = nil
+    landing = nil
+  }
+
+  /// The complete answer of the job in flight: what the unsliced call would have returned.
+  private func land(_ text: String, _ node: JSONNode) throws {
+    guard let f = flight else { return }
+    flight = nil
+    if let figures = node["flight"], let fig = try? decoder.decode(FlightFigures.self, from: Data(figures.raw.text.utf8)) {
+      lastFlight = fig
+    }
+    // the job went with its session (a restore elsewhere): nothing to land
+    guard node["idle"]?.bool != true else { return }
+    landing = f
+    defer { landing = nil }
+    switch f.job {
+    case .release(let action, let own, let drive, let rail):
+      let a = try decoder.decode(AimOutput.self, from: Data(text.utf8))
+      aim(a.aim, camera: a.camera)
+      if let d = a.dial { dial = d }
+      if let recording = a.recording {
+        // the header keeps the count it had until the throw has played (as at a release)
+        railAt = rail
+        try beginPlayback(recording, local: own, drive: drive)
+        try committed(action)
+      } else {
+        // a baton to go with the other team's still to come: in now, nothing of it shows
+        try committed(action)
+        try adopt(read("view"))
+      }
+    case .cpuPlay:
+      try cpuPlayed(text)
+      try adopt(read("view"))
+    case .apply(let done):
+      try done(text)
+    }
+  }
+
+  /// The pending recording drawn at the flight's shown time, which moves on by `dt` at the
+  /// throw's own pace but never past what the engine has computed (it holds there, or
+  /// keeps the last picture while nothing is drawable).
+  private func drawFlight(_ dt: Double) throws {
+    guard var f = flight, f.shows else { return }
+    let shown: FlightShown = try read("showAt", #"{"t":\#(f.t)}"#)
+    if shown.pending != true, let items = shown.items {
+      scene.items = items
+      scene.spins = SpinTune.spins(from: f.lastShown, to: items)
+      f.lastShown = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+      if let c = shown.camera {
+        // Reduce Motion holds the first frame's end camera, as a playback does
+        if reduceMotion, c.kind == "end" {
+          if f.heldEnd == nil { f.heldEnd = c }
+          camera = f.heldEnd ?? c
+        } else {
+          camera = c
+        }
+      }
+      if let d = shown.dial { dial = d }
+      let speed = shown.speed ?? 1
+      slow = speed < 0.99
+      let at = shown.t ?? f.t
+      f.t = min(shown.computed ?? at, at + dt * speed)
+    }
+    f.realTime += dt
+    flight = f
+  }
+
+  /// `cpuPlay`'s complete answer: every action it made into the trail and the save.
+  func cpuPlayed(_ text: String) throws {
+    let steps = try JSONNode.parse(text)["steps"]?.items ?? []
+    var made: [(action: JSONText, hash: String?)] = []
+    for st in steps { if let a = st["a"] { made.append((a.raw, st["h"]?.string)) } }
+    try committedSteps(made)
+  }
+}
+
 extension PitchSession {
   /// Skips the rest of the computer's turn (the engine's `cpuPlay`): every throw it still
   /// has, and the raises between them, made at once and kept as the watched ones would be
   /// (each action into the trail and the save, with the hash after it), then the person's
   /// need. A throw already playing ends where it rests.
   public func skipComputer() throws {
+    // a SKIP already being computed takes no second; a throw in flight is completed first
+    if let f = flight, case .cpuPlay = f.job { return }
+    try finishFlight()
     guard computerTurn else { return }
     cancelFeedback?()
     input.reset()
@@ -1039,11 +1234,14 @@ extension PitchSession {
     result = nil
     let now: MatchNeed = try read("need")
     if now.kind == "throw" && now.cpu == true {
-      let text = try engine.call("cpuPlay", json: stamped(#"{"recordings":false}"#))
-      let steps = try JSONNode.parse(text)["steps"]?.items ?? []
-      var made: [(action: JSONText, hash: String?)] = []
-      for st in steps { if let a = st["a"] { made.append((a.raw, st["h"]?.string)) } }
-      try committedSteps(made)
+      // (engine 1.7.0) the rest of the turn computed a slice a frame; the pitch stands
+      // where it is until it is all made (Flight.swift)
+      let args = stamped(#"{"recordings":false}"#)
+      let text = try engine.call("cpuPlay", json: slices ? Engine.slicing(args, ms: sliceBudgetMs) : args)
+      if (try? JSONNode.parse(text))?["inFlight"]?.bool == true {
+        return try startFlight(.cpuPlay, shows: false)
+      }
+      try cpuPlayed(text)
     }
     try adopt(read("view"))
   }
@@ -1066,6 +1264,8 @@ extension PitchSession {
   /// this side's raises by the engine's advice (AUTO's `raise`) and a punishment kubb on
   /// the engine's own spot (the need's `cursor`). Then the winner card.
   func endResignation() throws {
+    // a throw in flight completes first (its action is the match's before the resignation)
+    try finishFlight()
     cancelFeedback?()
     input.reset()
     bursts = []

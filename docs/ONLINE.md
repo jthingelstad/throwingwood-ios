@@ -472,6 +472,33 @@ The pace between actions is one tune, `Pacing` (KubbRenderer), the web's
 src/game/pacing.js: 0.8 s rest after a throw, 0.4 s before the first kubb of a turn's automatic raise and a beat of at most 0.5 s a kubb after it (4 s a whole raise at most). Every screen
 and every client waits the same, so a watcher keeps up with the thrower.
 
+### Sliced throws on a pitch
+
+From engine 1.7.0 (`slices`; kubb-engine docs/CLIENTS.md "1.7.0: sliced throws", items 5
+and 6) the pitch's engine and the board compute a throw a slice at a time, and one frame's
+budget (`Engine.sliceBudgetMs`) is shared: `OnlinePitch.tick` pumps the controller first
+(`PitchController.pump`, which says how long it took) and gives the board the rest.
+
+- **The controller** (`PitchController.slicing`, on in the app, off for a headless
+  controller) slices another member's checked throw (`applyFrom` with the check), this
+  member's own as the pitch takes it (`take`, which waits for it), and the `rebuild` of a
+  match from its start or the pitch's log. While one is in flight every pitch event waits,
+  in order, and is handled once it is complete (the match cannot change under it: the
+  engine refuses an action, a snapshot or `setControl` meanwhile); its seat is not read
+  again until then. A resume's missed actions are applied whole, as they come all at once.
+  Its own 200 ms clock pumps a slice when nothing else does.
+- **The board** applies another member's throw with `apply {a, slice}` and plays it from the
+  release while it is computed (docs/RENDER.md "Sliced throws"); its hash is compared and
+  the action kept once it is complete, and the queue waits behind it as behind a playback.
+  This device's own release is sent once its throw is complete.
+- **The background**: both are finished (`finishFlight`) when the scene leaves `.active`
+  and before the pitch closes; a restore to the pitch's state lets the board's go
+  (`dropFlight`). A carried 1.4 or 1.0 engine has no slices: its pitch computes every throw
+  whole, as before.
+
+`SlicedPitchTests` plays one match with the controllers slicing and not, the same hashes
+after every throw and after a rejoin rebuilt from the log, each kind of job seen in flight.
+
 ## The highlight reel
 
 When the finished match has a kept replay (`PitchController.finishedReplay`:

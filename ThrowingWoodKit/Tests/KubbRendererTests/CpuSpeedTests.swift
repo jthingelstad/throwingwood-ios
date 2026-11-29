@@ -116,6 +116,12 @@ import Testing
     let before = try #require(save.readTrail()?.trail.entries.count)
     let start = try app.engine.call("snapshot")
     try app.skipComputer()
+    // (engine 1.7.0) the turn is computed a slice a frame: the pitch stands until it is made
+    var frames = 0
+    while app.inFlight, frames < 100_000 {
+      try app.tick(1.0 / 60)
+      frames += 1
+    }
     #expect(app.need?.cpu != true && !app.playing && !app.computerTurn)
     #expect(try save.read() == app.engine.call("snapshot"))
     let after = try #require(save.readTrail()?.trail.entries.count)

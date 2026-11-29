@@ -259,6 +259,8 @@ public enum LobbyEntry: Identifiable, Equatable {
       observing: link.observe, create: create, timing: timing, identities: identities,
       factory: factory ?? { WebSocketTransport(request: $0) })
     controller = try PitchController(pitch: client, engines: engines)
+    // (engine 1.7.0) the pitch's engine computes throws a slice a frame, pumped by `tick`
+    controller.slicing = true
     controller.revealStore = reveals
     try controller.setMe(name: self.name, throw: level)
     board.playerSide = { [weak controller] in controller?.playingSide }
@@ -278,6 +280,9 @@ public enum LobbyEntry: Identifiable, Equatable {
   }
   public func background() {
     guard !ended else { return }
+    // (engine 1.7.0) a throw in flight completes now, on the pitch's engine and the board's
+    controller.finishFlight()
+    try? board.finishFlight()
     suspended = true
     timeout?.cancel()
     pitch.close()
@@ -758,6 +763,8 @@ public enum LobbyEntry: Identifiable, Equatable {
   }
   private func restore(_ m: JSONNode) throws {
     guard let snap = m["snap"]?.string else { throw PitchError("snapshot") }
+    // the pitch's state replaces whatever the board was computing (engine 1.7.0)
+    board.dropFlight()
     // The board plays the match on its own engine; one this build does not carry (a
     // spectator's try, as on the web) is shown on the newest.
     let theirs = Engine.majorMinor(m["engine"]?.string)
@@ -800,7 +807,8 @@ public enum LobbyEntry: Identifiable, Equatable {
       board.resetContact()
     }
     let control = current ? controller.control : JSONText(#"{"sides":[],"cpu":false}"#)
-    if board.need != nil, control != .null, control != displayControl {
+    // (engine 1.7.0) the control changes only between throws: never while one is computed
+    if board.need != nil, control != .null, control != displayControl, !board.inFlight {
       if board.need?.cpu == true, !boardBusy,
         (try JSONNode.parse(control))["cpu"]?.bool == true
       {
@@ -840,21 +848,53 @@ public enum LobbyEntry: Identifiable, Equatable {
       }
       let (action, m, _) = queue.removeFirst()
       board.actionsWaiting = queue.count
-      if (try? applyOnBoard(action)) == nil || displayedHash != m["hash"]?.string {
-        displayCorrections += 1
-        if let latest = controller.match { try restore(latest) } else { try restore(m) }
-        return
+      // (engine 1.7.0) a throw is computed a slice a frame and played as it is: the hash is
+      // compared and the action kept once it is complete, and the queue waits behind it
+      var stop = false
+      try applyIncoming(action) { [weak self] ok in
+        guard let self else { return }
+        if !ok || self.displayedHash != m["hash"]?.string {
+          self.displayCorrections += 1
+          if let latest = self.controller.match { try self.restore(latest) } else { try self.restore(m) }
+          stop = true
+          return
+        }
+        self.displayedSeq = m["seq"]?.int ?? 0
+        self.track(action)
       }
-      displayedSeq = m["seq"]?.int ?? 0
-      track(action)
+      if stop { return }
     }
   }
+  /// Another member's action on the board, sliced where the board's engine slices (a throw
+  /// then plays from the release while it is computed); `then` once it is complete, with
+  /// whether the board took it.
+  private func applyIncoming(_ action: JSONText, then: @escaping @MainActor (Bool) throws -> Void) throws {
+    guard board.slices else { return try then((try? applyOnBoard(action)) != nil) }
+    let raised = board.raiseEnd(of: action)
+    let text: String
+    do {
+      text = try board.engine.call("apply", json: Engine.slicing(#"{"a":\#(action.text)}"#, ms: board.sliceBudgetMs))
+    } catch { return try then(false) }
+    guard (try? JSONNode.parse(text))?["inFlight"]?.bool == true else {
+      return try then((try? landOnBoard(action, text, raised: raised)) != nil)
+    }
+    board.dismissHandoff()
+    try board.startFlight(
+      .apply(done: { [weak self] text in
+        guard let self else { return }
+        try then((try? self.landOnBoard(action, text, raised: raised)) != nil)
+      }), shows: true)
+  }
   private func applyOnBoard(_ action: JSONText) throws {
-    struct Applied: Decodable { let ok: Bool, recording: Recording? }
     // a raise of the kubb on the screen is watched tipping up (AutoRaise.swift), at the
     // sender's pace, before the next action is drawn
     let raised = board.raiseEnd(of: action)
-    let out: Applied = try board.read("apply", action.text)
+    try landOnBoard(action, board.engine.call("apply", json: action.text), raised: raised)
+  }
+  /// The board's answer to `action` (`apply`'s, whole or the sliced job's complete one) shown.
+  private func landOnBoard(_ action: JSONText, _ text: String, raised: Int?) throws {
+    struct Applied: Decodable { let ok: Bool, recording: Recording? }
+    let out = try JSONDecoder().decode(Applied.self, from: Data(text.utf8))
     guard out.ok else { throw PitchError("refused") }
     board.dismissHandoff()
     if let recording = out.recording {
@@ -961,7 +1001,10 @@ public enum LobbyEntry: Identifiable, Equatable {
     let blind = board.need?.kind == "togo"
     let aim = stage == .match && board.canAim && !writing && !blind ? JSONText(try board.engine.call("aimState")) : nil
     released = false
-    let drew = try board.tick(dt)
+    // one budget a frame for the throws in flight (engine 1.7.0): the pitch's engine first,
+    // the board's the rest of it
+    let spent = controller.pump()
+    let drew = try board.tick(dt, budgetMs: board.sliceBudgetMs - spent)
     // the queue drains whenever the board is free and the last frame left it busy or
     // actions wait: from the state, not from catching the moment it ended in this
     // frame, so a playback or a watched raise ended anywhere else (a tap's skip, a resync

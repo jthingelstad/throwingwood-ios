@@ -139,6 +139,8 @@ struct RendererTests {
     try pitch.tick(dt)
     _ = try reference.call("frame", json: #"{"dt":\#(dt)}"#)
     #expect(inputCues == [.band, .band, .band, .release])
+    // (engine 1.7.0) the throw is computed a slice a frame: completed here at once
+    try pitch.finishFlight()
     let playback = try #require(pitch.playback)
     #expect(playback.recording.duration > 0.5)
     struct Frame: Decodable { let items: [Piece], camera: Camera }
@@ -220,6 +222,8 @@ struct RendererTests {
     }
     pitch.sample(nil)
     try pitch.tick(dt)
+    // (engine 1.7.0) completed at the release, so the 22 frames are the recording's own
+    try pitch.finishFlight()
     for _ in 0..<22 { try pitch.tick(dt) }
     let piece = try #require(pitch.scene.items.first { $0.kind == "baton" })
     let shadow = V3(piece.x + 0.55 * piece.z, piece.y - 0.3 * piece.z, 0)

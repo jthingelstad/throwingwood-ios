@@ -166,6 +166,32 @@ public final class Engine {
   /// strict, shape-checked `restore` (docs/ONLINE.md "A match you do not have to trust").
   public var checksSharedMatches: Bool { features.isSuperset(of: ["applyFrom", "rebuild", "snapshotEngine"]) }
 
+  // MARK: - Sliced throws (engine 1.7.0, kubb-engine docs/SESSION.md "Sliced throws")
+
+  /// The engine computes a throw a slice at a time when a call asks (`slice`), and
+  /// `advance` and `finish` run the rest (feature `slices`). An engine without it (a
+  /// carried 1.4 or 1.0) computes every throw whole, as before.
+  public var slices: Bool { features.contains("slices") }
+
+  /// The engine's milliseconds a frame for a throw in flight: one budget for the whole
+  /// frame, a quarter of a 60 Hz frame (docs/RENDER.md "Sliced throws"). Change it here.
+  public static let sliceBudgetMs = 4.0
+
+  /// `advance`'s argument for a slice of `ms` milliseconds on the host's clock.
+  public static func budget(_ ms: Double = sliceBudgetMs) -> String {
+    #"{"budgetMs":\#(max(0, ms))}"#
+  }
+
+  /// `json` (an object) with `slice` added: the call runs as a job whose first slice has
+  /// `ms` milliseconds.
+  public static func slicing(_ json: String, ms: Double = sliceBudgetMs) -> String {
+    let body = json.trimmingCharacters(in: .whitespaces)
+    let slice = #""slice":\#(budget(ms))"#
+    guard body.hasPrefix("{"), body.hasSuffix("}") else { return "{\(slice)}" }
+    let inner = body.dropFirst().dropLast().trimmingCharacters(in: .whitespaces)
+    return inner.isEmpty ? "{\(slice)}" : "{\(inner),\(slice)}"
+  }
+
   /// An engine from a folder laid out as `Engine/`: engine.json and the Lua
   /// files it names (`core/`, `pitch/` (`room/` before 0.13), `session/`, `tune/`,
   /// `version.lua`). `extra` adds modules beside them (a test driver).
@@ -192,7 +218,7 @@ public final class Engine {
 
   /// The neighbours' own engine: the newest bundle in a Lua state of its own, with the
   /// host's clock `__kubbClock` (monotonic milliseconds, for `neighbours.advance`'s
-  /// `budgetMs`) set before the boot chunk, and no `useTune` or `setClient` (kubb-engine
+  /// `budgetMs`; every state has it) set before the boot chunk, and no `useTune` or `setClient` (kubb-engine
   /// docs/CLIENTS.md "0.15.1 on top"). Only `neighbours.*` calls belong on it.
   public static func neighbours() throws -> Engine {
     let directory = try bundled()
@@ -216,7 +242,8 @@ public final class Engine {
     return sources
   }
 
-  /// The host's clock for the neighbours' budget: monotonic milliseconds since boot
+  /// The host's clock for the neighbours' budget and a sliced throw's (engine 1.7.0):
+  /// monotonic milliseconds since boot
   /// (`CLOCK_UPTIME_RAW`, which stops while the device sleeps, as the match clock does).
   /// A C function of the Swift target's, so the engine's C targets and their flags are
   /// untouched; it reads no maths library.
@@ -231,10 +258,11 @@ public final class Engine {
     guard let state = luaL_newstate() else { throw EngineError.load("no memory for a Lua state") }
     do {
       luaL_openlibs(state)
-      if role == .neighbours {
-        lua_pushcclosure(state, Self.hostClock, 0)
-        lua_setglobal(state, "__kubbClock")
-      }
+      // the host's clock on every state: the neighbours' budget, and (engine 1.7.0) a
+      // sliced throw's milliseconds a slice. It decides only when the work is done, never
+      // what is computed (kubb-engine docs/SESSION.md "Sliced throws")
+      lua_pushcclosure(state, Self.hostClock, 0)
+      lua_setglobal(state, "__kubbClock")
       lua_createtable(state, 0, Int32(sources.count))
       for (name, text) in sources {
         Self.push(state, text)

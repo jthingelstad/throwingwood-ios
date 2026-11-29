@@ -411,6 +411,15 @@ import UIKit
     }
   }
 
+  /// A throw the engine is still computing (engine 1.7.0, sliced a frame at a time) lands
+  /// now, its action kept and the match saved, before the app leaves the screen: the scene
+  /// going inactive or to the background (kubb-engine docs/CLIENTS.md "1.7.0: sliced
+  /// throws", item 6). Leaving a match does it in the session itself (`practice`, `openMatch`).
+  func finishFlights() {
+    online?.controller.finishFlight()
+    perform { try pitch?.finishFlight() }
+  }
+
   func perform(_ body: () throws -> Void) {
     do {
       try body()

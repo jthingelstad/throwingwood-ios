@@ -26,6 +26,8 @@ import Testing
       try #require(app.playing == released)
       if released {
         releases += 1
+        // (engine 1.7.0) the throw is computed a slice a frame: completed at once here
+        try app.finishFlight()
         try #require(try app.engine.hash() == ref.hash(), "release \(releases)")
         try app.skipPlayback()
         // the engine's own raises before the next throw are watched (engine 0.16.0's

@@ -207,6 +207,7 @@ struct SceneTests {
     }
     pitch.sample(nil)
     try pitch.tick(dt)
+    try pitch.finishFlight()  // (engine 1.7.0) the sliced throw completed at once
     let impacts = try #require(pitch.playback?.recording.timeline.impacts)
     #expect(!impacts.isEmpty)
     // a light tap with each ring of any strength, in Techno only

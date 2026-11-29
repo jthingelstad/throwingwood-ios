@@ -154,6 +154,123 @@ import KubbEngine
   /// Aim is cast at most this often while it changes (15 a second; the pitch takes 16).
   public static let aimEvery = 66
 
+  // MARK: Sliced throws (engine 1.7.0; kubb-engine docs/CLIENTS.md "1.7.0: sliced throws")
+
+  /// The engine computes another member's throw (`applyFrom` with the check), this member's
+  /// own as the pitch takes it, and a `rebuild`, a slice at a time where it can (its
+  /// `slices`): the owner pumps it every frame (`pump`; OnlinePitch). Off (the default for a
+  /// headless controller), every call is computed whole, as before.
+  public var slicing = false
+  /// The engine's milliseconds a slice (`Engine.sliceBudgetMs`; a test may make it smaller).
+  public var sliceBudgetMs = Engine.sliceBudgetMs
+  /// The rest of what the call in flight does, given its complete answer.
+  private var job: ((JSONNode) throws -> Void)?
+  /// Pitch events that came while a job was in flight, handled in order once it is complete
+  /// (the match cannot change under it; kubb-engine docs/SESSION.md "While it is in flight").
+  private var heldEvents: [PitchClient.Event] = []
+  /// What waits for the job: the rest of a call that started it (`later`), and `take`.
+  private var afterJob: [() throws -> Void] = []
+  private var idleWaiters: [CheckedContinuation<Void, Never>] = []
+  /// A job is in flight on the pitch's engine.
+  public var inFlight: Bool { job != nil }
+  /// The engine's figures for the last job that completed: its longest slice (ms) and its
+  /// slices.
+  public private(set) var lastFlight: JSONText?
+
+  /// `method` with `args`, sliced when this controller slices and the engine can, then
+  /// `then` with its complete answer: at once when the call completed in its first slice
+  /// (or is not sliced), else when `pump` or `finishFlight` completes it.
+  private func sliced(_ method: String, _ args: JS, then: @escaping (JSONNode) throws -> Void) throws {
+    if slicing, engine.slices {
+      let out = try JSONNode.parse(engine.call(method, json: Engine.slicing(args.ascii, ms: sliceBudgetMs)))
+      if out["inFlight"]?.bool == true {
+        job = then
+        return
+      }
+      return try then(out)
+    }
+    try then(JSONNode.parse(engine.call(method, json: args.ascii)))
+  }
+
+  /// `f` now, or once the job in flight is complete.
+  private func later(_ f: @escaping () throws -> Void) throws {
+    if job != nil { afterJob.append(f) } else { try f() }
+  }
+
+  /// One slice of the job in flight, of `budgetMs` on the host's clock (`Engine.sliceBudgetMs`):
+  /// the milliseconds it took (0 with none in flight), so the frame's other work can take the
+  /// rest of the frame's budget.
+  @discardableResult public func pump(budgetMs: Double? = nil) -> Double {
+    guard job != nil else { return 0 }
+    let budgetMs = budgetMs ?? sliceBudgetMs
+    let t0 = DispatchTime.now().uptimeNanoseconds
+    do {
+      let out = try JSONNode.parse(engine.call("advance", json: Engine.budget(budgetMs)))
+      if out["inFlight"]?.bool != true { complete(out) }
+    } catch {
+      failJob(error)
+    }
+    return Double(DispatchTime.now().uptimeNanoseconds - t0) / 1_000_000
+  }
+
+  /// The job in flight completed now, with no budget (the app going to the background,
+  /// the pitch closing), and what waited for it.
+  public func finishFlight() {
+    guard job != nil else { return }
+    do { complete(try JSONNode.parse(engine.call("finish"))) } catch { failJob(error) }
+  }
+
+  private func complete(_ out: JSONNode) {
+    guard let k = job else { return }
+    job = nil
+    lastFlight = out["flight"]?.raw
+    do {
+      // the job went with its session (a restore): nothing to complete
+      if out["idle"]?.bool != true { try k(out) }
+      while job == nil, !afterJob.isEmpty { try afterJob.removeFirst()() }
+    } catch {
+      failJob(error)
+      return
+    }
+    // what came meanwhile, in order, unless one of them starts a job of its own
+    while job == nil, !heldEvents.isEmpty { receive(heldEvents.removeFirst()) }
+    if job == nil { wakeIdle() }
+  }
+
+  private func failJob(_ error: Error) {
+    job = nil
+    afterJob = []
+    lastError = String(describing: error)
+    state = .failed
+    mayAct = false
+    heldEvents = []
+    wakeIdle()
+  }
+
+  private func wakeIdle() {
+    let waiting = idleWaiters
+    idleWaiters = []
+    for w in waiting { w.resume() }
+  }
+
+  /// Until no job is in flight (at once when none is).
+  private func idle() async {
+    while job != nil {
+      await withCheckedContinuation { idleWaiters.append($0) }
+    }
+  }
+
+  /// `sliced`, awaited: its complete answer.
+  private func slicedAnswer(_ method: String, _ args: JS) async throws -> JSONNode {
+    try await withCheckedThrowingContinuation { (c: CheckedContinuation<JSONNode, Error>) in
+      do {
+        try sliced(method, args) { c.resume(returning: $0) }
+      } catch {
+        c.resume(throwing: error)
+      }
+    }
+  }
+
   public init(pitch: PitchClient, engines: EngineShelf) throws {
     self.pitch = pitch
     self.engines = engines
@@ -187,6 +304,9 @@ import KubbEngine
   public func close() {
     clock?.cancel()
     clock = nil
+    // a job in flight completes (its Lua state takes calls again); nothing waits for it now
+    heldEvents = []
+    finishFlight()
     if let observation {
       pitch.removeObserver(observation)
       self.observation = nil
@@ -937,6 +1057,11 @@ import KubbEngine
   }
 
   private func receive(_ event: PitchClient.Event) {
+    if job != nil {
+      // the engine is computing a throw: the match cannot change under it
+      heldEvents.append(event)
+      return
+    }
     defer { didReceive?(event) }
     do {
       switch event {
@@ -1106,23 +1231,29 @@ import KubbEngine
         let setup = start == nil ? m["setup"]?.raw : nil
         let entries = (matchLog?.acts ?? []).map { (a: $0.a, from: $0.m, h: $0.h) }
         for host in matchLog?.hosts ?? [] { noteHost(host) }
-        let r: JSONNode
+        // (engine 1.7.0) the rebuild computed a slice a frame: the rest once it is complete
+        let rebuilt: (JSONNode) throws -> Void = { [weak self] r in
+          guard let self else { return }
+          guard r["verified"]?.bool == true, r["outOfStep"]?.bool != true else {
+            return try self.goOutOfStep(
+              OutOfStep(
+                kind: entries.isEmpty ? .start : .unverified, why: r["why"]?.string, refused: r["refused"]?.string,
+                seq: r["refusedAt"]?.int.map { $0 + 1 }))
+          }
+          self.startSnap = start
+          self.startSetup = setup
+          self.log = entries
+          self.state = .match
+          try self.refreshSeat()
+          if show, let probe { try self.present?(.restore(probe)) }
+        }
         do {
-          r = try rebuild(start: start, setup: setup, h0: matchLog?.h0 ?? first ?? h, log: entries, head: (h, snap))
+          try rebuild(start: start, setup: setup, h0: matchLog?.h0 ?? first ?? h, log: entries, head: (h, snap), then: rebuilt)
         } catch EngineError.call(_, let message) {
           // not a match's first snapshot (a forged match handed as its start)
           return try goOutOfStep(OutOfStep(kind: .start, why: message))
         }
-        guard r["verified"]?.bool == true, r["outOfStep"]?.bool != true else {
-          return try goOutOfStep(
-            OutOfStep(
-              kind: entries.isEmpty ? .start : .unverified, why: r["why"]?.string, refused: r["refused"]?.string,
-              seq: r["refusedAt"]?.int.map { $0 + 1 }))
-        }
-        startSnap = start
-        startSetup = setup
-        log = entries
-        state = .match
+        return
       } else {
         do {
           _ = try on.call("restore", json: Names.checkedRestore(snap, strict: true))
@@ -1159,8 +1290,8 @@ import KubbEngine
   /// host during the match.
   private func rebuild(
     start: String?, setup: JSONText? = nil, h0: String, log entries: [(a: JSONText, from: String, h: String)],
-    head: (h: String, snap: String?)
-  ) throws -> JSONNode {
+    head: (h: String, snap: String?), then: @escaping (JSONNode) throws -> Void
+  ) throws {
     var headFields: [(String, JS)] = [("h", .string(head.h))]
     if let snap = head.snap { headFields.append(("snap", .string(snap))) }
     // the match's first snapshot, or (a match started before the pitch kept it) its options
@@ -1171,7 +1302,9 @@ import KubbEngine
       ("ctx", .object([("host", .array(hosts.map(JS.string)))])),
       ("check", .bool(true)), ("head", .object(headFields)), ("use", .bool(true)),
     ])
-    return try JSONNode.parse(engine.call("rebuild", json: args.ascii))
+    // (engine 1.7.0) a slice a frame where this controller slices: with `use`, the rebuilt
+    // match becomes the session only once it is complete
+    try sliced("rebuild", args, then: then)
   }
 
   /// The match cannot go on here (engine 1.5.0, kubb-engine docs/CLIENTS.md "1.5 on top",
@@ -1242,29 +1375,35 @@ import KubbEngine
     if checksMatch {
       // engine 1.5.0: who sent it, and the throw itself, checked before anything changes
       // (`applyFrom`, kubb-engine docs/SESSION.md "The checked apply"); a refusal is not a
-      // resync but the match out of step, and so is a hash that differs after it
-      let out = try JSONNode.parse(engine.call("applyFrom", json: checkedApply(a.raw, from: from).ascii))
-      guard out["ok"]?.bool != false else {
-        return try goOutOfStep(
-          OutOfStep(kind: .refused, from: from, why: out["why"]?.string, refused: out["refused"]?.string, seq: seq))
+      // resync but the match out of step, and so is a hash that differs after it. Engine
+      // 1.7.0: computed a slice a frame, the rest once it is complete (a resume's actions,
+      // all at once, are not sliced)
+      let args = checkedApply(a.raw, from: from)
+      let checked: (JSONNode) throws -> Void = { [weak self] out in
+        guard let self else { return }
+        guard out["ok"]?.bool != false else {
+          return try self.goOutOfStep(
+            OutOfStep(kind: .refused, from: from, why: out["why"]?.string, refused: out["refused"]?.string, seq: seq))
+        }
+        guard try self.engine.hash() == h else {
+          if let headSnap = self.headSnap { _ = try self.engine.call("restore", json: headSnap) }
+          return try self.goOutOfStep(OutOfStep(kind: .differs, from: from, seq: seq))
+        }
+        self.log.append((a.raw, from, h))
+        try self.played(a.raw, n: n, seq: seq, h: h, over: over)
       }
-      guard try engine.hash() == h else {
-        if let headSnap { _ = try engine.call("restore", json: headSnap) }
-        return try goOutOfStep(OutOfStep(kind: .differs, from: from, seq: seq))
-      }
-      log.append((a.raw, from, h))
+      if replaying { return try checked(JSONNode.parse(engine.call("applyFrom", json: args.ascii))) }
+      return try sliced("applyFrom", args, then: checked)
     } else if let why = try senderRefusal(a, from: from) {
       // an older engine (1.4, 1.0) has no applyFrom: the sender is checked here first, by
       // the engine's own seat calls (`teamIds`), the rule 1.5.0's applyFrom applies
       return try goOutOfStep(OutOfStep(kind: .refused, from: from, why: why, refused: "sender", seq: seq))
     }
-    var agrees = checksMatch
-    if !checksMatch {
-      do {
-        let out = try engine.call("apply", json: a.raw.text)
-        agrees = try JSONNode.parse(out)["ok"]?.bool != false && engine.hash() == h
-      } catch { agrees = false }
-    }
+    let agrees: Bool
+    do {
+      let out = try engine.call("apply", json: a.raw.text)
+      agrees = try JSONNode.parse(out)["ok"]?.bool != false && engine.hash() == h
+    } catch { agrees = false }
     guard agrees else {
       // This engine and the pitch disagree: ask for the whole pitch, and play nothing
       // until it comes.
@@ -1272,6 +1411,12 @@ import KubbEngine
       resync()
       return
     }
+    try played(a.raw, n: n, seq: seq, h: h, over: over)
+  }
+
+  /// A peer's action played here and in step with the pitch: the head moves to it and the
+  /// board is shown it.
+  private func played(_ a: JSONText, n: Int, seq: Int, h: String, over: Bool) throws {
     applied += 1
     head = (n, seq, h, over)
     headSnap = try engine.call("snapshot")
@@ -1279,7 +1424,7 @@ import KubbEngine
     lastAim = nil
     try remake()
     try refreshSeat()
-    if let match { try present?(.apply(action: a.raw, match: match)) }
+    if let match { try present?(.apply(action: a, match: match)) }
     try retakeTogo()
     try sendReveals()
   }
@@ -1291,6 +1436,12 @@ import KubbEngine
     let host: JS =
       replaying || pitch.host == nil ? .array(hosts.map(JS.string)) : .string(pitch.host!)
     return .object([("a", .raw(a)), ("from", .string(from)), ("ctx", .object([("host", host)])), ("check", .bool(check))])
+  }
+
+  /// `applyOwn`, sliced where this controller slices (`take`: one action, awaited).
+  private func applyOwnSliced(_ a: JSONText) async throws -> JSONNode {
+    guard checksMatch else { return try applyOwn(a) }
+    return try await slicedAnswer("applyFrom", checkedApply(a, from: pitch.you, check: false))
   }
 
   /// This member's own action applied here: through `applyFrom` with its own id on an
@@ -1562,41 +1713,49 @@ import KubbEngine
         if let pitchLog {
           // the pitch's own log (revision 2): the match made again whole from it
           try begin(n: n, seq: seq, h: h, over: over, meta: meta, h0: Self.hashOf(m["h0"]), snap: snap, show: true, log: pitchLog)
-          if state == .match { adoptions += 1 }
-          try retakeTogo()
-          try sendReveals()
+          try later { [weak self] in
+            guard let self else { return }
+            if self.state == .match { self.adoptions += 1 }
+            try self.retakeTogo()
+            try self.sendReveals()
+          }
           return
         }
         guard startSnap != nil || startSetup != nil, let first = h0, seq <= log.count else {
           return try goOutOfStep(OutOfStep(kind: .unverified, seq: seq))
         }
         let held = Array(log.prefix(seq))
-        let r = try rebuild(start: startSnap, setup: startSetup, h0: first, log: held, head: (h, snap))
-        guard r["verified"]?.bool == true, r["outOfStep"]?.bool != true else {
-          return try goOutOfStep(
-            OutOfStep(
-              kind: .unverified, why: r["why"]?.string, refused: r["refused"]?.string, seq: r["refusedAt"]?.int))
+        try rebuild(start: startSnap, setup: startSetup, h0: first, log: held, head: (h, snap)) { [weak self] r in
+          guard let self else { return }
+          guard r["verified"]?.bool == true, r["outOfStep"]?.bool != true else {
+            return try self.goOutOfStep(
+              OutOfStep(
+                kind: .unverified, why: r["why"]?.string, refused: r["refused"]?.string, seq: r["refusedAt"]?.int))
+          }
+          self.log = held
+          self.outstanding.removeAll()
+          self.pitch.dropActs()
+          self.head = (n, seq, h, over)
+          self.headSnap = snap
+          self.control = .null
+          self.adoptions += 1
+          try self.remake()
+          try self.refreshSeat()
+          if let match = self.match { try self.present?(.restore(match)) }
+          try self.retakeTogo()
+          try self.sendReveals()
         }
-        log = held
-        outstanding.removeAll()
-        pitch.dropActs()
-        head = (n, seq, h, over)
-        headSnap = snap
-        control = .null
-        adoptions += 1
-        try remake()
-        try refreshSeat()
-        if let match { try present?(.restore(match)) }
-        try retakeTogo()
-        try sendReveals()
         return
       }
     }
     try begin(n: n, seq: seq, h: h, over: over, meta: meta, h0: Self.hashOf(m["h0"]), snap: snap, show: true, log: pitchLog)
-    if state != .outOfStep { adoptions += 1 }
-    // a full resync (`state`) as well as a resume takes back a baton a refusal dropped
-    try retakeTogo()
-    try sendReveals()
+    try later { [weak self] in
+      guard let self else { return }
+      if self.state != .outOfStep { self.adoptions += 1 }
+      // a full resync (`state`) as well as a resume takes back a baton a refusal dropped
+      try self.retakeTogo()
+      try self.sendReveals()
+    }
   }
 
   /// Whether the match on the pitch is over and has start info a replay is made from:
@@ -1619,6 +1778,9 @@ import KubbEngine
   @discardableResult public func take(_ action: JSONText, computer: Bool = false, reveal: JSONText? = nil)
     async throws -> Bool
   {
+    // (engine 1.7.0) after any job in flight: the match this action follows is the one the
+    // pitch has once that is complete
+    await idle()
     guard !observing, state == .match, !partWay, pitch.status == .open, !starting, !awaitingState else {
       return false
     }
@@ -1628,7 +1790,11 @@ import KubbEngine
       && (JSONNode.parse(control))["cpu"]?.bool == true
       && (JSONNode.parse(action))["type"]?.string == "throw"
     guard mayAct || cpuThrow else { return false }
-    let out = try applyOwn(action)
+    // this member's own throw computed again here, a slice a frame (engine 1.7.0)
+    let out = try await applyOwnSliced(action)
+    // the pitch may have gone, or a job of another started meanwhile (it cannot: events are
+    // held), while this one was computed
+    guard state == .match, pitch.status == .open else { return false }
     if out["ok"]?.bool == false { return false }
     // the reveal is kept on the device before its commitment goes
     if let reveal, let side = (try? JSONNode.parse(reveal))?["side"]?.string {
@@ -1650,7 +1816,7 @@ import KubbEngine
   /// A frame can release a host-owned computer throw or this member's dial throw.
   /// No room bridge calls run per frame: `mayAct` and `control` are cached.
   public func frame(_ input: JSONText) async throws -> JSONText? {
-    guard !observing, state == .match, !partWay, pitch.status == .open, !starting, !awaitingState else {
+    guard job == nil, !observing, state == .match, !partWay, pitch.status == .open, !starting, !awaitingState else {
       return nil
     }
     let n = try JSONNode.parse(need)
@@ -1685,9 +1851,11 @@ import KubbEngine
   /// The clock: the seat kept fresh while nothing is on its way. The pitch decides the
   /// host itself (PROTOCOL.md section 4): there is no claim.
   public func tick(now: Int = Int(Date().timeIntervalSince1970 * 1000)) {
+    // a job in flight with no frames to pump it (a headless controller): a slice now
+    if job != nil { pump() }
     guard pitch.status == .open else { return }
     do {
-      if !starting { try refreshSeat() }
+      if !starting, job == nil { try refreshSeat() }
       onClock?(now)
     } catch { lastError = String(describing: error) }
   }

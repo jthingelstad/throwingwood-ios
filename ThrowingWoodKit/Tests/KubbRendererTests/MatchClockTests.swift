@@ -94,6 +94,8 @@ import Testing
     try app.openMatch("new", json: setup, save: nil)
     for _ in 0..<4_000 where !app.playing { try app.tick(0.05) }
     try #require(app.playing)
+    // (engine 1.7.0) the action is kept once its throw is complete
+    try app.finishFlight()
     let action = try #require(app.trail.actions.last)
     #expect(try JSONNode.parse(action)["at"]?["min"]?.int == 3)
   }

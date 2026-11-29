@@ -159,6 +159,8 @@ struct GameView: View {
     }
     .onChange(of: phase, initial: true) { _, phase in
       model.feedback.setActive(phase == .active)
+      // a throw being computed lands before anything else (engine 1.7.0's sliced throws)
+      if phase != .active { model.finishFlights() }
       model.inBackground = phase == .background
       if phase == .background {
         model.online?.background()

@@ -207,7 +207,8 @@ of the aim or after `Pacing.verdictShown`, and stands clear of the target
 its height (`PitchProjection.anchorAt`). docs/MATCH.md, docs/RENDER.md.
 SEND FEEDBACK sends a throw report (`kind: "throw"`) or anything else (`kind: "feedback"`), the web's wire. Either may carry `paint`, strokes the player paints over a picture of the pitch from above (`PaintPicture.swift`, `ReportPicture` and `ReportPaint`, the web's src/net/paint.js and src/ui/paint.js); no piece is picked by name (no `selectedPieces`). docs/MATCH.md "Send feedback".
 The six option lists come from the pinned engine (Computer among them on 0.9). Store the raw snapshot after
-each action, including a release before the throw has finished playing.
+each action, including a release before the throw has finished playing (from engine 1.7.0 once the throw is
+computed, which is held until then: docs/RENDER.md "Sliced throws").
 The solo host uses the pointer dial. The simulator-only card and HUD tests
 use synthetic checkpoints and both iOS 26.2 review phones. The review set
 (docs/review) is retaken from a Release simulator build one group a command,
