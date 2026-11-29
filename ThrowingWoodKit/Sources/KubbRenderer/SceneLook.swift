@@ -42,16 +42,21 @@ public enum SceneID {
     SceneEntry(id: "tournament", name: "Tournament", surfaces: [.grass], sets: ["usa"], dark: false, ring: false, mono: false),
     SceneEntry(id: "bw", name: "Black & White", surfaces: [.grass, .sand, .snow], sets: ["classic"], dark: false, ring: false, mono: true),
   ]
-  /// The scenes this build draws besides the day (`SceneLook.drawn` in the engine's
-  /// client guide): it grows as each is drawn; one not in it is drawn as the day.
-  public static let drawn: Set<String> = ["beach", "night", "neon", "minnesota", "tournament", "bw"]
+  // Art shared across engine generations. The actual option row decides which
+  // of these a player can select; older matches can still draw Minnesota.
+  private static let terrainScenes = [
+    SceneEntry(id: "court", name: "Court", surfaces: [.acrylic], sets: ["classic"], dark: false, ring: false, mono: false),
+    SceneEntry(id: "snow", name: "Snow", surfaces: [.snow], sets: ["minnesota"], dark: false, ring: false, mono: false),
+    SceneEntry(id: "mars", name: "Mars", surfaces: [.regolith], sets: ["nasa"], dark: false, ring: false, mono: false),
+  ]
+  public static let drawn = Set((catalogue.dropFirst() + terrainScenes).map(\.id))
   /// The names a player sees, from the catalogue (the engine's `optionRows` Scene row
   /// carries the same words; a card reads them from there).
   public static var shownNames: [(id: String, name: String)] { catalogue.map { ($0.id, $0.name) } }
   /// The catalogue's entry for `id`; an id it does not have is Park's, as the engine
   /// reads it (scenes.get).
   public static func entry(_ id: String?) -> SceneEntry {
-    catalogue.first { $0.id == id } ?? catalogue[0]
+    catalogue.first { $0.id == id } ?? terrainScenes.first { $0.id == id } ?? catalogue[0]
   }
   /// The kubb set a scene plays with: its own (the engine decides; no card has a Kubbs
   /// row while no scene allows two).

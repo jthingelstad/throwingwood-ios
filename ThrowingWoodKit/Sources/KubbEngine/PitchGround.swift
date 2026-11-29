@@ -7,7 +7,8 @@ public final class PitchGround: Decodable, Sendable {
     public let x, y, z, hx, hy, hz: Double
   }
 
-  public let scene: String
+  /// The default practice pitch may carry no explicit scene id.
+  public let scene: String?
   public let flat: Bool
   public let x0, y0, step: Double
   public let nx, ny, bottom, top: Int

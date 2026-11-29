@@ -428,14 +428,18 @@ import KubbEngine
   /// a scene (the client checks the id is one it offers). Anything else is dropped.
   public func takenOptions(_ kept: [String: String]) throws -> [String: String] {
     var taken = [String: String]()
-    for row in try optionRows().items {
+    let rows = try optionRows().items
+    for row in rows {
       let fields = row.items
       guard fields.count >= 3, let key = fields[0].string, let v = kept[key],
         fields[2].items.contains(where: { $0.items.first?.string == v })
       else { continue }
       taken[key] = v
     }
-    if let scene = kept["scene"], lobbyTakesScene() { taken["scene"] = scene }
+    // Older engines accepted a scene before they listed it in MATCH_OPTIONS.
+    if let scene = kept["scene"], !rows.contains(where: { $0.items.first?.string == "scene" }), lobbyTakesScene() {
+      taken["scene"] = scene
+    }
     return taken
   }
 

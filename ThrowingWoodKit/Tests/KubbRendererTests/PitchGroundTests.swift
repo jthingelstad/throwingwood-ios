@@ -54,6 +54,25 @@ final class PitchGroundTests: XCTestCase {
     }
   }
 
+  func testDefaultPracticePitchCanOmitItsScene() throws {
+    let data = Data(#"{"flat":true,"x0":0,"y0":0,"step":1,"nx":2,"ny":2,"bottom":0,"top":0,"h":[0,0,0,0],"hard":[0,0,0,0],"thick":[0,0,0,0],"slopeX":[0,0,0,0],"slopeY":[0,0,0,0]}"#.utf8)
+    let ground = try JSONDecoder().decode(PitchGround.self, from: data)
+    XCTAssertNil(ground.scene)
+    XCTAssertEqual(ground.height(x: 1, y: 1), 0)
+  }
+
+  func testScenePostcardsUseTheirOwnSurfaceAndSet() throws {
+    let scene = try fixture("court").A
+    for (id, surface, set) in [("mars", Surface.regolith, "nasa"), ("court", .acrylic, "classic"), ("snow", .snow, "minnesota")] {
+      let card = scene.dressed(id)
+      XCTAssertEqual(SceneID.shown(id), id)
+      XCTAssertEqual(card.surface, surface)
+      XCTAssertEqual(card.set, set)
+    }
+    XCTAssertNotNil(SceneEffects(look: "snow", reduced: true))
+    XCTAssertNotNil(SceneEffects(look: "minnesota", reduced: true))
+  }
+
   func testCourtBoardSurvivesNearPlaneClipping() throws {
     let f = try fixture("court")
     var s = f.A

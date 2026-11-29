@@ -33,7 +33,8 @@ public final class SceneEffects {
         style: .ring, reduced: reduced,
         colors: (Neon.team["A"]!.lit, Neon.team["B"]!.lit, Neon.kingLit, Neon.stakeLit))
     case "beach": impacts = Impacts(style: .puff, reduced: reduced, puffs: [0xe8cf98, 0xdcbd80, 0xf3e2b8])
-    case "minnesota": impacts = Impacts(style: .puff, reduced: reduced, puffs: [0xffffff, 0xeef4fb, 0xdfe9f4])
+    case "mars": impacts = Impacts(style: .puff, reduced: reduced, puffs: [0xe6a77e, 0xc78663, 0xad694d])
+    case "minnesota", "snow": impacts = Impacts(style: .puff, reduced: reduced, puffs: [0xffffff, 0xeef4fb, 0xdfe9f4])
     default: return nil
     }
     look = SceneID.shown(id)
