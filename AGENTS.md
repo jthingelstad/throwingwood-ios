@@ -69,7 +69,7 @@ agrees. So:
   matches and 724 actions; v0.18.0 its own, 21 matches and 854 actions; v1.0.0, the
   released engine, its own, 21 matches and 880 actions; v1.4.0 to v1.4.2 keep v1.3.0's, 21
   matches and 886 actions; v1.5.0 its own, 29 matches and 1173 actions; v1.7.0 its own, 29
-  matches and 1162 actions (the faithful pieces); v1.8.0 its own, 33 matches and 1334 actions;
+  matches and 1162 actions (the faithful pieces); v1.8.0 its own, 33 matches and 1334 actions, retained by v1.8.1;
   arbitrary older corpora are not accepted). Never edit the
   vendored files; a fix belongs
   in kubb-engine, then here by moving to its next tag. Never write in the
