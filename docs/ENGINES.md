@@ -108,8 +108,11 @@ not new code: its tag in `OLDER`, `.copy("Engines")` on the KubbEngine target in
 - Online, the member announces every engine it carries (`pitch.announce`), the room's
   engine is `pitch.engineFor` of the host and the players, START stamps the match with it,
   and each match plays on its own engine (docs/ONLINE.md "Engines in one room").
-- A kept solo match resumes on the engine its own files name, and a shared match on the
-  engine its kept replay names.
+- The negotiated engine supplies the scene choices. If its option card marks the lobby's
+  saved scene unavailable, the lobby shows its explanation and keeps the scene picker
+  open. START becomes available again when the host chooses a supported scene.
+- A kept solo match resumes on the engine its own files name. A shared match uses the
+  engine named by its kept replay, with the snapshot's engine as a fallback.
 
 The session's older-engine fallbacks (no `aim.controls` before 0.9, no `optionsOf` or
 `computer` option before 0.9, no scene before 0.9) stay with it, as do 1.0's: no
@@ -155,7 +158,9 @@ replayed."
   (`shareableMatch` needs the finished match's engine to be the session's).
 - **A shared match opened by its code or link** (a sealed pitch): the kept replay's
   `engine`; one not carried shows the sealed card with the sentence and HOME, and no TRY
-  AGAIN (`SealedPitch.Phase.old`).
+  AGAIN (`SealedPitch.Phase.old`). A carried engine can also refuse a scene. The shared
+  match shows that engine's explanation. The Minnesota scene still opens on a carried
+  engine that offers it.
 - **A pitch's match on an engine not carried** (a rejoin, or a peer's START from an older
   build): the controller refuses it (`mayPlay`, the version card); see
   docs/ONLINE.md "Engines in one room".

@@ -705,7 +705,7 @@ import KubbEngine
     }
     let members = try newestCall("speakAs", [("members", pitch.membersJSON), ("engine", .string(mm))]).raw
     let check = try pitchCall(
-      "startCheck", [("players", .raw(players)), ("members", .raw(members)), ("host", .string(pitch.you))])
+      "startCheck", [("doc", .raw(doc)), ("players", .raw(players)), ("members", .raw(members)), ("host", .string(pitch.you))])
     // the lineup itself refused (engine 0.17: `why` and `text`): the engine's sentence,
     // and the lobby stays as it is
     if check["ok"]?.bool != true, check["why"] != nil, let text = check["text"]?.string {
@@ -1225,7 +1225,11 @@ import KubbEngine
       mayAct = false
       match = probe
     }
-    guard names.check(snap: snap).allowed else { return refuse() }
+    if let scene = SceneUnavailable.inSnapshot(snap, on: on) {
+      return try goOutOfStep(OutOfStep(kind: .scene, why: scene.message))
+    }
+    // names.check also validates scene and equipment IDs in the snapshot.
+    guard Names(engine: on).check(snap: snap).allowed else { return refuse() }
     if on.checksSharedMatches {
       // engine 1.5.0: the start is made again from its own options (`rebuild`'s start,
       // `checkStart`: never a match part way or finished, whatever its hash) and its hash

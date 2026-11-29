@@ -124,6 +124,13 @@ struct OnlineCards: View {
         Button("JOIN THIS PITCH") { model.enter(online.link.observing(false), create: false) }
           .buttonStyle(WoodButton(accent: true))
       }
+    case .sceneUnavailable(let message):
+      Text("Cannot show this match").cardTitle()
+      Text(message).fixedSize(horizontal: false, vertical: true)
+      if let online = model.online, online.isHost && !online.observing {
+        Button(TrustWords.newMatch) { model.runOnline { try await online.rematch() } }
+          .buttonStyle(WoodButton(accent: true))
+      }
     case .namesRefused:
       // a match holding a name the game did not make (a forged start): not shown
       if let online = model.online { Text("PITCH \(online.link.code)").labelStyle() }
@@ -574,6 +581,7 @@ struct WatchCard: View {
     let watching = online.members.filter { $0.side == nil }
     (Text("Watching  ").font(.headline)
       + Text(watching.map { $0.name + ($0.you ? " (you)" : "") }.joined(separator: ", ")))
+    if let reason = online.engineLine, reason != online.note { Text(reason).font(.callout.bold()) }
     if !online.note.isEmpty { Text(online.note).font(.callout.bold()) }
     Button("JOIN THIS PITCH") { model.enter(online.link.observing(false), create: false) }
       .buttonStyle(WoodButton(accent: true))

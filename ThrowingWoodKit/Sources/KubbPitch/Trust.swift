@@ -26,6 +26,8 @@ public struct OutOfStep: Equatable, Sendable {
     case partWay
     /// The match's first snapshot is not what its own options make (`rebuild`'s start).
     case start
+    /// Its recorded scene is unavailable on the playing engine.
+    case scene
   }
   public let kind: Kind
   /// The member whose action it was, when one was (the pitch's `m`).

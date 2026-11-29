@@ -1,5 +1,5 @@
 import Foundation
-import KubbEngine
+@testable import KubbEngine
 import Testing
 
 @testable import KubbPitch
@@ -34,6 +34,43 @@ private func quick() -> PitchClient.Timing {
 }
 
 @Suite @MainActor struct OnlineNamesTests {
+  @Test func retiredSharedSceneRefusesTheBoardWithTheEnginesExplanation() async throws {
+    let fake = FakePitch()
+    let online = try OnlinePitch(
+      url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)), create: true,
+      name: "Brave Birch", appVersion: "0.0-test", store: TestID("Host_Member"), timing: quick(),
+      defaults: UserDefaults(suiteName: "scene-\(UUID().uuidString)")!, factory: fake.factory)
+    defer { online.close() }
+    online.connect()
+    try await soon { online.stage == .lobby && online.isHost }
+    try await online.team("A")
+    try await soon { online.canStart }
+    #expect(try await online.start(seed: 42, at: JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)))
+    try await soon { online.stage == .match }
+    let accepted = try #require(fake.match)
+    let snapshot = try JSONNode.parse(accepted.snap)
+    let opts = try #require(snapshot["opts"])
+    let retired = PitchController.with(opts, [("scene", .string("retired-test"))])
+    let incoming = PitchController.with(snapshot, [("opts", retired)]).ascii
+    try online.controller.engines.newest.run("""
+      local previous = tw.shared.api.calls.optionRows
+      function tw.shared.api.calls.optionRows(a)
+        if a.scene == "retired-test" then return tw.web.json.object {unavailable="This old scene is unavailable."} end
+        return previous(a)
+      end
+      """, name: "=retiredSnapshot")
+    let doc = try JSONNode.parse(fake.doc)
+    let header = try #require(doc["match"])
+    let number = JS.int(accepted.n + 1)
+    fake.doc = PitchController.with(doc, [("n", number), ("match", PitchController.with(header, [("n", number)]))]).json
+    fake.startAs("Member_X1", meta: accepted.meta, h: accepted.h, snap: incoming)
+    try await soon { online.stage == .sceneUnavailable("This old scene is unavailable.") }
+    #expect(!online.controller.mayAct && !online.board.acceptsInput)
+    #expect(online.displayedHash == accepted.h)
+    try await online.rematch()
+    try await soon { online.stage == .lobby }
+  }
+
   /// Codex's sequence: a watch-only match on an engine this build does not carry, whose
   /// snapshot is the forgery (`save.game.teams.A.name` typed), is refused by the board's
   /// strict door; a later refresh of the pitch (someone joins) keeps "Cannot show this
@@ -127,6 +164,60 @@ private func quick() -> PitchClient.Timing {
     try await soon { online.options["surface"] == "snow" }
     #expect(online.options["scene"] == "bw" && online.options["set"] == "classic")
     #expect(!online.optionRows.map(\.id).contains("set"))
+  }
+
+  /// Simulate a negotiated engine retiring an existing lobby selection before
+  /// its next start. The client must use the engine's reason and its replacements.
+  @Test func retiredLobbyCarriesItsReasonThroughStartAndReplacement() async throws {
+    let fake = FakePitch()
+    fake.doc = JSONText(#"{"settings":{"scene":"minnesota"}}"#)
+    let online = try OnlinePitch(
+      url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)), create: true,
+      name: "Brave Birch", appVersion: "0.0-test", store: TestID("Host_Member"), timing: quick(),
+      defaults: UserDefaults(suiteName: "lobby-\(UUID().uuidString)")!, factory: fake.factory)
+    defer { online.close() }
+    let engine = online.controller.engines.newest
+    // Supply the option card and startCheck contract on carried engines from
+    // before 1.8 too. All document changes, lineup and START use the real pitch.
+    try engine.run("""
+      local calls = tw.shared.api.calls
+      local rows, options, check = calls.optionRows, calls.optionsOf, calls.startCheck
+      local reason = "This test scene is unavailable."
+      function calls.optionRows(a)
+        if a.scene ~= "minnesota" then return rows(a) end
+        local row = rows({scene = "day"}).rows[1]
+        for i = #row[3], 1, -1 do
+          if row[3][i][1] == "minnesota" then table.remove(row[3], i) end
+        end
+        return tw.web.json.object {scene = a.scene, rows = { row }, unavailable = reason}
+      end
+      function calls.optionsOf(a)
+        local v = options(a)
+        if a.doc.settings and a.doc.settings.scene == "minnesota" then v.scene = "minnesota" end
+        return v
+      end
+      function calls.startCheck(a)
+        assert(a.doc and a.doc.settings, "START must pass the current lobby document")
+        if a.doc.settings.scene == "minnesota" then return tw.web.json.object {ok=false, why="scene", text=reason} end
+        return check(a)
+      end
+      """, name: "=retiredScene")
+    online.connect()
+    try await soon { online.stage == .lobby && online.isHost && online.engineLine != nil }
+    try await online.team("A")
+    try await soon { online.roster["A"]?.count == 1 }
+    let reason = "This test scene is unavailable."
+    #expect(online.engineLine == reason && !online.canStart)
+    #expect(online.optionRows.map(\.id) == ["scene"])
+    #expect(online.optionRows[0].choices.contains { $0.first == "day" })
+    #expect(!online.optionRows[0].choices.contains { $0.first == "minnesota" })
+    let now = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
+    #expect(try await !online.start(seed: 42, at: now))
+    #expect(online.note == reason)
+    #expect(SceneUnavailable.inSnapshot(#"{"opts":{"scene":"minnesota"}}"#, on: engine)?.message == reason)
+    try await online.option("scene", "day")
+    try await soon { online.engineLine == nil && online.canStart }
+    #expect(try await online.start(seed: 42, at: now))
   }
 
   /// The person's throw (engine 1.3) goes in the member's presence (`me.throw`) and shows

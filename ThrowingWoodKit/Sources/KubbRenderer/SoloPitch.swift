@@ -112,10 +112,13 @@ extension PitchSession {
   /// `OldMatch` for an engine this build lacks and `BadNamesMatch` for a name the game did
   /// not make (NameWords.badMatch). The device's own kept match uses `restore`.
   public func restoreFromOutside(_ snapshot: String, replay: JSONText?, engine: String?) throws {
-    let mm = Engine.majorMinor(engine)
+    let mm = Engine.majorMinor(engine ?? Self.engineOf(snapshot))
     if let mm, !Engine.carried.contains(mm) { throw OldMatch(engine: mm) }
-    if let replay, !names.check(replay: replay).allowed { throw BadNamesMatch() }
-    guard names.check(snap: snapshot).allowed else { throw BadNamesMatch() }
+    let selected = try matchEngine(mm ?? Engine.newest)
+    if let refusal = SceneUnavailable.inSnapshot(snapshot, on: selected) { throw refusal }
+    let matchNames = Names(engine: selected)
+    if let replay, !matchNames.check(replay: replay).allowed { throw BadNamesMatch() }
+    guard matchNames.check(snap: snapshot).allowed else { throw BadNamesMatch() }
     try useEngine(minor: mm)
     do {
       try openMatch("restore", json: Names.checkedRestore(snapshot, strict: self.engine.checksSharedMatches), save: nil)
