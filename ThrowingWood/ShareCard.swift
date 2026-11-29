@@ -15,7 +15,7 @@ import SwiftUI
   /// shown (VersionWords.oldMatch), and trying again cannot mend it.
   /// `badNames`: the match holds a name the game did not make, so it is not shown
   /// (NameWords.badMatch).
-  enum Phase { case loading, shown, failed, old, badNames }
+  enum Phase: Equatable { case loading, shown, failed, old, badNames, sceneUnavailable(String) }
   let code: String
   var phase = Phase.loading
   var board: PitchSession?
@@ -128,6 +128,9 @@ extension GameModel {
     } catch is OldMatch {
       pitch.phase = .old
       screen = .sealed
+    } catch let scene as SceneUnavailable {
+      pitch.phase = .sceneUnavailable(scene.message)
+      screen = .sealed
     } catch is BadNamesMatch {
       pitch.phase = .badNames
       screen = .sealed
@@ -232,6 +235,9 @@ struct SealedCard: View {
       case .old:
         Text("PITCH \(pitch.code)").labelStyle()
         Text(VersionWords.oldMatch).font(displayFont(30)).fixedSize(horizontal: false, vertical: true)
+      case .sceneUnavailable(let message):
+        Text("PITCH \(pitch.code)").labelStyle()
+        Text(message).font(displayFont(30)).fixedSize(horizontal: false, vertical: true)
       case .badNames:
         Text("PITCH \(pitch.code)").labelStyle()
         Text(NameWords.badMatchTitle).font(displayFont(38))

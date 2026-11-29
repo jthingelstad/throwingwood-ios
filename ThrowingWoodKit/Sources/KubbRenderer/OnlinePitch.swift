@@ -95,6 +95,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     /// The match on the pitch holds a name the game did not make (a forged start): not
     /// shown, "Cannot show this match" (NameWords).
     case namesRefused
+    case sceneUnavailable(String)
     /// The match cannot go on here (engine 1.5.0, `PitchController.outOfStep`): an action
     /// another member sent was refused, or a state the pitch offered could not be checked.
     /// Nothing more is sent for it; the card says why (`outOfStepLine`) and offers HOME,
@@ -167,7 +168,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   private var shownVersionKey: String?
   /// The match (its `n`) whose snapshot the board refused through the strict door: shown
   /// as "Cannot show this match" until another match or the lobby.
-  private var boardRefused: Int?
+  private var boardRefused: (match: Int, stage: Stage)?
   private var shoutTimes: [Int] = []
   /// Actions to show, each with when it may play (this device's ms): a peer's throw waits
   /// for its aim to play out first (`AimBuffer.holdFor`).
@@ -419,6 +420,12 @@ public enum LobbyEntry: Identifiable, Equatable {
       return
     }
     if controller.state == .outOfStep, doc["started"]?.bool == true {
+      if controller.outOfStep?.kind == .scene, let message = controller.outOfStep?.why {
+        stage = .sceneUnavailable(message)
+        board.acceptsInput = false
+        board.runsComputer = false
+        return
+      }
       // the card, or (WAIT) the match on its last good state under the status line
       stage = outOfStepWaiting ? .match : .outOfStep
       if outOfStepWaiting { turnLabel = TrustWords.status }
@@ -430,8 +437,8 @@ public enum LobbyEntry: Identifiable, Equatable {
     // the board refused this match's snapshot itself (a watch-only match on an engine
     // this build lacks, which the controller hands over unchecked): the refusal stays
     // with that match through every refresh, until another match or the lobby
-    if let m = controller.match, doc["started"]?.bool == true, let n = boardRefused, n == m["n"]?.int {
-      stage = .namesRefused
+    if let m = controller.match, doc["started"]?.bool == true, let refusal = boardRefused, refusal.match == m["n"]?.int {
+      stage = refusal.stage
       return
     }
     if let m = controller.match, doc["started"]?.bool == true {
@@ -497,9 +504,10 @@ public enum LobbyEntry: Identifiable, Equatable {
     roster = next
     computerRow = SeatWords.computerRow(
       emptySide: roster.values.contains { $0.isEmpty }, anySeat: anySeat)
-    let card = controller.optionRows(scene: options["scene"] ?? "day")?["rows"] ?? (try? controller.optionRows())
+    let card = controller.optionRows(scene: options["scene"] ?? "day")
+    let rows = card?["rows"] ?? (try? controller.optionRows())
     optionRows = SoloOptions.ordered(
-      ((try? JSONDecoder().decode([MatchOption].self, from: Data((card?.raw.text ?? "[]").utf8))) ?? []).filter {
+      ((try? JSONDecoder().decode([MatchOption].self, from: Data((rows?.raw.text ?? "[]").utf8))) ?? []).filter {
         !Self.hiddenRows.contains($0.id)
       })
     let lineup = try controller.pitchCall(
@@ -507,7 +515,13 @@ public enum LobbyEntry: Identifiable, Equatable {
     // Which engine the next match would run on: the host and every player (watchers
     // do not count). A version is never shown unless it stops play.
     let chosen = try controller.roomEngine()
-    engineLine = lineup.isNull || chosen["engine"]?.string != nil ? nil : try blocked(chosen)
+    let previous = engineLine
+    if !lineup.isNull, chosen["engine"]?.string == nil {
+      engineLine = try blocked(chosen)
+    } else {
+      engineLine = card?["unavailable"]?.string
+    }
+    if let previous, previous != engineLine, note == previous { note = "" }
     canStart = isHost && !observing && !lineup.isNull && engineLine == nil
     // the host rolls a team name for a side that has come to several players, once, so
     // everyone sees what it will play as (the web's rollTeamNames)
@@ -792,8 +806,9 @@ public enum LobbyEntry: Identifiable, Equatable {
       let view: ViewOutput = try? board.read(
         "restore", Names.checkedRestore(snap, strict: board.engine.checksSharedMatches))
     else {
-      boardRefused = m["n"]?.int ?? -1
-      stage = .namesRefused
+      let refusal = SceneUnavailable.inSnapshot(snap, on: board.engine)
+      stage = refusal.map { .sceneUnavailable($0.message) } ?? .namesRefused
+      boardRefused = (m["n"]?.int ?? -1, stage)
       return
     }
     boardRefused = nil

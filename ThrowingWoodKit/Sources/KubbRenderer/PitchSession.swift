@@ -404,14 +404,16 @@ public final class PitchSession {
       try? carryWide()
       carrySideView()
     }
-    if let e = engines[mm] {
-      engine = e
-      return
-    }
-    let e = try Engine(minor: mm, appVersion: appVersion)
-    Self.askForImpacts(e)
-    engines[mm] = e
-    engine = e
+    engine = try matchEngine(mm)
+  }
+
+  /// Load the match's engine for validation while the current board stays on its own.
+  func matchEngine(_ minor: String) throws -> Engine {
+    if let existing = engines[minor] { return existing }
+    let loaded = try Engine(minor: minor, appVersion: appVersion)
+    Self.askForImpacts(loaded)
+    engines[minor] = loaded
+    return loaded
   }
 
   /// The review tools' spin picture: the practice pitch drilling a kubb (`setDrill`) at
