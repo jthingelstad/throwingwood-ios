@@ -128,9 +128,27 @@ import Testing
     let me = try #require(fake.links[0].sent.first { $0["t"]?.string == "join" }?["me"])
     #expect(me["engine"]?.string == Engine.newest + "+engines")
     #expect(me["engines"]?.items.compactMap(\.string) == Engine.carried)
-    #expect(Engine.carried == [Engine.newest, "1.5", "1.4", "1.0"])  // the newest, 1.5, 1.4 and 1.0 (docs/ENGINES.md)
+    #expect(Engine.carried == ["1.8", "1.7", "1.5", "1.4"])
     #expect(me["level"] == nil)  // a person has no level to send (engine 0.13)
     #expect(Engine.majorMinor(me["engine"]?.string) == Engine.newest)
+  }
+
+  /// A phone still running an earlier build seats on its own minor. The negotiated
+  /// card and the actual START must both use the earlier engine's Minnesota scene.
+  @Test(arguments: ["1.7", "1.5", "1.4"])
+  func anOlderPhoneCanStartItsMinnesotaPitch(_ minor: String) async throws {
+    let (p, fake) = try await setup()
+    defer { p.close() }
+    try await p.joinTeam("A")
+    let guest = try await seat(
+      p, fake, "Guest_Old", me: [("name", .string("Brave Birch")), ("engine", .string(minor))], side: "B")
+    defer { guest.close() }
+    let card = try #require(p.optionRows(scene: "minnesota"))
+    #expect(p.lobbyEngine().minor == minor && card["scene"]?.string == "minnesota" && card["unavailable"] == nil)
+    #expect(try await p.reduce("setOptions", fields: [("options", .object([("scene", .string("minnesota"))]))]))
+    #expect(try await p.start(seed: 77, at: startAt))
+    #expect(p.engine.minor == minor)
+    #expect(try JSONNode.parse(p.engine.call("snapshot"))["opts"]?["scene"]?.string == "minnesota")
   }
 
   /// An action names only its client (`c: "ios"`): nothing about the device.
@@ -153,7 +171,7 @@ import Testing
     let (p, fake) = try await setup()
     defer { p.close() }
     try await p.joinTeam("A")
-    let guest = try await seat(p, fake, "Guest_01", me: [("name", .string("Old")), ("engine", .string("0.6"))], side: "B")
+    let guest = try await seat(p, fake, "Guest_01", me: [("name", .string("Old")), ("engine", .string("1.0.0"))], side: "B")
     defer { guest.close() }
     let chosen = try p.roomEngine()
     #expect(chosen["engine"]?.isNull == true)

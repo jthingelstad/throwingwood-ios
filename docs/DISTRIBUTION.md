@@ -73,6 +73,18 @@ every version from 1.2.0 on keeps this check. The day a version is released in t
 Store, set `appStore` in the web repository's src/site/versions.mjs to it (its
 docs/VERSIONS.md "What the owner edits").
 
+### What's New in 1.4.0 (draft)
+
+Play on nine pitches. Bank a baton off the boards on Court, throw past rocks in Mars
+gravity, or take the Minnesota-painted set out on Snow. Grass holds the impressions
+left by play, and the ridges on Beach can support a resting kubb.
+
+For TestFlight, play a Park match long enough to revisit worn ground and watch the
+first throw after resuming it. Compare release, playback and the settled frame with a
+fresh Park match on the same phone. Check the ProMotion frame target of 8.33 ms at
+120 Hz on a physical iPhone. Resume a match saved by 1.3.0 and join a shared pitch
+with that version to check that each still uses its own engine.
+
 ### What's New in 1.2.0 (draft, for the owner to edit)
 
 > Matches with friends are now checked move by move: every throw, raise and resignation is

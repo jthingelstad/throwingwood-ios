@@ -44,24 +44,19 @@ on `GET /open` while the host is there.
 ### Engines in one room
 
 A match belongs to the engine major.minor it started on, for its whole life
-(kubb-engine docs/PITCH.md "Engines in one match"), and the app carries only the
-engines we decide to support, today 1.5, 1.4 and 1.0 (docs/ENGINES.md): a pitch with a
-player on app 1.1.0, which carries 1.4 and 1.0, plays on 1.4, without 1.5's checks ("A
-match you do not have to trust" below); a pitch with a player
-on the App Store's 1.0.0, which carries 1.0 alone, plays on 1.0, with none of 1.4's
-controls (no Throw row, no throw to go row or need, no any-order raise, no view from the
-player's side). It still
-speaks the engine's contract for clients that carry several ("The pitch's engine",
-"Speaking down"), so an older build or a web tab that carries several agrees with it:
+(kubb-engine docs/PITCH.md "Engines in one match"), and the app negotiates the newest engine the host and every seated player carry.
+App 1.4.0 carries 1.8, 1.7, 1.5 and 1.4 (docs/ENGINES.md). A pitch with app 1.3.0
+can play Minnesota on 1.7. A pitch with App Store build 294 plays on 1.4 and uses
+that minor's sender checks. A player who carries only 1.0 is asked to update.
 
 - Presence is `pitch.announce`: `engines`, every major.minor this build carries, and
   the legacy `engine` written as the room's engine with the `+engines` mark
-  (`"1.0+engines"`). The room's engine is `pitch.engineFor` counting this member;
+  (`"1.8+engines"`). The room's engine is `pitch.engineFor` counting this member;
   before the room is known it is the newest. It is announced again whenever the
   answer changes.
 - The lobby asks `engineFor` (the host and the lineup; watchers do not count) and
   shows nothing about versions while there is an engine everyone carries. When there
-  is none (a player on an older build, which carries no 1.0, or on a newer one) the
+  is none (a player on an older build, which carries no common minor, or on a newer one) the
   lobby says, kindly, that a player needs to update (`VersionWords.lobby`, the web's
   src/net/update-words.js and its docs/VERSIONS.md "What a pitch says"), never naming a
   version or anyone as at fault, and START is disabled (since 1.2.0's update check):

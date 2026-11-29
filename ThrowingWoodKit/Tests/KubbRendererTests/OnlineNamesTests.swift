@@ -50,21 +50,14 @@ private func quick() -> PitchClient.Timing {
     let accepted = try #require(fake.match)
     let snapshot = try JSONNode.parse(accepted.snap)
     let opts = try #require(snapshot["opts"])
-    let retired = PitchController.with(opts, [("scene", .string("retired-test"))])
+    let retired = PitchController.with(opts, [("scene", .string("minnesota"))])
     let incoming = PitchController.with(snapshot, [("opts", retired)]).ascii
-    try online.controller.engines.newest.run("""
-      local previous = tw.shared.api.calls.optionRows
-      function tw.shared.api.calls.optionRows(a)
-        if a.scene == "retired-test" then return tw.web.json.object {unavailable="This old scene is unavailable."} end
-        return previous(a)
-      end
-      """, name: "=retiredSnapshot")
     let doc = try JSONNode.parse(fake.doc)
     let header = try #require(doc["match"])
     let number = JS.int(accepted.n + 1)
     fake.doc = PitchController.with(doc, [("n", number), ("match", PitchController.with(header, [("n", number)]))]).json
     fake.startAs("Member_X1", meta: accepted.meta, h: accepted.h, snap: incoming)
-    try await soon { online.stage == .sceneUnavailable("This old scene is unavailable.") }
+    try await soon { online.stage == .sceneUnavailable("The Minnesota scene is unavailable on this engine.") }
     #expect(!online.controller.mayAct && !online.board.acceptsInput)
     #expect(online.displayedHash == accepted.h)
     try await online.rematch()
@@ -166,8 +159,7 @@ private func quick() -> PitchClient.Timing {
     #expect(!online.optionRows.map(\.id).contains("set"))
   }
 
-  /// Simulate a negotiated engine retiring an existing lobby selection before
-  /// its next start. The client must use the engine's reason and its replacements.
+  /// A 1.7 lobby can have Minnesota selected before its host upgrades. The client must use the engine's reason and its replacements.
   @Test func retiredLobbyCarriesItsReasonThroughStartAndReplacement() async throws {
     let fake = FakePitch()
     fake.doc = JSONText(#"{"settings":{"scene":"minnesota"}}"#)
@@ -177,36 +169,11 @@ private func quick() -> PitchClient.Timing {
       defaults: UserDefaults(suiteName: "lobby-\(UUID().uuidString)")!, factory: fake.factory)
     defer { online.close() }
     let engine = online.controller.engines.newest
-    // Supply the option card and startCheck contract on carried engines from
-    // before 1.8 too. All document changes, lineup and START use the real pitch.
-    try engine.run("""
-      local calls = tw.shared.api.calls
-      local rows, options, check = calls.optionRows, calls.optionsOf, calls.startCheck
-      local reason = "This test scene is unavailable."
-      function calls.optionRows(a)
-        if a.scene ~= "minnesota" then return rows(a) end
-        local row = rows({scene = "day"}).rows[1]
-        for i = #row[3], 1, -1 do
-          if row[3][i][1] == "minnesota" then table.remove(row[3], i) end
-        end
-        return tw.web.json.object {scene = a.scene, rows = { row }, unavailable = reason}
-      end
-      function calls.optionsOf(a)
-        local v = options(a)
-        if a.doc.settings and a.doc.settings.scene == "minnesota" then v.scene = "minnesota" end
-        return v
-      end
-      function calls.startCheck(a)
-        assert(a.doc and a.doc.settings, "START must pass the current lobby document")
-        if a.doc.settings.scene == "minnesota" then return tw.web.json.object {ok=false, why="scene", text=reason} end
-        return check(a)
-      end
-      """, name: "=retiredScene")
     online.connect()
     try await soon { online.stage == .lobby && online.isHost && online.engineLine != nil }
     try await online.team("A")
     try await soon { online.roster["A"]?.count == 1 }
-    let reason = "This test scene is unavailable."
+    let reason = "The Minnesota scene is unavailable on this engine."
     #expect(online.engineLine == reason && !online.canStart)
     #expect(online.optionRows.map(\.id) == ["scene"])
     #expect(online.optionRows[0].choices.contains { $0.first == "day" })

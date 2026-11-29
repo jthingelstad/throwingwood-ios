@@ -14,10 +14,7 @@ struct GroundCacheTests {
     _ = try engine.call("new", json: #"{"mode":"match","scene":"day","cpu":"both","seed":77,"first":"A","maxTurns":2}"#)
     let initial = try engine.call("snapshot")
     let initialRevision = try revision()
-    guard engine.features.contains("ground") else {
-      #expect(try engine.pitchGround(revision: initialRevision) == nil)
-      return
-    }
+    #expect(engine.features.contains("ground"))
     let fresh = try #require(try engine.pitchGround(revision: initialRevision))
     #expect(try engine.pitchGround(revision: initialRevision) === fresh)
     _ = try engine.call("cpuPlay", json: #"{"recordings":false}"#)
