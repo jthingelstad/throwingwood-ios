@@ -175,12 +175,17 @@ extension Painter {
                        qw: 1, qx: 0, qy: 0, qz: 0)
       solids.append(Solid(item, projection.c, halfSize: V3(box.hx, box.hy, box.hz)))
     }
+    if let fire {
+      let item = Piece(id: "campfire", kind: "campfire", team: nil, x: fire.x, y: 4,
+                       z: projection.height(fire.x, 4) + 0.45, qw: 1, qx: 0, qy: 0, qz: 0)
+      solids.append(Solid(item, projection.c, halfSize: V3(0.45, 0.45, 0.45)))
+    }
     var shown: [Projected] = []
     // a scene's shadows are one translucent fill, so two that overlap are not darker
     let shadows = CGMutablePath()
     for s in solids {
       let item = s.piece
-      if item.kind != "stake" && drawShadows {
+      if item.kind != "stake" && item.kind != "campfire" && drawShadows {
         // Standing and fallen wood near the ground intercepts the low fire.
         // Higher pieces keep their moon shadow, including a baton in flight.
         let litByFire = fire != nil && (item.kind == "kubb" || item.kind == "king")
@@ -211,7 +216,9 @@ extension Painter {
     var remaining = Array(shown.indices)
     while let fallback = remaining.first {
       let i = remaining.first { before[$0].isEmpty } ?? fallback
-      if let spin = scene.spins?[shown[i].solid.piece.id] {
+      if shown[i].solid.piece.kind == "campfire", let fire {
+        drawCampfire(fire)
+      } else if let spin = scene.spins?[shown[i].solid.piece.id] {
         spinning(shown[i], spin) { wood($0, set: scene.set, paint: pp, baton: sceneBaton) }
       } else {
         wood(shown[i], set: scene.set, paint: pp, baton: sceneBaton)
