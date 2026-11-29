@@ -177,10 +177,13 @@ final class PitchGroundTests: XCTestCase {
     XCTAssertNotNil(Projected(shape, p))
   }
 
-  func testPinnedEngineUsesPlane() throws {
-    let e = try Engine(appVersion: "test")
+  func testPracticeUsesSampledGroundOnlyOnTheNewMinor() throws {
+    let current = try Engine(appVersion: "test")
+    _ = try current.call("new", json: #"{"mode":"practice"}"#)
+    XCTAssertNotNil(try current.pitchGround())
+    let e = try Engine(minor: "1.7", appVersion: "test")
     _ = try e.call("new", json: #"{"mode":"practice"}"#)
-    if !e.features.contains("ground") { XCTAssertNil(try e.pitchGround()) }
+    XCTAssertNil(try e.pitchGround())
   }
 
   func testRoverTracksOnlyTheRecordedPiecesAndParksUnderReducedMotion() throws {

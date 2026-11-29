@@ -69,7 +69,7 @@ agrees. So:
   matches and 724 actions; v0.18.0 its own, 21 matches and 854 actions; v1.0.0, the
   released engine, its own, 21 matches and 880 actions; v1.4.0 to v1.4.2 keep v1.3.0's, 21
   matches and 886 actions; v1.5.0 its own, 29 matches and 1173 actions; v1.7.0 its own, 29
-  matches and 1162 actions (the faithful pieces);
+  matches and 1162 actions (the faithful pieces); v1.8.0 its own, 33 matches and 1334 actions;
   arbitrary older corpora are not accepted). Never edit the
   vendored files; a fix belongs
   in kubb-engine, then here by moving to its next tag. Never write in the
@@ -78,14 +78,11 @@ agrees. So:
   decide it is supported, never because it was once released (the owner,
   2026-11-21: "We should only support engines that we decide are worth supporting
   not just ones that have published so that we can push players to the new
-  engines."). Today that is 1.7, 1.5, 1.4 and 1.0: 1.5 (v1.5.0) stays (app 1.3.0) for a pitch
-  with an app 1.2.0 player in it and a kept 1.5 match, 1.4 (v1.4.2) stays (app 1.2.0, 2026-11-28)
-  for a pitch with an app 1.1.0 player in it and a kept 1.4 match, 1.0 (app 1.1.0,
-  2026-11-26) for a pitch with an App Store 1.0.0 player in it and a kept 1.0 match, and
-  every control 1.4 brings is absent on a 1.0 match (docs/ENGINES.md). The decision is written in one place,
-  `TAG` and `OLDER` in `scripts/vendor-engine.sh`: `OLDER` names any older minor we
-  keep (`v1.5.0 v1.4.2 v1.0.0`; `check` fails on an engine folder it does not name, and unless
-  `Package.swift` copies `Engines` exactly when it names one; `sync` writes it as
+  engines."). App 1.4.0 carries 1.8, 1.7, 1.5 and 1.4. The older minors preserve games and
+  shared pitches for apps 1.3.0, 1.2.0 and 1.1.0 respectively. See docs/ENGINES.md
+  for the supported builds and engine 1.0's retirement. The decision is recorded by
+  `TAG` and `OLDER` in `scripts/vendor-engine.sh`. `check` checks the exact folders
+  and the `Package.swift` resource declaration. `sync` writes the older minors as
   compiled code too, `Supported.swift`, so a stale bundle never adds an engine). A match belongs to
   the engine it was started on (its `match.engine` major.minor), so a match on an
   engine this build does not carry is never played, replayed or reopened on another:
@@ -98,8 +95,8 @@ agrees. So:
   each carried engine to its corpus (`pinnedCorpora`). A new minor: set `TAG`, sync;
   the old minor goes with it.
 - **Moving to a new engine release:** set `TAG`, run
-  `scripts/vendor-engine.sh sync`, then all three test runs below (macOS
-  Debug, release and the simulator). Every golden action must match on each.
+  `scripts/vendor-engine.sh sync`, then run focused adoption tests. The TestFlight or App Store
+  release runs the full gates described below. Every golden action must match.
   A golden test that fails is a determinism bug, never a fixture to
   regenerate around: the corpus is the engine's, made on its reference
   platform (kubb-engine docs/DETERMINISM.md). A minor or major engine
@@ -543,18 +540,16 @@ checks this; keep it passing when a setting is added.
 
 A scene is the engine's (core/scenes, engine 0.14; Jamie, 2026-11-21: "a Scene should
 have an allowed set of surfaces and pitch types"): it decides a match's surface and kubb
-set, and the app draws the world, the controls' skin and the throw's effects for it. It
-never changes a throw's physics or a hash beyond what its surface does. Seven, the
-engine's names (kubb-engine docs/notes/scenes.md): Park (`day`, the default), Beach,
-Camping (`night`: a real pitch at night under a full moon), Techno (`neon`: our own
-black world on a grid of light, no film names), Minnesota, Tournament and Black & White
-(`bw`, the Playdate's look). The web is the reference: keep its numbers and colours
+set, and the app draws the world, the controls' skin and the throw's effects for it. Physics comes from the engine, including terrain, fixtures and local gravity.
+The nine scenes on 1.8 are Park (`day`), Beach, Camping (`night`), Tournament,
+Court, Snow, Black & White (`bw`), Techno (`neon`) and Mars. The older carried
+engines retain Minnesota. The web is the reference: keep its numbers and colours
 (`SceneRenderer.swift`, `SceneWorlds.swift`, `SceneEffects.swift`, `Impacts.swift`,
 `SceneSkin.swift`). docs/RENDER.md "Scenes" has each look.
 
 - **The catalogue** is the engine's; `SceneID.catalogue` is the app's copy for the
   renderer, held to the engine's `scenes()` by a test. `SceneID.drawn` lists the scenes
-  this build draws besides the day (the other six: all seven are drawn).
+  this build draws besides the day, including Minnesota for older matches.
 - Read selectable scenes and their defaults from the engine that owns the match or
   lobby. The renderer also knows scenes played by other carried engines. When a
   menu reopens, validate the stored choice against its current engine's option row.
@@ -589,7 +584,7 @@ black world on a grid of light, no film names), Minnesota, Tournament and Black 
   is the reference for numbers and behaviour. docs/RENDER.md "The Tournament's neighbours"
   has the rules and the cost; `NeighbourTests`.
 - **Ground impacts** are on (`setImpacts`): Techno rings at each `timeline.impacts`
-  entry (and taps lightly), Beach puffs sand and Minnesota sprays snow.
+  entry (and taps lightly), Beach puffs sand and Snow (Minnesota in older matches) sprays snow.
 - **Black & White is one bit**: every pixel black or white (`Painter.mono`, no
   antialiasing), its skin black and white, the dimming a checker (`SkinDim`).
 - **A spin the frames cannot show** is drawn as one (`Spin.swift`): never touch the

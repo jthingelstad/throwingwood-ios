@@ -170,7 +170,6 @@ import Testing
 
   @Test(arguments: ["1.7", "1.5"])
   func minnesotaSharedWithoutReplayEngineUsesItsSnapshot(_ minor: String) throws {
-    guard Engine.carried.contains(minor) else { return }
     let author = try Engine(minor: minor, appVersion: "test")
     _ = try author.call("new", json: #"{"mode":"match","scene":"minnesota","seed":42}"#)
     let snap = try author.call("snapshot")

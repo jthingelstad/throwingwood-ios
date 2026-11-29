@@ -49,13 +49,10 @@ set -euo pipefail
 # supporting beside it, one per major.minor, newest first (the owner,
 # 2026-11-21: "We should only support engines that we decide are worth supporting
 # not just ones that have published so that we can push players to the new
-# engines."). 1.0 is kept with app 1.1.0 (2026-11-26): the App Store's 1.0.0 plays
-# only 1.0, so a pitch with one of its players, and a 1.0 match kept on the device,
-# play on it (docs/ENGINES.md). 1.5 is kept with app 1.3.0 (engine 1.7.0): TestFlight's
-# 1.2.0 plays 1.5 and no 1.7, so a pitch with one of its players, and a 1.5 match kept on
-# the device, play on it.
-TAG=v1.7.0
-OLDER=(v1.5.0 v1.4.2 v1.0.0)
+# engines."). App 1.4.0 keeps the minors used by apps 1.3.0, 1.2.0, and 1.1.0
+# for their shared pitches and saved games. See docs/ENGINES.md for the builds.
+TAG=v1.8.0
+OLDER=(v1.7.0 v1.5.0 v1.4.2)
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 source_dir=${KUBB_ENGINE_SOURCE:-$root/../kubb-engine}

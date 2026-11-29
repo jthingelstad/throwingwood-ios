@@ -36,27 +36,24 @@ public enum SceneID {
     SceneEntry(id: "day", name: "Park", surfaces: [.grass], sets: ["classic"], dark: false, ring: false, mono: false),
     SceneEntry(id: "beach", name: "Beach", surfaces: [.sand], sets: ["classic"], dark: false, ring: false, mono: false),
     SceneEntry(id: "night", name: "Camping", surfaces: [.grass], sets: ["classic"], dark: true, ring: false, mono: false),
-    SceneEntry(id: "neon", name: "Techno", surfaces: [.grid], sets: ["classic"], dark: true, ring: true, mono: false),
-    SceneEntry(
-      id: "minnesota", name: "Minnesota", surfaces: [.snow], sets: ["minnesota"], dark: false, ring: false, mono: false),
     SceneEntry(id: "tournament", name: "Tournament", surfaces: [.grass], sets: ["usa"], dark: false, ring: false, mono: false),
-    SceneEntry(id: "bw", name: "Black & White", surfaces: [.grass, .sand, .snow], sets: ["classic"], dark: false, ring: false, mono: true),
-  ]
-  // Art shared across engine generations. The actual option row decides which
-  // of these a player can select; older matches can still draw Minnesota.
-  private static let terrainScenes = [
     SceneEntry(id: "court", name: "Court", surfaces: [.acrylic], sets: ["classic"], dark: false, ring: false, mono: false),
     SceneEntry(id: "snow", name: "Snow", surfaces: [.snow], sets: ["minnesota"], dark: false, ring: false, mono: false),
+    SceneEntry(id: "bw", name: "Black & White", surfaces: [.grass, .sand, .snow], sets: ["classic"], dark: false, ring: false, mono: true),
+    SceneEntry(id: "neon", name: "Techno", surfaces: [.grid], sets: ["classic"], dark: true, ring: true, mono: false),
     SceneEntry(id: "mars", name: "Mars", surfaces: [.regolith], sets: ["nasa"], dark: false, ring: false, mono: false),
   ]
-  public static let drawn = Set((catalogue.dropFirst() + terrainScenes).map(\.id))
+  // Older carried engines still offer this scene on their own option rows.
+  private static let minnesota =
+    SceneEntry(id: "minnesota", name: "Minnesota", surfaces: [.snow], sets: ["minnesota"], dark: false, ring: false, mono: false)
+  public static let drawn = Set(catalogue.dropFirst().map(\.id)).union([minnesota.id])
   /// The names a player sees, from the catalogue (the engine's `optionRows` Scene row
   /// carries the same words; a card reads them from there).
   public static var shownNames: [(id: String, name: String)] { catalogue.map { ($0.id, $0.name) } }
   /// The catalogue's entry for `id`; an id it does not have is Park's, as the engine
   /// reads it (scenes.get).
   public static func entry(_ id: String?) -> SceneEntry {
-    catalogue.first { $0.id == id } ?? terrainScenes.first { $0.id == id } ?? catalogue[0]
+    id == minnesota.id ? minnesota : catalogue.first { $0.id == id } ?? catalogue[0]
   }
   /// The kubb set a scene plays with: its own (the engine decides; no card has a Kubbs
   /// row while no scene allows two).

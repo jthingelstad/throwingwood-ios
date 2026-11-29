@@ -180,14 +180,13 @@ import Testing
   // MARK: the scenes' names
 
   /// The names a player sees are the engine's (its Scene row), and the app's catalogue
-  /// carries the same: Park, Beach, Camping, Techno, Minnesota, Tournament and Black &
-  /// White, the older ids unchanged.
+  /// carries them in the order offered for a new match.
   @Test func theScenesNamesAreTheEngines() throws {
     let app = try PitchSession(appVersion: "test")
     let row = try #require(app.options.cardRows(app.options.defaults).first)
     #expect(row.id == "scene" && row.label == "Scene")
     #expect(row.choices == SceneID.shownNames.map { [$0.id, $0.name] })
-    #expect(SceneID.shownNames.map(\.name) == ["Park", "Beach", "Camping", "Techno", "Minnesota", "Tournament", "Black & White"])
+    #expect(SceneID.shownNames.map(\.name) == ["Park", "Beach", "Camping", "Tournament", "Court", "Snow", "Black & White", "Techno", "Mars"])
     #expect(SceneID.kubbs(of: "minnesota") == "minnesota" && SceneID.kubbs(of: "sunset") == "classic")
   }
 
