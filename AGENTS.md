@@ -124,25 +124,29 @@ agrees. So:
 - The app: `xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`.
 - `scripts/check-libm.sh`: no Apple libm in the engine's C, Debug and release.
-- CI (`.github/workflows/test.yml`) runs these on `macos-26`, all but the simulator's
-  test run, with `scripts/vendor-engine.sh check` and `scripts/version.sh test` before
-  them; both `swift test` runs go through `scripts/test-watch.sh`, which fails a run
-  still going after `WATCH_SECONDS` (480; 900 for the Debug run, four engines' corpora) and prints where each test process is stuck.
-  Add jobs only for a reason. The reason for today's (2026-11-29, the owner: "Our CI is
-  getting too long"; one job took 24 minutes): they run side by side. `kit` is the
-  Debug run in three shards, a test target each (`--filter KubbEngineTests`,
-  `--filter KubbPitchTests`, and the rest by `--skip` of those two, so a new target
-  runs); `kit-optimized` the release run (built first, `swift build --build-tests`, so its
-  480 s watch times the tests, not the optimizer: on its own runner the build took 204 s
-  and the watch fired at 480 with the tests still going); `checks` the vendor and version checks, the
-  libm check and the app's build. `test`, the required check, needs them all and fails
-  unless each passed. A pull request of Markdown only, at the top or under `docs/`,
-  runs none of them and `test` passes; main always runs them all.
-  The budget (the owner, 2026-11-29) is 5 minutes of wall clock for a pull request's
-  full run, much less for a small or docs-only one; today it is about 10 minutes, the
-  `kit (engine)` shard (the golden corpora) and `kit-optimized` the long poles, and
-  getting under 5 needs more macOS runners than the account runs at once. A change that
-  adds tests stays inside today's time or says why.
+- CI has a budget: **5 minutes of wall clock for a pull request's run**, much less for a
+  small or docs-only one (the owner, 2026-11-29). A change that adds tests to the pull
+  request's run stays inside it or says why. So the full suite runs on a Mac, not on
+  the pull request's runners:
+  - **Before asking for a merge, run `scripts/local-check.sh`** (default HEAD; the
+    commit must be pushed). It builds a fresh worktree of exactly that commit and runs
+    everything: `scripts/vendor-engine.sh check`, `scripts/version.sh test`, both
+    `swift test` runs (Debug with `WATCH_SECONDS=900`; optimized built first with
+    `swift build --build-tests`, then its 480 s watch), `scripts/check-libm.sh` and the
+    app's build. It posts the `local-tests` commit status on that SHA as its last step,
+    success only when every phase passed in that run, with the time and the Xcode
+    version. It boots no simulator. `scripts/test-watch.sh` fails a run still going
+    after `WATCH_SECONDS` (480 by default) and prints where each test process is stuck.
+  - It is an honour-system gate: the status is posted by whoever ran it. It is backed by
+    `.github/workflows/full.yml`, the same suite on `macos-26` after every push to main
+    (about 10 minutes, in parallel jobs: the Debug run in three shards by test target,
+    `--filter KubbEngineTests`, `--filter KubbPitchTests` and the rest by `--skip`, the
+    optimized run, and the checks with the app's build), so a wrong local result shows
+    soon after a merge. It is not a required check.
+  - The pull request's own run (`.github/workflows/test.yml`) is the fast part, on
+    Linux: the vendored engine check and the version arithmetic. `test`, the required
+    check, passes when that passed, or at once for a pull request of Markdown only at the
+    top or under `docs/`.
 
 ## Proving Apple's libm fails (manual, not CI)
 

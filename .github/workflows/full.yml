@@ -1,0 +1,142 @@
+name: full
+
+# The full suite on GitHub after every push to main, so a wrong local result
+# (scripts/local-check.sh, the `local-tests` status a pull request carries) is
+# found soon after a merge. Not on pull requests and not a required check: it
+# runs what the local check runs, in parallel jobs on macOS runners (about 10
+# minutes), and `full` fails unless every part passed.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: full-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The golden tests and the rest of ThrowingWoodKit in Debug, a test target a
+  # shard; the third shard is everything the first two skip, so a new target runs.
+  kit:
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: engine
+            select: --filter KubbEngineTests
+          - shard: pitch
+            select: --filter KubbPitchTests
+          - shard: rest
+            select: --skip KubbEngineTests --skip KubbPitchTests
+    name: kit (${{ matrix.shard }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # SwiftPM rebuilds by content, so a restored .build compiles only what
+      # changed (Lua and musl are most of the build).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ThrowingWoodKit/.build
+          key: kit-debug-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('ThrowingWoodKit/Package.swift', 'ThrowingWoodKit/Sources/**', 'ThrowingWoodKit/Tests/**') }}
+          restore-keys: |
+            kit-debug-${{ matrix.shard }}-${{ runner.os }}-
+            kit-${{ runner.os }}-
+      # SwiftPM rebuilds code by content but never removes a resource folder that
+      # Package.swift stopped copying: a cache from before such a change would keep it in
+      # the built bundles (in 2026-11, the dropped engines 0.9, 0.8 and 0.7 stayed in
+      # ThrowingWoodKit_KubbEngine.bundle). Resources are cheap to copy again, so every
+      # built resource bundle goes; the vendor check fails on any that stays.
+      - name: Drop built resource bundles from the cache
+        run: find ThrowingWoodKit/.build -type d -name 'ThrowingWoodKit_*.bundle' -prune -exec rm -rf {} + 2>/dev/null || true
+      # The golden tests: every hash the same as kubb-engine's golden corpus.
+      # test-watch.sh prints where a stalled run is stuck: swift test holds its
+      # output until the process ends. The watch is the whole Debug run's, 900 s.
+      - name: ThrowingWoodKit tests (${{ matrix.shard }})
+        env:
+          WATCH_SECONDS: "900"
+          SELECT: ${{ matrix.select }}
+        run: |
+          # shellcheck disable=SC2086 # SELECT is the shard's flags
+          scripts/test-watch.sh swift test --package-path ThrowingWoodKit $SELECT
+
+  # TestFlight builds are optimized; the hashes must hold there too.
+  kit-optimized:
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ThrowingWoodKit/.build
+          key: kit-release-${{ runner.os }}-${{ hashFiles('ThrowingWoodKit/Package.swift', 'ThrowingWoodKit/Sources/**', 'ThrowingWoodKit/Tests/**') }}
+          restore-keys: |
+            kit-release-${{ runner.os }}-
+            kit-${{ runner.os }}-
+      - name: Drop built resource bundles from the cache
+        run: find ThrowingWoodKit/.build -type d -name 'ThrowingWoodKit_*.bundle' -prune -exec rm -rf {} + 2>/dev/null || true
+      # The optimized build takes 150 to 200 s on the runner and is built first, so
+      # the watch (480 s) times the test run it is there for, not the compiler.
+      - name: Build ThrowingWoodKit and its tests, optimized
+        run: swift build --build-tests -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
+      - name: ThrowingWoodKit tests, optimized
+        run: scripts/test-watch.sh swift test --skip-build -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
+
+  # The vendored engine, the version arithmetic, no Apple libm, and the app's build.
+  checks:
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ThrowingWoodKit/.build
+          key: kit-checks-${{ runner.os }}-${{ hashFiles('ThrowingWoodKit/Package.swift', 'ThrowingWoodKit/Sources/**', 'ThrowingWoodKit/Tests/**') }}
+          restore-keys: |
+            kit-checks-${{ runner.os }}-
+            kit-${{ runner.os }}-
+      - name: Drop built resource bundles from the cache
+        run: find ThrowingWoodKit/.build -type d -name 'ThrowingWoodKit_*.bundle' -prune -exec rm -rf {} + 2>/dev/null || true
+      # The vendored engine must be the kubb-engine release scripts/vendor-engine.sh
+      # names, every file as its engine.json says, byte for byte.
+      - name: Vendored engine matches its manifest
+        run: scripts/vendor-engine.sh check
+      - name: Version arithmetic
+        run: scripts/version.sh test
+      # Neither build of the engine's C calls Apple's libm.
+      - name: No Apple libm in CLua or CMusl
+        run: scripts/check-libm.sh
+      - name: Build the app for the simulator
+        run: >
+          xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build
+
+  full:
+    needs: [kit, kit-optimized, checks]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          KIT: ${{ needs.kit.result }}
+          OPTIMIZED: ${{ needs.kit-optimized.result }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          echo "kit=$KIT kit-optimized=$OPTIMIZED checks=$CHECKS"
+          [ "$KIT" = success ] && [ "$OPTIMIZED" = success ] && [ "$CHECKS" = success ]
