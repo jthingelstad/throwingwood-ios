@@ -300,8 +300,11 @@ struct RendererTests {
       let releaseMS = (CFAbsoluteTimeGetCurrent() - release) * 1000
       var update = [Double]()
       var total = [Double]()
+      // (engine 1.7.0) the throw is computed a slice a frame: its frames in flight count
+      var inFlight = 0
       for _ in 0..<2000 {
-        guard pitch.playback?.finished == false else { break }
+        guard pitch.inFlight || pitch.playback?.finished == false else { break }
+        if pitch.inFlight { inFlight += 1 }
         let start = CFAbsoluteTimeGetCurrent()
         try pitch.tick(1 / 120)
         update.append((CFAbsoluteTimeGetCurrent() - start) * 1000)
@@ -316,7 +319,7 @@ struct RendererTests {
           .joined(separator: "/")
       }
       print(
-        "Pitch frames \(total.count), release ms \(releaseMS), update p50/p95/p99/max \(distribution(update)), update+\(scale)x raster \(distribution(total))"
+        "Pitch frames \(total.count) (\(inFlight) in flight), release ms \(releaseMS), update p50/p95/p99/max \(distribution(update)), update+\(scale)x raster \(distribution(total))"
       )
     }
   #endif
