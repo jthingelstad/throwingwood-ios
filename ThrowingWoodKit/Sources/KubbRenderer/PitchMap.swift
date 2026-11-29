@@ -19,6 +19,7 @@ extension PitchScene {
     let e = SceneID.entry(id)
     s.surface = e.resolve(surface ?? self.surface)
     s.set = e.resolve(set: set)
+    if terrain?.scene != id { s.terrain = nil }
     s.look = id
     return s
   }
@@ -69,6 +70,14 @@ extension PitchScene {
     ctx.stroke(field)
     func point(_ x: Double, _ y: Double) -> CGPoint {
       CGPoint(x: field.midX + x * s, y: field.maxY - y * s)
+    }
+    for box in terrain?.obstacles ?? [] {
+      let p = fixtureCenter(box)
+      // The plate crops at the sidelines. The Court boards are outside it.
+      let corner = point(p.x - box.hx, p.y + box.hy)
+      let footprint = CGRect(origin: corner, size: CGSize(width: box.hx * 2 * s, height: box.hy * 2 * s))
+      ctx.setFillColor(color(0x793d33))
+      if footprint.intersects(field) { ctx.fill(field.intersection(footprint)) }
     }
     func segment(_ a: CGPoint, _ b: CGPoint, _ rgb: Int) {
       ctx.setStrokeColor(color(rgb))
@@ -152,8 +161,8 @@ struct MapPaint {
     case "night":
       let g: (Int, Int) =
         switch surface {
-        case .grass, .grid: (0x284a3b, 0xe6f8ff)
-        case .sand: (0x6e6452, 0xfff3dc)
+        case .grass, .grid, .acrylic: (0x284a3b, 0xe6f8ff)
+        case .sand, .regolith: (0x6e6452, 0xfff3dc)
         case .snow: (0x9fb4d3, 0x1f5fd0)
         }
       return MapPaint(
@@ -162,8 +171,8 @@ struct MapPaint {
     case "neon":
       let g: (Int, Int) =
         switch surface {
-        case .grass, .grid: (0x0a2a33, 0xc8fdff)
-        case .sand: (0x30200a, 0xfff0c8)
+        case .grass, .grid, .acrylic: (0x0a2a33, 0xc8fdff)
+        case .sand, .regolith: (0x30200a, 0xfff0c8)
         case .snow: (0x1c2a48, 0xffffff)
         }
       return MapPaint(
@@ -180,9 +189,14 @@ struct MapPaint {
         ink: dayInk, paper: dayPaper, ground: g.pitch, line: g.line, teamA: 0xf2b705, teamB: 0x8e44ad, king: dayInk,
         drop: (dayInk, 1))
     default:
+      let ground: Int = switch surface {
+      case .acrylic, .regolith: GroundColors(surface).pitch
+      case .grass: 0x6bb146
+      case .sand: 0xe8cf98
+      case .grid, .snow: 0xd3dfec
+      }
       return MapPaint(
-        ink: dayInk, paper: dayPaper,
-        ground: surface == .grass ? 0x6bb146 : (surface == .sand ? 0xe8cf98 : 0xd3dfec),
+        ink: dayInk, paper: dayPaper, ground: ground,
         line: dayWhite, teamA: 0xf2b705, teamB: 0x8e44ad, king: dayInk,
         drop: (dayInk, 1))
     }

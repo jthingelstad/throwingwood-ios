@@ -383,6 +383,7 @@ public final class PitchSession {
             #"{"mode":"practice","drill":false,"surface":"grass"}"#
         ).utf8))
     scene = PitchScene(surface: v.surface, set: v.set, items: v.items, look: v.scene)
+    scene.terrain = try engine.pitchGround()
     scene.farFrameY = PitchProjection.farFrame(v.camera)
     camera = v.camera
     dial = v.dial
@@ -620,8 +621,10 @@ public final class PitchSession {
     scene.advantageY = a.advY
     scene.kidY = a.kidY
     scene.marker = a.marker
-    let reference = PitchProjection(size: CGSize(width: 400, height: 240), camera: c)
-    if let marker = a.marker, marker.shown != false, let p = reference.project(marker.point) {
+    var reference = PitchProjection(size: CGSize(width: 400, height: 240), camera: c)
+    reference.terrain = scene.terrain
+    reference.turned = scene.neighboursTurned
+    if let marker = a.marker, marker.shown != false, let p = reference.project(reference.surfacePoint(marker.point)) {
       scene.focusX = Double(p.x)
     } else {
       scene.focusX = nil
@@ -664,6 +667,7 @@ public final class PitchSession {
   func adopt(_ v: ViewOutput, keep: Bool = false) throws {
     let wide = scene.wide, far = scene.farFrameY
     scene = PitchScene(surface: v.surface, set: v.set, items: v.items, look: v.scene)
+    scene.terrain = try engine.pitchGround()
     scene.wide = wide
     // a throw's aim camera fits the tall screen by its far baseline until the next throw
     scene.farFrameY =
@@ -755,7 +759,8 @@ public final class PitchSession {
   }
   public func marker(in size: CGSize) -> CGPoint? {
     guard let m = scene.marker, m.shown != false else { return nil }
-    return scene.projection(size, camera).project(m.point)
+    let p = scene.projection(size, camera)
+    return p.project(p.surfacePoint(m.point))
   }
   // Aim commands return the camera and plan. Only the session can supply the
   // corresponding dial ranges and prompt. A stationary board may get no more frames.

@@ -1,5 +1,6 @@
 import CoreGraphics
 import simd
+import KubbEngine
 
 private let light = simd_normalize(V3(-0.55, 0.3, 1))
 private let faces = [
@@ -17,6 +18,9 @@ private struct Paint {
   let detail: Int
   init?(_ set: String) {
     switch set {
+    case "nasa":
+      bands = [(0.74, 1, 0xede9d8), (0.69, 0.74, 0x29425b), (0.62, 0.66, 0xcc5237)]
+      detail = 0x29425b
     case "usa":
       bands = [(0.8, 1, 0x1f3a7a), (0.71, 0.75, 0xc8102e), (0.62, 0.66, 0xc8102e)]
       detail = white
@@ -36,7 +40,9 @@ private struct Paint {
 
 struct Solid {
   let piece: Piece, axes: [V3], extents: V3, corners: [V3], depth: Double
-  init(_ item: Piece, _ c: Camera) {
+  let fixture: Bool
+  init(_ item: Piece, _ c: Camera, halfSize: V3? = nil) {
+    fixture = halfSize != nil
     piece = item
     depth = dot(item.center - c.eye, c.forward)
     let side: Double
@@ -47,16 +53,17 @@ struct Solid {
     default: side = 0.035
     }
     let length = ["king", "baton"].contains(item.kind) ? 0.15 : 0.075
-    extents = V3(side, side, length)
+    let half = halfSize ?? V3(side, side, length)
+    extents = half
     let rot = item.rotation
     let x = rot.act(V3(1, 0, 0))
     let y = rot.act(V3(0, 1, 0))
     let z = rot.act(V3(0, 0, 1))
     axes = [x, y, z]
     corners = (0..<8).map { i in
-      let a = (i & 1 == 0 ? -side : side) * x
-      let b = (i & 2 == 0 ? -side : side) * y
-      let c = (i & 4 == 0 ? -length : length) * z
+      let a = (i & 1 == 0 ? -half.x : half.x) * x
+      let b = (i & 2 == 0 ? -half.y : half.y) * y
+      let c = (i & 4 == 0 ? -half.z : half.z) * z
       return item.center + a + b + c
     }
   }
@@ -95,8 +102,16 @@ struct Solid {
 struct Projected {
   let solid: Solid, points: [CGPoint], bounds: CGRect
   init?(_ s: Solid, _ projection: PitchProjection) {
-    let points = s.corners.compactMap(projection.project)
-    guard points.count == 8 else { return nil }
+    let points: [CGPoint]
+    if s.fixture {
+      // A court board runs past the eye. Clip each box face before computing
+      // bounds; the wood detail painter still needs all eight original corners.
+      points = faces.flatMap { face in projection.polygon(face.map { s.corners[$0] }) }
+      guard !points.isEmpty else { return nil }
+    } else {
+      points = s.corners.compactMap(projection.project)
+      guard points.count == 8 else { return nil }
+    }
     var bounds = CGRect.null
     for p in points { bounds = bounds.union(CGRect(origin: p, size: .zero)) }
     self.bounds = bounds.insetBy(dx: -2, dy: -2)
@@ -114,18 +129,33 @@ extension Painter {
     _ scene: PitchScene, paint pp: PiecePaint = .day, shadows drawShadows: Bool = true,
     before: (([Projected]) -> Void)? = nil, baton sceneBaton: ((Solid, Double) -> Void)? = nil
   ) {
-    let all = scene.items.contains { $0.kind == "stake" } ? scene.items : scene.items + stakes
+    var all = scene.items
+    if !all.contains(where: { $0.kind == "stake" }) {
+      all += stakes.map { stake in
+        var s = stake
+        s.z += projection.height(s.x, s.y)
+        return s
+      }
+    }
+    var solids = all.map { Solid($0.placed(in: projection), projection.c) }
+    for box in scene.terrain?.obstacles ?? [] {
+      let p = scene.fixtureCenter(box)
+      let item = Piece(id: box.id, kind: box.kind, team: nil, x: p.x, y: p.y, z: p.z,
+                       qw: 1, qx: 0, qy: 0, qz: 0)
+      solids.append(Solid(item, projection.c, halfSize: V3(box.hx, box.hy, box.hz)))
+    }
     var shown: [Projected] = []
     // a scene's shadows are one translucent fill, so two that overlap are not darker
     let shadows = CGMutablePath()
-    for item in all {
-      let s = Solid(item, projection.c)
+    for s in solids {
+      let item = s.piece
       if item.kind != "stake" && drawShadows {
         let shadow = s.corners.map { v in
-          CGPoint(x: v.x + pp.shadowX * max(v.z, 0), y: v.y + pp.shadowY * max(v.z, 0))
+          let h = max(v.z - projection.height(v.x, v.y), 0)
+          return CGPoint(x: v.x + pp.shadowX * h, y: v.y + pp.shadowY * h)
         }
-        let outline = poly(hull(shadow).map { V3($0.x, $0.y, 0) })
-        if pp.isDay { fill(outline, ink) } else { shadows.addPath(outline) }
+        let outline = groundPath(hull(shadow).map { V3($0.x, $0.y, 0) })
+        if pp.isDay { fill(outline, pp.shadowFill) } else { shadows.addPath(outline) }
       }
       if let p = Projected(s, projection) { shown.append(p) }
     }
@@ -159,6 +189,26 @@ extension Painter {
     _ projected: Projected, set: String, paint pp: PiecePaint, baton sceneBaton: ((Solid, Double) -> Void)?
   ) {
     let s = projected.solid
+    if s.fixture {
+      let board = s.piece.kind == "board"
+      for (i, face) in faces.enumerated() {
+        let axis = i / 2
+        let normal = s.axes[axis] * (i.isMultiple(of: 2) ? -1 : 1)
+        guard dot(projection.c.eye - s.piece.center, normal) > s.extents[axis] else { continue }
+        let path = poly(face.map { s.corners[$0] })
+        let rgb = board ? (axis == 2 ? 0xf7eedb : (axis == 0 ? 0xa8bbbe : 0xc2d0cc))
+                        : (axis == 2 ? 0xd18b63 : (axis == 0 ? 0x793d33 : 0x9e5842))
+        fill(path, rgb)
+        if !board && axis == 2 {
+          // Cleavage on the upper face turns with the rock and stays inside its box.
+          let j = projection.turned ? 2 : 0
+          let p = face.map { s.corners[$0] }
+          fill(poly([p[j], p[(j + 1) % 4], (p[0] + p[2]) / 2]), 0xe2a77c)
+        }
+        stroke(path, board ? 0x33484b : 0x482d28, 0.65 * projection.k)
+      }
+      return
+    }
     let p = projected.points
     let item = s.piece
     let tall = projection.k * projection.c.f * 2 * s.extents.z / s.depth

@@ -85,11 +85,12 @@ struct PiecePaint {
   let isDay: Bool
   let wood, kingWood, stake: Tones
   let outline, kingMark: Int
-  let light: V3
+  var light: V3
   let awayBelow, topAbove: Double
   /// Shadows fall this far along x and y per metre of height.
-  let shadowX, shadowY: Double
-  let shadowFill: Int, shadowAlpha: Double
+  var shadowX, shadowY: Double
+  var shadowFill: Int
+  let shadowAlpha: Double
   let litOf: (@Sendable (Piece) -> Lit)?
   /// The teams' bands on the kubbs (the Playdate draws none: Black & White).
   var teamBands = true
@@ -175,11 +176,11 @@ enum Night {
   static let clearing = (x0: -6.5, x1: 6.5, y0: -7.0, y1: 10.6)
   static func ground(_ s: Surface) -> SceneGround {
     switch s {
-    case .grass, .grid:
+    case .grass, .grid, .acrylic:
       SceneGround(
         pitch: 0x284a3b, stripe: 0x2e5242, rough: 0x1a3329, speck: 0x10241b, sky: 0x02040b,
         line: 0xe6f8ff, glow: 0x6fcfff, edge: 0x0b1813, rim: 0x04090a)
-    case .sand:
+    case .sand, .regolith:
       SceneGround(
         pitch: 0x6e6452, stripe: 0x776c59, rough: 0x554c3e, speck: 0x3e372d, sky: 0x02040b,
         line: 0xfff3dc, glow: 0xffc86b, edge: 0x29241d, rim: 0x0a0907)
@@ -201,7 +202,7 @@ enum Neon {
   ]
   static func ground(_ s: Surface) -> SceneGround {
     switch s {
-    case .grid:
+    case .grid, .acrylic:
       // the Techno scene's own floor (engine 0.14's `grid`): flat, glossy and electronic,
       // nothing organic: a faint grid a metre apart on a near-black floor that mirrors
       // what stands on it, the pitch a pane a shade lighter, the lines cyan light (the
@@ -214,7 +215,7 @@ enum Neon {
       SceneGround(
         pitch: 0x04242e, stripe: 0, rough: 0, speck: 0, sky: 0, line: 0xc8fdff, glow: 0x2be4ff,
         pitchAlpha: 0.4, grid: 0x11a3b4, gridEvery: 1)
-    case .sand:
+    case .sand, .regolith:
       SceneGround(
         pitch: 0x301c02, stripe: 0, rough: 0, speck: 0, sky: 0, line: 0xfff0c8, glow: 0xffad33,
         pitchAlpha: 0.4, grid: 0xc07a12, gridEvery: 2)

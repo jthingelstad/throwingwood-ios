@@ -1,0 +1,155 @@
+import CoreGraphics
+import simd
+
+// The web's court.js and mars.js. The hall and expedition are scenery outside
+// the pitch. All solid obstacles on the field come from the engine.
+extension Painter {
+  func venue(_ scene: PitchScene) {
+    let court = scene.surface == .acrylic
+    let turn = projection.turned ? -1.0 : 1.0
+    let sun = V3(-0.55 * turn, 0.75 * turn, 0.32)
+    var lighting = PiecePaint.day
+    if court {
+      ground(scene, beyond: { courtHall() })
+      lighting.shadowX = 0.23
+      lighting.shadowY = -0.13
+      lighting.shadowFill = 0x677c6c
+    } else {
+      ground(
+        scene,
+        sky: { a, b in
+          skyGradient(a, b, [(0, 0xd79e84, 1), (1, 0xf0cbaa, 1)])
+          if let p = direction(sun) {
+            let r = 0.006 * projection.c.f * projection.k
+            fill(
+              CGPath(
+                ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r),
+                transform: nil), 0xfff2c4)
+          }
+        }, beyond: { marsRim() })
+      rover(scene)
+      lighting.light = simd_normalize(sun)
+      lighting.shadowX = -sun.x / sun.z
+      lighting.shadowY = -sun.y / sun.z
+      lighting.shadowFill = 0x81513e
+    }
+    marks(scene)
+    kidCones(scene)
+    pieces(scene, paint: lighting)
+    if let arc = scene.arc { trajectory(arc, ground: false) }
+  }
+
+  func courtPaint(_ g: GroundColors) {
+    fill(quad(-2.5, projection.turned ? 0 : 4, 2.5, projection.turned ? 4 : 8), g.stripe)
+    for y in [3.45, 4.09] { fill(quad(-2.5, y, 2.5, y + 0.46), 0xf7f6d1, alpha: 0.12) }
+    let circle = CGMutablePath()
+    circle.addPath(ring(V3(0, 4, 0), 0.333))
+    circle.addPath(ring(V3(0, 4, 0), 0.30))
+    ctx.addPath(circle)
+    ctx.setFillColor(color(g.line))
+    ctx.fillPath(using: .evenOdd)
+    for y in [0.0, 8] {
+      let box = quad(-2.5, y, 2.5, y == 0 ? -1.1 : 9.1)
+      fill(box, 0x548b83)
+      stroke(box, g.line, projection.k)
+    }
+    for y in 1...7 {
+      for x in [-2.5, 2.5] {
+        stroke(
+          line(V3(x, Double(y), 0), V3(x + (x > 0 ? 0.18 : -0.18), Double(y), 0)), g.line,
+          projection.k)
+      }
+    }
+    for (y, sign) in [(-2.32, 1.0), (10.32, -1.0)] {
+      func stencil(_ x: Double, _ v: Double, _ X: Double, _ V: Double) {
+        fill(quad(x * sign, y + v * sign, X * sign, y + V * sign), 0xd5dec8)
+      }
+      stencil(-0.36, 0, -0.28, 0.58)
+      stencil(-0.13, 0, -0.05, 0.58)
+      stencil(-0.28, 0, -0.13, 0.09)
+      stencil(-0.28, 0.49, -0.13, 0.58)
+      stencil(0.13, 0, 0.22, 0.58)
+      stencil(0.04, 0.48, 0.13, 0.55)
+    }
+  }
+
+  private func courtHall() {
+    let corners = [V2(-12, -11), V2(12, -11), V2(12, 19), V2(-12, 19)]
+    for i in corners.indices {
+      let a = corners[i]
+      let b = corners[(i + 1) % 4]
+      func wall(_ l: Double, _ r: Double, _ low: Double, _ high: Double, _ rgb: Int) {
+        let p = a + (b - a) * l
+        let q = a + (b - a) * r
+        fill(
+          poly([V3(p.x, p.y, low), V3(q.x, q.y, low), V3(q.x, q.y, high), V3(p.x, p.y, high)]), rgb)
+      }
+      wall(0, 1, 0, 7.1, 0xd7d9cb)
+      wall(0, 1, 0, 0.85, 0x919f9b)
+      wall(0, 1, 0.78, 0.87, 0x587477)
+      wall(0, 1, 4.2, 6.15, 0x8ca6a8)
+      for j in 0..<10 {
+        wall(
+          (Double(j) + 0.07) / 10, (Double(j) + 0.93) / 10, 4.34, 5.99,
+          j.isMultiple(of: 3) ? 0xeaf0de : 0xdae7df)
+      }
+      wall(0, 1, 6.85, 7.1, 0x687e80)
+    }
+  }
+
+  private func marsRim() {
+    for (radius, height, seed, rgb) in [(135.0, 9.0, 270, 0xc6876e), (76.0, 5.0, 327, 0xb8735b)] {
+      func vertex(_ i: Int) -> V3 {
+        let j = i % 48
+        let a = Double(j) * .pi / 24
+        let z = height * (0.25 + woodHash(UInt32(j / 3 + seed)) * 0.9) * (j % 3 == 2 ? 0.49 : 1)
+        let sign = projection.turned ? -1.0 : 1.0
+        return V3(sign * radius * cos(a), 4 + sign * radius * sin(a), z)
+      }
+      let rim = CGMutablePath()
+      for i in 0..<48 {
+        let a = vertex(i)
+        let b = vertex(i + 1)
+        rim.addPath(poly([V3(a.x, a.y, 0), V3(b.x, b.y, 0), b, a]))
+      }
+      fill(rim, rgb)
+    }
+  }
+
+  private func rover(_ scene: PitchScene) {
+    let x = projection.turned ? 4.35 : -4.35
+    let y = projection.turned ? 0.6 : 7.4
+    billboard(V3(x, y, projection.height(x, y))) { u in
+      func slab(_ corners: [V2], _ rgb: Int) {
+        cutout(corners.map { CGPoint(x: $0.x, y: $0.y) }, rgb, u, w: 1)
+      }
+      slab(
+        [
+          V2(-0.89, 0.39), V2(-0.66, 0.63), V2(0.63, 0.63), V2(0.88, 0.40), V2(0.66, 0.26),
+          V2(-0.65, 0.26),
+        ], 0xede1bb)
+      slab([V2(-0.76, 0.63), V2(-0.48, 0.79), V2(0.72, 0.72), V2(0.58, 0.62)], 0x8da8ab)
+      for wx in [-0.66, 0, 0.64] {
+        fill(
+          CGPath(ellipseIn: CGRect(x: wx - 0.18, y: 0, width: 0.36, height: 0.36), transform: nil),
+          0x544641)
+        fill(
+          CGPath(
+            ellipseIn: CGRect(x: wx - 0.075, y: 0.105, width: 0.15, height: 0.15), transform: nil),
+          0xb6ae93)
+      }
+      slab([V2(-0.31, 0.72), V2(-0.22, 0.72), V2(-0.19, 1.2), V2(-0.28, 1.2)], 0xd1be99)
+      let target =
+        scene.items.first { $0.kind == "baton" } ?? scene.items.first { $0.kind == "king" }
+      let dx = (target?.x ?? 0) - x
+      let dy = (target?.y ?? 4) - y
+      let heading = (dx * projection.c.rx + dy * projection.c.ry) / max(0.01, hypot(dx, dy))
+      let cx = -0.24 + 0.08 * heading
+      slab(
+        [V2(cx - 0.16, 1.32), V2(cx + 0.17, 1.32), V2(cx + 0.17, 1.13), V2(cx - 0.16, 1.13)],
+        0xf4e9cc)
+      ctx.setFillColor(color(0x364654))
+      ctx.fill(CGRect(x: cx + heading * 0.07 - 0.055, y: 1.185, width: 0.11, height: 0.10))
+    }
+  }
+}

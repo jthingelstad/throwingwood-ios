@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import KubbEngine
 import simd
 
 typealias V3 = SIMD3<Double>
@@ -8,7 +9,7 @@ typealias V2 = SIMD2<Double>
 /// The ground a pitch is played on (core/world): grass, sand and snow outdoors, and
 /// since engine 0.14 `grid`, the Techno scene's flat electronic floor.
 public enum Surface: String, Codable, CaseIterable, Sendable {
-  case grass, sand, snow, grid
+  case grass, sand, snow, grid, acrylic, regolith
   /// The words for it (core/scenes' surfaceName).
   public var name: String { rawValue.capitalized }
 }
@@ -32,6 +33,16 @@ public struct Piece: Decodable, Sendable {
   let id, kind: String
   let team: String?
   var x, y, z, qw, qx, qy, qz: Double
+  /// Raise and punishment needs give 2D poses. Their preview height is above the
+  /// surface; complete items and recording frames already have absolute z.
+  var aboveGround: Bool? = nil
+  func placed(in projection: PitchProjection) -> Piece {
+    guard aboveGround == true else { return self }
+    var shown = self
+    shown.z += projection.height(x, y)
+    shown.aboveGround = nil
+    return shown
+  }
   var center: V3 { V3(x, y, z) }
   var rotation: simd_quatd { simd_quatd(ix: qx, iy: qy, iz: qz, r: qw) }
 }
@@ -95,7 +106,19 @@ public struct PitchScene: Decodable, Sendable {
     get { wideView == true }
     set { wideView = newValue ? true : nil }
   }
+  var terrain: PitchGround? = nil
+  func fixtureCenter(_ box: PitchGround.Box) -> V3 {
+    neighboursTurned ? V3(-box.x, 8 - box.y, box.z) : V3(box.x, box.y, box.z)
+  }
+
   func projection(_ size: CGSize, _ camera: Camera) -> PitchProjection {
+    var result = fittedProjection(size, camera)
+    result.terrain = terrain
+    result.turned = neighboursTurned
+    return result
+  }
+
+  private func fittedProjection(_ size: CGSize, _ camera: Camera) -> PitchProjection {
     // the wide view's own camera is of kind "end" on a tall screen: only a held raise
     // camera leaves it for the fit below
     if wide && stillZoom == nil && camera.kind != "raise" { return PitchProjection(size: size, camera: camera, letterbox: true) }
@@ -189,10 +212,28 @@ public struct PitchProjection {
     return v.z >= Self.near ? screen(v) : nil
   }
 
+  var terrain: PitchGround?
+  var turned = false
+  func height(_ x: Double, _ y: Double) -> Double {
+    terrain?.height(x: turned ? -x : x, y: turned ? 8 - y : y) ?? 0
+  }
+  func surfacePoint(_ p: V3) -> V3 { V3(p.x, p.y, height(p.x, p.y)) }
+
   func ground(_ point: CGPoint) -> V3? {
     let uv = (V2(point.x, point.y) - principal) / (k * c.f)
     let ray = c.forward + c.right * uv.x - c.up * uv.y
     guard ray.z < -1e-9 else { return nil }
+    if let terrain, !terrain.flat {
+      var near = max(Self.near, (Double(terrain.top) / 1000 - c.pz) / ray.z)
+      var far = (Double(terrain.bottom) / 1000 - c.pz) / ray.z
+      guard far >= near else { return nil }
+      for _ in 0..<28 {
+        let middle = (near + far) / 2
+        let p = c.eye + middle * ray
+        if p.z > height(p.x, p.y) { near = middle } else { far = middle }
+      }
+      return c.eye + ray * ((near + far) / 2)
+    }
     let t = -c.pz / ray.z
     return t >= Self.near ? c.eye + t * ray : nil
   }

@@ -338,7 +338,33 @@ public final class Engine {
         (try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])?["error"] as? String
       throw EngineError.call(method: method, message: message ?? text)
     }
+    // A sliced rebuild installs its session on completion. The engine refuses
+    // ground() while a job is running, so the cache can be cleared at its start.
+    switch method {
+    case "new", "restore", "restorePractice", "rebuild", "replayLoad", "setSurface", "useTune":
+      cachedGround = nil
+    default: break
+    }
     return text
+  }
+
+  private var cachedGround: GroundReply?
+
+  /// Fetch the samples once per pitch. Legacy sessions draw the original plane.
+  public func pitchGround() throws -> PitchGround? {
+    guard features.contains("ground") else { return nil }
+    if cachedGround == nil {
+      let reply = try JSONDecoder().decode(GroundReply.self, from: Data(call("ground").utf8))
+      if reply.on {
+        guard let g = reply.pitch, g.nx >= 2, g.ny >= 2, g.step > 0,
+          g.h.count / g.nx == g.ny, g.h.count % g.nx == 0,
+          g.hard.count == g.h.count, g.thick.count == g.h.count,
+          g.slopeX.count == g.h.count, g.slopeY.count == g.h.count
+        else { throw EngineError.call(method: "ground", message: "invalid sample grid") }
+      }
+      cachedGround = reply
+    }
+    return cachedGround?.on == true ? cachedGround?.pitch : nil
   }
 
   /// The match's hash (FNV-1a 32 of its snapshot, 8 hex digits): equal hashes
