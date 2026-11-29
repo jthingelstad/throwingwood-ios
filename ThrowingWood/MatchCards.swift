@@ -98,7 +98,8 @@ struct SceneTiles: View {
           ForEach(Array(names.enumerated()), id: \.offset) { i, scene in tile(i, scene, count: names.count, wide: true) }
         }
       } else {
-        CentredRows(columns: screen.size.width >= 600 ? 4 : 3, spacing: 8) {
+        // Nine scenes arrive in the engine's Everyday, Demanding and Unreal rows.
+        CentredRows(columns: SceneCard.columns(count: names.count, width: screen.size.width), spacing: 8) {
           ForEach(Array(names.enumerated()), id: \.offset) { i, scene in tile(i, scene, count: names.count, wide: false) }
         }
         // room for the chosen tile's hard shadow

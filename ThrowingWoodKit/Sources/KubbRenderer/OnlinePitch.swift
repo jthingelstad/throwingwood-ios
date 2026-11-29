@@ -210,7 +210,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// whatever the new pitch's engine does not take (`PitchController.takenOptions`).
   static func keptOptions(_ defaults: UserDefaults) -> [String: String] {
     var kept = storedOptions(defaults)
-    if let scene = kept["scene"], !SceneID.catalogue.contains(where: { $0.id == scene }) {
+    if let scene = kept["scene"], SceneID.entry(scene).id != scene {
       kept["scene"] = nil
     }
     return kept

@@ -26,6 +26,11 @@ public struct SceneCard: Sendable {
   public let scene: String
   public let rows: [MatchOption]
   public let defaults: [String: String]
+
+  /// The nine-scene card comes in three rows of three, in engine order.
+  public static func columns(count: Int, width: CGFloat) -> Int {
+    count == 9 || width < 600 ? 3 : 4
+  }
 }
 
 public struct SoloOptions {
@@ -109,11 +114,12 @@ public struct SoloOptions {
   public func starting(_ selections: [String: String]) -> [String: String] {
     var s = selections
     guard takesScene else { return s }
-    let scene = cards[s["scene"] ?? ""] != nil ? s["scene"]! : "day"
-    let entry = SceneID.entry(scene)
-    s["scene"] = scene
-    s["surface"] = entry.resolve(s["surface"].flatMap(Surface.init(rawValue:))).rawValue
-    s["set"] = entry.resolve(set: s["set"])
+    guard let card = card(s["scene"]) else { return s }
+    s["scene"] = card.scene
+    for (key, fallback) in card.defaults {
+      let allowed = card.rows.first { $0.id == key }?.choices ?? []
+      if !allowed.contains(where: { $0.first == s[key] }) { s[key] = fallback }
+    }
     return s
   }
   /// The selections after the player picks scene `id` on a card: the new scene's rows,

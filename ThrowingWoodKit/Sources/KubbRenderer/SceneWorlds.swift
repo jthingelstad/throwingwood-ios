@@ -9,7 +9,7 @@ import simd
 
 /// The daylight scenes' colours and scenery.
 enum Daylit {
-  static let looks: Set<String> = ["beach", "minnesota", "tournament"]
+  static let looks: Set<String> = ["beach", "minnesota", "snow", "tournament"]
 
   /// The ground in each: Beach's raked sand pitch by pale dry sand, its lines a navy rope
   /// (white on sand is 1.4:1); Minnesota's packed snow by drifts, blue lines; the
@@ -20,7 +20,7 @@ enum Daylit {
       GroundColors(
         pitch: 0xe6c88c, stripe: 0xedd39c, rough: 0xf4e3b9, speck: 0xcfae72, sky: 0x9fd8f0, haze: 0xdff1f6,
         line: 0x24507a)
-    case ("minnesota", _), (_, .snow):
+    case ("minnesota", _), ("snow", _), (_, .snow):
       GroundColors(
         pitch: 0xf2f6fb, stripe: 0xfbfdff, rough: 0xdce6f1, speck: 0xb4c5da, sky: 0xc9d7e6, haze: 0xe8eff6,
         line: 0x2f6db5)
@@ -36,7 +36,7 @@ enum Daylit {
   static func sky(_ look: String) -> [(t: Double, rgb: Int, a: Double)] {
     switch look {
     case "beach": [(0, 0x4fb3e3, 1), (0.7, 0x8fd3ef, 1), (1, 0xd6f0f7, 1)]
-    case "minnesota": [(0, 0x9fb3cc, 1), (0.6, 0xc4d2e2, 1), (1, 0xe9eff5, 1)]
+    case "minnesota", "snow": [(0, 0x9fb3cc, 1), (0.6, 0xc4d2e2, 1), (1, 0xe9eff5, 1)]
     default: [(0, 0x5aa9e0, 1), (0.7, 0x9dcdef, 1), (1, 0xd8ecf2, 1)]
     }
   }
@@ -255,7 +255,7 @@ extension Painter {
       }, specksUpTo: look == "beach" ? Daylit.sea - 1.2 : nil)
     switch look {
     case "beach": beachScenery()
-    case "minnesota": winterScenery()
+    case "minnesota", "snow": winterScenery()
     default:
       neighbours(live?.pitches ?? Tournament.neighbours, live: live != nil)
       tournamentScenery(scene, live: live?.pitches)
@@ -264,7 +264,7 @@ extension Painter {
     kidCones(scene)
     pieces(scene)
     effects?.draw(ctx, projection)
-    if look == "minnesota" && !still { snowfall(time: time) }
+    if (look == "minnesota" || look == "snow") && !still { snowfall(time: time) }
     if let arc = scene.arc { trajectory(arc, ground: false) }
   }
 
