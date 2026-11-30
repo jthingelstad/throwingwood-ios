@@ -12,6 +12,15 @@ public final class SceneEffects {
   public let look: String
   public let reduced: Bool
   var dust: Stardust?
+  private var snowDrift = 0.0
+  private var lastSnowTime: Double?
+  /// Integrate crosswind between drawn frames so a change of gust moves flakes continuously.
+  func snowOffset(time: Double, crosswind: Double) -> Double {
+    let dt = min(0.25, max(0, time - (lastSnowTime ?? time)))
+    lastSnowTime = time
+    snowDrift = (snowDrift + 0.032 * crosswind * dt).truncatingRemainder(dividingBy: 1)
+    return snowDrift
+  }
   /// The ground impacts' rings or puffs (Impacts.swift), where the scene has them.
   var impacts: Impacts?
   /// The scene's impacts ring (the catalogue's `ring`: Techno).

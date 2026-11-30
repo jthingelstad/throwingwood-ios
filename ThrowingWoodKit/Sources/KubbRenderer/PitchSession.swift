@@ -76,7 +76,7 @@ struct Aim: Decodable {
   struct Rail: Decodable { let r1, r2: String? }
   /// The sliders' numbers (since 0.9; absent on an older engine).
   struct Controls: Decodable { let arc, tilt, spin: PlanControl? }
-  struct Wind: Decodable { let text: String }
+  struct Wind: Decodable { let text: String; let x, y: Double? }
   let wind: Wind?, advText: String?
   let plan: Plan?, mix: Double?, projectile: String?
   let controls: Controls?
@@ -636,6 +636,8 @@ public final class PitchSession {
       scene.focusX = nil
     }
     scene.thrower = a.thrower
+    let facing = a.thrower?.facing == -1 ? -1.0 : 1.0
+    scene.weatherWind = a.wind.map { V2(($0.x ?? 0) * facing, ($0.y ?? 0) * facing) }
     scene.arc = a.arc?.map(\.vector)
     if scene.wide {
       // the wide view draws no aim: the marker, the arc and the thrower's spot are the

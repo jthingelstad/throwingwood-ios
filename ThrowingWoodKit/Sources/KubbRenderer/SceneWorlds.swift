@@ -272,8 +272,10 @@ extension Painter {
     pieces(scene)
     effects?.draw(ctx, projection)
     if (look == "minnesota" || look == "snow") && !still {
-      if let thrower = scene.thrower { breath(thrower, time: time) }
-      snowfall(time: time)
+      let wind = scene.weatherWind ?? .zero
+      if let thrower = scene.thrower { breath(thrower, wind: wind, time: time) }
+      let cross = wind.x * projection.c.rx + wind.y * projection.c.ry
+      snowfall(time: time, drift: effects?.snowOffset(time: time, crosswind: cross) ?? 0)
     }
     if let arc = scene.arc { trajectory(arc, ground: false) }
   }
@@ -467,7 +469,7 @@ extension Painter {
   }
 
   /// Condensation at the stance, drifting forward and rising as it disperses.
-  private func breath(_ thrower: GroundMark, time: Double) {
+  private func breath(_ thrower: GroundMark, wind: V2, time: Double) {
     let phase = time.truncatingRemainder(dividingBy: 4)
     guard phase < 1.56 else { return }
     let floor = projection.height(thrower.x, thrower.y)
@@ -475,9 +477,10 @@ extension Painter {
     for i in 0..<3 {
       let age = (phase - 0.18 * Double(i)) / 1.2
       guard age > 0, age < 1 else { continue }
+      let drift = 0.2 * age * age
       let p = V3(
-        thrower.x + forward * age * (0.05 + 0.035 * Double(i)),
-        thrower.y + forward * (0.14 + 0.55 * age),
+        thrower.x + forward * age * (0.05 + 0.035 * Double(i)) + wind.x * drift,
+        thrower.y + forward * (0.14 + 0.55 * age) + wind.y * drift,
         floor + 1.58 + age * (0.21 + 0.035 * Double(i)))
       let v = projection.view(p)
       guard v.z >= PitchProjection.near else { continue }
@@ -489,7 +492,7 @@ extension Painter {
 
   /// Snow falling: small flakes drifting down the screen, the same flakes every frame for
   /// a time (no randomness per frame), light enough never to hide a piece.
-  private func snowfall(time: Double) {
+  private func snowfall(time: Double, drift: Double) {
     let size = projection.size
     let flakes = 70
     let unitPt = max(1.0, projection.k)
@@ -497,7 +500,8 @@ extension Painter {
       let h0 = woodHash(UInt32(i * 31 + 7)), h1 = woodHash(UInt32(i * 17 + 3)), h2 = woodHash(UInt32(i * 13 + 11))
       let fall = 18 + h2 * 22
       let y = (h1 * (size.height + 40) + time * fall).truncatingRemainder(dividingBy: size.height + 40) - 20
-      let x = h0 * size.width + sin(time * (0.6 + h2) + Double(i)) * 8
+      let lane = h0 + drift
+      let x = (lane - floor(lane)) * size.width + sin(time * (0.6 + h2) + Double(i)) * 8
       let r = (1.1 + h2 * 1.5) * unitPt
       let flake = CGPath(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r), transform: nil)
       fill(flake, 0xffffff, alpha: 0.9)

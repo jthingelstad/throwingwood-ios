@@ -100,6 +100,34 @@ import Testing
     #expect(draw(time: 0.72, stance: true, reduced: true) == draw(time: 2, stance: true, reduced: true))
   }
 
+  @Test func snowWindMovesFlakesAndRespectsReducedMotion() throws {
+    let app = try Self.match("snow")
+    func draw(_ wind: Double, reduced: Bool, exhale: Bool) throws -> [UInt8] {
+      var scene = app.scene
+      scene.weatherWind = V2(wind, 0)
+      if !exhale { scene.thrower = nil }
+      let fx = try #require(SceneEffects(look: "snow", reduced: reduced))
+      let size = Self.upright
+      _ = fx.snowOffset(time: 0.62, crosswind: 0)
+      return Self.pixels(Self.picture(size, scale: 1) { ctx in
+        PitchRenderer.draw(in: ctx, size: size, camera: app.shownCamera, scene: scene, look: "snow",
+          effects: fx, time: 0.72, reduced: reduced)
+      })
+    }
+    let east = try draw(4, reduced: false, exhale: false)
+    let west = try draw(-4, reduced: false, exhale: false)
+    #expect(east != west)
+    let stillEast = try draw(4, reduced: true, exhale: true)
+    let stillWest = try draw(-4, reduced: true, exhale: true)
+    #expect(stillEast == stillWest)
+    let fx = try #require(SceneEffects(look: "snow", reduced: false))
+    _ = fx.snowOffset(time: 0, crosswind: 0)
+    let first = fx.snowOffset(time: 0.1, crosswind: 4)
+    #expect(abs(first - 0.0128) < 1e-8)
+    #expect(fx.snowOffset(time: 0.1, crosswind: -4) == first)
+    #expect(abs(fx.snowOffset(time: 0.2, crosswind: -4)) < 1e-8)
+  }
+
   /// Across the former mowing boundary, this far corner of Camping is outside
   /// the campfire's light and away from the real pitch lines.
   @Test func campingClearingHasOneGroundColour() {
