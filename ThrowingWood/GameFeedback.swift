@@ -58,9 +58,9 @@ import SwiftUI
   }
 
   func attach(_ board: PitchSession) {
-    board.onFeedback = { [weak self] cue in
+    board.onFeedback = { [weak self, weak board] cue in
       guard let self, active, onPitch else { return }
-      if sound, let s = cue.sound { audio?.play(s) }
+      if sound, let s = cue.sound { audio?.play(s, scene: board?.scene.look) }
       if haptics, let h = cue.haptic { tactile.play(h) }
     }
     board.cancelFeedback = { [weak self] in self?.silence() }

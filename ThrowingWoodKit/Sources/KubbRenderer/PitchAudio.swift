@@ -1,5 +1,6 @@
 #if os(iOS)
   import AVFAudio
+  import Accelerate
 
   /// One warm voice per recorded take, plus one for the web's synthesized chord, and
   /// `NeighbourSounds.voices` voices of their own for the Tournament's other pitches (so a
@@ -11,6 +12,8 @@
       var busyUntil = 0.0
     }
     private var knocks: [Voice] = []
+    // The Court's early reflection adds about 14 m of travel to the same sound.
+    static let courtDelay = 0.042, courtGain: Float = 0.17
     private var chord: Voice?
     private var last: Int?
     /// The neighbours' voices, panned, each with the gain it is sounding at.
@@ -111,7 +114,20 @@
       if let chord, !chord.node.isPlaying { chord.node.play() }
     }
 
-    public func play(_ sound: PitchSound) {
+    static func courtKnock(_ dry: AVAudioPCMBuffer) -> AVAudioPCMBuffer {
+      let count = Int(dry.frameLength)
+      let delay = Int((dry.format.sampleRate * courtDelay).rounded())
+      let wet = AVAudioPCMBuffer(pcmFormat: dry.format, frameCapacity: AVAudioFrameCount(count + delay))!
+      wet.frameLength = wet.frameCapacity
+      let input = dry.floatChannelData![0], output = wet.floatChannelData![0]
+      output.update(from: input, count: count)
+      (output + count).update(repeating: 0, count: delay)
+      var gain = courtGain
+      vDSP_vsma(input, 1, &gain, output + delay, 1, output + delay, 1, vDSP_Length(count))
+      return wet
+    }
+
+    public func play(_ sound: PitchSound, scene: String? = nil) {
       guard engine.isRunning else { return }
       switch sound {
       case .knock(let gain):
@@ -119,7 +135,8 @@
         let alternatives = knocks.indices.filter { $0 != last }
         let free = alternatives.filter { knocks[$0].busyUntil <= now }
         guard let i = (free.isEmpty ? alternatives : free).randomElement() else { return }
-        let buffer = knocks[i].buffers.randomElement()!
+        let take = knocks[i].buffers.randomElement()!
+        let buffer = scene == "court" ? Self.courtKnock(take) : take
         last = i
         knocks[i].busyUntil = now + Double(buffer.frameLength) / buffer.format.sampleRate
         strike(knocks[i], buffer: buffer, gain: gain)

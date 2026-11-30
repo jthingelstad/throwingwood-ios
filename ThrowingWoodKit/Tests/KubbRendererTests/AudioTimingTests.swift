@@ -9,6 +9,25 @@
   /// Measure the first rendered non-silent PCM sample in the mixer's host clock.
   /// A tap can deliver a large block late. Its timestamp still identifies sample zero.
   @MainActor struct AudioTimingTests {
+    @Test func courtReflectionPreservesTheDirectAttack() throws {
+      let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+      let dry = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096))
+      dry.frameLength = dry.frameCapacity
+      let input = try #require(dry.floatChannelData?[0])
+      input.update(repeating: 0, count: Int(dry.frameLength))
+      input[10] = 0.6
+      input[2026] = -0.3
+      let room = PitchAudio.courtKnock(dry)
+      let out = try #require(room.floatChannelData?[0])
+      let lag = 2016
+      #expect(room.frameLength == dry.frameLength + AVAudioFrameCount(lag))
+      for i in 0..<Int(room.frameLength) {
+        var expected = i < 4096 ? input[i] : 0
+        if i >= lag && i - lag < 4096 { expected += 0.17 * input[i - lag] }
+        #expect(abs(out[i] - expected) < 1e-6)
+      }
+    }
+
     @Test func warmMixerOnset() async throws {
       let session = AVAudioSession.sharedInstance()
       try session.setCategory(.ambient)
@@ -32,10 +51,10 @@
       try audio.start()
       try await Task.sleep(for: .milliseconds(250))
       var times: [Double] = []
-      for _ in 0..<9 {
+      for i in 0..<9 {
         onset.withLock { $0 = 0 }
         let start = AVAudioTime.seconds(forHostTime: mach_absolute_time())
-        audio.play(.knock(gain: 1))
+        audio.play(.knock(gain: 1), scene: i.isMultiple(of: 2) ? "court" : "park")
         try await Task.sleep(for: .milliseconds(500))
         let time = onset.withLock { $0 }
         try #require(time > 0, "mixer produced no wood transient")
