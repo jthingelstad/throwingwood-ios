@@ -346,6 +346,27 @@ struct SceneTests {
     }
   }
 
+  @Test func marsDustUsesTheRecordingClock() throws {
+    let impacts: [Recording.Impact] = [
+      .init(t: 0.1, x: 0, y: 4, id: "b1", with: "kubb", thrown: false, speed: 0.8, strength: nil),
+      .init(t: 0.85, x: 0, y: 5, id: "b2", with: "kubb", thrown: true, speed: 2, strength: nil),
+    ]
+    let rec = Recording(
+      projectile: .init(id: "b2"), frameDt: 1 / 60, duration: 2, poseScale: 1, items: [], bodies: [],
+      timeline: .init(bursts: [], touches: nil, contacts: nil, batonLanding: nil, impacts: impacts),
+      result: .init(flag: nil, restText: nil, verdicts: nil, ruling: nil))
+    let fx = try #require(SceneEffects(look: "mars", reduced: false))
+    fx.watch(rec)
+    fx.observe([], 0.72)
+    #expect(fx.impacts?.live.map { $0.impact.t } == [0.1])
+    fx.observe([], 0.99)
+    #expect(fx.impacts?.live.map { $0.impact.t } == [0.85])
+    let reduced = try #require(SceneEffects(look: "mars", reduced: true))
+    reduced.watch(rec)
+    reduced.observe([], 0.72)
+    #expect(!reduced.active)
+  }
+
   /// A ring's size follows how hard the piece came down; it fades over its life.
   @Test func aRingIsSizedByItsStrike() {
     let fx = Impacts(style: .ring, reduced: false, colors: (1, 2, 3, 4))
