@@ -24,7 +24,7 @@ sounds and pattern tails. A new hand-off or win can still follow the skip.
 | --- | --- | --- |
 | Wood knocks, takes 1–9 | Each piece's first touch, plus each additional wood pair in `timeline.contacts` | Linear gain `0.8 × weight × (0.25 + 0.75s)`, where `s` is the engine's strength. Weight is 1 for the king and 0.9 otherwise. A first touch and its contact share the same knock. |
 | King's chord | Start of a king burst | Triangle waves at 523.25, 783.99 and 1046.5 Hz, starting 0, 70 and 140 ms apart. Each attacks to 0.18 in 12 ms, decays exponentially to 0.001 at 700 ms and ends at 750 ms. |
-| Baton landing | First ground impact on grass, sand or snow | The web has no ground recordings for any surface. These cues are haptic only. |
+| Baton landing | First ground impact on any surface | The web has no ground recordings for any surface. These cues are haptic only. |
 
 The nine WAVs match the web originals byte for byte. The chord follows
 the web synthesis. [File-by-file NOTICE](../ThrowingWoodKit/Sources/KubbRenderer/Sounds/NOTICE.md).
@@ -83,7 +83,7 @@ intensity and sharpness. Intensities and sharpness use the Core Haptics 0–1 sc
 | Tick | Own arm enters or exits the power or release band | (0, 0.18, 0.75) per edge |
 | Release | Own input frame releases the throw | (0, 0.78, 0.65) |
 | Contact | A recorded wood pair strikes | (0, 0.15 + 0.80s, 0.65) |
-| Landing | Baton first hits grass, sand, snow or the grid | (0, 0.10 + 0.35s, 0.20 grass / 0.10 sand / 0.04 snow / 0.55 grid) |
+| Landing | Baton first hits the ground | (0, 0.10 + 0.35s, 0.20 grass / 0.10 sand or regolith / 0.04 snow / 0.55 grid or acrylic) |
 | Ring | A ground impact of strength 0.1 or more in a scene that rings (Techno), but within 30 ms of the baton's landing | (0, 0.08 + 0.3s, 0.9) |
 | King down | King burst on the displayed throw | (0, 0.90, 0.32), (85, 0.66, 0.18) |
 | Win | Newly displayed winner is the solo player's side or the online member's playing side | (0, 0.40, 0.45), (95, 0.72, 0.70) |

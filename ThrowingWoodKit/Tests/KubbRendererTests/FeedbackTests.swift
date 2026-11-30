@@ -68,12 +68,35 @@ struct FeedbackTests {
     #expect(PitchHaptic.band.pulses == [Pulse(0, 0.18, 0.75)])
     #expect(PitchHaptic.release.pulses == [Pulse(0, 0.78, 0.65)])
     #expect(PitchHaptic.contact(0.5).pulses == [Pulse(0, 0.55, 0.65)])
-    for (s, sharp) in [(Surface.grass, 0.20), (.sand, 0.10), (.snow, 0.04)] {
+    for (s, sharp) in [(Surface.grass, 0.20), (.sand, 0.10), (.snow, 0.04), (.grid, 0.55), (.acrylic, 0.55), (.regolith, 0.10)] {
       #expect(PitchHaptic.landing(s, 0.5).pulses == [Pulse(0, 0.275, sharp)])
     }
     #expect(PitchHaptic.king.pulses == [Pulse(0, 0.90, 0.32), Pulse(0.085, 0.66, 0.18)])
     #expect(PitchHaptic.win.pulses == [Pulse(0, 0.40, 0.45), Pulse(0.095, 0.72, 0.70)])
     #expect(PitchHaptic.handoff.pulses == [Pulse(0, 0.32, 0.4)])
+  }
+
+  @MainActor @Test(arguments: ["court", "mars"])
+  func venueLandingBuildsItsHapticPulse(scene: String) throws {
+    let board = try PitchSession(appVersion: "test")
+    try board.practice(scene: scene)
+    let fixture = try #require(JSONSerialization.jsonObject(with: data("miss-grass")) as? [String: Any])
+    let action = try JSONSerialization.data(withJSONObject: #require(fixture["action"]))
+    struct Applied: Decodable { let recording: Recording }
+    let applied: Applied = try board.read("apply", String(decoding: action, as: UTF8.self))
+    let landing = try #require(applied.recording.timeline.batonLanding)
+    #expect(landing.surface == (scene == "court" ? .acrylic : .regolith))
+    var landed = false
+    board.onFeedback = { cue in
+      if case .landing(let surface, let strength) = cue.haptic {
+        #expect(surface == landing.surface && strength == landing.strength)
+        #expect(cue.haptic?.pulses.count == 1)
+        landed = true
+      }
+    }
+    try board.beginPlayback(applied.recording)
+    for _ in 0..<2000 where board.playing && !landed { try board.tick(1.0 / 60) }
+    #expect(landed)
   }
 
   @MainActor @Test(arguments: [false, true]) func pictureClockAndSkip(skip: Bool) throws {
