@@ -75,6 +75,27 @@ import Testing
     #expect((paint(0xff00ff) != paint(0x00ffff)) == (id == "tournament" && surface == .grass))
   }
 
+  @Test func beachShoreStaysBeyondTheSameBaseline() throws {
+    let app = try Self.match("beach")
+    let size = Self.side
+    func shorePixels(_ frame: String) -> Int {
+      var scene = app.scene
+      scene.frameSide = frame
+      let ctx = Self.picture(size, scale: 1) { ctx in
+        PitchRenderer.draw(in: ctx, size: size, camera: app.shownCamera, scene: scene, look: "beach",
+          time: 0, reduced: true)
+      }
+      Self.keep(ctx, "beach-shore-" + frame)
+      let pixels = Self.pixels(ctx)
+      return stride(from: 0, to: pixels.count, by: 4).filter {
+        // The landscape aim reaches the strip of wet sand before the foam.
+        pixels[$0] == 0xd4 && pixels[$0 + 1] == 0xb7 && pixels[$0 + 2] == 0x7c
+      }.count
+    }
+    #expect(shorePixels("A") > 100)
+    #expect(shorePixels("B") == 0)
+  }
+
   @Test func snowBreathMovesWithTheThrowerAndRespectsReducedMotion() throws {
     let app = try Self.match("snow")
     let size = Self.upright
