@@ -19,6 +19,32 @@ final class PitchGroundTests: XCTestCase {
     return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
   }
 
+  func testMaterialContoursHaveExactlyTheOriginalOrientedBoundaries() throws {
+    struct Beach: Decodable { let ground: PitchGround }
+    let url = try XCTUnwrap(Bundle.module.url(forResource: "beach", withExtension: "json", subdirectory: "Fixtures/ground"))
+    let ground = try JSONDecoder().decode(Beach.self, from: Data(contentsOf: url)).ground
+    let material = GroundMaterial.drawing(ground)
+    // Every edge of a tone contributes to its winding, including hole boundaries.
+    func boundary(_ faces: [GroundMaterial.Face]) -> [SIMD3<Int>: Int] {
+      var counts: [SIMD3<Int>: Int] = [:]
+      for face in faces {
+        let corners = material.indices[face.corners]
+        for (a, b) in zip(corners, corners.dropFirst() + [corners.first!]) where a != b {
+          counts[SIMD3(face.tone, min(a, b), max(a, b)), default: 0] += a < b ? 1 : -1
+        }
+      }
+      return counts.filter { $0.value != 0 }
+    }
+
+    var faceCorners = 0, contourCorners = 0
+    for patch in material.patches {
+      XCTAssertEqual(boundary(patch.faces), boundary(patch.contours))
+      faceCorners += patch.faces.reduce(0) { $0 + $1.corners.count }
+      contourCorners += patch.contours.reduce(0) { $0 + $1.corners.count }
+    }
+    XCTAssertLessThan(contourCorners, faceCorners)
+  }
+
   func testWorldLineRetainsHeightAboveSampledGround() throws {
     let f = try fixture("mars")
     var scene = f.A
