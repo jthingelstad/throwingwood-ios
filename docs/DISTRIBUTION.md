@@ -81,15 +81,20 @@ Beta groups remain on the versions in the web repository’s `docs/ENGINES.md`.
 
 ### What's New in 1.4.0 (draft)
 
-Play on nine pitches. Bank a baton off the boards on Court, throw past rocks in Mars
-gravity, or take the Minnesota-painted set out on Snow. Grass holds the impressions
-left by play, and the ridges on Beach can support a resting kubb.
+Play on nine pitches. Bank a baton off the boards on Court or throw past rocks in Mars
+gravity. Grass holds the impressions left by play, and footprints give the Beach its
+uneven sand. Choose a Home Screen icon for your favorite scene.
 
-For TestFlight, play a Park match long enough to revisit worn ground and watch the
-first throw after resuming it. Compare release, playback and the settled frame with a
-fresh Park match on the same phone. Check the ProMotion frame target of 8.33 ms at
-120 Hz on a physical iPhone. Resume a match saved by 1.3.0 and join a shared pitch
-with that version to check that each still uses its own engine.
+Online matches now check each move on your device. After a standard-rules game, share
+the score sheet with Pitchside to see the match statistics.
+
+For TestFlight, leave haptics on, land a baton on Court and on Mars, and play into
+the next throw on each. In a worn Park match on iPad, watch a computer drill at 2×
+and 4×. Check that the spinning kubb stays together and that the camera moves smoothly.
+Compare the first throw after resuming a worn Park match with a fresh game on the same
+phone. Check release, playback and the settled frame against the 120 Hz ProMotion target
+of 8.33 ms. Resume a match saved by 1.3.0 and join a shared pitch with that version
+to verify each uses its own engine.
 
 ### What's New in 1.2.0 (draft, for the owner to edit)
 

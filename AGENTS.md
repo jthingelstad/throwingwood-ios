@@ -15,8 +15,9 @@ physics and session that the Playdate and the web version
   `Config/AppStoreConnect.local` are ignored by git.
 - **Pull requests only** after the first commit. Codex reviews each one.
 - **TestFlight uploads** follow the standing deployment approval for authorized
-  releases. Use `scripts/testflight.sh` with Jamie’s approval for the signing
-  credentials. Jamie handles Beta and App Review submissions. A physical iPhone
+  releases. Jamie has given standing approval for `scripts/testflight.sh` to use
+  this Mac’s Apple signing and App Store Connect upload credentials. Jamie handles
+  Beta and App Review submissions. A physical iPhone
   install requires Jamie’s approval.
 - No third-party Swift packages. No `withTaskGroup` (the optimizer has broken
   one in a sibling app). No analytics.
