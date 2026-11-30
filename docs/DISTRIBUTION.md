@@ -104,12 +104,24 @@ for App Review are Jamie's steps.
 
 ### What's New in 1.4.0 (draft)
 
-Play on nine pitches. Bank a baton off the boards on Court or throw past rocks in Mars
-gravity. Grass holds the impressions left by play, and footprints give the Beach its
-uneven sand. Choose a Home Screen icon for your favorite scene.
+Play on nine pitches. Bank a baton off the boards on Court or send it past rocks in
+Mars gravity. Grass keeps the marks your throws leave behind, and footprints give
+the Beach its uneven sand. Court and Mars each have a matching Home Screen icon.
 
-Online matches now check each move on your device. After a standard-rules game, share
-the score sheet with Pitchside to see the match statistics.
+In online games, each device checks the other side’s moves as they happen. After a
+standard-rules match, open the score sheet and share it with Kubb: Pitchside to see
+the turn-by-turn statistics.
+
+### Preparing the 1.4.0 listing
+
+The existing store set has eight gameplay pictures each for iPhone and iPad.
+The release handover also lists four Store-sized Court and Mars shots for the
+two remaining slots on each device. [Store images](store/) · [Screenshot order and sizes](#screenshots)
+
+Use the live 1.1.0 version’s App Review Information as the starting point. Its
+review notes explain how to open an online match on one device, the fixed HOLLER
+phrases, private feedback and add-only photo access. The app requires no sign-in
+or demo account. [Submission record](#the-app-store-submission)
 
 For TestFlight, leave haptics on, land a baton on Court and on Mars, and play into
 the next throw on each. In a worn Park match on iPad, watch a computer drill at 2×
