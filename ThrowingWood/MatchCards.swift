@@ -936,7 +936,11 @@ struct MatchScreen: View {
 
   private func placement(_ n: MatchNeed) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(placementTitle(n)).font(displayFont(28))
+      HStack {
+        Text(placementTitle(n)).font(displayFont(28))
+        Spacer()
+        throwerViewButton
+      }
       if n.kind == "punish" {
         Text(pitch.placement?.label ?? "Drag or tap a spot clear of the circles.").font(.subheadline)
         placementButtons(n)
@@ -957,6 +961,7 @@ struct MatchScreen: View {
       VStack(alignment: .leading, spacing: 2) {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(placementTitle(n)).labelStyle().lineLimit(1)
+          throwerViewButton
           Spacer(minLength: 0)
           if let why = barWhy(n) {
             Text(why).font(displayFont(15)).foregroundStyle(Color(skin.onWarn)).lineLimit(1)
@@ -979,6 +984,14 @@ struct MatchScreen: View {
 
   private func placementTitle(_ n: MatchNeed) -> String {
     "\(n.kind == "raise" ? "Raise" : "Punishment kubb") \(n.n ?? 1) of \(n.of ?? 1)"
+  }
+
+  @ViewBuilder private var throwerViewButton: some View {
+    if !raisingAuto && pitch.canTurnRaiseView {
+      Button("THROWER’S VIEW") { model.perform { try pitch.turnRaiseView() } }
+        .buttonStyle(WoodButton(accent: pitch.raiseFromThrower))
+        .accessibilityValue(pitch.raiseFromThrower ? "On" : "Off")
+    }
   }
 
   private var raisingAuto: Bool { pitch.raiseAutomatically || pitch.raisingRest }

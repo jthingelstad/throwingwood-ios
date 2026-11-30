@@ -236,6 +236,7 @@ public final class PitchSession {
   /// The raise screen's touch (RaiseTouch.swift): the kubb being tipped up, the end lit
   /// past half way, and the allowed end lit (for `left` seconds) after a refused one.
   public internal(set) var raiseDragging: RaiseTouch.Drag?
+  public internal(set) var raiseFromThrower = false
   var raiseSelected: Int?
   /// The lying kubb picked to raise next (engine 1.4.0: any order); nil is the engine's
   /// first. A kubb no longer lying (a team-mate raised it) falls back to the first.
@@ -688,6 +689,7 @@ public final class PitchSession {
       let previous = need
       let previousHandoff = handoff
       need = v.need
+      if v.need.kind != "raise" { raiseFromThrower = false }
       // A resignation can retain the preceding informative card in the engine view.
       handoff = v.need.kind == "throw" ? v.need.card?.handoff : nil
       if keep, previous?.kind == v.need.kind, previous?.side == v.need.side, previous?.n == v.need.n {
@@ -738,6 +740,7 @@ public final class PitchSession {
   }
 
   func resetPresentation() {
+    raiseFromThrower = false
     cancelFeedback?()
     // what replaces the match takes its job with it (`new`, `restore`): nothing to land
     flight = nil

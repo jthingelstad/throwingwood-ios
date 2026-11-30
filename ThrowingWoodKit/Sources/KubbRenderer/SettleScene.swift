@@ -96,6 +96,19 @@ extension PitchSession {
     return p.project(V3(x, y, p.height(x, y)))
   }
 
+  public var canTurnRaiseView: Bool {
+    need?.kind == "raise" && need?.kid != true && need?.camera?.lx != nil
+      && need?.camera?.ly != nil && acceptsInput && !raiseShowing
+  }
+
+  public func turnRaiseView() throws {
+    guard canTurnRaiseView else { return }
+    raiseFromThrower.toggle()
+    resetRaiseTouch()
+    try settleScene()
+    revision += 1
+  }
+
   func settleScene() throws {
     guard let n = need, !n.aims else { return }
     scene.arc = nil
@@ -120,7 +133,11 @@ extension PitchSession {
       if let held = n.camera, raiseShow == nil {
         // engine 1.4.0: one camera for the whole raise, the whole group in it, never
         // moving from kubb to kubb (fitted to the screen as the engine's box says)
-        camera = held
+        if raiseFromThrower, let x = held.lx, let y = held.ly {
+          camera = held.turnedAround(x: x, y: y)
+        } else {
+          camera = held
+        }
         scene.stillZoom = nil
         scene.heldRaise = true
       } else {
