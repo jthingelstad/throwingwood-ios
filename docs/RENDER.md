@@ -106,20 +106,34 @@ Court draws two painted halves, six stake items and all four board boxes, includ
 
 When a committed view changes its optional `groundRevision`, the next aim scene fetches the samples again. Each recording plays over the pitch at release, including on the Home screen. A practice reset or replay seek can replace the ground even when the revision number is the same. Older engines can omit this field.
 
-Beach can supply six local 2 cm grids in `ground().pitch.detail`. Their heights
-are absolute millimetres and their two slopes are millimetres per metre, all in
+Beach supplies six local 2 cm footprint grids in `ground().pitch.detail` on
+engine 1.8. Engine 1.9 adds impact depressions and raised rims to that list
+as the sand changes. Their heights are absolute millimetres and their two slopes
+are millimetres per metre, all in
 Team A's frame. The mesh, tap ray and raised-piece previews sample the heights
 bilinearly. Shading uses the local slopes and the coarse hardness and
 thickness channels. A one-fine-cell border interpolates from each fine edge to
 the coarse field, multiplying the two axis weights at an exterior corner.
 The mesh joins the fine strip to adjacent coarse edges with shared vertices.
+The renderer consumes the same optional detail grids on either engine. It keeps
+the release surface until playback ends, then draws the new ground on the next aim.
+It builds the next ground’s contours during the verdict hold and reuses the projected
+paths on frames with the same camera and fit. A cold solo restore or an online
+reconnect redraws the ground from the restored snapshot.
 
 The Beach fixture is the sand pitch derived from match seed 77 (pitch seed
 1794638074) in engine `87b61f1`, with the default 25 cm base grid. The focused
 `PitchGroundTests` check the heel, both player frames and every interior mesh
 edge. `SceneTests.beachSeed77RenderedFromBothEnds` compares the rendered heel
 locations with the coarse-only field and writes both pictures when
-`PITCH_RENDER_OUT` points to an existing directory on macOS.
+`PITCH_RENDER_OUT` points to an existing directory on macOS. `BeachMatchTests`
+checks the normal clock release, cold save, replay and online restore. Run its
+opt-in six-throw frame-cost comparison with the following command.
+
+```sh
+BEACH_FRAME_TIMING=1 swift test -c release -Xswiftc -enable-testing \
+  --package-path ThrowingWoodKit --filter BeachMatchTests/beachFrameTiming
+```
 
 ## The Tournament's neighbours
 

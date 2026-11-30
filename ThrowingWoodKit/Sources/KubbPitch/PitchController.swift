@@ -1910,6 +1910,16 @@ import KubbEngine
     return out.raw
   }
 
+  /// Keep the engine's canonical snapshot for rollback and presentation. The server
+  /// stores the optional smaller representation and compatible engines restore it.
+  static func transferHead(_ snap: String, on engine: Engine, limit: Int) -> String {
+    guard snap.utf8.count > limit, engine.features.contains("snapshotTransfer"),
+      let reply = try? JSONNode.parse(engine.call("snapshotTransfer", json: JS.object([("snap", .string(snap))]).ascii)),
+      let transfer = reply["snap"]?.string, transfer.utf8.count < snap.utf8.count
+    else { return snap }
+    return transfer
+  }
+
   /// One action this member made, already applied: kept outstanding and sent.
   private func commit(_ action: JSONText) throws {
     guard !observing, let n = matchNumber else { return }
@@ -1919,7 +1929,8 @@ import KubbEngine
     let over = try call("need")["kind"]?.string == "over"
     let id = PitchClient.randomID(12) + "-" + String(seq)
     outstanding.append(Outstanding(id: id, n: n, seq: seq, a: action, h: hash, snap: snap, over: over))
-    pitch.act(id: id, n: n, seq: seq, a: action, h: hash, snap: snap, over: over)
+    let wireSnap = Self.transferHead(snap, on: engine, limit: pitch.limits?["snapBytes"]?.int ?? 65_536)
+    pitch.act(id: id, n: n, seq: seq, a: action, h: hash, snap: wireSnap, over: over)
     lastAim = nil
     try remake()
     try refreshSeat()
