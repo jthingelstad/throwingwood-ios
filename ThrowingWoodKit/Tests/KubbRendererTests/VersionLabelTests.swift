@@ -13,16 +13,16 @@ import Testing
   }
 
   /// The engine's version comes from the engine itself, the newest in the parentheses.
-  /// The build carries 1.7, 1.5 and 1.4 beside the newest, so the detail says "Also plays
-  /// 1.7.0, 1.5.0, 1.4.2".
+  /// The build lists its earlier engines in the version detail.
   @Test func thisBuildsLabelReadsItsEngines() throws {
     let session = try PitchSession(appVersion: "0.2")
     let newest = try Engine(appVersion: "0.2").engineVersion
     let label = session.versionLabel
     #expect(label.text == "0.2 (\(newest))")
     #expect(label.engine == Engine.carriedVersions.first)
-    #expect(label.also == Array(Engine.carriedVersions.dropFirst()) && label.also == ["1.8.1", "1.7.0", "1.5.0", "1.4.2"])
-    #expect(label.detail.contains("Also plays 1.8.1, 1.7.0, 1.5.0, 1.4.2"))
+    let earlier = ["1.8.1", "1.7.0", "1.5.0", "1.4.2"]
+    #expect(label.also == Array(Engine.carriedVersions.dropFirst()) && label.also == earlier)
+    #expect(label.detail.contains("Also plays " + earlier.joined(separator: ", ")))
     #expect(!label.text.contains("build"))
   }
 }
