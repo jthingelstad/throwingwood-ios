@@ -22,7 +22,7 @@ import Testing
     #expect(label.text == "0.2 (\(newest))")
     #expect(label.engine == Engine.carriedVersions.first)
     #expect(label.also == Array(Engine.carriedVersions.dropFirst()) && label.also == ["1.8.1", "1.7.0", "1.5.0", "1.4.2"])
-    #expect(label.detail.contains("Also plays 1.7.0, 1.5.0, 1.4.2"))
+    #expect(label.detail.contains("Also plays 1.8.1, 1.7.0, 1.5.0, 1.4.2"))
     #expect(!label.text.contains("build"))
   }
 }
