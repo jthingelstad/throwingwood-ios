@@ -54,6 +54,44 @@ import Testing
     }
   }
 
+  /// Paint the fallback floor with two different stripe colours. Only mown tournament
+  /// grass can use either colour. Court has its own separate two-tone paint.
+  @Test(arguments: [
+    ("day", Surface.grass), ("day", .sand), ("beach", .sand), ("snow", .snow),
+    ("minnesota", .snow), ("tournament", .grass), ("tournament", .sand),
+  ])
+  func onlyTournamentGrassHasMownRows(_ example: (String, Surface)) {
+    let (id, surface) = example
+    let scene = PitchScene(surface: surface, set: SceneID.kubbs(of: id), items: [], look: id)
+    let size = CGSize(width: 400, height: 240)
+    let projection = scene.projection(size, PitchScene.postcard)
+    func paint(_ stripe: Int) -> [UInt8] {
+      var colors = GroundColors(scene.surface)
+      colors.stripe = stripe
+      return Self.pixels(Self.picture(size, scale: 1) { ctx in
+        Painter(ctx: ctx, projection: projection).ground(scene, colors: colors)
+      })
+    }
+    #expect((paint(0xff00ff) != paint(0x00ffff)) == (id == "tournament" && surface == .grass))
+  }
+
+  /// Across the former mowing boundary, this far corner of Camping is outside
+  /// the campfire's light and away from the real pitch lines.
+  @Test func campingClearingHasOneGroundColour() {
+    let scene = PitchScene(surface: .grass, set: "classic", items: [], look: "night")
+    let size = CGSize(width: 400, height: 240)
+    let camera = FreeCam.lookAt(px: 1.5, py: 6, pz: 1, tx: 1.5, ty: 7, tz: 0, f: 300, cx: 200, cy: 120)
+    let ctx = Self.picture(size, scale: 1) { ctx in
+      PitchRenderer.draw(in: ctx, size: size, camera: camera, scene: scene)
+    }
+    let pixels = Self.pixels(ctx)
+    let floor = Night.ground(.grass).pitch
+    for x in [180, 220] {
+      let offset = ctx.bytesPerRow * 120 + x * 4
+      #expect(Array(pixels[offset..<offset + 3]) == [UInt8(floor >> 16), UInt8((floor >> 8) & 255), UInt8(floor & 255)])
+    }
+  }
+
   /// Each scene's views, kept for review; each differs from the day's.
   @Test(arguments: SceneID.catalogue.map(\.id))
   func everySceneDrawsEveryView(scene: String) throws {

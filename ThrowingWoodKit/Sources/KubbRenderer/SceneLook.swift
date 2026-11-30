@@ -160,7 +160,7 @@ struct PiecePaint {
 
 /// A scene's ground on one surface.
 struct SceneGround {
-  var pitch, stripe, rough, speck, sky, line, glow: Int
+  var pitch, rough, speck, sky, line, glow: Int
   var pitchAlpha = 1.0
   /// Night's rim and clearing edge; neon's grid and its spacing.
   var edge = 0, rim = 0, grid = 0
@@ -180,15 +180,15 @@ enum Night {
     switch s {
     case .grass, .grid, .acrylic:
       SceneGround(
-        pitch: 0x284a3b, stripe: 0x2e5242, rough: 0x1a3329, speck: 0x10241b, sky: 0x02040b,
+        pitch: 0x284a3b, rough: 0x1a3329, speck: 0x10241b, sky: 0x02040b,
         line: 0xe6f8ff, glow: 0x6fcfff, edge: 0x0b1813, rim: 0x04090a)
     case .sand, .regolith:
       SceneGround(
-        pitch: 0x6e6452, stripe: 0x776c59, rough: 0x554c3e, speck: 0x3e372d, sky: 0x02040b,
+        pitch: 0x6e6452, rough: 0x554c3e, speck: 0x3e372d, sky: 0x02040b,
         line: 0xfff3dc, glow: 0xffc86b, edge: 0x29241d, rim: 0x0a0907)
     case .snow:
       SceneGround(
-        pitch: 0xb9cbe4, stripe: 0xc5d6ec, rough: 0x9fb4d3, speck: 0x8399bd, sky: 0x02040b,
+        pitch: 0xb9cbe4, rough: 0x9fb4d3, speck: 0x8399bd, sky: 0x02040b,
         line: 0x1f7bff, glow: 0x3f9dff, edge: 0x61779c, rim: 0x0b1222, additiveGlow: false)
     }
   }
@@ -210,20 +210,20 @@ enum Neon {
       // what stands on it, the pitch a pane a shade lighter, the lines cyan light (the
       // web's palette.js NEON grid)
       SceneGround(
-        pitch: 0x0a3c50, stripe: 0, rough: 0, speck: 0, sky: 0, line: 0xd8feff, glow: 0x2be4ff,
+        pitch: 0x0a3c50, rough: 0, speck: 0, sky: 0, line: 0xd8feff, glow: 0x2be4ff,
         pitchAlpha: 0.34, grid: 0x1fd7ee, gridEvery: 1, floor: 0x02060c, sheen: 0x0d3a4c, gridAlpha: 0.55,
         reflect: 0.26)
     case .grass:
       SceneGround(
-        pitch: 0x04242e, stripe: 0, rough: 0, speck: 0, sky: 0, line: 0xc8fdff, glow: 0x2be4ff,
+        pitch: 0x04242e, rough: 0, speck: 0, sky: 0, line: 0xc8fdff, glow: 0x2be4ff,
         pitchAlpha: 0.4, grid: 0x11a3b4, gridEvery: 1)
     case .sand, .regolith:
       SceneGround(
-        pitch: 0x301c02, stripe: 0, rough: 0, speck: 0, sky: 0, line: 0xfff0c8, glow: 0xffad33,
+        pitch: 0x301c02, rough: 0, speck: 0, sky: 0, line: 0xfff0c8, glow: 0xffad33,
         pitchAlpha: 0.4, grid: 0xc07a12, gridEvery: 2)
     case .snow:
       SceneGround(
-        pitch: 0x1a2646, stripe: 0, rough: 0, speck: 0, sky: 0, line: 0xffffff, glow: 0x9cc2ff,
+        pitch: 0x1a2646, rough: 0, speck: 0, sky: 0, line: 0xffffff, glow: 0x9cc2ff,
         pitchAlpha: 0.4, grid: 0x8fb4ff, gridEvery: 0.5)
     }
   }

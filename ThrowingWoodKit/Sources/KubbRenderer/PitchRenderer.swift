@@ -296,7 +296,7 @@ extension Painter {
     fill(quad(-2.5, 0, 2.5, 8), g.pitch)
     if scene.surface == .acrylic {
       courtPaint(g)
-    } else if scene.surface != .regolith {
+    } else if scene.look == "tournament" && scene.surface == .grass {
       for x in [-2.5, -0.5, 1.5] { fill(quad(x, 0, x + 1, 8), g.stripe) }
     }
     terrainPatches()
