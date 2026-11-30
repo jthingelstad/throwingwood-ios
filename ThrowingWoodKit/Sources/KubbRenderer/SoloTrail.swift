@@ -212,7 +212,8 @@ extension MatchSave {
   /// back to the action that made the save (an append the save never caught up with goes)
   /// and to whole lines. Nil when it does not line up.
   func resumeTrail(hash: String, engine: String) -> SoloTrail? {
-    guard let read = readTrail(), read.trail.engine == engine else { return nil }
+    guard let minor = Engine.majorMinor(engine), let read = readTrail(),
+      Engine.majorMinor(read.trail.engine) == minor else { return nil }
     var trail = read.trail
     if trail.lastHash != hash {
       guard
