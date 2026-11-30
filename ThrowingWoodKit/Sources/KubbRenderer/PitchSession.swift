@@ -541,6 +541,9 @@ public final class PitchSession {
     {
       side = s
     }
+    if raiseFromThrower, let n = need, n.kind == "raise", n.kid != true, let raiser = n.side, acceptsInput {
+      side = raiser == "A" ? "B" : "A"
+    }
     let args: String
     if let side, side == "A" || side == "B" {
       // a raise or punishment bar measured on a short wide screen keeps the box over it

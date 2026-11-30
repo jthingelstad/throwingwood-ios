@@ -35,11 +35,11 @@ import simd
       let app = try PitchSession(appVersion: "test")
       try app.restore(snapshot, save: nil)
       app.sideView(size: size, safe: ScreenInsets(top: 47, bottom: 34))
-      let before = app.camera
       let state = try app.engine.hash()
       if reversed {
         try app.turnRaiseView()
-        #expect(app.camera.fy == -before.fy)
+        #expect(app.need?.frame == "B")
+        #expect(app.camera.kind == "end")
         #expect(try app.engine.hash() == state)
       }
       let end = try #require(app.raiseEnds(in: size).first(where: { $0.ok }))

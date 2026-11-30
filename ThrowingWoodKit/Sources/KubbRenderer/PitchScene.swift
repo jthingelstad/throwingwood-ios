@@ -27,13 +27,6 @@ public struct Camera: Decodable, Sendable {
   var forward: V3 { V3(fx, fy, fz) }
   var right: V3 { V3(rx, ry, rz) }
   var up: V3 { V3(ux, uy, uz) }
-
-  /// Half a turn about a point on the ground, retaining the original projection.
-  func turnedAround(x: Double, y: Double) -> Camera {
-    Camera(px: 2 * x - px, py: 2 * y - py, pz: pz, fx: -fx, fy: -fy, fz: fz,
-      rx: -rx, ry: -ry, rz: rz, ux: -ux, uy: -uy, uz: uz,
-      f: f, cx: cx, cy: cy, lx: lx.map { 2 * x - $0 }, ly: ly.map { 2 * y - $0 }, lz: lz, kind: kind)
-  }
 }
 
 extension PitchGround {
@@ -103,6 +96,7 @@ public struct PitchScene: Decodable, Sendable {
   /// each throw's adopt: a tall screen places it at `PitchProjection.anchorAt` whoever
   /// throws from where (the web's Game.farFrameY).
   var farFrameY: Double? = nil
+  var throwerRaiseBounds: CGRect? = nil
   var stillZoom: Double? = nil
   /// A raise on the engine's held camera (engine 1.4.0, `need.camera`): a still scene in
   /// the raiser's frame though it has no close zoom of its own.
@@ -150,6 +144,9 @@ public struct PitchScene: Decodable, Sendable {
   }
 
   private func fittedProjection(_ size: CGSize, _ camera: Camera) -> PitchProjection {
+    if let bounds = throwerRaiseBounds, camera.kind == "end" {
+      return PitchProjection(size: size, camera: camera, raiseBounds: bounds)
+    }
     // the wide view's own camera is of kind "end" on a tall screen: only a held raise
     // camera leaves it for the fit below
     if wide && stillZoom == nil && camera.kind != "raise" { return PitchProjection(size: size, camera: camera, letterbox: true) }
@@ -182,7 +179,11 @@ public struct PitchProjection {
   /// The same screen fit, with a B-frame camera turned into permanent pitch coordinates.
   var fromOtherEnd: PitchProjection {
     var result = self
-    result.c = c.turnedAround(x: 0, y: 4)
+    result.c = Camera(
+      px: -c.px, py: 8 - c.py, pz: c.pz, fx: -c.fx, fy: -c.fy, fz: c.fz,
+      rx: -c.rx, ry: -c.ry, rz: c.rz, ux: -c.ux, uy: -c.uy, uz: c.uz,
+      f: c.f, cx: c.cx, cy: c.cy, lx: c.lx.map { -$0 }, ly: c.ly.map { 8 - $0 },
+      lz: c.lz, kind: c.kind)
     return result
   }
   let size: CGSize
@@ -212,11 +213,16 @@ public struct PitchProjection {
   /// `anchorY`: the far baseline's frame y in the aim camera (`farFrame`).
   public init(
     size: CGSize, camera: Camera, focusX: Double = 200, stillZoom: Double? = nil, lift: Double = 0,
-    letterbox: Bool = false, anchorY: Double? = nil
+    letterbox: Bool = false, anchorY: Double? = nil, raiseBounds: CGRect? = nil
   ) {
     c = camera
     self.size = size
-    if !letterbox, size.height > size.width * 1.05, size.width > 0 {
+    if let box = raiseBounds {
+      // Same crop as web. The perspective stays at the engine's throwing baseline.
+      k = min(5 * min(size.width / 400, size.height / 240),
+        size.width * 0.8 / (box.width + 32), size.height * 0.4 / (box.height + 24))
+      origin = V2(size.width / 2 - box.midX * k, size.height * 0.45 - box.midY * k)
+    } else if !letterbox, size.height > size.width * 1.05, size.width > 0 {
       k = size.width / 400 * (stillZoom ?? 1.3)
       if stillZoom != nil {
         origin = V2(size.width / 2 - 200 * k, size.height * 0.42 - 120 * k)
