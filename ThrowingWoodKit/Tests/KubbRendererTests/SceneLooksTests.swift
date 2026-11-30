@@ -75,20 +75,22 @@ import Testing
     #expect((paint(0xff00ff) != paint(0x00ffff)) == (id == "tournament" && surface == .grass))
   }
 
-  @Test func beachShoreStaysBeyondTheSameBaseline() throws {
-    let app = try Self.match("beach")
+  @Test func beachShoreStaysBeyondTheSameBaseline() {
+    // A solo match randomizes its pitch. Hold the ground and the sight line
+    // fixed so only the end from which we look can change the wet sand.
+    let beach = PitchScene(surface: .sand, set: SceneID.kubbs(of: "beach"), items: [], look: "beach")
     let size = Self.side
     func shorePixels(_ frame: String) -> Int {
-      var scene = app.scene
+      var scene = beach
       scene.frameSide = frame
       let ctx = Self.picture(size, scale: 1) { ctx in
-        PitchRenderer.draw(in: ctx, size: size, camera: app.shownCamera, scene: scene, look: "beach",
+        PitchRenderer.draw(in: ctx, size: size, camera: PitchScene.postcard, scene: scene, look: "beach",
           time: 0, reduced: true)
       }
       Self.keep(ctx, "beach-shore-" + frame)
       let pixels = Self.pixels(ctx)
       return stride(from: 0, to: pixels.count, by: 4).filter {
-        // The landscape aim reaches the strip of wet sand before the foam.
+        // The postcard looks past the far baseline to the strip of wet sand before the foam.
         pixels[$0] == 0xd4 && pixels[$0 + 1] == 0xb7 && pixels[$0 + 2] == 0x7c
       }.count
     }
