@@ -135,6 +135,10 @@ public enum PitchRenderer {
     defer { context.restoreGState() }
     context.setLineJoin(.round)
     context.setLineCap(.round)
+    let shown = SceneID.shown(look ?? scene.look)
+    // An explicit scene override also changes its ground and set. A match drawn in
+    // its own look keeps its exact terrain, including practice with an unnamed pitch.
+    let scene = shown == SceneID.shown(scene.look) ? scene : scene.dressed(shown)
     let p = Painter(ctx: context, projection: scene.projection(size, camera))
     if scene.surface == .acrylic || scene.surface == .regolith {
       p.venue(scene, reduced: reduced)
@@ -143,7 +147,6 @@ public enum PitchRenderer {
       }
       return
     }
-    let shown = SceneID.shown(look ?? scene.look)
     if Daylit.looks.contains(shown) {
       p.daylit(
         scene, look: shown, effects: effects?.look == shown ? effects : nil, time: reduced ? 0 : time, still: reduced,

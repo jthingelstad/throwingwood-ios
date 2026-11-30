@@ -575,15 +575,20 @@ import simd
     for reduced in [false, true] {
       app.reduceMotion = reduced
       app.stoodShow = StoodShow(kubbs: raised.kubbs, before: raised.others, after: after)
-      let id = raised.kubbs[0].id
-      var tipped = false, stood = false
+      let kubb = raised.kubbs[0]
+      var lay = false, tipped = false, stood = false
       for _ in 0..<600 where app.stoodShow != nil {
         try app.tick(1.0 / 60)
-        guard let s = app.stoodShow, s.k == 0, let k = app.scene.items.first(where: { $0.id == id }) else { continue }
-        if k.z > 0.04 && k.z < 0.07 { tipped = true }
-        if !Neon.lying(k) { stood = true }
+        guard let s = app.stoodShow, s.k == 0, let k = app.scene.items.first(where: { $0.id == kubb.id }) else { continue }
+        // A standing kubb on low ground can have the same absolute z as a tipping
+        // kubb. Compare to the actual lying and standing orientations of this clip.
+        let atStart = abs(simd_dot(k.rotation.vector, kubb.lying.rotation.vector)) > 1 - 1e-9
+        let atEnd = abs(simd_dot(k.rotation.vector, kubb.standing.rotation.vector)) > 1 - 1e-9
+        lay = lay || atStart
+        tipped = tipped || (!atStart && !atEnd)
+        stood = stood || atEnd
       }
-      #expect(app.stoodShow == nil && stood)
+      #expect(app.stoodShow == nil && lay && stood)
       #expect(tipped != reduced, "reduced \(reduced)")
       app.stoodShow = StoodShow(kubbs: raised.kubbs, before: [], after: after)
       try app.skipRaise()
