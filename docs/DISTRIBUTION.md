@@ -79,6 +79,13 @@ passed in both Debug and optimized builds. The full release check took 11m23s.
 GitHub recorded `release-tests` on the uploaded commit. The App Store and outside
 Beta groups remain on the versions in the web repository’s `docs/ENGINES.md`.
 
+Build 356 of version 1.4.0 was uploaded with `scripts/testflight.sh --external` from
+`152e009` on 2026-11-29 at 8:43 PM Central. The full Mac release check passed
+in 11m59s. App Store Connect reports a valid, App Store–eligible build in
+internal testing and ready for Beta submission. Its newest engine is 1.8.1.
+The build fixes the first landing on Court and Mars, the detached spin images and
+drawing cost on worn pitches. Tournament uses small pitch number cards.
+
 ### What's New in 1.4.0 (draft)
 
 Play on nine pitches. Bank a baton off the boards on Court or throw past rocks in Mars
