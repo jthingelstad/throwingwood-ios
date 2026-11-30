@@ -372,7 +372,7 @@ In order:
 2. `2-techno`: Techno. A baton down on the grid, its impact rings spreading past the lit kubbs.
 3. `3-camping`: Camping. A baton in the air under the full moon, stardust behind it, the king glowing.
 4. `4-kid`: Beach. A Kid match, STAND open on the Kid line ("Stand anywhere from behind your line up to the Kid line"), three kubbs a side, the sea behind.
-5. `5-tournament`: Tournament. The player's baton in flight under the bunting, the pitch ahead in play, scoreboards and a tent.
+5. `5-tournament`: Tournament. The player's baton in flight on mown grass, numbered pitch corners and another match in play beyond the baseline.
 6. `6-raise`: Minnesota. Raising field kubbs in the snow: one of two tipped up by a finger, its end lit.
 7. `7-drive`: Black & White. A low drive in slow motion, the baton at a row of field kubbs, one bit.
 8. `8-hit`: Park. The hit: a field kubb down beside the baton, the verdict and its chips.

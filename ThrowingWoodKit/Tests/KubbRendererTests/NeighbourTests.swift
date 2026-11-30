@@ -345,6 +345,14 @@ import QuartzCore
     #expect(plain.dx + a.x == 6 && plain.dy + a.y == 12)
     #expect(turned.dx + b.x == -6 && turned.dy + b.y == -4)
     #expect(abs(b.qz) == 1)
+    #expect(plain.number == 2 && turned.number == plain.number)
+    let mark = Tournament.marker(turned: false), opposite = Tournament.marker(turned: true)
+    #expect(mark.x > 2.5 && mark.y > 8)
+    #expect(plain.dx + mark.x == -(turned.dx + opposite.x))
+    #expect(abs(turned.dy + opposite.y - (8 - plain.dy - mark.y)) < 1e-12)
+    for (a, b) in zip(Tournament.neighbours, Tournament.turnedNeighbours) {
+      #expect(a.number == b.number && a.dx == -b.dx && a.dy == -b.dy)
+    }
   }
 }
 
@@ -371,10 +379,12 @@ import QuartzCore
     let grid = Self.field()
     #expect(grid.live)
     func draw(_ size: CGSize, _ n: TournamentNeighbours?, turned: Bool = false) -> CGContext {
-      SceneLooksTests.picture(size) { ctx in
+      var scene = app.scene
+      scene.frameSide = turned ? "B" : "A"
+      return SceneLooksTests.picture(size) { ctx in
         PitchRenderer.draw(
-          in: ctx, size: size, camera: app.shownCamera, scene: app.scene, look: "tournament",
-          neighbours: n?.drawn(turned: turned))
+          in: ctx, size: size, camera: app.shownCamera, scene: scene, look: "tournament",
+          neighbours: n?.drawn(turned: scene.neighboursTurned))
       }
     }
     let up = SceneLooksTests.upright, side = SceneLooksTests.side

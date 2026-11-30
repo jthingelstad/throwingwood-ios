@@ -155,12 +155,12 @@ import Testing
     func draw(_ list: [NeighbourPitch]) -> [UInt8] {
       Self.pixels(Self.picture(Self.side) { ctx in
         let p = Painter(ctx: ctx, projection: app.scene.projection(Self.side, app.shownCamera))
-        p.neighbours(list)
+        p.neighbours(list, marker: Tournament.marker(turned: false))
       })
     }
     let fixed = Tournament.neighbours
     var moved = fixed
-    moved[0] = NeighbourPitch(dx: fixed[0].dx, dy: fixed[0].dy, pieces: Array(fixed[0].pieces.prefix(6)), score: (1, 1))
+    moved[0] = NeighbourPitch(number: fixed[0].number, dx: fixed[0].dx, dy: fixed[0].dy, pieces: Array(fixed[0].pieces.prefix(6)))
     #expect(draw(fixed) != draw(moved))
     #expect(draw(fixed) == draw(fixed))
   }
