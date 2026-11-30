@@ -15,7 +15,7 @@ import simd
 /// ground's colour rising a little; reduced, a smaller one that does not rise. Nothing
 /// here is in a snapshot, an action or a hash.
 struct Impacts {
-  enum Style { case ring, puff }
+  enum Style { case ring, puff, dust }
   enum Tune {
     /// s of the throw's clock
     static let ringLife = 0.75
@@ -30,6 +30,8 @@ struct Impacts {
     /// shots would ring across the whole screen)
     static let ringNear = 2.2
     static let puffLife = 0.55
+    /// Launch speed of a visual dust grain and the Mars scene's gravity.
+    static let dustSpeed = 1.5, marsGravity = 3.71
     /// m/s: a softer strike raises nothing
     static let puffFrom = 1.4
     /// m: a disc's radius at its fullest (times the strike's weight), how far it rises,
@@ -44,6 +46,7 @@ struct Impacts {
   }
   let style: Style
   let reduced: Bool
+  let life: Double
   /// A ring's colour by piece: each side's light, the king's own, the baton's.
   let colors: (a: Int, b: Int, king: Int, baton: Int)
   /// A puff's blobs.
@@ -54,6 +57,11 @@ struct Impacts {
   private var lastT: Double?
 
   init(style: Style, reduced: Bool, colors: (a: Int, b: Int, king: Int, baton: Int) = (0, 0, 0, 0), puffs: [Int] = []) {
+    switch style {
+    case .ring: life = Tune.ringLife
+    case .dust where !reduced: life = 2 * Tune.dustSpeed / Tune.marsGravity
+    default: life = Tune.puffLife
+    }
     self.style = style
     self.reduced = reduced
     self.colors = colors
@@ -84,16 +92,18 @@ struct Impacts {
       let i = list[next]
       next += 1
       if style == .puff && !((i.speed ?? 0) >= Tune.puffFrom) { continue }
+      let elapsed = t - i.t
+      guard elapsed < life else { continue }
       if live.count >= Tune.max { live.removeFirst() }
-      live.append(Live(impact: i, age: max(0, t - i.t)))
+      live.append(Live(impact: i, age: elapsed))
     }
   }
   /// After the throw: they age by real time.
   mutating func tick(_ dt: Double) { if dt > 0 { age(dt) } }
   private mutating func age(_ dt: Double) {
-    let life = style == .ring ? Tune.ringLife : Tune.puffLife
+    let expiry = life
     for i in live.indices { live[i].age += dt }
-    live.removeAll { $0.age >= life }
+    live.removeAll { $0.age >= expiry }
   }
 
   private static func ease(_ u: Double) -> Double { 1 - (1 - u) * (1 - u) }
@@ -154,17 +164,19 @@ struct Impacts {
   private func drawPuffs(_ ctx: CGContext, _ projection: PitchProjection) {
     let cols = puffs.isEmpty ? [0xe8cf98] : puffs
     for l in live {
-      let u = min(1, l.age / Tune.puffLife)
+      let u = min(1, l.age / life)
       let k = min(1.5, 0.55 + (l.impact.speed ?? 1) * 0.28)
       // swell to the middle of its life, then shrink to nothing
       let grow = reduced ? 1 - u : (u < 0.4 ? 0.6 + Self.ease(u / 0.4) * 0.6 : 1.2 * (1 - Self.ease((u - 0.4) / 0.6)))
       guard grow > 0.02 else { continue }
-      let rise = reduced ? 0 : Tune.puffRise * Self.ease(u) * k
-      let groundZ = projection.height(l.impact.x, l.impact.y)
+      let rise: Double
+      if reduced { rise = 0 }
+      else if style == .dust { rise = 0.5 * Tune.marsGravity * l.age * (life - l.age) }
+      else { rise = Tune.puffRise * Self.ease(u) * k }
       var discs: [(CGPoint, Double, Int)] = []
       for j in 0..<3 {
         let ox = Double(j - 1) * Tune.puffSize * 1.1 * k
-        let z = groundZ + Tune.puffSize * k * (j == 1 ? 1.3 : 0.9) + rise
+        let z = projection.height(l.impact.x + ox, l.impact.y) + Tune.puffSize * k * (j == 1 ? 1.3 : 0.9) + rise
         let v = projection.view(V3(l.impact.x + ox, l.impact.y, z))
         guard v.z >= 0.05 else { continue }
         // never larger than puffMaxPt on the screen: a strike under a close camera stays
@@ -176,7 +188,7 @@ struct Impacts {
       let w = max(0.8, min(2.2, first.1 * 0.12))
       let outline = CGMutablePath()
       for (c, r, _) in discs { outline.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)) }
-      ctx.setStrokeColor(KubbRenderer.color(ink))
+      ctx.setStrokeColor(KubbRenderer.color(style == .dust ? 0x865b47 : ink))
       ctx.setLineWidth(w * 2)
       ctx.addPath(outline)
       ctx.strokePath()
