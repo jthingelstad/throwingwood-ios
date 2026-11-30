@@ -6,7 +6,7 @@
 #
 #   scripts/make-app-icons.sh
 #
-# Run it after changing AppIconArt or the king's drawing, and commit the PNGs.
+# Run it after changing AppIconArt, the king or the pitch visible behind it.
 # A new scene's icon is one line in AppIconArt.icons (docs/RENDER.md
 # "The app icon").
 set -euo pipefail
