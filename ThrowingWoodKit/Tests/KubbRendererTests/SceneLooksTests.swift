@@ -75,6 +75,31 @@ import Testing
     #expect((paint(0xff00ff) != paint(0x00ffff)) == (id == "tournament" && surface == .grass))
   }
 
+  @Test func snowBreathMovesWithTheThrowerAndRespectsReducedMotion() throws {
+    let app = try Self.match("snow")
+    let size = Self.upright
+    func draw(time: Double, stance: Bool, reduced: Bool = false) -> [UInt8] {
+      var scene = app.scene
+      if !stance { scene.thrower = nil }
+      let ctx = Self.picture(size, scale: 1) { ctx in
+        PitchRenderer.draw(in: ctx, size: size, camera: app.shownCamera, scene: scene, look: "snow",
+          time: time, reduced: reduced)
+      }
+      if stance && !reduced { Self.keep(ctx, "snow-breath-\(time)") }
+      return Self.pixels(ctx)
+    }
+    // At each time both frames carry identical flakes. The thrower's ground
+    // mark is present at both times. Count pixels that only the exhale changes.
+    let exhale = draw(time: 0.72, stance: true), background = draw(time: 0.72, stance: false)
+    let pause = draw(time: 2, stance: true), ground = draw(time: 2, stance: false)
+    var changed = 0
+    for i in stride(from: 0, to: exhale.count, by: 4) {
+      if exhale[i] != background[i] && pause[i] == ground[i] { changed += 1 }
+    }
+    #expect(changed > 30)
+    #expect(draw(time: 0.72, stance: true, reduced: true) == draw(time: 2, stance: true, reduced: true))
+  }
+
   /// Across the former mowing boundary, this far corner of Camping is outside
   /// the campfire's light and away from the real pitch lines.
   @Test func campingClearingHasOneGroundColour() {
