@@ -99,10 +99,15 @@ the Internal group. Jamie authorized adding the same build to Beta and submittin
 it for TestFlight Beta App Review. At 9:39 PM Central on November 29, Apple
 listed both groups on the build, the submission was waiting for review, and
 automatic tester notification was enabled. The public App Store listed 1.1.0
-at that time. Creating the public 1.4.0 version record and selecting build 359
-for App Review are Jamie's steps.
+at that time.
 
-### What's New in 1.4.0 (draft)
+Jamie authorized public App Review and automatic release after approval. Apple
+accepted 1.4.0 build 359 on November 29 at 10:34 PM Central. App Store Connect
+showed the submission and the version waiting for review, with release set to
+After Approval and no scheduled date. Version 1.1.0 remained on sale. The
+external TestFlight review remained separate and pending.
+
+### What's New in 1.4.0
 
 Play on nine pitches. Bank a baton off the boards on Court or send it past rocks in
 Mars gravity. Grass keeps the marks your throws leave behind, and footprints give
@@ -112,7 +117,11 @@ In online games, each device checks the other side’s moves as they happen. Aft
 standard-rules match, open the score sheet and share it with Kubb: Pitchside to see
 the turn-by-turn statistics.
 
-### Preparing the 1.4.0 listing
+### The 1.4.0 listing
+
+Apple processed ten screenshots and three preview videos per display. The
+eight existing screenshots retained their order, followed by Court in slot 9
+and Mars in slot 10 on both iPhone and iPad.
 
 The existing store set has eight gameplay pictures each for iPhone and iPad.
 The release handover also lists four Store-sized Court and Mars shots for the
