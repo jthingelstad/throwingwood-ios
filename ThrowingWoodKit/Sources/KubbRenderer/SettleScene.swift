@@ -105,8 +105,7 @@ extension PitchSession {
     guard canTurnRaiseView else { return }
     raiseFromThrower.toggle()
     resetRaiseTouch()
-    try settleScene()
-    revision += 1
+    carrySideView()
   }
 
   func settleScene() throws {
@@ -119,6 +118,7 @@ extension PitchSession {
     scene.focusX = nil
     scene.stillLowest = nil
     scene.stillPoints = nil
+    scene.throwerRaiseBounds = nil
     scene.stillPad = nil
     scene.stillFloor = stillFloor
     guard n.kind == "raise" || n.kind == "punish", let first = n.kubb else { return }
@@ -133,10 +133,14 @@ extension PitchSession {
       if let held = n.camera, raiseShow == nil {
         // engine 1.4.0: one camera for the whole raise, the whole group in it, never
         // moving from kubb to kubb (fitted to the screen as the engine's box says)
-        if raiseFromThrower, let x = held.lx, let y = held.ly {
-          camera = held.turnedAround(x: x, y: y)
-        } else {
-          camera = held
+        camera = held
+        if raiseFromThrower && held.kind == "end" {
+          let frame = PitchProjection(size: CGSize(width: 400, height: 240), camera: held, letterbox: true)
+          let points = (n.lying ?? []).compactMap { frame.project(V3($0.pose.x, $0.pose.y, 0)) }
+          if let left = points.map(\.x).min(), let right = points.map(\.x).max(),
+            let top = points.map(\.y).min(), let bottom = points.map(\.y).max() {
+            scene.throwerRaiseBounds = CGRect(x: left, y: top, width: right - left, height: bottom - top)
+          }
         }
         scene.stillZoom = nil
         scene.heldRaise = true
