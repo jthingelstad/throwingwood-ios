@@ -137,6 +137,48 @@ import Testing
     )
   }
 
+  /// Build 294 (8ec0c65, engine 1.4.1) wrote this save and trail after the first two
+  /// decisions of `setup`. The newer app carries a compatible patch for that match.
+  @Test func upgradedMatchKeepsItsOpeningThrowsForSharing() throws {
+    let dir = folder()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let fixture = try #require(
+      Bundle.module.url(forResource: "build-294", withExtension: nil, subdirectory: "Fixtures/solo"))
+    try FileManager.default.copyItem(at: fixture, to: dir)
+    let save = MatchSave(file: dir.appending(path: "solo-match.json"))
+    let original = try #require(save.readTrail()?.trail)
+    let app = try PitchSession(appVersion: "test")
+    try app.restore(#require(try save.read()), save: save)
+    #expect(app.engine.minor == "1.4")
+    #expect(try app.engine.hash() == original.lastHash)
+    try #require(app.trailComplete)
+
+    try computerThrows(app)
+    try app.resign()
+    let match = try #require(app.shareableMatch(save: save))
+    #expect(match.source.engine == original.engine && match.source.start == original.start)
+    #expect(match.source.hashes.starts(with: original.entries.map(\.hash)))
+    #expect(match.source.actions.starts(with: original.entries.map(\.action)))
+    // The resignation plays out the rest of the computer's turn.
+    #expect(match.source.actions.count == 9)
+    guard case .message(let message, _) = try app.shareMessage(match.source, name: match.name)
+    else {
+      Issue.record("The upgraded match could not be shared")
+      return
+    }
+    let game = try #require(try JSONNode.parse(message)["g"])
+    #expect(game["end"]?["throws"]?.int == 7)
+    #expect(game["end"]?["winner"]?.string == "B")
+
+    let replay = try Engine(minor: app.engine.minor, appVersion: "test")
+    _ = try replay.call("replayLoad", json: game.raw.text)
+    for hash in match.source.hashes {
+      _ = try replay.call("replayStep")
+      #expect(try replay.hash() == hash)
+    }
+    #expect(try replay.hash() == match.key)
+  }
+
   @Test func appendIsAtomicAndReloads() throws {
     let dir = folder()
     defer { try? FileManager.default.removeItem(at: dir) }
@@ -155,12 +197,12 @@ import Testing
     #expect(save.resumeTrail(hash: "h3", engine: "0.7.2")?.entries.count == 3)
     try save.appendTrail(JSONText(#"{"type":"raise","n":4}"#), hash: "h4")
     #expect(save.readTrail()?.trail.entries.map(\.hash) == ["h1", "h2", "h3", "h4"])
-    // an append the save never caught up with (killed between the two) is cut back
-    #expect(save.resumeTrail(hash: "h3", engine: "0.7.2")?.entries.count == 3)
+    // an append the save never caught up with is cut back even across a patch update
+    #expect(save.resumeTrail(hash: "h3", engine: "0.7.3")?.entries.count == 3)
     #expect(save.readTrail()?.trail.entries.count == 3)
     // a different engine, or a hash it never had, does not line up
     #expect(save.resumeTrail(hash: "h3", engine: "0.8.0") == nil)
-    #expect(save.resumeTrail(hash: "zz", engine: "0.7.2") == nil)
+    #expect(save.resumeTrail(hash: "zz", engine: "0.7.3") == nil)
     // a broken line in the middle is a broken trail
     try Data("{\"v\":1}\nnot json\n{}\n".utf8).write(to: save.trailFile)
     #expect(save.readTrail() == nil)
