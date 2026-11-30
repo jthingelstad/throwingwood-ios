@@ -386,6 +386,7 @@ public final class PitchSession {
             #"{"mode":"practice","drill":false,"surface":"grass"}"#
         ).utf8))
     scene = PitchScene(surface: v.surface, set: v.set, items: v.items, look: v.scene)
+    scene.kubbChamfer = engine.kubbChamfer
     scene.terrain = try engine.pitchGround(revision: v.groundRevision)
     scene.farFrameY = PitchProjection.farFrame(v.camera)
     camera = v.camera
@@ -672,6 +673,7 @@ public final class PitchSession {
   func adopt(_ v: ViewOutput, keep: Bool = false) throws {
     let wide = scene.wide, far = scene.farFrameY
     scene = PitchScene(surface: v.surface, set: v.set, items: v.items, look: v.scene)
+    scene.kubbChamfer = engine.kubbChamfer
     scene.terrain = try engine.pitchGround(revision: v.groundRevision)
     scene.wide = wide
     // a throw's aim camera fits the tall screen by its far baseline until the next throw

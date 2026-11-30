@@ -6,6 +6,7 @@ private let light = simd_normalize(V3(-0.55, 0.3, 1))
 private let faces = [
   [0, 2, 6, 4], [1, 3, 7, 5], [0, 1, 5, 4], [2, 3, 7, 6], [0, 1, 3, 2], [4, 5, 7, 6],
 ]
+private let chamferedSides = [[7, 6, 14, 15], [2, 3, 11, 10], [0, 1, 9, 8], [5, 4, 12, 13]]
 private let stakes = [0.0, 4, 8].flatMap { y in
   [-2.5, 2.5].map { x in
     Piece(id: "stake", kind: "stake", team: nil, x: x, y: y, z: 0.075, qw: 1, qx: 0, qy: 0, qz: 0)
@@ -60,11 +61,22 @@ struct Solid {
     let y = rot.act(V3(0, 1, 0))
     let z = rot.act(V3(0, 0, 1))
     axes = [x, y, z]
-    corners = (0..<8).map { i in
-      let a = (i & 1 == 0 ? -half.x : half.x) * x
-      let b = (i & 2 == 0 ? -half.y : half.y) * y
-      let c = (i & 4 == 0 ? -half.z : half.z) * z
-      return item.center + a + b + c
+    if let cut = item.chamfer, cut > 0, item.kind == "kubb" {
+      // Counterclockwise looking down on the end. The two rings are also the
+      // vertices used to cast the shadow, including when a chamfer supports the piece.
+      let hx = half.x, hy = half.y
+      let ring = [V2(-hx + cut, -hy), V2(hx - cut, -hy), V2(hx, -hy + cut), V2(hx, hy - cut),
+                  V2(hx - cut, hy), V2(-hx + cut, hy), V2(-hx, hy - cut), V2(-hx, -hy + cut)]
+      let offsets = ring.map { x * $0.x + y * $0.y }
+      let low = item.center - half.z * z, high = item.center + half.z * z
+      corners = offsets.map { low + $0 } + offsets.map { high + $0 }
+    } else {
+      corners = (0..<8).map { i in
+        let a = (i & 1 == 0 ? -half.x : half.x) * x
+        let b = (i & 2 == 0 ? -half.y : half.y) * y
+        let c = (i & 4 == 0 ? -half.z : half.z) * z
+        return item.center + a + b + c
+      }
     }
   }
 
@@ -110,7 +122,7 @@ struct Projected {
       guard !points.isEmpty else { return nil }
     } else {
       points = s.corners.compactMap(projection.project)
-      guard points.count == 8 else { return nil }
+      guard points.count == s.corners.count else { return nil }
     }
     var bounds = CGRect.null
     for p in points { bounds = bounds.union(CGRect(origin: p, size: .zero)) }
@@ -164,7 +176,11 @@ extension Painter {
     if !all.contains(where: { $0.kind == "stake" }) {
       all += stakes
     }
-    var solids = all.map { Solid($0.placed(in: projection), projection.c) }
+    var solids = all.map { item in
+      var placed = item.placed(in: projection)
+      if placed.kind == "kubb" { placed.chamfer = scene.kubbChamfer }
+      return Solid(placed, projection.c)
+    }
     for box in scene.terrain?.obstacles ?? [] {
       let p = scene.fixtureCenter(box)
       let item = Piece(id: box.id, kind: box.kind, team: nil, x: p.x, y: p.y, z: p.z,
@@ -284,12 +300,34 @@ extension Painter {
       fill(path([floor[0], floor[1], floor[3], floor[2]]), paint?.bands[0].rgb ?? tones.endShade)
     }
     let seed = item.id.utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
-    for i in faces.indices {
-      let axis = i / 2
-      let n = s.axes[axis] * (i.isMultiple(of: 2) ? -1.0 : 1.0)
-      let visible = dot(eye, n) > s.extents[axis]
-      guard visible else { continue }
-      let f = faces[i].map { p[$0] }
+    let cut = item.chamfer ?? 0
+    let beveled = p.count == 16
+    // Four broad sides, two ends, then four narrow sides. Decoration on the
+    // broad faces keeps its face-local coordinates in either cross-section.
+    for i in 0..<(beveled ? 10 : 6) {
+      let narrow = i >= 6
+      let axis = narrow ? 0 : i / 2
+      let n: V3
+      var outline: [CGPoint]?
+      let f: [CGPoint]
+      if narrow {
+        let j = 2 * (i - 6) + 1, k = (j + 1) % 8
+        let nx = i <= 7 ? 1.0 : -1.0, ny = (i == 7 || i == 8) ? 1.0 : -1.0
+        n = (nx * s.axes[0] + ny * s.axes[1]) / sqrt(2)
+        let distance = (s.extents.x + s.extents.y - cut) / sqrt(2)
+        guard dot(eye, n) > distance else { continue }
+        f = [p[j], p[k], p[k + 8], p[j + 8]]
+      } else {
+        n = s.axes[axis] * (i.isMultiple(of: 2) ? -1.0 : 1.0)
+        guard dot(eye, n) > s.extents[axis] else { continue }
+        if beveled && axis == 2 {
+          let o = i == 4 ? 0 : 8
+          outline = Array(p[o..<o + 8])
+          f = [7, 1, 3, 5].map { j in .between(p[o + j], p[o + (j + 1) % 8], 0.5) }
+        } else {
+          f = (beveled ? chamferedSides[i] : faces[i]).map { p[$0] }
+        }
+      }
       func at(_ u: Double, _ h: Double) -> CGPoint {
         .between(.between(f[0], f[3], h), .between(f[1], f[2], h), u)
       }
@@ -312,7 +350,7 @@ extension Painter {
       }
       let end = axis == 2
       if king && i == 5 { continue }
-      let face = king && !end ? teeth(0) : path(f)
+      let face = king && !end ? teeth(0) : path(outline ?? f)
       let wood: Int =
         end
         ? (dark ? tones.endShade : tones.end)
@@ -320,7 +358,7 @@ extension Painter {
       fill(face, wood)
       if !stake {
         if !end {
-          if tall >= 26 {
+          if !narrow && tall >= 26 {
             let top = king ? 0.6 : 1.0
             let count = king ? 3 : (tall >= 52 ? 4 : 2)
             let faceSeed = seed &+ UInt32(i * (king ? 7 : 101))
@@ -355,7 +393,7 @@ extension Painter {
             }
             for b in paint?.bands ?? [] { band(b.lo, b.hi, pigment(b.rgb)) }
           }
-          if let paint, tall >= (king ? 40 : 34), !king || !dark {
+          if !narrow, let paint, tall >= (king ? 40 : 34), !king || !dark {
             let b = paint.bands[0]
             let lo = king ? 0.73 : b.lo
             let hi = king ? 0.89 : b.hi
@@ -404,12 +442,12 @@ extension Painter {
             stroke(path(ring), pp.isDay || !dark ? tones.ring : tones.grainShade, width * 0.45)
           }
         }
-        if !king && !dark && tall >= 46 {
+        if !narrow && !king && !dark && tall >= 46 {
           let center = at(0.5, 0.5)
-          stroke(path(f.map { .between($0, center, 0.07) }), lit?.bevel ?? tones.bevel, width * 0.55)
+          stroke(path((outline ?? f).map { .between($0, center, 0.07) }), lit?.bevel ?? tones.bevel, width * 0.55)
         }
       }
-      stroke(face, edge, width * (king ? 1 : 0.55))
+      if !beveled || tall >= 40 || end { stroke(face, edge, width * (king ? 1 : 0.55)) }
     }
     if !king { stroke(path(hull(p)), edge, width) }
   }
