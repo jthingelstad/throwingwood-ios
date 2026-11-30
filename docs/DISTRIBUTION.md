@@ -86,6 +86,22 @@ internal testing and ready for Beta submission. Its newest engine is 1.8.1.
 The build fixes the first landing on Court and Mars, the detached spin images and
 drawing cost on worn pitches. Tournament uses small pitch number cards.
 
+Build 359 of 1.4.0 (engine 1.8.1) was uploaded from `f8a5141` at 9:36 PM
+Central on 2026-11-29. The full release check took 12m03s. All 542 Swift tests
+passed in both Debug and optimized builds, and GitHub recorded `release-tests`
+on the archived commit. On an iPhone 17 Pro simulator, updating from build 294
+preserved a solo game's opening throws. After resignation, the winner card
+offered Share and the finished file retained all nine actions. New Court and
+Mars games each played through the first landing and reached turn 2.
+
+App Store Connect processed 359 as App Store–eligible and made it available to
+the Internal group. Jamie authorized adding the same build to Beta and submitting
+it for TestFlight Beta App Review. At 9:39 PM Central on November 29, Apple
+listed both groups on the build, the submission was waiting for review, and
+automatic tester notification was enabled. The public App Store listed 1.1.0
+at that time. Creating the public 1.4.0 version record and selecting build 359
+for App Review are Jamie's steps.
+
 ### What's New in 1.4.0 (draft)
 
 Play on nine pitches. Bank a baton off the boards on Court or throw past rocks in Mars
