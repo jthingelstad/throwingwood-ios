@@ -128,7 +128,7 @@ import Testing
     let me = try #require(fake.links[0].sent.first { $0["t"]?.string == "join" }?["me"])
     #expect(me["engine"]?.string == Engine.newest + "+engines")
     #expect(me["engines"]?.items.compactMap(\.string) == Engine.carried)
-    #expect(Engine.carried == ["1.8", "1.7", "1.5", "1.4"])
+    #expect(Engine.carried == ["1.9", "1.8", "1.7", "1.5", "1.4"])
     #expect(me["level"] == nil)  // a person has no level to send (engine 0.13)
     #expect(Engine.majorMinor(me["engine"]?.string) == Engine.newest)
   }

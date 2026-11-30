@@ -4,7 +4,7 @@
 # (its docs/VERSIONING.md "Releases and vendoring"). The newest engine, which
 # every match plays on, and any older minor we decide to keep supporting
 # (docs/ENGINES.md: an engine is carried only while we decide it is supported,
-# never because it was once released; today none is):
+# never because it was once released):
 #
 #   ThrowingWoodKit/Sources/KubbEngine/Engine/   the newest (TAG): core/,
 #       pitch/ (room/ before 0.13), session/, tune/, version.lua, engine.json
@@ -49,10 +49,10 @@ set -euo pipefail
 # supporting beside it, one per major.minor, newest first (the owner,
 # 2026-11-21: "We should only support engines that we decide are worth supporting
 # not just ones that have published so that we can push players to the new
-# engines."). App 1.4.0 keeps the minors used by apps 1.3.0, 1.2.0, and 1.1.0
-# for their shared pitches and saved games. See docs/ENGINES.md for the builds.
-TAG=v1.8.1
-OLDER=(v1.7.0 v1.5.0 v1.4.2)
+# engines."). App 1.6.0 keeps the earlier minors for supported shared pitches
+# and saved games. See docs/ENGINES.md for the builds.
+TAG=v1.9.0
+OLDER=(v1.8.1 v1.7.0 v1.5.0 v1.4.2)
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 source_dir=${KUBB_ENGINE_SOURCE:-$root/../kubb-engine}

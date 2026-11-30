@@ -71,6 +71,7 @@ func goldenFolder(_ minor: String) -> String {
 /// The corpus each carried engine is pinned to, and its size: a new engine, or one we
 /// decide to support again (docs/ENGINES.md), changes this on purpose.
 let pinnedCorpora: [String: (corpus: String, matches: Int)] = [
+  "1.9": ("1.9.0", 34),
   "1.8": ("1.8.0", 33),
   "1.7": ("1.7.0", 29),
   "1.5": ("1.5.0", 29),
@@ -150,7 +151,7 @@ let appleLibmProof = ProcessInfo.processInfo.environment["KUBB_APPLE_LIBM_PROOF"
 
   /// A separate reference corpus for every supported minor (docs/ENGINES.md).
   @Test func everyCarriedEngineHasItsOwnCorpus() throws {
-    #expect(Engine.carried == ["1.8", "1.7", "1.5", "1.4"])
+    #expect(Engine.carried == ["1.9", "1.8", "1.7", "1.5", "1.4"])
     #expect(Set(pinnedCorpora.keys) == Set(Engine.carried))
     for mm in Engine.carried {
       let engine = try Engine(minor: mm, appVersion: testAppVersion)
