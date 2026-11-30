@@ -88,6 +88,7 @@ public struct PitchScene: Decodable, Sendable {
   /// kubb is thrown from it. Drawn as short dots with a cone at each end.
   var kidY: Double?
   var marker, thrower: GroundMark?
+  var weatherWind: V2?
   var arc: [V3]?
   // Release preserves the aim's projected x even as the camera starts tracking the throw.
   var focusX: Double? = nil
