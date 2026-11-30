@@ -121,16 +121,11 @@ the turn-by-turn statistics.
 
 Apple processed ten screenshots and three preview videos per display. The
 eight existing screenshots retained their order, followed by Court in slot 9
-and Mars in slot 10 on both iPhone and iPad.
+and Mars in slot 10 on both iPhone and iPad. [Store images](store/) · [Screenshot order and sizes](#screenshots)
 
-The existing store set has eight gameplay pictures each for iPhone and iPad.
-The release handover also lists four Store-sized Court and Mars shots for the
-two remaining slots on each device. [Store images](store/) · [Screenshot order and sizes](#screenshots)
-
-Use the live 1.1.0 version’s App Review Information as the starting point. Its
-review notes explain how to open an online match on one device, the fixed HOLLER
-phrases, private feedback and add-only photo access. The app requires no sign-in
-or demo account. [Submission record](#the-app-store-submission)
+The review information carried forward from 1.1.0 explains how to open an
+online match on one device, the fixed HOLLER phrases, private feedback and
+add-only photo access. The app requires no sign-in or demo account. [Submission record](#the-app-store-submission)
 
 For TestFlight, leave haptics on, land a baton on Court and on Mars, and play into
 the next throw on each. In a worn Park match on iPad, watch a computer drill at 2×
