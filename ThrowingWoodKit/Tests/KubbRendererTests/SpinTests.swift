@@ -74,6 +74,12 @@ import simd
     SceneLooksTests.keep(b, "\(look)-spin")
     SceneLooksTests.keep(a, "\(look)-spin-plain")
     #expect(SceneLooksTests.pixels(a) != SceneLooksTests.pixels(b))
+    // On a frame that also advances the throw, its spin still occupies one spot.
+    var earlier = from
+    earlier.x -= 0.4
+    earlier.z += 0.12
+    spun.spins = SpinTune.spins(from: ["spinner": earlier], to: still.items)
+    #expect(SceneLooksTests.pixels(draw(spun)) == SceneLooksTests.pixels(b))
     if look == "bw" {
       let px = SceneLooksTests.pixels(b)
       var grey = 0

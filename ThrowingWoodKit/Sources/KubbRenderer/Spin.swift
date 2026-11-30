@@ -10,8 +10,8 @@ import simd
 // round: it seems to stand, jitter or turn back. Its end over end turn looks the same
 // every half turn. So each shown frame measures each piece's turn since the frame before,
 // split into the twist about its long axis and the rest (a swing-twist split), and a
-// piece turning too fast is drawn with its in-between poses, the piece's own pose fading
-// a little, back to the plain drawing as it slows. The physics is never touched: only
+// piece turning too fast is drawn with intermediate rotations. A kubb keeps one solid
+// outline at its current position, back to the plain drawing as it slows. The physics is never touched: only
 // the shown poses are read, so 120 frames a second (half the turn a frame) and slow
 // motion (a fraction of it) draw less blur or none.
 
@@ -66,9 +66,13 @@ enum SpinTune {
   /// The pose `t` of the way from `a` to `b` (the turn by the shortest way).
   static func between(_ a: Piece, _ b: Piece, _ t: Double) -> Piece {
     var g = b
-    g.x = a.x + (b.x - a.x) * t
-    g.y = a.y + (b.y - a.y) * t
-    g.z = a.z + (b.z - a.z) * t
+    // A kubb's rapid twist blurs its faces at its current position. Its earlier
+    // positions can be several body widths apart on a fast computer turn.
+    if b.kind != "kubb" {
+      g.x = a.x + (b.x - a.x) * t
+      g.y = a.y + (b.y - a.y) * t
+      g.z = a.z + (b.z - a.z) * t
+    }
     let q = simd_slerp(a.rotation, b.rotation, t)
     (g.qw, g.qx, g.qy, g.qz) = (q.real, q.imag.x, q.imag.y, q.imag.z)
     return g
@@ -76,28 +80,39 @@ enum SpinTune {
 }
 
 extension Painter {
-  /// A piece turning faster than a frame can show: its in-between poses from where it was
-  /// the frame before, faded in by how fast it turns, then its own pose a little faded.
+  /// Intermediate rotations soften a fast spin. A kubb keeps its opaque silhouette.
+  /// Batons and kings blend the samples along their path, then their current pose.
   /// Black & White draws them solid, never a grey (the web's spinOpaque). `draw` draws one
   /// projected pose.
   func spinning(_ p: Projected, _ spin: Spin, _ draw: (Projected) -> Void) {
     let u = min(1, spin.u)
     let it = p.solid.piece
+    // Keep one opaque silhouette; only its face details blur while it rotates.
+    let kubb = it.kind == "kubb"
+    if kubb {
+      draw(p)
+      ctx.saveGState()
+      ctx.addPath(path(hull(p.points)))
+      ctx.clip()
+    }
+    defer { if kubb { ctx.restoreGState() } }
     let n = SpinTune.ghosts
     for j in 1...n {
       let g = SpinTune.between(spin.from, it, Double(j) / Double(n + 1))
       guard let gp = Projected(Solid(g, projection.c), projection) else { continue }
-      faded(mono ? 1 : SpinTune.ghostAlpha * u) { draw(gp) }
+      faded(mono ? 1 : SpinTune.ghostAlpha * u, in: gp) { draw(gp) }
     }
-    faded(mono ? 1 : 1 - SpinTune.sharpFade * u) { draw(p) }
+    if !kubb { faded(mono ? 1 : 1 - SpinTune.sharpFade * u, in: p) { draw(p) } }
   }
 
   /// `body` drawn as one layer at `alpha` (its overlaps not doubled).
-  func faded(_ alpha: Double, _ body: () -> Void) {
+  func faded(_ alpha: Double, in p: Projected, _ body: () -> Void) {
     guard alpha < 0.999 else { return body() }
     ctx.saveGState()
     ctx.setAlpha(alpha)
-    ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+    // Wood outlines extend a few points past their solids. Limiting the backing
+    // to this piece avoids a display-sized RGBA layer for every spin sample.
+    ctx.beginTransparencyLayer(in: p.bounds.insetBy(dx: -6, dy: -6), auxiliaryInfo: nil)
     body()
     ctx.endTransparencyLayer()
     ctx.restoreGState()
