@@ -271,7 +271,10 @@ extension Painter {
     kidCones(scene)
     pieces(scene)
     effects?.draw(ctx, projection)
-    if (look == "minnesota" || look == "snow") && !still { snowfall(time: time) }
+    if (look == "minnesota" || look == "snow") && !still {
+      if let thrower = scene.thrower { breath(thrower, time: time) }
+      snowfall(time: time)
+    }
     if let arc = scene.arc { trajectory(arc, ground: false) }
   }
 
@@ -460,6 +463,27 @@ extension Painter {
         branches.addLine(to: CGPoint(x: dx * 0.6 + dx * 0.35, y: h * y + dy * 1.15))
       }
       stroke(branches, 0x3b3128, 1.6 / u)
+    }
+  }
+
+  /// Condensation at the stance, drifting forward and rising as it disperses.
+  private func breath(_ thrower: GroundMark, time: Double) {
+    let phase = time.truncatingRemainder(dividingBy: 4)
+    guard phase < 1.56 else { return }
+    let floor = projection.height(thrower.x, thrower.y)
+    let forward = thrower.facing == -1 ? -1.0 : 1.0
+    for i in 0..<3 {
+      let age = (phase - 0.18 * Double(i)) / 1.2
+      guard age > 0, age < 1 else { continue }
+      let p = V3(
+        thrower.x + forward * age * (0.05 + 0.035 * Double(i)),
+        thrower.y + forward * (0.14 + 0.55 * age),
+        floor + 1.58 + age * (0.21 + 0.035 * Double(i)))
+      let v = projection.view(p)
+      guard v.z >= PitchProjection.near else { continue }
+      let at = projection.screen(v), scale = unit(v.z)
+      Glow.draw(ctx, at.x, at.y, scale * (0.065 + 0.19 * age), scale * (0.045 + 0.12 * age),
+        0xedf3f7, 0.44 * sin(.pi * age))
     }
   }
 
