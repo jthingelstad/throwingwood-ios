@@ -5,7 +5,7 @@ import simd
 
 /// The material contours on the sampled surface. Split a triangle at each tone
 /// it crosses so a change in grit follows the field, without a visible grid.
-private final class GroundMaterial {
+final class GroundMaterial {
   // NSCache synchronizes readers; instances contain only immutable vertices.
   nonisolated(unsafe) private static let cache: NSCache<PitchGround, GroundMaterial> = {
     let cache = NSCache<PitchGround, GroundMaterial>()
@@ -24,8 +24,13 @@ private final class GroundMaterial {
     let corners: Range<Int>
     let tone: Int
   }
+  struct Patch {
+    let faces: [Face]
+    let contours: [Face]
+    let vertices: [Int]
+  }
   let vertices: [V3]
-  let faces: [Face]
+  let patches: [Patch]
   let indices: [Int]
 
   private init(_ g: PitchGround) {
@@ -59,8 +64,9 @@ private final class GroundMaterial {
         var previous = upper.last!
         for point in upper {
           if (point.w < level) != (previous.w < level) {
-            let edge =
-              previous + (point - previous) * ((level - previous.w) / (point.w - previous.w))
+            // Always intersect the shared edge in the same direction on both faces.
+            let (lo, hi) = previous.w < point.w ? (previous, point) : (point, previous)
+            let edge = lo + (hi - lo) * ((level - lo.w) / (hi.w - lo.w))
             below.append(edge)
             above.append(edge)
           }
@@ -73,9 +79,60 @@ private final class GroundMaterial {
       save(upper, high)
     }
     GroundMesh.triangles(g, emit: triangle)
-    self.faces = faces
+    // Adjacent faces of one tone share edges. Remove opposite pairs once so Quartz
+    // fills the contours, including holes, instead of rasterizing every triangle.
+    // Keep small patches so only patches that cross the eye's near plane need
+    // per-face clipping (the clipped faces contribute a new boundary there).
+    let tiles = Dictionary(grouping: faces) { face in
+      let p = vertices[indices[face.corners.lowerBound]]
+      return SIMD2<Int>(Int(floor(p.x / 2)), Int(floor(p.y / 2)))
+    }
+    self.patches = tiles.values.map { faces in
+      let used = Set(faces.flatMap { indices[$0.corners] })
+      let contours = Dictionary(grouping: faces, by: \.tone).flatMap { tone, group in
+        Self.contours(of: group, tone: tone, indices: &indices)
+      }
+      return Patch(faces: faces, contours: contours, vertices: Array(used))
+    }
     self.vertices = vertices
     self.indices = indices
+  }
+
+  /// The nonzero winding rule counts each directed edge. Cancelling its reverse
+  /// preserves the winding at every pixel, including at holes and touching rings.
+  private static func contours(of faces: [Face], tone: Int, indices: inout [Int]) -> [Face] {
+    var balance: [SIMD2<Int>: Int] = [:]
+    for face in faces {
+      var a = indices[face.corners.upperBound - 1]
+      for b in indices[face.corners] {
+        if a != b {
+          let edge = SIMD2(min(a, b), max(a, b))
+          let count = balance[edge, default: 0] + (a < b ? 1 : -1)
+          balance[edge] = count == 0 ? nil : count
+        }
+        a = b
+      }
+    }
+
+    var outgoing: [Int: [Int]] = [:]
+    for (edge, count) in balance {
+      let (start, end) = count > 0 ? (edge.x, edge.y) : (edge.y, edge.x)
+      outgoing[start, default: []].append(contentsOf: repeatElement(end, count: abs(count)))
+    }
+    var rings: [Face] = []
+    while let start = outgoing.first?.key {
+      let offset = indices.count
+      var vertex = start
+      // Each original face was closed. Each surviving arrival has a departure.
+      repeat {
+        indices.append(vertex)
+        let next = outgoing[vertex]!.removeLast()
+        if outgoing[vertex]!.isEmpty { outgoing[vertex] = nil }
+        vertex = next
+      } while vertex != start
+      rings.append(Face(corners: offset..<indices.count, tone: tone))
+    }
+    return rings
   }
 }
 
@@ -91,21 +148,29 @@ extension Painter {
     let near = PitchProjection.near
     let screen = view.map { $0.z >= near ? projection.screen($0) : .zero }
     var shape: [CGPoint] = []
-    for face in material.faces {
-      shape.removeAll(keepingCapacity: true)
-      var a = view[material.indices[face.corners.upperBound - 1]]
-      for i in face.corners {
-        let k = material.indices[i], b = view[k]
-        if (a.z >= near) != (b.z >= near) {
-          shape.append(projection.screen(a + (b - a) * ((near - a.z) / (b.z - a.z))))
+    for patch in material.patches {
+      let crosses = patch.vertices.contains { view[$0].z < near }
+      if crosses && !patch.vertices.contains(where: { view[$0].z >= near }) { continue }
+      for face in crosses ? patch.faces : patch.contours {
+        shape.removeAll(keepingCapacity: true)
+        if crosses {
+          var a = view[material.indices[face.corners.upperBound - 1]]
+          for i in face.corners {
+            let k = material.indices[i], b = view[k]
+            if (a.z >= near) != (b.z >= near) {
+              shape.append(projection.screen(a + (b - a) * ((near - a.z) / (b.z - a.z))))
+            }
+            if b.z >= near { shape.append(screen[k]) }
+            a = b
+          }
+        } else {
+          for i in face.corners { shape.append(screen[material.indices[i]]) }
         }
-        if b.z >= near { shape.append(screen[k]) }
-        a = b
-      }
-      if shape.count >= 3 {
-        let path = bands[face.tone + levels]
-        path.addLines(between: shape)
-        path.closeSubpath()
+        if shape.count >= 3 {
+          let path = bands[face.tone + levels]
+          path.addLines(between: shape)
+          path.closeSubpath()
+        }
       }
     }
     ctx.saveGState()
