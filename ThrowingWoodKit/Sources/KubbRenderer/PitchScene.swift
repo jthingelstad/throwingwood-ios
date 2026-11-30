@@ -171,7 +171,17 @@ public struct PitchScene: Decodable, Sendable {
 
 /// One map for painting and hit testing. Screen coordinates are points, y down.
 public struct PitchProjection {
-  let c: Camera
+  private(set) var c: Camera
+  /// The same screen fit, with a B-frame camera turned into permanent pitch coordinates.
+  var fromOtherEnd: PitchProjection {
+    var result = self
+    result.c = Camera(
+      px: -c.px, py: 8 - c.py, pz: c.pz, fx: -c.fx, fy: -c.fy, fz: c.fz,
+      rx: -c.rx, ry: -c.ry, rz: c.rz, ux: -c.ux, uy: -c.uy, uz: c.uz,
+      f: c.f, cx: c.cx, cy: c.cy, lx: c.lx.map { -$0 }, ly: c.ly.map { 8 - $0 },
+      lz: c.lz, kind: c.kind)
+    return result
+  }
   let size: CGSize
   let k: Double
   let origin: V2

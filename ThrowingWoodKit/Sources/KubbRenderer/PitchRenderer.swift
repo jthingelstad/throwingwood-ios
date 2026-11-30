@@ -245,7 +245,7 @@ extension Painter {
   /// the rough before its texture: the sea, distant ground). The day passes none.
   func ground(
     _ scene: PitchScene, colors: GroundColors? = nil, sky: ((CGPoint, CGPoint) -> Void)? = nil,
-    beyond: (() -> Void)? = nil, specksUpTo: Double? = nil
+    beyond: (() -> Void)? = nil, specksBetween: ClosedRange<Double>? = nil
   ) {
     let g = colors ?? GroundColors(scene.surface)
     let c = projection.c
@@ -291,7 +291,7 @@ extension Painter {
     beyond?()
 
     if scene.surface != .acrylic {
-      specks(scene.surface, g.speck, inside: specksUpTo.map { (-400, 400, -400, $0) })
+      specks(scene.surface, g.speck, inside: specksBetween.map { (-400, 400, $0.lowerBound, $0.upperBound) })
     }
     fill(quad(-2.5, 0, 2.5, 8), g.pitch)
     if scene.surface == .acrylic {

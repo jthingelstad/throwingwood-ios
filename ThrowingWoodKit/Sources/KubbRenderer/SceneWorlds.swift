@@ -234,15 +234,19 @@ extension Painter {
     _ scene: PitchScene, look: String, effects: SceneEffects?, time: Double, still: Bool, live: LiveNeighbours? = nil
   ) {
     let g = Daylit.ground(look, scene.surface)
+    let turnedCoast = look == "beach" && scene.neighboursTurned
+    let coast = turnedCoast ? Painter(ctx: ctx, projection: projection.fromOtherEnd, mono: mono) : self
+    let drySandEnd = Daylit.sea - 1.2
+    let drySand = turnedCoast ? (8 - drySandEnd)...400 : -400...drySandEnd
     ground(
       scene, colors: g,
       sky: { l, r in
         skyGradient(l, r, Daylit.sky(look))
         switch look {
         case "beach":
-          cloud(V3(-0.5, 1, 0.12), 26, 0xd6ecf5)
-          cloud(V3(0.35, 1, 0.2), 20, 0xd6ecf5)
-          cloud(V3(0.95, 0.6, 0.1), 18, 0xd6ecf5)
+          coast.cloud(V3(-0.5, 1, 0.12), 26, 0xd6ecf5)
+          coast.cloud(V3(0.35, 1, 0.2), 20, 0xd6ecf5)
+          coast.cloud(V3(0.95, 0.6, 0.1), 18, 0xd6ecf5)
         case "tournament":
           cloud(V3(-0.3, 1, 0.16), 22, 0xdbe9f2)
           cloud(V3(0.6, 1, 0.1), 18, 0xdbe9f2)
@@ -254,11 +258,11 @@ extension Painter {
         }
       },
       beyond: {
-        if look == "beach" { sea(time: time) }
+        if look == "beach" { coast.sea(time: time) }
         if look == "tournament" && scene.surface == .grass { mown() }
-      }, specksUpTo: look == "beach" ? Daylit.sea - 1.2 : nil)
+      }, specksBetween: look == "beach" ? drySand : nil)
     switch look {
-    case "beach": beachScenery()
+    case "beach": coast.beachScenery()
     case "minnesota", "snow": winterScenery()
     default:
       let turned = scene.neighboursTurned
