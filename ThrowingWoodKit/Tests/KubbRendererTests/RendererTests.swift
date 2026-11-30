@@ -67,6 +67,29 @@ struct RendererTests {
     }
   }
 
+  @Test func restingKubbUsesTheLoadedEnginesContactFace() throws {
+    let camera = try fixture("grass").camera
+    let turn = simd_quatd(angle: .pi / 2, axis: V3(0, 1, 0))
+      * simd_quatd(angle: .pi / 4, axis: V3(0, 0, 1))
+    let position = (2 * 0.035 - 0.007) / sqrt(2)
+    var kubb = Piece(id: "field", kind: "kubb", team: nil, x: 0, y: 5, z: position,
+                     qw: turn.real, qx: turn.imag.x, qy: turn.imag.y, qz: turn.imag.z)
+    for minor in Engine.carried {
+      let engine = try Engine(minor: minor, appVersion: "test")
+      kubb.chamfer = engine.kubbChamfer
+      let points = Solid(kubb, camera).corners
+      if ["1.4", "1.5"].contains(minor) {
+        #expect(engine.kubbChamfer == 0)
+        #expect(points.count == 8)
+      } else {
+        #expect(engine.kubbChamfer == 0.007)
+        #expect(points.count == 16)
+        #expect(points.allSatisfy { $0.z > -1e-12 })
+        #expect(points.filter { abs($0.z) < 1e-12 }.count == 4)
+      }
+    }
+  }
+
   @Test func portraitScaleAndPanKeepFarTargetsVisible() throws {
     let f = try fixture("grass")
     for size in [CGSize(width: 390, height: 844), CGSize(width: 440, height: 956)] {

@@ -44,6 +44,8 @@ public final class Engine {
   public let manifest: EngineManifest
   /// The engine's version, as its `engineVersion` call gives it.
   public let engineVersion: String
+  /// Width cut off each side of a kubb at a long edge, from this engine’s active body tune.
+  public let kubbChamfer: Double
 
   /// The tune the engine runs with: a pointer's, until the iPhone's touch
   /// throw has its own (kubb-engine tune/).
@@ -279,6 +281,7 @@ public final class Engine {
         throw EngineError.load("the engine says it is \(version), engine.json \(manifest.version)")
       }
       self.engineVersion = version
+      self.kubbChamfer = Self.readKubbChamfer(state)
     } catch {
       lua_close(state)
       throw error
@@ -304,6 +307,18 @@ public final class Engine {
     _ = try call("useTune", ["name": tune])
     _ = try call("setClient", ["label": clientLabel(appVersion: appVersion), "location": location])
     return version
+  }
+
+  private static func readKubbChamfer(_ state: OpaquePointer) -> Double {
+    let top = lua_gettop(state)
+    defer { lua_settop(state, top) }
+    guard lua_getglobal(state, "tw") == LUA_TTABLE,
+          lua_getfield(state, -1, "body") == LUA_TTABLE,
+          lua_getfield(state, -1, "tune") == LUA_TTABLE else { return 0 }
+    lua_getfield(state, -1, "bevel")
+    guard lua_tonumberx(state, -1, nil) > 0 else { return 0 }
+    lua_getfield(state, -2, "bevelSize")
+    return lua_tonumberx(state, -1, nil)
   }
 
   deinit {

@@ -165,6 +165,7 @@ private final class HomeEngine: @unchecked Sendable {
       let aim = aimed?.aim ?? v.aim
       let camera = aimed?.camera ?? v.camera
       var scene = PitchScene(surface: v.surface, set: v.set, items: v.items, look: v.scene)
+      scene.kubbChamfer = e.kubbChamfer
       scene.terrain = terrain
       scene.frameSide = v.need.frame ?? v.need.side
       scene.farFrameY = PitchProjection.farFrame(camera)

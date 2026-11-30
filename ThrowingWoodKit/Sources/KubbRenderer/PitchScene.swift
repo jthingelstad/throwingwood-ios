@@ -43,6 +43,8 @@ public struct Piece: Decodable, Sendable {
   /// surface. Stakes also carry a centre height above the surface. Complete wood
   /// items and recording frames already have absolute z.
   var aboveGround: Bool? = nil
+  /// Populated from the active session when preparing the wood for drawing.
+  var chamfer: Double? = nil
   func placed(in projection: PitchProjection) -> Piece {
     guard aboveGround ?? (kind == "stake") else { return self }
     var shown = self
@@ -67,6 +69,7 @@ public struct PitchScene: Decodable, Sendable {
   public internal(set) var surface: Surface
   var set: String
   var items: [Piece]
+  var kubbChamfer: Double? = nil
   /// IDs in the displayed recording frame. A throw to go can show both batons.
   var projectileIds: [String]? = nil
   var projectileCentre: V3? {
