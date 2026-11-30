@@ -165,7 +165,6 @@ extension Painter {
       neonFloor(g)
     }
     fill(quad(-2.5, 0, 2.5, 8), g.pitch, alpha: g.pitchAlpha)
-    if night { for x in [-2.5, -0.5, 1.5] { fill(quad(x, 0, x + 1, 8), g.stripe) } }
     terrainPatches()
     let fire = night ? projection.campfire(time: time) : nil
     if let fire {

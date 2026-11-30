@@ -251,7 +251,7 @@ extension Painter {
       },
       beyond: {
         if look == "beach" { sea(time: time) }
-        if look == "tournament" { mown() }
+        if look == "tournament" && scene.surface == .grass { mown() }
       }, specksUpTo: look == "beach" ? Daylit.sea - 1.2 : nil)
     switch look {
     case "beach": beachScenery()
