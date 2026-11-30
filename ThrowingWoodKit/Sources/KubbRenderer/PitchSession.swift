@@ -1027,6 +1027,17 @@ public final class PitchSession {
     coachShort = Coach.shortDrive(power: result?.verdicts?.power, drive: playbackDrive)
   }
 
+  // The engine has committed the sand when the recording reaches its verdict.
+  // Keep drawing the release ground, and prepare the next aim's contours during
+  // the pause before it appears. Both the export and mesh are reused by adopt.
+  private func prepareSettledBeach() {
+    guard scene.look == "beach", let previous = scene.terrain,
+      let view: ViewOutput = try? read("view"),
+      let settled = try? engine.pitchGround(revision: view.groundRevision), settled !== previous
+    else { return }
+    GroundMaterial.prepare(settled)
+  }
+
   private func play(_ dt: Double) throws {
     guard var p = playback else { return }
     if !p.finished {
@@ -1062,6 +1073,7 @@ public final class PitchSession {
       }
       if shown.done {
         p.finished = true
+        prepareSettledBeach()
         result = shownResult(p.recording.result)
         resultAge = 0
         noteOwnResult()

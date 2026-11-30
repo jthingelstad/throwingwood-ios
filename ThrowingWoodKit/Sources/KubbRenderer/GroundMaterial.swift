@@ -6,7 +6,7 @@ import simd
 /// The material contours on the sampled surface. Split a triangle at each tone
 /// it crosses so a change in grit follows the field, without a visible grid.
 final class GroundMaterial {
-  // NSCache synchronizes readers; instances contain only immutable vertices.
+  // NSCache synchronizes access to the material for each immutable ground revision.
   nonisolated(unsafe) private static let cache: NSCache<PitchGround, GroundMaterial> = {
     let cache = NSCache<PitchGround, GroundMaterial>()
     cache.countLimit = 4
@@ -18,6 +18,13 @@ final class GroundMaterial {
     let drawing = GroundMaterial(ground)
     cache.setObject(drawing, forKey: ground)
     return drawing
+  }
+
+  /// Build the contours during the verdict beat before the next aim needs them.
+  static func prepare(_ ground: PitchGround) {
+    DispatchQueue.global(qos: .userInitiated).async {
+      _ = drawing(ground)
+    }
   }
 
   struct Face {
@@ -32,8 +39,31 @@ final class GroundMaterial {
   let vertices: [V3]
   let patches: [Patch]
   let indices: [Int]
+  let levels: Int
+
+  // Much of a throw plays with a fixed camera. Its projected contours change
+  // only when the camera, its fit or the pitch's facing changes.
+  private struct ProjectionKey: Equatable {
+    let eye, right, up, forward: V3
+    let principal: V2
+    let focal: Double
+    let turned: Bool
+
+    init(_ projection: PitchProjection) {
+      eye = projection.c.eye
+      right = projection.c.right
+      up = projection.c.up
+      forward = projection.c.forward
+      principal = projection.principal
+      focal = projection.k * projection.c.f
+      turned = projection.turned
+    }
+  }
+  private let projectionLock = NSLock()
+  private var lastProjection: (key: ProjectionKey, paths: [CGPath])?
 
   private init(_ g: PitchGround) {
+    levels = g.detail?.isEmpty == false ? 10 : 4
     typealias Sample = SIMD4<Double>
     var faces: [Face] = []
     var vertices: [V3] = []
@@ -134,29 +164,34 @@ final class GroundMaterial {
     }
     return rings
   }
-}
 
-extension Painter {
-  func terrainPatches() {
-    guard let g = projection.terrain, !g.flat, !mono else { return }
-    let levels = g.detail?.isEmpty == false ? 10 : 4
+  func paths(in projection: PitchProjection) -> [CGPath] {
+    let key = ProjectionKey(projection)
+    if let cached = projectionLock.withLock({ lastProjection }), cached.key == key {
+      return cached.paths
+    }
+    let paths = project(in: projection)
+    projectionLock.withLock { lastProjection = (key, paths) }
+    return paths
+  }
+
+  private func project(in projection: PitchProjection) -> [CGPath] {
     let bands = (0..<(2 * levels)).map { _ in CGMutablePath() }
-    let material = GroundMaterial.drawing(g)
-    let view = material.vertices.map { p in
+    let view = vertices.map { p in
       projection.view(projection.turned ? V3(-p.x, 8 - p.y, p.z) : p)
     }
     let near = PitchProjection.near
     let screen = view.map { $0.z >= near ? projection.screen($0) : .zero }
     var shape: [CGPoint] = []
-    for patch in material.patches {
+    for patch in patches {
       let crosses = patch.vertices.contains { view[$0].z < near }
       if crosses && !patch.vertices.contains(where: { view[$0].z >= near }) { continue }
       for face in crosses ? patch.faces : patch.contours {
         shape.removeAll(keepingCapacity: true)
         if crosses {
-          var a = view[material.indices[face.corners.upperBound - 1]]
+          var a = view[indices[face.corners.upperBound - 1]]
           for i in face.corners {
-            let k = material.indices[i], b = view[k]
+            let k = indices[i], b = view[k]
             if (a.z >= near) != (b.z >= near) {
               shape.append(projection.screen(a + (b - a) * ((near - a.z) / (b.z - a.z))))
             }
@@ -164,7 +199,7 @@ extension Painter {
             a = b
           }
         } else {
-          for i in face.corners { shape.append(screen[material.indices[i]]) }
+          for i in face.corners { shape.append(screen[indices[i]]) }
         }
         if shape.count >= 3 {
           let path = bands[face.tone + levels]
@@ -173,10 +208,19 @@ extension Painter {
         }
       }
     }
+    return bands
+  }
+}
+
+extension Painter {
+  func terrainPatches() {
+    guard let ground = projection.terrain, !ground.flat, !mono else { return }
+    let material = GroundMaterial.drawing(ground)
+    let paths = material.paths(in: projection)
     ctx.saveGState()
     ctx.setShouldAntialias(false)
-    for (i, band) in bands.enumerated() where !band.isEmpty {
-      fill(band, i > levels ? white : ink, alpha: 0.018 * Double(abs(i - levels)))
+    for (i, band) in paths.enumerated() where !band.isEmpty {
+      fill(band, i > material.levels ? white : ink, alpha: 0.018 * Double(abs(i - material.levels)))
     }
     ctx.restoreGState()
   }
