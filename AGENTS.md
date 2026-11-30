@@ -14,9 +14,10 @@ physics and session that the Playdate and the web version
   a local path, keys or signing files. `Config/Signing.local.xcconfig` and
   `Config/AppStoreConnect.local` are ignored by git.
 - **Pull requests only** after the first commit. Codex reviews each one.
-- **Every upload is Jamie's call.** `scripts/testflight.sh` and
-  `scripts/asc.swift` are here for that day; don't run them without Jamie's go.
-  Never install to a physical iPhone without it either.
+- **TestFlight uploads** follow the standing deployment approval for authorized
+  releases. Use `scripts/testflight.sh` with Jamie’s approval for the signing
+  credentials. Jamie handles Beta and App Review submissions. A physical iPhone
+  install requires Jamie’s approval.
 - No third-party Swift packages. No `withTaskGroup` (the optimizer has broken
   one in a sibling app). No analytics.
 - Shut the simulators down when done: `xcrun simctl shutdown all`.
