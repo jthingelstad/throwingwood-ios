@@ -27,6 +27,30 @@ import simd
     ("iPad mini on its side", CGSize(width: 1133, height: 744), ScreenInsets(top: 24, bottom: 20)),
   ]
 
+  @Test func aTapInEitherViewRaisesTheSameEnd() throws {
+    let size = CGSize(width: 390, height: 844)
+    let snapshot = try fixture("raise-many")
+    var hashes: [String] = []
+    for reversed in [false, true] {
+      let app = try PitchSession(appVersion: "test")
+      try app.restore(snapshot, save: nil)
+      app.sideView(size: size, safe: ScreenInsets(top: 47, bottom: 34))
+      let before = app.camera
+      let state = try app.engine.hash()
+      if reversed {
+        try app.turnRaiseView()
+        #expect(app.camera.fy == -before.fy)
+        #expect(try app.engine.hash() == state)
+      }
+      let end = try #require(app.raiseEnds(in: size).first(where: { $0.ok }))
+      let picked = try #require(app.raisePick(at: end.label, size: size))
+      #expect(picked == end.index)
+      #expect(try app.raiseTap(picked))
+      hashes.append(try app.engine.hash())
+    }
+    #expect(hashes[0] == hashes[1])
+  }
+
   /// pt a metre across the screen at the lying kubb, in `camera`.
   private func ptPerMetre(_ app: PitchSession, _ size: CGSize, camera: Camera) throws -> Double {
     let p = try #require(app.need?.pose)

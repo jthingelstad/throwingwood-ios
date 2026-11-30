@@ -27,6 +27,13 @@ public struct Camera: Decodable, Sendable {
   var forward: V3 { V3(fx, fy, fz) }
   var right: V3 { V3(rx, ry, rz) }
   var up: V3 { V3(ux, uy, uz) }
+
+  /// Half a turn about a point on the ground, retaining the original projection.
+  func turnedAround(x: Double, y: Double) -> Camera {
+    Camera(px: 2 * x - px, py: 2 * y - py, pz: pz, fx: -fx, fy: -fy, fz: fz,
+      rx: -rx, ry: -ry, rz: rz, ux: -ux, uy: -uy, uz: uz,
+      f: f, cx: cx, cy: cy, lx: lx.map { 2 * x - $0 }, ly: ly.map { 2 * y - $0 }, lz: lz, kind: kind)
+  }
 }
 
 extension PitchGround {
@@ -175,11 +182,7 @@ public struct PitchProjection {
   /// The same screen fit, with a B-frame camera turned into permanent pitch coordinates.
   var fromOtherEnd: PitchProjection {
     var result = self
-    result.c = Camera(
-      px: -c.px, py: 8 - c.py, pz: c.pz, fx: -c.fx, fy: -c.fy, fz: c.fz,
-      rx: -c.rx, ry: -c.ry, rz: c.rz, ux: -c.ux, uy: -c.uy, uz: c.uz,
-      f: c.f, cx: c.cx, cy: c.cy, lx: c.lx.map { -$0 }, ly: c.ly.map { 8 - $0 },
-      lz: c.lz, kind: c.kind)
+    result.c = c.turnedAround(x: 0, y: 4)
     return result
   }
   let size: CGSize
