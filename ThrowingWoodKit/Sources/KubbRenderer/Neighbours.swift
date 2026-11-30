@@ -279,7 +279,7 @@ struct NeighbourField {
         dy = -dy
         pieces = pieces.map(Self.halfTurned)
       }
-      return NeighbourPitch(dx: dx, dy: dy, pieces: pieces, score: Self.score(pieces))
+      return NeighbourPitch(number: p.id + 1, dx: dx, dy: dy, pieces: pieces)
     }
   }
 
@@ -290,14 +290,6 @@ struct NeighbourField {
     // (0, 0, 0, 1) * q: a half turn about z, before the piece's own turn
     (q.qw, q.qx, q.qy, q.qz) = (-p.qz, -p.qy, p.qx, p.qw)
     return q
-  }
-
-  /// The scoreboard: the kubbs each side has standing, as the player's own.
-  static func score(_ pieces: [Piece]) -> (a: Int, b: Int) {
-    func standing(_ team: String) -> Int {
-      pieces.filter { $0.kind == "kubb" && $0.team == team && !Neon.lying($0) }.count
-    }
-    return (standing("A"), standing("B"))
   }
 }
 

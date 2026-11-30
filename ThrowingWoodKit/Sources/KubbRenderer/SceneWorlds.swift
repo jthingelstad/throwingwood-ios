@@ -52,12 +52,10 @@ enum Daylit {
 /// (`TournamentNeighbours`, Neighbours.swift), when only the data changes
 /// (`Painter.neighbours`).
 struct NeighbourPitch {
+  let number: Int
   let dx, dy: Double
   /// The pieces in the neighbour's own frame (x across, y along, as this pitch's).
   let pieces: [Piece]
-  /// Its scoreboard: base kubbs standing a side. No people, live or fixed (the owner,
-  /// 2026-11-22: "Tournament mode should not have people. Just pitches with live play.").
-  let score: (a: Int, b: Int)
 }
 
 enum Tournament {
@@ -77,35 +75,41 @@ enum Tournament {
   /// Two pitches either side, in mid-match: some base kubbs down, field kubbs standing.
   static let neighbours: [NeighbourPitch] = [
     NeighbourPitch(
-      dx: -8, dy: 0,
+      number: 2, dx: -8, dy: 0,
       pieces: stakes() + [
         kubb("a1", "A", -2, 0), kubb("a2", "A", -1, 0), kubb("a3", "A", 0, 0, down: true), kubb("a4", "A", 1, 0),
         kubb("a5", "A", 2, 0), kubb("b1", "B", -2, 8, down: true), kubb("b2", "B", -1, 8), kubb("b3", "B", 0, 8),
         kubb("b4", "B", 1, 8, down: true), kubb("b5", "B", 2, 8), kubb("f1", "B", -0.6, 5.3), kubb("f2", "B", 0.4, 5.6),
         king(0, 4),
-      ], score: (5, 3)),
+      ]),
     NeighbourPitch(
-      dx: 8, dy: 0,
+      number: 3, dx: 8, dy: 0,
       pieces: stakes() + [
         kubb("a1", "A", -2, 0, down: true), kubb("a2", "A", -1, 0), kubb("a3", "A", 0, 0), kubb("a4", "A", 1, 0, down: true),
         kubb("a5", "A", 2, 0, down: true), kubb("b1", "B", -2, 8), kubb("b2", "B", -1, 8), kubb("b3", "B", 0, 8),
         kubb("b4", "B", 1, 8), kubb("b5", "B", 2, 8), kubb("f1", "A", 1.1, 2.4), king(0, 4),
-      ], score: (2, 5)),
+      ]),
     NeighbourPitch(
-      dx: -16, dy: 0,
+      number: 4, dx: -16, dy: 0,
       pieces: stakes() + [
         kubb("a1", "A", -2, 0), kubb("a2", "A", -1, 0), kubb("a3", "A", 0, 0), kubb("a4", "A", 1, 0), kubb("a5", "A", 2, 0),
         kubb("b2", "B", -1, 8), kubb("b5", "B", 2, 8), king(0, 4),
-      ], score: (5, 2)),
+      ]),
     NeighbourPitch(
-      dx: 16, dy: 0,
+      number: 5, dx: 16, dy: 0,
       pieces: stakes() + [
         kubb("a1", "A", -2, 0), kubb("a3", "A", 0, 0), kubb("b1", "B", -2, 8), kubb("b2", "B", -1, 8),
         kubb("b3", "B", 0, 8), kubb("b4", "B", 1, 8), king(0, 4),
-      ], score: (2, 4)),
+      ]),
   ]
-  /// The bunting's flags, in turn.
-  static let flags = [0xd8343c, 0xffffff, 0x2a5fb0, 0xf2b705]
+  static let turnedNeighbours = neighbours.map { n in
+    NeighbourPitch(number: n.number, dx: -n.dx, dy: -n.dy, pieces: n.pieces.map(NeighbourField.halfTurned))
+  }
+
+  /// The same marked corner in either team's frame, just outside both boundary lines.
+  static func marker(turned: Bool) -> V3 {
+    turned ? V3(-2.85, -0.35, 0) : V3(2.85, 8.35, 0)
+  }
 }
 
 /// Black & White: the Playdate's 1-bit look (playdate-kubb's render/world.lua).
@@ -257,8 +261,11 @@ extension Painter {
     case "beach": beachScenery()
     case "minnesota", "snow": winterScenery()
     default:
-      neighbours(live?.pitches ?? Tournament.neighbours, live: live != nil)
-      tournamentScenery(scene, live: live?.pitches)
+      let turned = scene.neighboursTurned
+      let field = live?.pitches ?? (turned ? Tournament.turnedNeighbours : Tournament.neighbours)
+      let marker = Tournament.marker(turned: turned)
+      neighbours(field, marker: marker, live: live != nil)
+      tournamentScenery(marker: marker, live: live?.pitches)
     }
     marks(scene)
     kidCones(scene)
@@ -478,16 +485,15 @@ extension Painter {
 
   /// The neighbouring pitches, each from its data, the farthest first: its lines, its
   /// stakes and its pieces in the day's light and the USA set's colouring at a far pitch's
-  /// detail (no shadows on the live field), then its scoreboard behind its far end. A pitch
+  /// detail (no shadows on the live field), and the small card with its pitch number. A pitch
   /// wholly off the screen is left out.
-  func neighbours(_ list: [NeighbourPitch], live: Bool = false) {
+  func neighbours(_ list: [NeighbourPitch], marker: V3, live: Bool = false) {
     let eye = projection.c.eye, f = projection.c.forward
     func depth(_ n: NeighbourPitch) -> Double { dot(V3(n.dx, n.dy + 4, 0) - eye, f) }
     let screen = CGRect(origin: .zero, size: projection.size).insetBy(dx: -24, dy: -24)
     for n in list.sorted(by: { depth($0) > depth($1) }) {
 
-      // its footprint and the height of its board: nothing of it on the screen,
-      // nothing drawn
+      // Allow for the corner card and pieces in flight when culling the pitch.
       let box = path(projection.polygon([
         V3(n.dx - 3.5, n.dy - 2, 0), V3(n.dx + 3.5, n.dy - 2, 0), V3(n.dx + 3.5, n.dy + 10, 0),
         V3(n.dx - 3.5, n.dy + 10, 0), V3(n.dx - 3.5, n.dy + 10, 2), V3(n.dx + 3.5, n.dy - 2, 2),
@@ -508,8 +514,7 @@ extension Painter {
       })
       s.look = "tournament"
       pieces(s, shadows: !live)
-      let board = o + V3(3.4, 9.6, 0)
-      scoreboard(board, n.score)
+      pitchNumber(n.number, at: o + marker)
     }
   }
 
@@ -527,22 +532,8 @@ extension Painter {
 
   /// `live`: the live field's pitches stand ahead as well as beside (the grid), so the
   /// tents stand back beyond its far row.
-  private func tournamentScenery(_ scene: PitchScene, live: [NeighbourPitch]? = nil) {
-    var items: [(at: V3, draw: () -> Void)] = []
-    // bunting on poles between the pitches, and across the far end
-    for x in [-5.0, 5.0, -11.0, 11.0] {
-      items.append((V3(x, 4, 0), { self.bunting([V3(x, -2, 0), V3(x, 2, 0), V3(x, 6, 0), V3(x, 10.2, 0)]) }))
-    }
-    // across the far end its posts stand clear of the pitch's width, never behind a target
-    items.append((V3(0, 10.2, 0), { self.bunting([V3(-11, 10.2, 0), V3(-5, 10.2, 0), V3(5, 10.2, 0), V3(11, 10.2, 0)]) }))
-    // the pitch's own scoreboard, the kubbs each side has standing (three a side in a Kid
-    // match, five in any other), and the tent beyond the end
-    func standing(_ team: String) -> Int {
-      scene.items.filter { $0.kind == "kubb" && $0.team == team && !Neon.lying($0) }.count
-    }
-    let board = V3(-3.6, 12.6, 0)
-    let score = (standing("A"), standing("B"))
-    items.append((board, { self.scoreboard(board, score) }))
+  private func tournamentScenery(marker: V3, live: [NeighbourPitch]?) {
+    var items: [(at: V3, draw: () -> Void)] = [(marker, { self.pitchNumber(1, at: marker) })]
     let ahead = live?.contains { $0.dy > 0 } == true
     let tent = ahead ? V3(4.2, 23.5, 0) : V3(5.5, 15.5, 0)
     items.append((tent, { self.tent(tent) }))
@@ -551,61 +542,16 @@ extension Painter {
     scenery(items)
   }
 
-  /// A rope of triangular flags on posts, sagging between them.
-  private func bunting(_ posts: [V3]) {
-    let top = 1.25
-    let a = posts[0], b = posts[posts.count - 1], poles = posts.count
-    let w = max(1, 0.04 * unit(max(0.5, dot((a + b) / 2 - projection.c.eye, projection.c.forward))))
-    func near(_ q: V3) -> Bool { dot(q - projection.c.eye, projection.c.forward) < Self.sceneryNear }
-    for p in posts where !near(p) {
-      stroke(line(p, p + V3(0, 0, top + 0.1)), ink, min(5, w * 1.2) + 2)
-      stroke(line(p, p + V3(0, 0, top + 0.1)), 0xb98a52, min(5, w * 1.2))
-    }
-    var flag = 0
-    for i in 0..<(poles - 1) {
-      let p0 = posts[i] + V3(0, 0, top), p1 = posts[i + 1] + V3(0, 0, top)
-      let span = simd_length(p1 - p0)
-      let n = max(3, Int(span / 0.55))
-      func rope(_ t: Double) -> V3 { p0 + (p1 - p0) * t - V3(0, 0, 0.35 * 4 * t * (1 - t)) }
-      var pts: [V3] = []
-      for k in 0...n * 2 { pts.append(rope(Double(k) / Double(n * 2))) }
-      for k in 0..<n {
-        let t0 = (Double(k) + 0.15) / Double(n), t1 = (Double(k) + 0.85) / Double(n)
-        let q0 = rope(t0), q1 = rope(t1)
-        let tip = (q0 + q1) / 2 - V3(0, 0, 0.32)
-        if near(tip) {
-          flag += 1
-          continue
-        }
-        let shape = poly([q0, q1, tip])
-        fill(shape, Tournament.flags[flag % Tournament.flags.count])
-        stroke(shape, ink, 1)
-        flag += 1
-      }
-      var run: [CGPoint] = []
-      for q in pts {
-        if near(q) {
-          if run.count > 1 { stroke(path(run, closed: false), ink, 1) }
-          run = []
-        } else if let s = projection.project(q) {
-          run.append(s)
-        }
-      }
-      if run.count > 1 { stroke(path(run, closed: false), ink, 1) }
-    }
-  }
-
-  /// A scoreboard on two posts: the base kubbs standing a side, in big digits.
-  private func scoreboard(_ p: V3, _ score: (a: Int, b: Int)) {
+  /// A small ground-level card at the corner, numbered independently of the score.
+  private func pitchNumber(_ number: Int, at p: V3) {
     billboard(p) { u in
-      for x in [-0.45, 0.45] {
-        cutout([CGPoint(x: x - 0.04, y: 0), CGPoint(x: x + 0.04, y: 0), CGPoint(x: x + 0.04, y: 1), CGPoint(x: x - 0.04, y: 1)], 0x6b4a2e, u)
+      cutout([CGPoint(x: -0.21, y: 0), CGPoint(x: 0.21, y: 0),
+              CGPoint(x: 0.21, y: 0.30), CGPoint(x: -0.21, y: 0.30)], 0xf2eedc, u, w: 0.8)
+      // The live grid can grow to 25 pitches. Two digits fit on the same card.
+      if number >= 10 {
+        digit(number / 10, at: CGPoint(x: -0.07, y: 0.15), height: 0.21, 0x292922)
       }
-      cutout([CGPoint(x: -0.7, y: 0.9), CGPoint(x: 0.7, y: 0.9), CGPoint(x: 0.7, y: 1.7), CGPoint(x: -0.7, y: 1.7)], 0x1f3d2b, u)
-      for (x, n, rgb) in [(-0.34, score.a, 0xf2b705), (0.34, score.b, 0xffffff)] {
-        digit(n, at: CGPoint(x: x, y: 1.3), height: 0.5, rgb)
-      }
-      fill(path([CGPoint(x: -0.03, y: 1.22), CGPoint(x: 0.03, y: 1.22), CGPoint(x: 0.03, y: 1.38), CGPoint(x: -0.03, y: 1.38)]), 0xffffff)
+      digit(number % 10, at: CGPoint(x: number >= 10 ? 0.07 : 0, y: 0.15), height: 0.21, 0x292922)
     }
   }
 
