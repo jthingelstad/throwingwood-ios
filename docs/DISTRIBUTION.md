@@ -2,9 +2,8 @@
 
 Throwing Wood is in the App Store (1.1.0, in place of 1.0.0 of 2026-11-24) and in TestFlight: build 20 (0.1) went to the Internal group on
 2026-11-18, and the Beta group takes external builds once Apple's Beta App
-Review passes them. Every upload, every tester group and the App Store are
-Jamie's call. Jamie has given a standing go to upload an external build and
-submit it to Beta App Review for the Beta group whenever Jamie asks for one.
+Review passes them. Follow the upload authority in `AGENTS.md`. Jamie manages
+tester groups and submits builds for Beta App Review and App Review.
 Build 256, `1.0.0 (1.0.0)`, went to the Internal group on 2026-11-22, the first
 build of 1.0.0 in TestFlight.
 Build 284, `1.1.0 (1.4.0)`, went to the Internal group on 2026-11-26 and was
@@ -72,6 +71,13 @@ that can be told to update: 1.0.0 and 1.1.0 have no update prompt and never will
 every version from 1.2.0 on keeps this check. The day a version is released in the App
 Store, set `appStore` in the web repository's src/site/versions.mjs to it (its
 docs/VERSIONS.md "What the owner edits").
+
+Version 1.4.0, build 350, was uploaded to TestFlight on 2026-11-29 at 6:41 PM
+Central from `29fdfb1` with `scripts/testflight.sh --external`. Its newest engine
+is 1.8.1. It also plays matches on 1.7.0, 1.5.0 and 1.4.2. All 539 package tests
+passed in both Debug and optimized builds. The full release check took 11m23s.
+GitHub recorded `release-tests` on the uploaded commit. The App Store and outside
+Beta groups remain on the versions in the web repository’s `docs/ENGINES.md`.
 
 ### What's New in 1.4.0 (draft)
 
