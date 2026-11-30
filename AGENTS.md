@@ -566,8 +566,10 @@ engines retain Minnesota. The web is the reference: keep its numbers and colours
   online entry and Settings from home are the day.
 - **The skin.** Every control takes the scene's colours from `SceneSkin` through
   `SkinStore`; each pair of words and ground is 7:1 or better (`SceneSkinTests`).
-  The day is the 1.0 system's tokens ("The 1.0 design" below, `DesignTests`); the
-  pitch's own day picture (`PitchRenderer`, its five snapshots) does not move.
+  The day uses the 1.0 system's tokens ("The 1.0 design" below, `DesignTests`).
+  After any ground painter change, run `swift test --package-path ThrowingWoodKit
+  --filter RendererTests.snapshot`. Visually compare all five pictures before
+  updating intended changes and retain the existing 16 × 16 tile tolerance.
 - **The Tournament's neighbours are live** (engine 0.15.1; `TournamentNeighbours`,
   Neighbours.swift): a second engine of their own (`Engine.neighbours()`: its own Lua
   state, the host's clock `__kubbClock` as a C function of the Swift target, no `useTune`)
