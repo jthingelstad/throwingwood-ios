@@ -6,15 +6,17 @@ An engine is carried only while we decide it is supported, never because it was 
 released (the owner, 2026-11-21: "Let's force all clients to the most recent engine. We
 should only support engines that we decide are worth supporting not just ones that have
 published so that we can push players to the new engines.").
-App 1.4.0 carries four minors, following the supported builds recorded in the web
-repository's docs/ENGINES.md.
+App 1.6.0 carries the five minors below. The web carries up to four as recorded in its
+`docs/ENGINES.md`. The app retains 1.4 for old local saves and direct iPhone pitches.
+A current browser cannot join a match already playing on 1.4.
 
 | Engine | Reference corpus | Why the app carries it |
 | --- | --- | --- |
-| 1.8.1 | 1.8.0, 33 matches / 1,334 actions | New solo, practice and shared matches among 1.8 players. Nine scenes, seeded terrain, Court boards, Mars rocks and grass that retains settled wear. |
+| 1.9.0 | 1.9.0, 34 matches / 1,353 actions | New solo, practice and shared matches between 1.9 clients. Sand on Beach retains impact depressions and raised rims that affect later throws. |
+| 1.8.1 | 1.8.0, 33 matches / 1,334 actions | App 1.5.0, internal TestFlight build 371, and App 1.4.0, build 359. Nine scenes, seeded terrain, Court boards, Mars rocks and grass that retains settled wear. Beach keeps its original footprints. |
 | 1.7.0 | 1.7.0, 29 matches / 1,162 actions | App 1.3.0, internal TestFlight build 319. Matches on this minor retain their original terrain and Minnesota scene. |
 | 1.5.0 | 1.5.0, 29 / 1,173 | App 1.2.0, build 306. It was uploaded for outside testers. Their availability remains unconfirmed, so the web and iPhone retain the minor. |
-| 1.4.2 | 1.3.0, 21 / 886 | App Store and TestFlight Beta app 1.1.0, build 294, uses the compatible patch 1.4.1. |
+| 1.4.2 | 1.3.0, 21 / 886 | App 1.1.0 build 294 used the compatible patch 1.4.1. Retained for local saves and iPhone pitches. |
 
 Patch 1.8.1 supplies the absolute height and orientation of watched placements. It shares the 1.8.0 corpus and match hashes.
 
@@ -37,7 +39,8 @@ seat and pairRoll move every golden hash), so a kept 0.18 match says
 `VersionWords.oldMatch` (`SoloTrailTests`). 1.4 came with app 1.1.0 on 2026-11-26 and 1.0
 stayed beside it (above). 1.5 came with app 1.2.0 on 2026-11-28, and 1.4 (moved to its
 patch 1.4.2) and 1.0 stayed beside it. 1.7 came with app 1.3.0 (there is no engine 1.6),
-and 1.5, 1.4 and 1.0 stayed beside it, for the builds then in use.
+and 1.5, 1.4 and 1.0 stayed beside it, for the builds then in use. App 1.6.0 adds 1.9
+for new games and keeps the four minors carried by App 1.5.0.
 
 A match still belongs to the engine it was started on, its `match.engine` major.minor,
 for its whole life (kubb-engine docs/VERSIONING.md), because a new minor can change how a
