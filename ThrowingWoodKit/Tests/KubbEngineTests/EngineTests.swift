@@ -31,7 +31,11 @@ import Testing
       _ = try engine.call("frame", json: #"{"dt":0.016666666666666666}"#)
       need = try engine.call("need")
     }
-    #expect(need.contains(#"Throwing Wood ios 1.2"#))
+    #if os(visionOS)
+    #expect(need.contains("Throwing Wood visionOS 1.2"))
+    #else
+    #expect(need.contains("Throwing Wood ios 1.2"))
+    #endif
   }
 
   /// A score sheet written here says it was played at throwingwood.com, and
