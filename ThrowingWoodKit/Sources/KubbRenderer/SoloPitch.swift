@@ -76,6 +76,17 @@ extension PitchSession {
     try checkpoint()
   }
 
+  /// The Park menu can display a drill, a demonstration or another match.
+  /// Decide whether to continue from the saved match itself.
+  public func resumeOrStartSolo(name: String, selections: [String: String], save: MatchSave) throws {
+    try finishFlight()
+    if let snapshot = try save.read() {
+      try restore(snapshot, save: save)
+      if need?.kind != "over" { return }
+    }
+    try startSolo(name: name, selections: selections, save: save)
+  }
+
   /// Puts a kept match back on the pitch, on its own engine. `engine` (a version, or its
   /// major.minor) wins when the caller knows it (a shared match's kept replay). Otherwise
   /// the engine the save's own files name (`MatchSave.engineNamed(for:)`: the kept
