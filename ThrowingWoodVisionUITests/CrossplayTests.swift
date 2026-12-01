@@ -56,8 +56,8 @@ final class CrossplayTests: XCTestCase {
     enter(watch: true)
     XCTAssertTrue(app.staticTexts["Watching"].waitForExistence(timeout: 20))
     XCTAssertTrue(probe.wait(for: \.label, toEqual: expected, timeout: 25))
-    XCTAssertFalse(app.staticTexts["Pull down, flick up, release"].exists)
-    XCTAssertFalse(app.buttons["Arm throw"].exists)
+    XCTAssertFalse(app.buttons["Throw"].exists)
+    XCTAssertFalse(app.sliders["Throw strength"].exists)
     app.buttons["Leave pitch"].tap()
     XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 10))
   }

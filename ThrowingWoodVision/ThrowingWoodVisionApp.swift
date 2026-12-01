@@ -4,84 +4,74 @@ import SwiftUI
 
 @main
 struct ThrowingWoodVisionApp: App {
-  @State private var tracked = TrackedThrow()
+  @State private var match = VisionMatch()
   var body: some SwiftUI.Scene {
-    Window("Throwing Wood", id: "park") { ParkView(tracked: tracked) }
+    Window("Throwing Wood", id: "park") { ParkView(match: match, immersive: false) }
       .windowStyle(.volumetric)
       .defaultSize(width: 0.85, height: 0.55, depth: 0.92, in: .meters)
     ImmersiveSpace(id: "tracked-throw") {
-      ThrowingLine(tracked: tracked)
+      ParkView(match: match, immersive: true)
     }
     .immersionStyle(selection: .constant(.mixed), in: .mixed)
   }
 }
 
 private struct ParkView: View {
-  let tracked: TrackedThrow
+  @Bindable var match: VisionMatch
+  let immersive: Bool
+  @Environment(\.dismissWindow) private var dismissWindow
+  @Environment(\.openWindow) private var openWindow
   @Environment(\.openImmersiveSpace) private var openSpace
   @Environment(\.dismissImmersiveSpace) private var dismissSpace
-  @State private var trackingRequested = false
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var solo: PitchSession?
-  @State private var online = VisionOnline()
+  private var solo: PitchSession? { match.solo }
+  private var online: VisionOnline { match.online }
   @State private var pendingLink: PitchLink?
-  private var pitch: PitchSession? { online.finished ?? online.connection?.board ?? solo }
+  private var pitch: PitchSession? { match.pitch }
   private var onPitch: Bool { !online.showing || online.connection?.stage == .match || online.finished != nil }
   private var mayAct: Bool { !setup && sheet == nil && !confirmingResignation && online.finished == nil && onPitch && (online.connection.map { !$0.observing && $0.board.acceptsInput } ?? true) }
-  @State private var board = SpatialPitch()
+  private var board: SpatialPitch { match.tabletop }
   @State private var setup = false
   @State private var confirmingResignation = false
   @State private var selections: [String: String] = [:]
   @State private var sheet: ScoreSheet?
   @State private var message: String?
   @State private var choosingStance = false
-  @State private var revision = 0
-  @State private var activeStroke: Stroke?
 
-  private struct Stroke {
-    let id: UInt64
-    let start: TimeInterval
-  }
+  @State private var pull: CGFloat?
+  @GestureState private var pulling = false
+  private var ownsGame: Bool { match.atLine == immersive }
 
   var body: some View {
-    RealityView { content in
-      content.add(board.root)
-      board.root.scale = .init(repeating: 0.102)
-      board.root.orientation = .init(angle: 0.48, axis: [1, 0, 0])
-    }
-    .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { tap in
-      guard mayAct else { return }
-      let point = tap.convert(tap.location3D, from: .local, to: board.root)
-      change { try $0.spatialTarget(point, stance: choosingStance) }
-    })
-    .ornament(attachmentAnchor: .scene(.bottomFront), contentAlignment: .top) {
-      controls.padding(18).glassBackgroundEffect()
-    }
+    presentation
     .onOpenURL { receiveLink($0) }
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
       if let url = activity.webpageURL { receiveLink(url) }
     }
     .onChange(of: online.connection?.stage) {
+      guard ownsGame else { return }
       if online.connection?.stage == .sealed { online.openFinishedMatch() }
     }
     .onChange(of: pitch.map(ObjectIdentifier.init)) {
+      guard ownsGame else { return }
       do { try attachBoard() } catch { message = error.localizedDescription }
     }
     .onDisappear {
-      online.connection?.background()
-      tracked.cancel()
-      tracked.updateBoard = nil
-      if trackingRequested { Task { await dismissSpace() } }
+      if ownsGame {
+        match.cancel()
+        if immersive {
+          openWindow(id: "park")
+          match.atLine = false
+        } else { online.connection?.background() }
+      }
     }
-    .onChange(of: tracked.isOpen) { wasOpen, isOpen in
-      if wasOpen && !isOpen { trackingRequested = false }
-    }
-    .task(id: phase) {
+    .task(id: ownsGame ? phase : nil) {
+      guard ownsGame else { return }
       online.active = phase == .active
       guard online.active else {
-        activeStroke = nil
-        tracked.cancel()
+        pull = nil
+        match.cancel()
         change { try $0.cancelInput() }
         if let connection = online.connection { connection.background() }
         else { change { try $0.finishFlight() } }
@@ -97,13 +87,13 @@ private struct ParkView: View {
             try load(.throwLine, on: game)
           }
           try await board.prepareSound()
-          solo = game
-          try attachBoard()
+          match.solo = game
           if let link = pendingLink {
             pendingLink = nil
             online.enter(link, create: false, solo: game)
           }
         }
+        try attachBoard()
         let clock = ContinuousClock()
         var last = clock.now
         while !Task.isCancelled {
@@ -118,9 +108,7 @@ private struct ParkView: View {
           else if let connection = online.connection { moved = try connection.tick(dt) }
           else { moved = onPitch ? try pitch.tick(dt) : false }
           if moved {
-            try board.update(pitch.scene)
-            try tracked.lineBoard?.update(pitch.scene)
-            revision &+= 1
+            try match.refresh()
           }
           try await Task.sleep(for: .milliseconds(16))
         }
@@ -129,8 +117,34 @@ private struct ParkView: View {
     }
   }
 
+  @ViewBuilder private var presentation: some View {
+    let _ = match.revision
+    if immersive {
+      ThrowingLine(match: match, mayThrow: mayAct && pitch?.canAim == true,
+                   target: target, controls: { controls })
+    } else {
+      RealityView { content in
+        content.add(board.root)
+        board.root.scale = .init(repeating: 0.102)
+        board.root.orientation = .init(angle: 0.48, axis: [1, 0, 0])
+      }
+      .accessibilityIdentifier("tabletop-pitch")
+      .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { tap in
+        target(tap.convert(tap.location3D, from: .local, to: board.root))
+      })
+      .ornament(attachmentAnchor: .scene(.bottomFront), contentAlignment: .top) {
+        controls.padding(18).glassBackgroundEffect()
+      }
+    }
+  }
+
+  private func target(_ point: SIMD3<Float>) {
+    guard mayAct else { return }
+    change { try $0.spatialTarget(point, stance: choosingStance) }
+  }
+
   @ViewBuilder private var controls: some View {
-    let _ = revision
+    let _ = match.revision
     VStack(spacing: 10) {
       if let message {
         Text(message)
@@ -176,6 +190,9 @@ private struct ParkView: View {
           lineButton
         }
         #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["VISION_CONTROL_PROBE"] == "1" {
+          Text(pitch.result?.headline ?? "Waiting for result").accessibilityIdentifier("throw-result")
+        }
         if ProcessInfo.processInfo.environment["VISION_PITCH_PROBE"] == "1", let game = online.connection {
           Text("\(game.displayedSeqForProbe) \(game.displayedHash)").accessibilityIdentifier("pitch-probe")
         }
@@ -189,21 +206,6 @@ private struct ParkView: View {
         } else if online.connection == nil && pitch.computerTurn {
           Button("Skip computer turn") { change { try $0.skipComputer() } }
         }
-        if trackingRequested {
-          HStack {
-            if tracked.wantsHands {
-              Text(tracked.prompt)
-            } else if tracked.isOpen {
-              Button("Try tracked throw") { tracked.wantsHands = true }
-            }
-            if mayAct && tracked.available && pitch.canAim && !tracked.armed {
-              Button("Arm throw") { tracked.arm() }
-            }
-            if tracked.wantsHands {
-              Button("Use compact throw") { tracked.cancel(); tracked.wantsHands = false }
-            }
-          }
-        }
         if let handoff = pitch.handoff, mayAct {
           Button("Start \(handoff.toName)’s turn") { change { $0.dismissHandoff() } }
         } else if pitch.canAim && mayAct {
@@ -212,12 +214,33 @@ private struct ParkView: View {
               Text("Aim").tag(false)
               Text("Stand").tag(true)
             }.pickerStyle(.segmented).frame(width: 174)
-            Text("Pull down, flick up, release")
-              .frame(width: 240, height: 64)
-              .overlay(alignment: .bottom) { SwingGauge(dial: pitch.dial).padding(.horizontal, 26).padding(.bottom, 8) }
+            VStack(spacing: 0) {
+              Text("Strength").font(.caption)
+              Slider(value: $match.strength, in: 0...1)
+                .frame(width: 110).accessibilityLabel("Throw strength")
+            }
+            Button("Throw") {
+              guard match.beginDraw() else { return }
+              change { _ in try match.release(strength: match.strength) }
+            }.buttonStyle(.borderedProminent)
+          }
+          if immersive {
+            Text(match.throwHint.isEmpty ? "Grab the wood, pull it toward you, then let go. Or choose Throw." : match.throwHint)
+          } else {
+            Text(pull == nil ? "Pull down and let go" : "Release to throw")
+              .frame(width: 240, height: 48)
               .background(.thinMaterial, in: .capsule)
-              .gesture(DragGesture(minimumDistance: 0).onChanged { move($0, ended: false) }
-                .onEnded { move($0, ended: true) })
+              .gesture(DragGesture(minimumDistance: 2)
+                .updating($pulling) { _, active, _ in active = true }.onChanged { drag in
+                if pull == nil { guard match.beginDraw() else { return }; pull = 0 }
+                pull = max(pull ?? 0, drag.translation.height)
+              }.onEnded { drag in
+                let distance = max(pull ?? 0, drag.translation.height)
+                pull = nil
+                guard distance >= 6 else { match.cancel(); return }
+                change { _ in try match.release(strength: min(1, distance / 80)) }
+              })
+              .onChange(of: pulling) { if !pulling && pull != nil { suspendThrow() } }
           }
         } else if pitch.need?.kind == "raise", pitch.need?.cpu != true, mayAct {
           HStack {
@@ -253,7 +276,7 @@ private struct ParkView: View {
     Menu("Play") {
       Button("Play online") {
         change { try $0.cancelInput(); try $0.finishFlight() }
-        tracked.cancel()
+        suspendThrow()
         online.showing = true
       }
       ForEach(Position.allCases, id: \.self) { position in
@@ -290,25 +313,27 @@ private struct ParkView: View {
   }
 
   private var lineButton: some View {
-    Button(trackingRequested ? "Tabletop" : "Throwing line") {
+    Button(immersive ? "Return to tabletop" : "Throwing line") {
+      guard !match.switching else { return }
+      match.switching = true
+      suspendThrow()
       Task {
-        if trackingRequested {
+        defer { match.switching = false }
+        if immersive {
+          openWindow(id: "park")
+          match.atLine = false
           await dismissSpace()
-          trackingRequested = false
-        } else {
-          trackingRequested = true
-          if await openSpace(id: "tracked-throw") != .opened { trackingRequested = false }
+        } else if await openSpace(id: "tracked-throw") == .opened {
+          match.atLine = true
+          dismissWindow(id: "park")
         }
       }
-    }
+    }.disabled(match.switching)
   }
 
   private func suspendThrow() {
-    tracked.cancel()
-    if let stroke = activeStroke, let pitch, pitch.isMeterContact(stroke.id) {
-      change { try $0.cancelInput() }
-    }
-    activeStroke = nil
+    match.cancel()
+    pull = nil
   }
 
   private func showSheet() {
@@ -327,7 +352,7 @@ private struct ParkView: View {
     guard let solo else { pendingLink = link; return }
     if let game = online.connection, game.link == link,
        [.connecting, .reconnecting, .lobby, .match].contains(game.stage) { return }
-    tracked.cancel()
+    suspendThrow()
     change { try $0.cancelInput(); try $0.finishFlight() }
     setup = false
     confirmingResignation = false
@@ -336,23 +361,14 @@ private struct ParkView: View {
   }
 
   private func attachBoard() throws {
-    tracked.cancel()
-    activeStroke = nil
-    choosingStance = false
+    suspendThrow()
     guard let game = pitch else { return }
-    tracked.pitch = game
-    tracked.online = online.finished == nil ? online.connection : nil
-    game.onFeedback = { [weak game, board] cue in
-      if let scene = game?.scene { board.feedback(cue, scene: scene) }
+    game.onFeedback = { [weak game, weak match] cue in
+      guard let game, let match else { return }
+      (match.atLine ? match.lineBoard : match.tabletop)?.feedback(cue, scene: game.scene)
     }
-    tracked.updateBoard = { [weak game, board, weak tracked] in
-      guard let game else { return }
-      try board.update(game.scene)
-      try tracked?.lineBoard?.update(game.scene)
-      revision &+= 1
-    }
-    online.connection?.changed = { [weak tracked] in try? tracked?.updateBoard?() }
-    try tracked.updateBoard?()
+    online.connection?.changed = { [weak match] in try? match?.refresh() }
+    try match.refresh()
   }
 
   private var soloSave: MatchSave {
@@ -378,35 +394,19 @@ private struct ParkView: View {
   }
 
   private func load(_ position: Position, on game: PitchSession) throws {
-    tracked.cancel()
+    suspendThrow()
     try game.restore(try bundled(position.resource), save: nil)
     game.dismissHandoff()
     choosingStance = false
-    activeStroke = nil
+    pull = nil
   }
 
   private func change(_ action: (PitchSession) throws -> Void) {
     guard let pitch else { return }
     do {
       try action(pitch)
-      try board.update(pitch.scene)
-      try tracked.lineBoard?.update(pitch.scene)
-      revision &+= 1
+      try match.refresh()
     } catch { message = String(describing: error) }
   }
 
-  private func move(_ drag: DragGesture.Value, ended: Bool) {
-    change { pitch in
-      let time = drag.time.timeIntervalSinceReferenceDate
-      if activeStroke == nil {
-        guard !ended, let id = pitch.beginMeterInput() else { return }
-        activeStroke = Stroke(id: id, start: time)
-        try tracked.applyStroke(.down, offset: .zero, time: 0, contact: id)
-      }
-      guard let stroke = activeStroke else { return }
-      let offset = CGPoint(x: drag.translation.width / 240, y: drag.translation.height / 240)
-      try tracked.applyStroke(ended ? .up : .move, offset: offset, time: time - stroke.start, contact: stroke.id)
-      if ended { activeStroke = nil }
-    }
-  }
 }
