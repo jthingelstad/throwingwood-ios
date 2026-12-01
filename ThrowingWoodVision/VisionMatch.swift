@@ -75,8 +75,9 @@ import SwiftUI
 
   func refresh() throws {
     guard let pitch else { return }
-    if atLine { try lineBoard?.update(pitch.scene) }
-    else { try tabletop.update(pitch.scene) }
+    pitch.useLook(pitch.scene.look == "night" ? "night" : "day", reduced: pitch.reduceMotion)
+    if atLine { try lineBoard?.update(pitch.scene, effects: pitch.effects) }
+    else { try tabletop.update(pitch.scene, effects: pitch.effects) }
     revision &+= 1
   }
 }

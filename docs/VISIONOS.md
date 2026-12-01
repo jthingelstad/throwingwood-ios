@@ -10,6 +10,8 @@ The app opens at a group of field kubbs, or resumes a saved solo match. Look at 
 
 **Throwing line** opens a mixed immersive space with the pitch in metres. It places the chosen stance at the player's feet on entry. The tabletop window closes and the controls move beside the pitch. Look at a spot on the pitch and pinch to aim. Grab the wood in front of you, draw it towards your chest, and release for an assisted throw. For an underhand throw, swing forward past the pickup point before letting go. Both use the engine’s normal release and flight. **Throw** also works seated at the line. **Return to tabletop** brings back the same game.
 
+Choose **Play → Practice** and select a scene. Camping gives the tabletop luminous pieces and stardust from the recorded throw. At the throwing line, a full moon and stands of pines surround the pitch, with a campfire outside the left sideline. The room dims and stays visible through the gaps between the trees. Reduce Motion uses the same quieter throw effects as the other Apple renderer.
+
 ## Play a solo match
 
 Choose **Play → Play the computer**. The setup card uses the engine's scene, computer and rules choices. An unfinished match resumes from its saved turn. The match menu has the score sheet and a resignation confirmation. During the computer's turn, **Skip computer turn** advances through its remaining actions. If you resign during the throw to go, throw your opening baton to finish. The winner card has the score sheet, notation sharing and **Play again**. The finished sheet survives relaunch.

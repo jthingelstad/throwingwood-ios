@@ -30,9 +30,10 @@ private struct ParkView: View {
   @State private var pendingLink: PitchLink?
   private var pitch: PitchSession? { match.pitch }
   private var onPitch: Bool { !online.showing || online.connection?.stage == .match || online.finished != nil }
-  private var mayAct: Bool { !setup && sheet == nil && !confirmingResignation && online.finished == nil && onPitch && (online.connection.map { !$0.observing && $0.board.acceptsInput } ?? true) }
+  private var mayAct: Bool { !setup && !choosingPractice && sheet == nil && !confirmingResignation && online.finished == nil && onPitch && (online.connection.map { !$0.observing && $0.board.acceptsInput } ?? true) }
   private var board: SpatialPitch { match.tabletop }
   @State private var setup = false
+  @State private var choosingPractice = false
   @State private var confirmingResignation = false
   @State private var selections: [String: String] = [:]
   @State private var sheet: ScoreSheet?
@@ -101,7 +102,10 @@ private struct ParkView: View {
           let elapsed = (now - last).components
           last = now
           guard let pitch else { return }
-          pitch.reduceMotion = reduceMotion
+          if pitch.reduceMotion != reduceMotion {
+            pitch.reduceMotion = reduceMotion
+            try match.refresh()
+          }
           let dt = Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18
           let moved: Bool
           if online.finished != nil { moved = false }
@@ -122,6 +126,7 @@ private struct ParkView: View {
     if immersive {
       ThrowingLine(match: match, mayThrow: mayAct && pitch?.canAim == true,
                    target: target, controls: { controls })
+        .preferredSurroundingsEffect(pitch?.scene.look == "night" ? .systemDark : nil)
     } else {
       RealityView { content in
         content.add(board.root)
@@ -151,6 +156,17 @@ private struct ParkView: View {
         Button("Return to game") { self.message = nil; online.leave() }
       } else if let sheet {
         VisionScoreSheet(sheet: sheet) { self.sheet = nil }
+      } else if choosingPractice, let solo {
+        Text("Practice scene").font(.headline)
+        let choices = solo.options.rows.first { $0.id == "scene" }?.choices ?? []
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
+          ForEach(choices.filter { $0.count >= 2 }, id: \.self) { choice in
+            Button(choice[1]) {
+              change { try $0.practice(scene: choice[0]); choosingPractice = false }
+            }
+          }
+        }.frame(width: 440)
+        Button("Back") { choosingPractice = false }
       } else if setup, let solo {
         VisionSoloSetup(game: solo, selections: $selections, start: {
           change { game in
@@ -175,7 +191,7 @@ private struct ParkView: View {
       } else if let pitch {
         HStack {
           Text(SceneID.entry(pitch.scene.look).name).font(.headline)
-          Text(status(of: pitch))
+          Text(status(of: pitch)).accessibilityIdentifier("pitch-status")
           if let connection = online.connection {
             Text((connection.observing || online.finished != nil) ? "Watching" : connection.turnLabel)
             Button("Score sheet", action: showSheet)
@@ -289,7 +305,8 @@ private struct ParkView: View {
         }
       }
       Button("Practice") {
-        change { try $0.practice(scene: "day") }
+        suspendThrow()
+        choosingPractice = true
       }
       Button("Play the computer") {
         change { game in
@@ -355,6 +372,7 @@ private struct ParkView: View {
     suspendThrow()
     change { try $0.cancelInput(); try $0.finishFlight() }
     setup = false
+    choosingPractice = false
     confirmingResignation = false
     sheet = nil
     online.enter(link, create: false, solo: solo)

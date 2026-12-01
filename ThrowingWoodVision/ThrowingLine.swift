@@ -11,7 +11,7 @@ struct ThrowingLine<Controls: View>: View {
   let mayThrow: Bool
   let target: (SIMD3<Float>) -> Void
   @ViewBuilder let controls: () -> Controls
-  @State private var board = SpatialPitch()
+  @State private var board = SpatialPitch(fullSize: true)
   @State private var player = Entity()
   @State private var grip = ModelEntity()
   @State private var holding = false
@@ -40,11 +40,12 @@ struct ThrowingLine<Controls: View>: View {
       grip.position = SIMD3<Float>(0.15, -0.35, -0.50) + displacement
       let kubb = match.pitch?.projectile == "kubb"
       let piece = kubb ? "kubb" : "baton"
-      if grip.model == nil || grip.name != piece {
-        grip.name = piece
+      let appearance = piece + (match.pitch?.scene.look == "night" ? "-night" : "")
+      if grip.model == nil || grip.name != appearance {
+        grip.name = appearance
         let mesh: MeshResource = kubb ? .generateBox(size: [0.07, 0.15, 0.07], cornerRadius: 0.003)
                                       : .generateCylinder(height: 0.30, radius: 0.022)
-        let wood = SimpleMaterial(color: .init(red: 0.86, green: 0.66, blue: 0.40, alpha: 1), isMetallic: false)
+        let wood = SpatialPitch.woodMaterial(kind: piece, look: match.pitch?.scene.look)
         grip.model = ModelComponent(mesh: mesh, materials: [wood])
         grip.orientation = simd_quatf(angle: kubb ? 0 : .pi / 3, axis: [0,0,1])
         grip.components.set(CollisionComponent(shapes: [.generateBox(size: [0.10, kubb ? 0.18 : 0.32, 0.10])]))
@@ -103,7 +104,7 @@ struct ThrowingLine<Controls: View>: View {
         board.root.orientation = player.orientation * reverse
         let stance = board.root.orientation.act(game.spatialStance)
         board.root.position = [player.position.x - stance.x, 0, player.position.z - stance.z]
-        try board.update(game.scene)
+        try board.update(game.scene, effects: game.effects)
         try await board.prepareSound()
         board.root.isEnabled = true
         match.lineBoard = board
