@@ -17,7 +17,7 @@ import UIKit
     piece.components.set(InputTargetComponent())
     piece.components.set(HoverEffectComponent())
     root.addChild(piece)
-    let ink = UnlitMaterial(color: UIColor(red: 1, green: 0.80, blue: 0.28, alpha: 1))
+    let ink = UnlitMaterial(color: .white)
     guide.model = ModelComponent(mesh: .generateBox(size: [0.003, 0.003, 0.14]), materials: [ink])
     stop.model = ModelComponent(mesh: .generateBox(size: [0.043, 0.003, 0.004]), materials: [ink])
     root.addChild(guide)
@@ -31,12 +31,19 @@ import UIKit
     let kubb = pitch?.projectile == "kubb"
     let kind = kubb ? "kubb" : "baton"
     let look = pitch?.scene.look
-    let key = kind + (look == "night" ? "-night" : "")
+    let key = kind + (look ?? "")
     if appearance != key {
       appearance = key
       let mesh: MeshResource = kubb ? .generateBox(size: [0.07, 0.15, 0.07], cornerRadius: 0.003)
                                     : .generateCylinder(height: 0.30, radius: 0.022)
-      piece.model = ModelComponent(mesh: mesh, materials: [SpatialPitch.woodMaterial(kind: kind, look: look)])
+      let skin = SceneSkin.of(look)
+      let paint = skin.accent
+      let ink = UnlitMaterial(color: UIColor(red: paint.r, green: paint.g, blue: paint.b, alpha: paint.a))
+      let timber: any RealityKit.Material = skin.mono ? UnlitMaterial(color: .white)
+        : SpatialPitch.woodMaterial(kind: kind, look: look)
+      guide.model?.materials = [ink]
+      stop.model?.materials = [ink]
+      piece.model = ModelComponent(mesh: mesh, materials: [timber])
       piece.components.set(CollisionComponent(shapes: [.generateBox(size: [0.10, kubb ? 0.18 : 0.32, 0.10])]))
     }
     piece.position = offset / scale

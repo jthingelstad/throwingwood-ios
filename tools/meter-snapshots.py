@@ -24,6 +24,9 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = "com.throwingwood.app"
 # name: (PITCH_REVIEW mode, meter, side, extra environment)
 SHOTS = {
+    "direct-idle": ("aim", "direct", "right", {}),
+    "direct-back": ("direct-back", "direct", "right", {}),
+    "direct-left-back": ("direct-back", "direct", "left", {}),
     "clock-idle": ("aim", "clock", "right", {}),
     "clock-wind": ("wind", "clock", "right", {}),
     "clock-beside": ("beside", "clock", "right", {}),

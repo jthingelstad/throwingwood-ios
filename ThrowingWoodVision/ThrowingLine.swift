@@ -43,7 +43,7 @@ struct ThrowingLine<Controls: View>: View {
       wood.update(pitch: match.pitch, offset: active ? displacement : .zero, scale: 1,
                   direct: direct, armed: active && stroke.armed, lean: stroke.lean, bend: stroke.bend,
                   tabletop: false, visible: ready && mayThrow)
-      flightGuide.update(direct && active ? match.spatialPreview(stroke) : [])
+      flightGuide.update(direct && active ? match.spatialPreview(stroke) : [], look: match.pitch?.scene.look)
     } attachments: {
       Attachment(id: "line-controls") {
         controls().padding(16).glassBackgroundEffect()

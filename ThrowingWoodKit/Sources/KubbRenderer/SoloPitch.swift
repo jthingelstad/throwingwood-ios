@@ -148,6 +148,7 @@ extension PitchSession {
     self.save = save
     need = view.need
     keepTrail(resuming: method == "restore")
+    if method == "restore", let save { restoreLocalDirectPlan(save) }
     try adopt(read("view"))
   }
 
@@ -183,7 +184,10 @@ extension PitchSession {
   }
 
   func checkpoint() throws {
-    if let save { try save.write(engine.call("snapshot")) }
+    if let save {
+      try save.write(engine.call("snapshot"))
+      keepLocalDirectPlan(save)
+    }
   }
 
   func committed(_ action: JSONText) throws {
@@ -200,6 +204,7 @@ extension PitchSession {
           } catch { trailKept = false }
         }
         try save.write(snapshot)
+        keepLocalDirectPlan(save)
         if trailKept, (try? JSONNode.parse(engine.call("need"))["kind"]?.string) == "over" {
           finishTrail()
         }

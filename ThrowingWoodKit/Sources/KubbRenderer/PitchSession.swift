@@ -70,7 +70,7 @@ public struct PointerDial: ThrowInput {
 
 struct Aim: Decodable {
   // tilt and spin are any value on 0.9 (whole steps before it)
-  struct Plan: Decodable { let loft, release, tilt, spin, dist: Double? }
+  struct Plan: Decodable { let loft, release, tilt, spin, dist, back: Double? }
   /// The engine's rail (session.lua aimView): r1 "FIELD 2", "BASE 5", "KING" or a
   /// drilled kubb's "2.3 M".
   struct Rail: Decodable { let r1, r2: String? }
@@ -204,6 +204,7 @@ public final class PitchSession {
   /// The planned launch loft in degrees, as the engine gives it (under 0 for a drive that
   /// leaves the hand going down, engine 0.16).
   public private(set) var loft: Double?
+  private var plannedBack: Double?
   /// The engine's numbers for ARC and for TILT or SPIN (`aim.controls`, since 0.9);
   /// nil on an older engine, whose sliders keep their fixed scale and steps.
   public private(set) var arcControl: PlanControl?, sideControl: PlanControl?
@@ -623,6 +624,7 @@ public final class PitchSession {
     camera = c
     mix = a.mix ?? 0
     loft = a.plan?.loft
+    plannedBack = a.plan?.back
     arcDegrees = a.plan?.loft.map { PlanScale.whole($0) }
     sideStep = a.projectile == "kubb" ? a.plan?.spin : a.plan?.tilt
     release = a.plan?.release
@@ -821,7 +823,7 @@ public final class PitchSession {
     invalidateMeterContact()
   }
 
-  private struct DirectPlan {
+  private struct DirectPlan: Codable {
     let projectile: String?
     let turn: Int?
     let value, trimmed: Double
@@ -881,6 +883,26 @@ public final class PitchSession {
     return event == "release"
   }
 
+  /// The displayed aim frame before a Direct contact can move the auto stance.
+  public struct DirectView {
+    public let camera: Camera
+    let focusX, farFrameY: Double?
+  }
+
+  public func directView() -> DirectView {
+    DirectView(camera: shownCamera, focusX: scene.focusX, farFrameY: scene.farFrameY)
+  }
+
+  public func directScene(in view: DirectView?) -> PitchScene {
+    var shown = scene
+    if let view {
+      shown.focusX = view.focusX
+      shown.farFrameY = view.farFrameY
+    }
+    shown.arc = nil
+    return shown
+  }
+
   /// Resolve the pitch under the first contact. A baton can address a drawn
   /// piece, while inkast leaves a patch of open grass selectable beside it.
   public func directAim(at point: CGPoint, size: CGSize) throws {
@@ -894,19 +916,30 @@ public final class PitchSession {
 
   /// Project the session's planned arc with a carry and loft estimate for the
   /// stroke in progress. No landing simulation is done while a finger is down.
-  public func directGuide(in size: CGSize, draw: Double, finish: Double, course: Double) -> [CGPoint] {
-    let p = scene.projection(size, camera)
+  public func directGuide(in size: CGSize, draw: Double, finish: Double, course: Double, view: DirectView? = nil) -> [CGPoint] {
+    let p = directScene(in: view).projection(size, view?.camera ?? camera)
     return directGuide(draw: draw, finish: finish, course: course).compactMap(p.project)
   }
 
+  public var directPlannedDraw: Double { (plannedBack ?? DirectStroke.drawDegrees) / DirectStroke.drawDegrees }
+
   public func directGuide(draw: Double, finish: Double, course: Double) -> [SIMD3<Double>] {
-    guard let arc = scene.arc, let hand = arc.first else { return [] }
-    let carry = min(1.30, max(0.24, 0.24 + 0.76 * draw))
+    guard let arc = scene.arc, let hand = arc.first, let end = arc.last else { return [] }
+    // The same reference arm reach that underlies the engine's planned draw.
+    // This scales a drawn flight guide and does not participate in launch.
+    func reach(_ draw: Double) -> Double {
+      let armedDegrees = max(0, draw * DirectStroke.drawDegrees - 30)
+      return armedDegrees / 45 + armedDegrees * armedDegrees / 1350
+    }
+    let carry = min(1.45, reach(draw) / max(0.25, reach(directPlannedDraw)))
     return arc.enumerated().map { index, point in
       let f = Double(index) / Double(max(1, arc.count - 1))
       let delta = point - hand
-      let offset = DirectStroke.rotate(x: delta.x, y: delta.y, course: course)
-      return hand + V3(offset.x * carry, offset.y * carry, delta.z + sin(.pi * f) * finish * 0.55)
+      let offset = DirectStroke.rotate(x: delta.x, y: delta.y, course: togoToThrow ? 0 : course)
+      let baseline = (end.z - hand.z) * f
+      let rise = (delta.z - baseline) * carry
+      let trim = sin(.pi * f) * finish * 0.55
+      return hand + V3(offset.x * carry, offset.y * carry, baseline + rise + trim)
     }
   }
 
@@ -925,26 +958,40 @@ public final class PitchSession {
     let side = directSide(lean: stroke.lean, bend: stroke.bend)
     var freeStance = false
     var restoreTarget: String?
-    if stroke.course != 0, let thrower = scene.thrower, let marker = scene.marker {
+    var pinned: String?
+    var steered: String?
+    if !togoToThrow, stroke.course != 0, let thrower = scene.thrower, let marker = scene.marker {
       struct Before: Decodable { let stanceSet: Bool; let on: String? }
       let before: Before = try read("aimState")
       freeStance = !before.stanceSet
       let snap = before.on != nil
       restoreTarget = #"{"x":\#(marker.x),"y":\#(marker.y),"snap":\#(snap)}"#
-      if freeStance { try replan("setStance", #"{"x":\#(thrower.x),"y":\#(thrower.y)}"#) }
+      if freeStance { pinned = #"{"x":\#(thrower.x),"y":\#(thrower.y)}"# }
       let d = DirectStroke.rotate(x: marker.x - thrower.x, y: marker.y - thrower.y, course: stroke.course)
-      try replan("setTarget", #"{"x":\#(thrower.x + d.x),"y":\#(thrower.y + d.y),"snap":false}"#)
+      steered = #"{"x":\#(thrower.x + d.x),"y":\#(thrower.y + d.y),"snap":false}"#
     }
     if side != neutral || restoreTarget != nil {
       directPlan[need?.side ?? ""] = DirectPlan(
         projectile: projectile, turn: need?.turn, value: neutral, trimmed: side,
         restoreTarget: restoreTarget, freeStance: freeStance)
     }
-    if side != neutral { try setDirectSide(side, kubb: throwsKubb) }
-    let frames = stroke.frames(release: release, minimum: arcControl?.min ?? 0, maximum: arcControl?.max ?? 150)
-    let event = try applyAimFrame(frames, inputFrame: true)
-    if event != "release" { try restoreDirectPlan(didThrow: false) }
-    return event == "release"
+    do {
+      if let pinned { try replan("setStance", pinned) }
+      if let steered { try replan("setTarget", steered) }
+      if side != neutral { try setDirectSide(side, kubb: throwsKubb) }
+      let frames = stroke.frames(
+        release: self.release ?? release, minimum: arcControl?.min ?? 0, maximum: arcControl?.max ?? 150)
+      let event = try applyAimFrame(frames, inputFrame: true)
+      if event != "release" { try restoreDirectPlan(didThrow: false) }
+      return event == "release"
+    } catch {
+      // If launch already entered flight, restoration waits for the next aim.
+      if canAim {
+        try? disarmInput()
+        try? restoreDirectPlan(didThrow: false)
+      }
+      throw error
+    }
   }
 
   private func setDirectSide(_ value: Double, kubb: Bool) throws {
@@ -962,6 +1009,31 @@ public final class PitchSession {
     if p.freeStance { try replan("setStance", "{}") }
     if let sideStep, p.value != p.trimmed, abs(sideStep - p.trimmed) < 0.0001 {
       try setDirectSide(p.value, kubb: throwsKubb)
+    }
+  }
+
+  // The local save carries the canonical hash and action. Keep the actor's
+  // input setting in a device-only sidecar tied to that exact saved position.
+  private struct KeptDirectPlan: Codable {
+    let hash: String
+    let plans: [String: DirectPlan]
+  }
+
+  func restoreLocalDirectPlan(_ save: MatchSave) {
+    guard let data = try? Data(contentsOf: save.directPlanFile),
+      let local = try? decoder.decode(KeptDirectPlan.self, from: data),
+      local.hash == (try? engine.hash())
+    else { return }
+    directPlan = local.plans
+  }
+
+  func keepLocalDirectPlan(_ save: MatchSave) {
+    if directPlan.isEmpty {
+      try? FileManager.default.removeItem(at: save.directPlanFile)
+    } else if let hash = try? engine.hash(),
+      let data = try? JSONEncoder().encode(KeptDirectPlan(hash: hash, plans: directPlan))
+    {
+      try? data.write(to: save.directPlanFile, options: .atomic)
     }
   }
 

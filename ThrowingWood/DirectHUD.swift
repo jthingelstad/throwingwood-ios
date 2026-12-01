@@ -11,39 +11,53 @@ struct DirectHUD {
   var wood: CGPoint {
     CGPoint(
       x: side == .left ? bounds.minX + safe.left + 43 : bounds.maxX - safe.right - 43,
-      y: bounds.maxY - safe.bottom - min(121, max(91, bounds.height * 0.28)))
+      y: bounds.maxY - safe.bottom - min(bounds.height * 0.46, nominalTravel + 31))
   }
 
   var region: CGRect { CGRect(x: wood.x - 38, y: wood.y - 29, width: 76, height: 58) }
   func hit(_ point: CGPoint) -> Bool { region.contains(point) }
 
+  private var nominalTravel: Double { min(156, max(106, min(bounds.width, bounds.height) * 0.31)) }
+
   func travel(from point: CGPoint) -> Double {
-    let nominal = min(156, max(106, min(bounds.width, bounds.height) * 0.31))
-    return min(nominal, max(50, bounds.maxY - safe.bottom - point.y - 9))
+    min(nominalTravel, max(50, bounds.maxY - safe.bottom - point.y - 9))
   }
 
-  @MainActor func draw(in ctx: CGContext, pitch: PitchSession, stroke: DirectStroke?) {
-    let white = UIColor(red: 1, green: 0.96, blue: 0.82, alpha: 1)
-    let amber = UIColor(red: 1, green: 0.73, blue: 0.31, alpha: 1)
-    let ink = UIColor(white: 0.08, alpha: 0.90)
+  @MainActor func draw(in ctx: CGContext, pitch: PitchSession, stroke: DirectStroke?, view: PitchSession.DirectView?, skin: SceneSkin) {
+    let white = UIColor(skin.paper)
+    let accent = UIColor(skin.accent)
+    let ink = UIColor(skin.ink)
+    let armedFill = skin.mono ? white : accent
     let kubb = pitch.throwsKubb
     let resting = stroke == nil
     let armed = stroke?.armed == true
     let forward = (stroke?.forwardProgress ?? 0) > 10 / (stroke?.travel ?? 100)
     let guide = pitch.directGuide(
-      in: bounds.size, draw: stroke.map { max(0.30, $0.draw) } ?? 1,
-      finish: forward ? stroke?.finishTrim ?? 0 : 0, course: stroke?.heading.course ?? 0)
+      in: bounds.size, draw: stroke?.draw ?? pitch.directPlannedDraw,
+      finish: forward ? stroke?.finishTrim ?? 0 : 0, course: stroke?.heading.course ?? 0, view: view)
     ctx.saveGState()
     defer { ctx.restoreGState() }
+    if skin.mono {
+      ctx.setAllowsAntialiasing(false)
+      ctx.setShouldAntialias(false)
+      ctx.setShouldSmoothFonts(false)
+    }
     ctx.setLineCap(.round)
     ctx.setLineJoin(.round)
     if let first = guide.first, guide.count > 1 {
-      let style = armed ? amber : white
+      let style = armed ? armedFill : white
       let width = armed ? min(5, 2 + 2 * (stroke?.draw ?? 0)) : 1.6
-      line(ctx, [first] + guide.dropFirst(), ink.withAlphaComponent(0.68), width + 2)
+      line(ctx, [first] + guide.dropFirst(), ink.withAlphaComponent(skin.mono ? 1 : 0.68), width + 2)
       ctx.setLineDash(phase: 0, lengths: [7, 5])
-      line(ctx, [first] + guide.dropFirst(), style.withAlphaComponent(armed ? 0.99 : 0.71), width)
+      line(ctx, [first] + guide.dropFirst(), style.withAlphaComponent(armed || skin.mono ? 1 : 0.71), width)
       ctx.setLineDash(phase: 0, lengths: [])
+      if armed, let end = guide.last {
+        let spot = CGRect(x: end.x - 3, y: end.y - 3, width: 6, height: 6)
+        ctx.setFillColor(ink.cgColor)
+        ctx.fillEllipse(in: spot.insetBy(dx: -1, dy: -1))
+        ctx.setFillColor(style.cgColor)
+        ctx.fillEllipse(in: spot)
+      }
     }
 
     if let stroke {
@@ -53,15 +67,19 @@ struct DirectHUD {
       let high = max(bounds.minY + 14, stroke.finishMark - 0.34 * stroke.travel)
       let current = min(low, max(high, stroke.last.point.y))
       line(ctx, [CGPoint(x: x, y: high), CGPoint(x: x, y: low)], ink, 6)
-      line(ctx, [CGPoint(x: x, y: high), CGPoint(x: x, y: low)], white.withAlphaComponent(0.64), 2)
-      line(ctx, [CGPoint(x: x, y: stroke.start.point.y), CGPoint(x: x, y: current)], amber, 4)
+      line(ctx, [CGPoint(x: x, y: high), CGPoint(x: x, y: low)], white.withAlphaComponent(skin.mono ? 1 : 0.64), 2)
+      line(ctx, [CGPoint(x: x, y: stroke.start.point.y), CGPoint(x: x, y: current)], armedFill, skin.mono ? 4 : 3)
+      let drawMark = min(low, stroke.start.point.y + stroke.travel * pitch.directPlannedDraw)
+      let back = [CGPoint(x: x - 8, y: drawMark), CGPoint(x: x + 8, y: drawMark)]
+      line(ctx, back, ink, 5)
+      line(ctx, back, armedFill, 2)
       let mark = max(high, stroke.finishMark)
       let bar = [CGPoint(x: x - 11, y: mark), CGPoint(x: x + 11, y: mark)]
       line(ctx, bar, ink, 6)
       line(ctx, bar, white, 3)
       let heading = stroke.heading
       let trim = pitch.directSide(lean: heading.lean, bend: heading.bend)
-      drawWood(ctx, at: CGPoint(x: x, y: current), kubb: kubb, trim: trim, fill: armed ? amber : white, ink: ink)
+      drawWood(ctx, at: CGPoint(x: x, y: current), kubb: kubb, trim: trim, fill: armed ? armedFill : white, ink: ink)
     } else {
       ctx.setFillColor(ink.cgColor)
       ctx.fillEllipse(in: CGRect(x: wood.x - 23, y: wood.y - 23, width: 46, height: 46))
@@ -72,14 +90,17 @@ struct DirectHUD {
     let caption = resting ? "PULL BACK · SWIPE THROUGH" : armed ? (ready ? "LIFT TO THROW" : "SWIPE THROUGH") : "PULL BACK"
     let alignX = side == .left ? bounds.minX + safe.left + 16 : bounds.maxX - safe.right - 16
     let words = NSAttributedString(string: caption, attributes: [
-      .font: UIFont.monospacedSystemFont(ofSize: 10, weight: .semibold), .foregroundColor: white
+      .font: UIFont(name: "LondrinaSolid-Black", size: 16) ?? .boldSystemFont(ofSize: 16),
+      .foregroundColor: UIColor(skin.promptInk)
     ])
     let size = words.size()
     let x = side == .left ? alignX : alignX - size.width
     let label = CGRect(x: x, y: wood.y + 31, width: size.width, height: size.height)
-    ctx.setFillColor(ink.cgColor)
+    ctx.setFillColor(UIColor(skin.prompt).cgColor)
+    ctx.setStrokeColor(ink.cgColor)
+    ctx.setLineWidth(1.5)
     ctx.addPath(UIBezierPath(roundedRect: label.insetBy(dx: -6, dy: -4), cornerRadius: 5).cgPath)
-    ctx.fillPath()
+    ctx.drawPath(using: .fillStroke)
     words.draw(in: label)
   }
 
