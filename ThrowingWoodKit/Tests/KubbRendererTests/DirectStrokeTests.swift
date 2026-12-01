@@ -55,6 +55,36 @@ import Testing
     #expect(slowResult == nil)
   }
 
+  @Test func coalescedReturnWithSharedTimesKeepsEveryForwardPointAndSameTimeLift() throws {
+    var direct = DirectStroke(start: sample(347, 658, 1), travel: 120.9)
+    direct.append(sample(347, 784, 1.65))
+    let end = sample(347, 633, 1.83)
+    let points = (0..<13).map { i in
+      sample(347 + 2 * sin(Double(i) * .pi / 2), 784 - Double(i) * 151 / 13, end.time)
+    }
+    direct.append(coalesced: points, endingAt: end)
+    let at = direct.append(coalesced: [end], endingAt: end)
+    let stroke = direct.finish(at: at)
+    let delivery = try #require(stroke)
+    #expect(delivery.forward.count == 13)
+    #expect(abs(delivery.finish) < 0.001)
+    #expect(delivery.lean == 0)
+    let action = try launch(delivery)
+    #expect(action["verdicts"]?["powerV"]?.double == 0)
+    #expect(action["verdicts"]?["releaseV"]?.double == 0)
+  }
+
+  @Test func sameTickAuthoritativeUpCanSupplyTheForwardEndpoint() throws {
+    var direct = DirectStroke(start: sample(0, 0, 1), travel: 120)
+    direct.append(sample(0, 126, 1.65))
+    let mid = sample(0, -13, 1.83)
+    direct.append(coalesced: [], endingAt: mid)
+    let up = direct.append(coalesced: [], endingAt: sample(0, -25.2, mid.time))
+    let result = direct.finish(at: up)
+    let delivery = try #require(result)
+    #expect(abs(delivery.finish) < 0.001)
+  }
+
   @Test func laterFinishAddsLoftAtMatchedSpeedAndDeeperDrawAddsSpeed() throws {
     let low = try launch(stroke(finish: 2))
     let high = try launch(stroke(finish: -45))
@@ -66,7 +96,7 @@ import Testing
   }
 
   @Test func baselineStrokeToleratesThreePointsOfLateralWobble() throws {
-    let clean = try launch(stroke(velocity: 756, draw: 126))
+    let clean = try launch(stroke(velocity: 1007, draw: 126))
     let bench = try stroke(velocity: 1007, draw: 126) { 3 * sin($0 * .pi * 15 / 2) }
     #expect(bench.lean == 0 && bench.course == 0 && bench.bend == 0)
     let wobbled = try launch(bench)

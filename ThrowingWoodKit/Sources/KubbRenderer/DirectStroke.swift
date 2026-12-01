@@ -48,6 +48,40 @@ public struct DirectStroke {
   public var finishMark: CGFloat { start.point.y - 0.21 * travel }
   public var readyToRelease: Bool { releaseSpeed(at: last) != nil }
 
+  /// UIKit may give several ordered points the same delivery time. Distribute
+  /// that run over the available interval, preserving the callback's endpoint.
+  @discardableResult public mutating func append(
+    coalesced: [MeterInput.Sample], endingAt end: MeterInput.Sample
+  ) -> MeterInput.Sample {
+    guard end.time.isFinite else { return last }
+    if end.time <= last.time {
+      if end.time == last.time, end.point != last.point {
+        append(.init(point: end.point, time: last.time + MeterInput.step))
+      }
+      return last
+    }
+    let previous = last.time
+    var samples = coalesced.enumerated()
+      .filter { $0.element.time > previous && $0.element.time <= end.time }
+      .sorted { a, b in a.element.time == b.element.time ? a.offset < b.offset : a.element.time < b.element.time }
+      .map(\.element)
+    if samples.last?.point != end.point || samples.last?.time != end.time { samples.append(end) }
+    var i = 0
+    while i < samples.count {
+      var j = i + 1
+      while j < samples.count && samples[j].time == samples[i].time { j += 1 }
+      let upper = samples[i].time
+      let lower = max(last.time, upper - 0.20)
+      for k in i..<j {
+        let fraction = Double(k - i + 1) / Double(j - i)
+        let time = lower + (upper - lower) * fraction
+        append(.init(point: samples[k].point, time: time))
+      }
+      i = j
+    }
+    return last
+  }
+
   public mutating func append(_ sample: MeterInput.Sample) {
     guard sample.time.isFinite, sample.point.x.isFinite, sample.point.y.isFinite,
       sample.time > last.time else { return }
