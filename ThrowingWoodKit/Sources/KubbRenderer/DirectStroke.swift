@@ -45,6 +45,7 @@ public struct DirectStroke {
   public var forwardProgress: Double { max(0, (start.point.y - last.point.y) / travel + draw) }
   public var finishTrim: Double { max(-1, min(1, (finishMark - last.point.y) / (0.34 * travel))) }
   public var finishMark: CGFloat { start.point.y - 0.18 * travel }
+  public var readyToRelease: Bool { releaseSpeed(at: last) != nil }
 
   public mutating func append(_ sample: MeterInput.Sample) {
     guard sample.time.isFinite, sample.point.x.isFinite, sample.point.y.isFinite,
@@ -76,6 +77,23 @@ public struct DirectStroke {
 
   public mutating func finish(at sample: MeterInput.Sample) -> Delivery? {
     append(sample)
+    guard let speed = releaseSpeed(at: sample), let end = forward.last, let rear = forward.first else { return nil }
+    let side = heading
+    let length = rear.point.y - end.point.y
+    var time = 0.0
+    var previous = rear.time
+    let path = forward.dropFirst().map { point in
+      time += min(0.10, point.time - previous)
+      previous = point.time
+      return Delivery.Step(time: time, position: (rear.point.y - point.point.y) / length)
+    }
+    return Delivery(
+      draw: min(1.45, draw), speed: min(8, speed),
+      finish: max(-1, min(1, (finishMark - end.point.y) / (0.34 * travel))),
+      lean: side.lean, bend: side.bend, forward: path, course: side.course)
+  }
+
+  private func releaseSpeed(at sample: MeterInput.Sample) -> Double? {
     guard armed, let end = forward.last, let rear = forward.first,
       sample.time - end.time <= 0.14,
       sample.point.y - end.point.y <= 8,
@@ -84,16 +102,7 @@ public struct DirectStroke {
     let begin = self.sample(atY: min(rear.point.y, end.point.y + 0.28 * travel))
     let velocity = (begin.point.y - end.point.y) / max(0.012, end.time - begin.time)
     let speed = velocity / travel
-    guard speed >= 1.65 else { return nil }
-    let side = heading
-    let length = rear.point.y - end.point.y
-    let path = forward.dropFirst().map {
-      Delivery.Step(time: $0.time - rear.time, position: (rear.point.y - $0.point.y) / length)
-    }
-    return Delivery(
-      draw: min(1.45, draw), speed: min(8, speed),
-      finish: max(-1, min(1, (finishMark - end.point.y) / (0.34 * travel))),
-      lean: side.lean, bend: side.bend, forward: path, course: side.course)
+    return speed >= 1.65 ? speed : nil
   }
 
   private func sample(atY y: CGFloat) -> MeterInput.Sample {

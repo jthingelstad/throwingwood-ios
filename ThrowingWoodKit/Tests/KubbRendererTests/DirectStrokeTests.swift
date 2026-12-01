@@ -1,4 +1,5 @@
 import CoreGraphics
+import KubbEngine
 import KubbPitch
 import Testing
 
@@ -94,6 +95,26 @@ import Testing
     #expect(next["stanceSet"]?.bool == false)
     #expect(next["tx"]?.double == before["tx"]?.double)
     #expect(next["ty"]?.double == before["ty"]?.double)
+  }
+
+  @Test(arguments: Engine.carried)
+  func aDirectThrowPassesMatchValidationAndReplaysToTheSameHash(minor: String) throws {
+    let board = try PracticePitch(appVersion: "test")
+    try board.useEngine(minor: minor)
+    try board.openMatch("new", json: #"{"mode":"match","seed":27,"first":"A","togo":false,"cpu":"B","wind":"off"}"#, save: nil)
+    board.dismissHandoff()
+    let peer = try Engine(minor: minor, appVersion: "test")
+    _ = try peer.call("restore", json: board.engine.call("snapshot"))
+    let contact = try #require(board.beginMeterInput())
+    let delivery = try stroke { $0 * 28 + max(0, $0 - 0.88) * 130 }
+    #expect(try board.applyDirectStroke(delivery, contact: contact))
+    try board.finishFlight()
+    let action = try #require(board.trail.actions.first)
+    let checked = try JSONNode.parse(peer.call("checkThrow", json: action.text))
+    #expect(checked["ok"]?.bool == true, "\(checked.raw.text)")
+    let applied = try JSONNode.parse(peer.call("apply", json: action.text))
+    #expect(applied["ok"]?.bool == true)
+    #expect(try peer.call("hash") == board.engine.call("hash"))
   }
 
   @Test func cancelDiscardsContactAndInkastReturnsToNeutralPlan() throws {

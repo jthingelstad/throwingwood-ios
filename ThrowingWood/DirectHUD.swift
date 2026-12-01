@@ -68,7 +68,8 @@ struct DirectHUD {
       drawWood(ctx, at: wood, kubb: kubb, trim: pitch.sideStep ?? 0, fill: white, ink: ink)
     }
 
-    let caption = resting ? "PULL BACK · SWIPE THROUGH" : armed ? (forward ? "LIFT TO THROW" : "SWIPE THROUGH") : "PULL BACK"
+    let ready = stroke?.readyToRelease == true
+    let caption = resting ? "PULL BACK · SWIPE THROUGH" : armed ? (ready ? "LIFT TO THROW" : "SWIPE THROUGH") : "PULL BACK"
     let alignX = side == .left ? bounds.minX + safe.left + 16 : bounds.maxX - safe.right - 16
     let words = NSAttributedString(string: caption, attributes: [
       .font: UIFont.monospacedSystemFont(ofSize: 10, weight: .semibold), .foregroundColor: white
