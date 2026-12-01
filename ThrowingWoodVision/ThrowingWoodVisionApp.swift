@@ -164,7 +164,7 @@ private struct ParkView: View {
           Text(status(of: pitch))
           if let connection = online.connection {
             Text((connection.observing || online.finished != nil) ? "Watching" : connection.turnLabel)
-            Button("Score sheet") { change { sheet = try $0.sheet() } }
+            Button("Score sheet", action: showSheet)
             ShareLink("Share pitch", item: connection.link.url)
             if online.finished == nil && connection.isHost && pitch.need?.winner != nil {
               Button("Rematch") {
@@ -183,7 +183,7 @@ private struct ParkView: View {
 
         if online.connection == nil, pitch.need?.winner != nil, pitch.hasSoloSave {
           HStack {
-            Button("Score sheet") { change { sheet = try $0.sheet() } }
+            Button("Score sheet", action: showSheet)
             Button("Play again") { prepareSetup(pitch) }
           }
         } else if online.connection == nil && pitch.computerTurn {
@@ -278,9 +278,9 @@ private struct ParkView: View {
       }
       if let solo {
         if solo.hasSoloSave {
-          Button("Score sheet") { change { sheet = try $0.sheet() } }
+          Button("Score sheet", action: showSheet)
           if solo.need?.kind != "over" {
-            Button(solo.need?.resignPending == nil ? "Resign…" : "Resigning…") { tracked.cancel(); confirmingResignation = true }
+            Button(solo.need?.resignPending == nil ? "Resign…" : "Resigning…") { suspendThrow(); confirmingResignation = true }
               .disabled(solo.need?.resignPending != nil)
           }
         }
@@ -303,8 +303,21 @@ private struct ParkView: View {
     }
   }
 
-  private func prepareSetup(_ game: PitchSession) {
+  private func suspendThrow() {
     tracked.cancel()
+    if let stroke = activeStroke, let pitch, pitch.isMeterContact(stroke.id) {
+      change { try $0.cancelInput() }
+    }
+    activeStroke = nil
+  }
+
+  private func showSheet() {
+    suspendThrow()
+    change { sheet = try $0.sheet() }
+  }
+
+  private func prepareSetup(_ game: PitchSession) {
+    suspendThrow()
     selections = game.options.load(.standard)
     setup = true
   }
