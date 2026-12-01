@@ -48,3 +48,9 @@ TEST_RUNNER_VISION_BROWSER_PEER=18443 xcodebuild test \
   -destination 'platform=visionOS Simulator,name=Apple Vision Pro' -parallel-testing-enabled NO \
   -only-testing:ThrowingWoodVisionUITests/CrossplayTests
 ```
+
+## Prepare a TestFlight candidate
+
+From a clean commit on main, run `scripts/testflight.sh --visionos --archive-only`. This runs the full Mac release suite, archives the native headset target, verifies its signature and checks the embedded commit. The archive and test log are under `build/testflight/<version>-<build>/visionOS/`. In a linked worktree, `THROWINGWOOD_SIGNING_CONFIG` can point to the existing local signing configuration. Xcode must already have a usable device signing profile for a local archive.
+
+Use `scripts/testflight.sh --visionos` for an authorized internal upload. The existing iPhone and visionOS apps share `com.throwingwood.app`. App Store Connect platform configuration, tester groups and review submissions belong to Jamie.
