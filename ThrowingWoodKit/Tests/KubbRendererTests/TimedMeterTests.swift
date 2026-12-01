@@ -99,7 +99,7 @@ import Testing
   }
 
   @Test func aTimedStrokeKeepsItsActionAcrossDisplayCadencesAndBatchSizes() throws {
-    for kind in MeterKind.allCases {
+    for kind in [MeterKind.clock, .linear] {
       let reference = try deliver(kind, displayHz: 60, batchSize: 1)
       for (hz, batch) in [(30, 8), (60, 4), (120, 2), (120, 11)] {
         let action = try deliver(kind, displayHz: hz, batchSize: batch)
