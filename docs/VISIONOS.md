@@ -25,6 +25,15 @@ xcodebuild test -project ThrowingWood.xcodeproj -scheme ThrowingWoodVision \
   -destination 'platform=visionOS Simulator,name=Apple Vision Pro' -parallel-testing-enabled NO
 ```
 
+For the return direction, start a fresh browser helper with the same arguments and append `--native-throw`. From the package directory, run the following test. It throws through the measured spatial stroke path, backgrounds the native connection mid-flight, rejoins, and compares the native board with the browser's completed action.
+
+```sh
+cd ThrowingWoodKit
+TEST_RUNNER_VISION_BROWSER_PEER=18443 xcodebuild test -scheme ThrowingWoodKit-Package -configuration Release \
+  -destination 'platform=visionOS Simulator,name=Apple Vision Pro' -parallel-testing-enabled NO \
+  -only-testing:KubbRendererTests/NativeCrossplayTests OTHER_SWIFT_FLAGS='$(inherited) -enable-testing'
+```
+
 Run the golden comparison from the package directory:
 
 ```sh
