@@ -22,7 +22,12 @@ import UIKit
   private let fixtures = Entity()
   private var footprints: [ModelEntity] = []
 
-  public init() {
+  private let fullSize: Bool
+  private var clearing: Entity?
+  private var stardust: SpatialStardust?
+
+  public init(fullSize: Bool = false) {
+    self.fullSize = fullSize
     root.addChild(soundSource)
     root.addChild(earth)
     root.addChild(marker)
@@ -57,7 +62,25 @@ import UIKit
     [Float(turned ? -p.x : p.x), Float(p.z), Float(turned ? p.y-4 : 4-p.y)]
   }
 
-  public func update(_ scene: PitchScene) throws {
+  public func update(_ scene: PitchScene, effects: SceneEffects? = nil) throws {
+    let changedLook = look != scene.look
+    if changedLook {
+      clearing?.removeFromParent()
+      clearing = nil
+      stardust?.root.removeFromParent()
+      stardust = nil
+      if scene.look == "night" {
+        if fullSize {
+          let forest = try SpatialCamping.clearing()
+          root.addChild(forest)
+          clearing = forest
+        }
+        let dust = SpatialStardust()
+        root.addChild(dust.root)
+        stardust = dust
+      }
+    }
+    stardust?.update(effects?.dust, turned: scene.neighboursTurned)
     if ground !== scene.terrain || surface != scene.surface || look != scene.look {
       try rebuildGround(scene)
       fixtures.children.removeAll()
@@ -73,7 +96,7 @@ import UIKit
       look = scene.look
       ground = scene.terrain
     }
-    if set != scene.set {
+    if set != scene.set || changedLook {
       for entity in wood.values { entity.removeFromParent() }
       wood.removeAll()
       set = scene.set
@@ -122,8 +145,7 @@ import UIKit
     case "stake": mesh = .generateCylinder(height: 0.15, radius: 0.01)
     default: mesh = .generateBox(size: [0.07, 0.15, 0.07], cornerRadius: Float(item.chamfer ?? 0.003))
     }
-    let timber = UIColor(red: 0.87, green: 0.67, blue: 0.41, alpha: 1)
-    let entity = ModelEntity(mesh: mesh, materials: [SimpleMaterial(color: timber, isMetallic: false)])
+    let entity = ModelEntity(mesh: mesh, materials: [Self.woodMaterial(kind: item.kind, look: look)])
     if item.kind == "king" || item.kind == "kubb" {
       let king = item.kind == "king"
       let width: Float = king ? 0.091 : 0.071
@@ -141,6 +163,15 @@ import UIKit
     root.addChild(entity)
     wood[item.id] = entity
     return entity
+  }
+
+  public static func woodMaterial(kind: String, look: String?) -> any Material {
+    if look == "night" && kind != "baton" {
+      let rgb = kind == "king" ? Night.halo.king : (kind == "stake" ? Night.halo.stake : Night.halo.kubb)
+      return UnlitMaterial(color: UIColor(cgColor: color(rgb)))
+    }
+    let timber = look == "night" ? UIColor(cgColor: color(0xc8d2da)) : UIColor(red: 0.87, green: 0.67, blue: 0.41, alpha: 1)
+    return SimpleMaterial(color: timber, isMetallic: false)
   }
 
   private func rebuildGround(_ scene: PitchScene) throws {
@@ -162,6 +193,28 @@ import UIKit
         }
       }
     }
+    if fullSize && scene.look == "night" {
+      // Continue from the actual perimeter samples. A hole around the whole
+      // playable mesh keeps the forest floor from covering dips in the pitch.
+      var border = Array(0..<columns)
+      border += (1..<rows).map { $0 * columns + columns - 1 }
+      border += (0..<(columns - 1)).reversed().map { (rows - 1) * columns + $0 }
+      border += (1..<(rows - 1)).reversed().map { $0 * columns }
+      let start = UInt32(vertices.count)
+      for index in border {
+        let v = vertices[index]
+        let angle = atan2(v.z / 4.2, v.x / 2.7)
+        let edge = 1 + 0.035 * sin(5 * angle) + 0.022 * cos(9 * angle)
+        vertices.append([10 * edge * cos(angle), -0.035, 13 * edge * sin(angle)])
+      }
+      for (i, index) in border.enumerated() {
+        let next = (i + 1) % border.count
+        let a = UInt32(index), b = UInt32(border[next])
+        let c = start + UInt32(i), d = start + UInt32(next)
+        indices.append(contentsOf: [a, c, d, d, b, a])
+        strips.append(contentsOf: [2, 2])
+      }
+    }
     var descriptor = MeshDescriptor(name: SceneID.entry(scene.look).name)
     descriptor.positions = MeshBuffer(vertices)
     descriptor.primitives = .triangles(indices)
@@ -176,7 +229,11 @@ import UIKit
     case "bw": colors = [0xe6e6e6, 0xfafafa, 0x545454]
     default: colors = [palette.pitch, palette.stripe, palette.rough]
     }
-    let turf = colors.map { SimpleMaterial(color: UIColor(cgColor: color($0)), isMetallic: false) }
+    let turf = colors.map {
+      let tint = UIColor(cgColor: color($0))
+      if scene.look == "night" { return SimpleMaterial(color: tint, roughness: 1, isMetallic: false) }
+      return SimpleMaterial(color: tint, isMetallic: false)
+    }
     earth.model = try ModelComponent(mesh: .generate(from: [descriptor]), materials: turf)
   }
 }

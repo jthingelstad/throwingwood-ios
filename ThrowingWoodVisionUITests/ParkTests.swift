@@ -1,6 +1,30 @@
 import XCTest
 
 final class ParkTests: XCTestCase {
+  @MainActor func testCampingPracticeAtTheThrowingLine() throws {
+    let app = XCUIApplication()
+    app.launchEnvironment["VISION_TEST_SAVE"] = UUID().uuidString
+    app.launch()
+    let play = app.buttons["Play"]
+    XCTAssertTrue(play.waitForExistence(timeout: 20))
+    play.tap()
+    app.buttons["Practice"].tap()
+    XCTAssertTrue(app.buttons["Mars"].waitForExistence(timeout: 5))
+    app.buttons["Camping"].tap()
+    XCTAssertTrue(app.staticTexts["Camping"].waitForExistence(timeout: 10))
+    app.buttons["Throwing line"].tap()
+    XCTAssertTrue(app.buttons["Return to tabletop"].waitForExistence(timeout: 15))
+    let status = app.staticTexts["pitch-status"]
+    let before = status.label
+    app.buttons["Throw"].tap()
+    let changed = NSPredicate(format: "exists == true AND label != %@", before)
+    let result = XCTNSPredicateExpectation(predicate: changed, object: status)
+    XCTAssertEqual(XCTWaiter.wait(for: [result], timeout: 25), .completed)
+    app.buttons["Return to tabletop"].tap()
+    XCTAssertTrue(app.buttons["Throwing line"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.staticTexts["Camping"].exists)
+  }
+
   @MainActor func testThrowButtonCommitsAndThrowingLineReplacesTabletop() throws {
     let app = XCUIApplication()
     app.launchEnvironment["VISION_TEST_SAVE"] = UUID().uuidString
