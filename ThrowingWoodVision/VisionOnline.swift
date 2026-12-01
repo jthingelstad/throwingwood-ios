@@ -7,6 +7,7 @@ import SwiftUI
   private let updates = UpdateCheck(url: PitchEndpoints.versions, app: version)
   private var request: Task<Void, Never>?
   private(set) var connection: OnlinePitch?
+  private(set) var finished: PitchSession?
   private(set) var connecting = false
   var active = true
   var showing = false
@@ -20,6 +21,7 @@ import SwiftUI
     notice = ""
     let previous = connection
     connection = nil
+    finished = nil
     request = Task {
       await previous?.leave()
       await updates.ask()
@@ -41,10 +43,26 @@ import SwiftUI
     }
   }
 
+  func openFinishedMatch() {
+    guard let kept = connection?.sealedReplay, let snapshot = kept.snap else {
+      notice = "The finished match is unavailable."
+      return
+    }
+    do {
+      let board = try PitchSession(appVersion: Self.version)
+      try board.restoreFromOutside(snapshot, replay: kept.raw, engine: kept.engine)
+      board.dismissHandoff()
+      guard board.need?.winner != nil else { throw PitchError("not-over") }
+      finished = board
+    } catch is OldMatch { notice = VersionWords.oldMatch }
+    catch { notice = "Cannot show this match." }
+  }
+
   func leave() {
     request?.cancel()
     let game = connection
     connection = nil
+    finished = nil
     showing = false
     connecting = false
     notice = ""
