@@ -67,7 +67,9 @@ import Testing
 
   @Test func baselineStrokeToleratesThreePointsOfLateralWobble() throws {
     let clean = try launch(stroke(velocity: 756, draw: 126))
-    let wobbled = try launch(stroke(velocity: 756, draw: 126) { 3 * sin($0 * .pi * 3) })
+    let bench = try stroke(velocity: 1007, draw: 126) { 3 * sin($0 * .pi * 15 / 2) }
+    #expect(bench.lean == 0 && bench.course == 0 && bench.bend == 0)
+    let wobbled = try launch(bench)
     let reference = try #require(clean["launch"]?["speed"]?.double)
     let variant = try #require(wobbled["launch"]?["speed"]?.double)
     #expect(reference > 9 && reference < 11, "\(reference) m/s")
