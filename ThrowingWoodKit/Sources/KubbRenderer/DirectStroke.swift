@@ -44,7 +44,7 @@ public struct DirectStroke {
   public var draw: Double { Double(back.y - start.point.y) / travel }
   public var armed: Bool { back.y - start.point.y >= max(10, 0.12 * travel) }
   public var forwardProgress: Double { max(0, (start.point.y - last.point.y) / travel + draw) }
-  public var finishTrim: Double { max(-1, min(1, (finishMark - last.point.y) / (0.34 * travel))) }
+  public var finishTrim: Double { finishTrim(at: last.point.y) }
   public var finishMark: CGFloat { start.point.y - 0.21 * travel }
   public var readyToRelease: Bool { releaseSpeed(at: last) != nil }
 
@@ -66,11 +66,11 @@ public struct DirectStroke {
     guard let end = forward.last, let rear = forward.first else { return (0, 0, 0) }
     let swing = rear.point.y - end.point.y
     guard swing >= 14 else { return (0, 0, 0) }
-    let segment = min(0.14 * travel, swing / 2)
-    let mid = sample(atY: end.point.y + segment)
-    let early = sample(atY: end.point.y + 2 * segment)
-    let before = atan2(Double(mid.point.x - early.point.x), segment) * 180 / .pi
-    let late = atan2(Double(end.point.x - mid.point.x), segment) * 180 / .pi
+    let segment = min(0.18 * travel, swing / 2)
+    let y = end.point.y
+    let mid = sample(atY: y + segment)
+    let before = heading(endingAt: y + segment, distance: segment)
+    let late = heading(endingAt: y, distance: segment)
     let whole = atan2(Double(mid.point.x - rear.point.x), rear.point.y - mid.point.y) * 180 / .pi
     let course = min(10, max(-10, Self.deadBand(whole, 7) * 0.45))
     return (Self.deadBand(late - course, 5), Self.deadBand(late - before, 9), course)
@@ -90,8 +90,24 @@ public struct DirectStroke {
     }
     return Delivery(
       draw: min(1.45, draw), speed: min(8, speed),
-      finish: max(-1, min(1, (finishMark - end.point.y) / (0.34 * travel))),
+      finish: finishTrim(at: end.point.y),
       lean: side.lean, bend: side.bend, forward: path, course: side.course)
+  }
+
+  private func heading(endingAt y: CGFloat, distance: Double) -> Double {
+    // Fit the slope through equally spaced marks on the path. A single
+    // noisy sample at either end cannot set the wood's angle on its own.
+    let a = sample(atY: y + distance).point.x
+    let b = sample(atY: y + 0.75 * distance).point.x
+    let c = sample(atY: y + 0.25 * distance).point.x
+    let d = sample(atY: y).point.x
+    let change = (2 * (d - a) + c - b) / 2.5
+    return atan2(Self.deadBand(change, 4.5), distance) * 180 / .pi
+  }
+
+  private func finishTrim(at y: CGFloat) -> Double {
+    let offset = Self.deadBand(finishMark - y, 0.045 * travel)
+    return max(-1, min(1, offset / (0.30 * travel)))
   }
 
   private func releaseSpeed(at sample: MeterInput.Sample) -> Double? {
