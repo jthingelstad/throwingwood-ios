@@ -13,7 +13,7 @@ private let stakes = [0.0, 4, 8].flatMap { y in
   }
 }
 
-private struct Paint {
+struct Paint {
   typealias Band = (lo: Double, hi: Double, rgb: Int)
   let bands: [Band]
   let detail: Int
