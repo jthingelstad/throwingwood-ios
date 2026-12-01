@@ -53,7 +53,18 @@ private func quick() -> PitchClient.Timing {
     return released
   }
 
-  @Test(arguments: [false, true]) func backgroundingMidThrowStillSendsIt(leaving: Bool) async throws {
+  private func releaseStroke(on online: OnlinePitch) throws -> Bool {
+    let id = try #require(online.board.beginMeterInput())
+    try online.applyStroke(.down, offset: .zero, time: 0, contact: id)
+    try online.applyStroke(.move, offset: CGPoint(x: 0, y: 0.22), time: 0.30, contact: id)
+    let early = try online.applyStroke(.move, offset: CGPoint(x: 0, y: -0.08), time: 0.37, contact: id)
+    let lifted = try online.applyStroke(.up, offset: CGPoint(x: 0, y: -0.09), time: 0.38, contact: id)
+    #expect(try !online.applyStroke(.up, offset: .zero, time: 0.39, contact: id))
+    return early || lifted
+  }
+
+  @Test(arguments: [false, true], [false, true])
+  func backgroundingMidThrowStillSendsIt(leaving: Bool, spatial: Bool) async throws {
     let fake = FakePitch()
     let host = try PitchController(
       pitch: PitchClient(
@@ -102,7 +113,7 @@ private func quick() -> PitchClient.Timing {
     let before = host.sequence
 
     // the phone's swing, released; its throw then in flight on the board
-    let released = try releaseMeter(on: online)
+    let released = try spatial ? releaseStroke(on: online) : releaseMeter(on: online)
     try #require(released)
     try #require(online.board.inFlight, "the release did not slice")
     #expect(online.controller.outstanding.isEmpty, "nothing sent before the throw is complete")

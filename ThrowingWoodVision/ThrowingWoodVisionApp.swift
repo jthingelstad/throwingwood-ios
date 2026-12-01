@@ -23,7 +23,12 @@ private struct ParkView: View {
   @State private var trackingRequested = false
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var pitch: PitchSession?
+  @State private var solo: PitchSession?
+  @State private var online = VisionOnline()
+  @State private var pendingLink: PitchLink?
+  private var pitch: PitchSession? { online.connection?.board ?? solo }
+  private var onPitch: Bool { !online.showing || online.connection?.stage == .match }
+  private var mayAct: Bool { onPitch && (online.connection.map { !$0.observing && $0.board.acceptsInput } ?? true) }
   @State private var board = SpatialPitch()
   @State private var message: String?
   @State private var choosingStance = false
@@ -42,13 +47,22 @@ private struct ParkView: View {
       board.root.orientation = .init(angle: 0.48, axis: [1, 0, 0])
     }
     .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { tap in
+      guard mayAct else { return }
       let point = tap.convert(tap.location3D, from: .local, to: board.root)
       change { try $0.spatialTarget(point, stance: choosingStance) }
     })
     .ornament(attachmentAnchor: .scene(.bottomFront), contentAlignment: .top) {
       controls.padding(18).glassBackgroundEffect()
     }
+    .onOpenURL { receiveLink($0) }
+    .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+      if let url = activity.webpageURL { receiveLink(url) }
+    }
+    .onChange(of: online.connection.map(ObjectIdentifier.init)) {
+      do { try attachBoard() } catch { message = error.localizedDescription }
+    }
     .onDisappear {
+      online.connection?.background()
       tracked.cancel()
       tracked.updateBoard = nil
       if trackingRequested { Task { await dismissSpace() } }
@@ -57,45 +71,45 @@ private struct ParkView: View {
       if wasOpen && !isOpen { trackingRequested = false }
     }
     .task(id: phase) {
-      guard phase == .active else {
+      online.active = phase == .active
+      guard online.active else {
         activeStroke = nil
         tracked.cancel()
-        change { try $0.cancelInput(); try $0.finishFlight() }
+        change { try $0.cancelInput() }
+        if let connection = online.connection { connection.background() }
+        else { change { try $0.finishFlight() } }
         return
       }
       do {
-        if pitch == nil {
-          let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-          let game = try PitchSession(appVersion: version)
+        online.connection?.connect()
+        if solo == nil {
+          let game = try PitchSession(appVersion: VisionOnline.version)
           if let snapshot = try soloSave.read() {
             try game.restore(snapshot, save: soloSave)
           } else {
             try load(.throwLine, on: game)
           }
           try await board.prepareSound()
-          game.onFeedback = { [weak game, board] cue in
-            if let scene = game?.scene { board.feedback(cue, scene: scene) }
+          solo = game
+          try attachBoard()
+          if let link = pendingLink {
+            pendingLink = nil
+            online.enter(link, create: false, solo: game)
           }
-          tracked.pitch = game
-          tracked.updateBoard = { [weak game, board] in
-            if let scene = game?.scene {
-              try board.update(scene)
-              try tracked.lineBoard?.update(scene)
-              revision &+= 1
-            }
-          }
-          pitch = game
-          try board.update(game.scene)
         }
-        guard let pitch else { return }
         let clock = ContinuousClock()
         var last = clock.now
         while !Task.isCancelled {
           let now = clock.now
           let elapsed = (now - last).components
           last = now
+          guard let pitch else { return }
           pitch.reduceMotion = reduceMotion
-          if try pitch.tick(Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18) {
+          let dt = Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18
+          let moved: Bool
+          if let connection = online.connection { moved = try connection.tick(dt) }
+          else { moved = onPitch ? try pitch.tick(dt) : false }
+          if moved {
             try board.update(pitch.scene)
             try tracked.lineBoard?.update(pitch.scene)
             revision &+= 1
@@ -112,42 +126,31 @@ private struct ParkView: View {
     VStack(spacing: 10) {
       if let message {
         Text(message)
-        Button("Return to practice") { self.message = nil; change { try $0.practice(scene: "day") } }
+        Button("Return to game") { self.message = nil; online.leave() }
+      } else if online.showing, !onPitch, let solo {
+        VisionLobby(online: online, solo: solo)
       } else if let pitch {
         HStack {
-          Text("Park").font(.headline)
+          Text(SceneID.entry(pitch.scene.look).name).font(.headline)
           Text(pitch.need?.winner.map { "\($0.winnerName) wins" } ?? pitch.result?.headline ?? pitch.railAt ?? "Practice")
-          Menu("Play") {
-            ForEach(Position.allCases, id: \.self) { position in
-              Button(position.rawValue) { change { try load(position, on: $0) } }
-            }
-            Button("Watch the shot") {
-              change {
-                try load(.throwLine, on: $0)
-                try $0.showRecordedThrow(try bundled("ParkAction"))
+          if let connection = online.connection {
+            Text(connection.observing ? "Watching" : connection.turnLabel)
+            ShareLink("Share pitch", item: connection.link.url)
+            if connection.isHost && pitch.need?.winner != nil {
+              Button("Rematch") {
+                Task { do { try await connection.rematch() } catch { message = error.localizedDescription } }
               }
             }
-            Button("Practice") {
-              change { try $0.practice(scene: "day") }
-            }
-            Button("Play the computer") {
-              change { game in
-                try game.resumeOrStartSolo(name: "", selections: ["scene": "day"], save: soloSave)
-              }
-            }
-          }
-          Button(trackingRequested ? "Tabletop" : "Throwing line") {
-            Task {
-              if trackingRequested {
-                await dismissSpace()
-                trackingRequested = false
-              } else {
-                trackingRequested = true
-                if await openSpace(id: "tracked-throw") != .opened { trackingRequested = false }
-              }
-            }
-          }
+            Button("Leave pitch") { online.leave() }
+          } else { soloMenu }
+          lineButton
         }
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["VISION_PITCH_PROBE"] == "1", let game = online.connection {
+          Text("\(game.displayedSeqForProbe) \(game.displayedHash)").accessibilityIdentifier("pitch-probe")
+        }
+        #endif
+
         if trackingRequested {
           HStack {
             if tracked.wantsHands {
@@ -155,7 +158,7 @@ private struct ParkView: View {
             } else if tracked.isOpen {
               Button("Try tracked throw") { tracked.wantsHands = true }
             }
-            if tracked.available && pitch.canAim && !tracked.armed {
+            if mayAct && tracked.available && pitch.canAim && !tracked.armed {
               Button("Arm throw") { tracked.arm() }
             }
             if tracked.wantsHands {
@@ -163,9 +166,9 @@ private struct ParkView: View {
             }
           }
         }
-        if let handoff = pitch.handoff {
+        if let handoff = pitch.handoff, mayAct {
           Button("Start \(handoff.toName)’s turn") { change { $0.dismissHandoff() } }
-        } else if pitch.canAim {
+        } else if pitch.canAim && mayAct {
           HStack {
             Picker("Tap pitch to", selection: $choosingStance) {
               Text("Aim").tag(false)
@@ -178,7 +181,7 @@ private struct ParkView: View {
               .gesture(DragGesture(minimumDistance: 0).onChanged { move($0, ended: false) }
                 .onEnded { move($0, ended: true) })
           }
-        } else if pitch.need?.kind == "raise", pitch.need?.cpu != true {
+        } else if pitch.need?.kind == "raise", pitch.need?.cpu != true, mayAct {
           HStack {
             ForEach(pitch.need?.ends ?? [], id: \.which) { end in
               Button("Raise end \(end.which)") { change { _ = try $0.raise(end: end.which) } }
@@ -186,12 +189,83 @@ private struct ParkView: View {
                 .disabled(end.ok == false)
             }
           }
-        } else if pitch.need?.kind == "punish", pitch.need?.cpu != true {
+        } else if pitch.need?.kind == "punish", pitch.need?.cpu != true, mayAct {
           Text("Tap the pitch to place the kubb.")
           Button("Place kubb") { change { try $0.placePunishment() } }.disabled(pitch.placement?.ok != true)
         }
       } else { ProgressView("Opening Park") }
     }
+  }
+
+  private var soloMenu: some View {
+    Menu("Play") {
+      Button("Play online") {
+        change { try $0.cancelInput(); try $0.finishFlight() }
+        tracked.cancel()
+        online.showing = true
+      }
+      ForEach(Position.allCases, id: \.self) { position in
+        Button(position.rawValue) { change { try load(position, on: $0) } }
+      }
+      Button("Watch the shot") {
+        change {
+          try load(.throwLine, on: $0)
+          try $0.showRecordedThrow(try bundled("ParkAction"))
+        }
+      }
+      Button("Practice") {
+        change { try $0.practice(scene: "day") }
+      }
+      Button("Play the computer") {
+        change { game in
+          try game.resumeOrStartSolo(name: "", selections: ["scene": "day"], save: soloSave)
+        }
+      }
+    }
+  }
+
+  private var lineButton: some View {
+    Button(trackingRequested ? "Tabletop" : "Throwing line") {
+      Task {
+        if trackingRequested {
+          await dismissSpace()
+          trackingRequested = false
+        } else {
+          trackingRequested = true
+          if await openSpace(id: "tracked-throw") != .opened { trackingRequested = false }
+        }
+      }
+    }
+  }
+
+  private func receiveLink(_ url: URL) {
+    guard let link = PitchLink(url.absoluteString) else { return }
+    guard let solo else { pendingLink = link; return }
+    if let game = online.connection, game.link == link,
+       [.connecting, .reconnecting, .lobby, .match].contains(game.stage) { return }
+    tracked.cancel()
+    change { try $0.cancelInput(); try $0.finishFlight() }
+    online.enter(link, create: false, solo: solo)
+  }
+
+  private func attachBoard() throws {
+    tracked.cancel()
+    activeStroke = nil
+    choosingStance = false
+    guard let game = pitch else { return }
+    tracked.pitch = game
+    tracked.online = online.connection
+    game.onFeedback = { [weak game, board] cue in
+      if let scene = game?.scene { board.feedback(cue, scene: scene) }
+    }
+    tracked.updateBoard = { [weak game, board, weak tracked] in
+      guard let game else { return }
+      try board.update(game.scene)
+      try tracked?.lineBoard?.update(game.scene)
+      revision &+= 1
+    }
+    online.connection?.changed = { [weak tracked] in try? tracked?.updateBoard?() }
+    try tracked.updateBoard?()
   }
 
   private var soloSave: MatchSave {
@@ -234,11 +308,11 @@ private struct ParkView: View {
       if activeStroke == nil {
         guard !ended, let id = pitch.beginMeterInput() else { return }
         activeStroke = Stroke(id: id, start: time)
-        try pitch.applyStroke(.down, offset: .zero, time: 0, contact: id)
+        try tracked.applyStroke(.down, offset: .zero, time: 0, contact: id)
       }
       guard let stroke = activeStroke else { return }
       let offset = CGPoint(x: drag.translation.width / 240, y: drag.translation.height / 240)
-      try pitch.applyStroke(ended ? .up : .move, offset: offset, time: time - stroke.start, contact: stroke.id)
+      try tracked.applyStroke(ended ? .up : .move, offset: offset, time: time - stroke.start, contact: stroke.id)
       if ended { activeStroke = nil }
     }
   }

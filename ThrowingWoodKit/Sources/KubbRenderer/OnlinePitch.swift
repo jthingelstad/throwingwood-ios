@@ -1043,9 +1043,20 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// watchers, including a throw that will commit on a later flight slice.
   public func applyMeterFrames(_ frames: [MeterInput.Frame], contact: UInt64) throws -> Bool {
     guard !frames.isEmpty, board.isMeterContact(contact) else { return false }
+    return try withReleaseAim { try board.applyMeterFrames(frames, contact: contact) }
+  }
+
+  @discardableResult public func applyStroke(
+    _ phase: PitchSession.StrokePhase, offset: CGPoint, time: Double, contact: UInt64
+  ) throws -> Bool {
+    guard board.isMeterContact(contact) else { return false }
+    return try withReleaseAim { try board.applyStroke(phase, offset: offset, time: time, contact: contact) }
+  }
+
+  private func withReleaseAim(_ apply: () throws -> Bool) throws -> Bool {
     let aim = stage == .match && !writing && board.need?.kind != "togo"
       ? JSONText(try board.engine.call("aimState")) : nil
-    let thrown = try board.applyMeterFrames(frames, contact: contact)
+    let thrown = try apply()
     if thrown, let aim { try controller.castAim(aim, final: true, now: Self.now()) }
     return thrown
   }
