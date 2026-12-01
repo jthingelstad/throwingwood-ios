@@ -1039,6 +1039,17 @@ public enum LobbyEntry: Identifiable, Equatable {
     try seat()
     changed?()
   }
+  /// The touch clock moves the local dial here. Keep the last pre-release aim for
+  /// watchers, including a throw that will commit on a later flight slice.
+  public func applyMeterFrames(_ frames: [MeterInput.Frame], contact: UInt64) throws -> Bool {
+    guard !frames.isEmpty, board.isMeterContact(contact) else { return false }
+    let aim = stage == .match && !writing && board.need?.kind != "togo"
+      ? JSONText(try board.engine.call("aimState")) : nil
+    let thrown = try board.applyMeterFrames(frames, contact: contact)
+    if thrown, let aim { try controller.castAim(aim, final: true, now: Self.now()) }
+    return thrown
+  }
+
   /// The board is drawing something the queue waits behind: a throw's playback or a
   /// watched raise.
   private var boardBusy: Bool { board.playing || board.raiseWatch != .none }

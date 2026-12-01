@@ -152,6 +152,9 @@ public final class PitchSession {
   public private(set) lazy var names = Names(engine: engines[Engine.newest] ?? engine)
   private let decoder = JSONDecoder()
   var input: any ThrowInput
+  private var meterGeneration: UInt64 = 0
+  private var meterContact: UInt64?
+  private var meterNeedsDisarm = false
   private(set) var playback: Playback?
   /// A throw the engine is computing a slice a frame (engine 1.7.0, Flight.swift): played
   /// from its pending recording until it is complete.
@@ -274,7 +277,9 @@ public final class PitchSession {
   /// its commitment, already applied here, to send, and its reveal, to keep until every
   /// side has committed (kubb-engine docs/SESSION.md "The blind throw to go").
   var onlineSealed: ((_ commit: JSONText, _ reveal: JSONText) throws -> Void)?
-  public internal(set) var acceptsInput = true
+  public internal(set) var acceptsInput = true {
+    didSet { if !acceptsInput { invalidateMeterContact() } }
+  }
   var runsComputer = true
   var playerSide: () -> String? = { "A" } // solo seat; online asks pitch.playingSide at the win
   public var onFeedback: ((PitchFeedback) -> Void)?
@@ -690,6 +695,9 @@ public final class PitchSession {
     aim(v.aim, camera: v.camera)
     if need != nil {
       let previous = need
+      if previous?.kind != v.need.kind || previous?.side != v.need.side || previous?.n != v.need.n {
+        invalidateMeterContact()
+      }
       let previousHandoff = handoff
       need = v.need
       if v.need.kind != "raise" { raiseFromThrower = false }
@@ -750,7 +758,7 @@ public final class PitchSession {
     raiseShow = nil
     stoodShow = nil
     raiseCatchUp = 0
-    input.reset()
+    resetContact()
     resetRaiseTouch()
     playback = nil
     result = nil
@@ -808,11 +816,57 @@ public final class PitchSession {
 
   func resetContact() {
     input.reset()
+    invalidateMeterContact()
+  }
+
+  private func invalidateMeterContact() {
+    if meterContact != nil { meterNeedsDisarm = true }
+    meterContact = nil
+  }
+
+  public func beginMeterInput() -> UInt64? {
+    guard canAim, meterContact == nil else { return nil }
+    beginDial()
+    guard !showsSide else { return nil }
+    input.reset()
+    meterGeneration &+= 1
+    meterContact = meterGeneration
+    return meterGeneration
+  }
+
+  public func isMeterContact(_ contact: UInt64) -> Bool {
+    meterContact == contact && canAim && !showsSide
+  }
+
+  /// Apply measured pointer frames on the touch clock. Throws still enter the
+  /// normal action, feedback and playback paths. True means this contact released.
+  @discardableResult public func applyMeterFrames(_ frames: [MeterInput.Frame], contact: UInt64) throws -> Bool {
+    guard !frames.isEmpty, isMeterContact(contact) else { return false }
+    if meterNeedsDisarm { try disarmInput() }
+    for frame in frames {
+      guard isMeterContact(contact) else { break }
+      let event = try applyAimFrame(frame.json, inputFrame: true)
+      if event == "release" {
+        meterContact = nil
+        meterNeedsDisarm = false
+        return true
+      }
+      if frame.arm == nil {
+        meterContact = nil
+        break
+      }
+    }
+    return false
   }
 
   public func cancelInput() throws {
-    input.reset()
+    resetContact()
     guard canAim else { return }
+    try disarmInput()
+  }
+
+  private func disarmInput() throws {
+    meterNeedsDisarm = false
     // The session's plan-held frame disarms even a forward swing. Ease immediately back to aim.
     let _: AimOutput = try read("frame", stamped(#"{"plan":true,"dt":0.001}"#))
     let a: AimOutput = try read("frame", stamped(#"{"dt":0.016666666666666666}"#))
@@ -879,6 +933,9 @@ public final class PitchSession {
     }
     guard acceptsInput || (need?.cpu == true && runsComputer) else { return changed }
     guard handoff == nil, need == nil || need?.kind == "throw" || togoToThrow else { return changed }
+    // Touch callbacks own this contact. Even a camera-easing frame without an arm
+    // would be interpreted as a lift while the finger is still down.
+    guard meterContact == nil else { return changed }
     let args: String
     var inputFrame = false
     let side = showsSide
@@ -892,6 +949,11 @@ public final class PitchSession {
     } else {
       return changed
     }
+    _ = try applyAimFrame(args, inputFrame: inputFrame)
+    return true
+  }
+
+  private func applyAimFrame(_ args: String, inputFrame: Bool) throws -> String? {
     // the computer's throws come through here too: only the player's own
     // carry verdicts and may change what the coach says next
     let own = need?.cpu != true
@@ -910,7 +972,7 @@ public final class PitchSession {
         for cue in input.feedback(crossings: r.dial?.crossings ?? [], released: r.event == "release") { onFeedback(cue) }
       }
       try beginFlight(action.raw, own: own, drive: own && wasDrive, rail: railBefore)
-      return true
+      return r.event
     }
     let a = try decoder.decode(AimOutput.self, from: Data(text.utf8))
     aim(a.aim, camera: a.camera)
@@ -930,7 +992,7 @@ public final class PitchSession {
     {
       // a baton to go with the other team's still to come (engine 1.4.0): sent at once,
       // and nothing of it shows; the recording comes with the second baton
-      input.reset()
+      resetContact()
       try committed(action.raw)
       try adopt(read("view"))
     } else if need?.kind == "togo", let sealed = onlineSealed,
@@ -939,7 +1001,7 @@ public final class PitchSession {
       // a blind baton to go (engine 1.5.0): the release holds it; sealed with a fresh salt
       // from the system's secure random source, its commitment goes now and its reveal
       // once every side has committed. Nothing of it shows, as before.
-      input.reset()
+      resetContact()
       let out = try JSONNode.parse(
         engine.call("togoSeal", json: JS.object([("salt", .string(try TogoSalt.fresh()))]).ascii))
       guard out["ok"]?.bool == true, let commit = out["action"], let reveal = out["reveal"] else {
@@ -948,7 +1010,7 @@ public final class PitchSession {
       try sealed(commit.raw, reveal.raw)
       try adopt(read("view"))
     }
-    return true
+    return a.event
   }
 
   /// `local`: the throw was made on this device (its verdicts are the player's). `drive`:
@@ -962,7 +1024,7 @@ public final class PitchSession {
     openPlate = nil
     endSlide()
     endStand()
-    input.reset()
+    resetContact()
     var p = Playback(recording, rings: effects?.rings == true)
     if let f = landing, f.shows {
       // the throw was drawn while it was computed: its playback goes on from there (a knock
@@ -1126,7 +1188,7 @@ extension PitchSession {
     openPlate = nil
     endSlide()
     endStand()
-    input.reset()
+    resetContact()
     result = nil
     try startFlight(.release(action: action, own: own, drive: drive, rail: rail), shows: !togo)
   }
@@ -1271,7 +1333,7 @@ extension PitchSession {
     try finishFlight()
     guard computerTurn else { return }
     cancelFeedback?()
-    input.reset()
+    resetContact()
     bursts = []
     playback = nil
     playbackCpu = false
@@ -1314,7 +1376,7 @@ extension PitchSession {
     // a throw in flight completes first (its action is the match's before the resignation)
     try finishFlight()
     cancelFeedback?()
-    input.reset()
+    resetContact()
     bursts = []
     playback = nil
     playbackCpu = false

@@ -15,22 +15,28 @@ import UIKit
   private var startPoint = CGPoint.zero, moved = false
   private var lastAimPoint = CGPoint.zero
   private var lastDialPoint: CGPoint?
-  /// The linear meter's grab: the press's offset from the knob's home.
-  private var meterGrab: CGFloat = 0
   /// The lying kubb as drawn when a press landed on it: the press may tip it up (RaiseTouch).
   private var raiseShape: RaiseTouch.Geometry?
   /// This press picked another lying kubb (engine 1.4.0): a tap only picks it.
   private var pickedOnPress = false
   /// A finger turning the clock from beside its ring (drawn as a spoke to it).
   private var besideRing = false
-  /// A stroke from the throw zone or beside the ring: the engine takes the
-  /// press on one frame, then this, the finger, on the next.
-  private var pendingDial: CGPoint?, pendingLift = false
+  private struct MeterPress {
+    let layout: MeterLayout
+    let start: MeterInput.Sample
+    var pending: [MeterInput.Sample] = []
+    var input: MeterInput?
+    var contact: UInt64?
+    var lastTime: TimeInterval { pending.last?.time ?? start.time }
+  }
+  private var meterPress: MeterPress?
+  private var meterPause: Timer?
+  private var meterChanged = false
   /// The nudge (ThrowNudge.swift): when the player is stuck on their own throw.
   private var nudge = NudgeTrigger(thrown: UserDefaults.standard.integer(forKey: "pitch.throwsMade"))
   private var nudgeClock: CFTimeInterval?
   private var nudgeShow = (show: false, t: 0.0, alpha: 0.0)
-  private var nudgeAim = false, nudgeWasEligible = false, nudgeEnd: Int?
+  private var nudgeAim = false, nudgeWasEligible = false
   private var nudgeWake: Timer?
   #if targetEnvironment(simulator)
     private var reviewNudge: Double?
@@ -132,10 +138,11 @@ import UIKit
     pitch.cancelHeld()
   }
   private func cancel() {
-    if gesture == .dial {
-      run { try pitch.cancelInput() }
-      nudgeEnd = 0
+    if let contact = meterPress?.contact {
+      if pitch.isMeterContact(contact) { run { try pitch.cancelInput() } }
+      nudge.pressEnded(thrown: false)
     }
+    clearMeterPress()
     if gesture == .body { nudge.pressEnded(thrown: false) }
     if gesture == .raise {
       pitch.raiseCancel()
@@ -146,8 +153,6 @@ import UIKit
     freeTouches = []
     gesture = nil
     besideRing = false
-    pendingDial = nil
-    pendingLift = false
   }
   private func run(_ action: () throws -> Void) {
     do {
@@ -338,33 +343,16 @@ import UIKit
       // drawn again only for what changes on the screen
       let neighboursMoved = !bounds.isEmpty && model.neighbours.needsDraw(size: bounds.size, session: pitch)
       let neighboursLive = model.neighbours.running
-      let fed = pendingDial != nil
-      if let q = pendingDial {
-        pendingDial = nil
-        sampleDial(q)
-        if pendingLift { pitch.sample(nil) }
-        pendingLift = false
-      }
-      if gesture == .dial, nudgeEnd == nil, pitch.playing {
-        // the engine let go with the finger still down (a stop on the mark, or the
-        // sky angle): that is a throw too, and the lift that follows is no press
-        nudgeEnd = 0
-        gesture = nil
-      }
-      if let n = nudgeEnd, pendingDial == nil {
-        // the press has ended: a throw if the engine has one in flight within a few frames
-        if pitch.playing || n >= 6 {
-          nudgeEnd = nil
-          nudge.pressEnded(thrown: pitch.playing)
-          if pitch.playing { UserDefaults.standard.set(nudge.thrown, forKey: "pitch.throwsMade") }
-        } else {
-          nudgeEnd = n + 1
-        }
+      if let press = meterPress,
+        press.layout != meter || (press.contact.map { !pitch.isMeterContact($0) } ?? !pitch.canAim)
+      {
+        cancel()
       }
       stepNudge()
-      let busy = ticked || nudgeShow.show || nudgeEnd != nil
+      let busy = ticked || nudgeShow.show || meterChanged
+      meterChanged = false
       // only the neighbours moving: a calmer frame rate (Neighbours.swift)
-      calm(!busy && gesture == nil && !fed && !pitch.playing && pitch.result == nil && !pitch.wantsFrames && neighboursLive)
+      calm(!busy && gesture == nil && !pitch.playing && pitch.result == nil && !pitch.wantsFrames && neighboursLive)
       if neighboursMoved && !busy { setNeedsDisplay() }
       if busy {
         if pitch.playing { gesture = nil }
@@ -373,7 +361,7 @@ import UIKit
         #if targetEnvironment(simulator)
           if reviewMode == "timing", pitch.playing, pitch.result == nil { timing.tick(start) }
         #endif
-      } else if gesture == nil && !fed && !pitch.playing && pitch.result == nil && !pitch.wantsFrames && !neighboursLive {
+      } else if gesture == nil && !pitch.playing && pitch.result == nil && !pitch.wantsFrames && !neighboursLive {
         link.isPaused = true
         previous = nil
         // sleep until the nudge would start
@@ -396,7 +384,7 @@ import UIKit
   private var nudgeEligible: Bool {
     // a finger on a slider or on STAND is busy elsewhere: those presses never
     // reach this view's touches, so they are asked of the pitch
-    nudgeAimWanted && !pitch.showsSide && tracking == nil && pendingDial == nil && nudgeEnd == nil
+    nudgeAimWanted && !pitch.showsSide && tracking == nil
       && pitch.held == nil && !pitch.standHeld && pitch.dial.phase == "idle"
   }
   /// Time passing for the nudge, on the wall clock (the display link sleeps).
@@ -794,36 +782,32 @@ import UIKit
       // aim; a press on the target's ring is the aim whatever the body, the zone or the
       // clock's outer reach would make of it (MeterLayout.start, the owner's of 2026-11-27)
       let size = bounds.size
-      switch meter.start(
+      let layout = meter
+      let sample = MeterInput.Sample(point: p, time: t.timestamp)
+      switch layout.start(
         p, in: size, ring: pitch.targetRing(in: size), stance: pitch.stancePoint(in: size),
         aimable: pitch.tapCouldAim(p, size: size))
       {
       case .meter(.meter(let grab)):
-        nudge.meterPressed()
-        gesture = .dial
-        meterGrab = grab
-        pitch.beginDial()
-        wake()
-        sampleDial(p)
+        meterPress = MeterPress(layout: layout, start: sample)
+        beginMeter(grab: grab)
       case .meter(.beside):  // nothing to aim at under it: the arm turns at once
-        nudge.meterPressed()
-        gesture = .dial
-        meterGrab = 0
+        meterPress = MeterPress(layout: layout, start: sample)
         besideRing = true
-        pitch.beginDial()
-        wake()
-        sampleDial(p)
+        beginMeter(grab: 0)
       case .meter(.body):
         nudge.meterPressed()
         gesture = .body
       case .meter(.besidePending):  // a tap still aims; a drag turns the arm
         nudge.zonePressed()
         gesture = .track
+        meterPress = MeterPress(layout: layout, start: sample)
       case .meter(.zone):
         // the throw zone, or the linear meter's body on a wide screen: a tap still aims
         // at the kubb behind it; a drag strokes the knob
         nudge.zonePressed()
         gesture = .zone
+        meterPress = MeterPress(layout: layout, start: sample)
       case .stance:
         gesture = .stance
       case .aim:
@@ -855,10 +839,125 @@ import UIKit
     setNeedsDisplay()
   }
 
-  private func sampleDial(_ p: CGPoint) {
-    lastDialPoint = p
-    pitch.sample(meter.unit(p, grab: meterGrab))
+  private func clearMeterPress() {
+    meterPause?.invalidate()
+    meterPause = nil
+    meterPress = nil
   }
+
+  private func beginMeter(grab: CGFloat) {
+    guard let press = meterPress, let contact = pitch.beginMeterInput() else {
+      clearMeterPress()
+      gesture = nil
+      return
+    }
+    gesture = .dial
+    nudge.meterPressed()
+    lastDialPoint = press.start.point
+    var input = MeterInput(layout: press.layout, grab: grab, start: press.start)
+    let frames = input.begin()
+    meterPress?.input = input
+    meterPress?.contact = contact
+    sendMeter(frames, contact: contact)
+  }
+
+  private func sendMeter(_ frames: [MeterInput.Frame], contact: UInt64, lifting: Bool = false) {
+    guard pitch.isMeterContact(contact) else {
+      finishMeter(thrown: false)
+      return
+    }
+    do {
+      let thrown = try model.online?.applyMeterFrames(frames, contact: contact)
+        ?? pitch.applyMeterFrames(frames, contact: contact)
+      if lifting || thrown { finishMeter(thrown: thrown) }
+      meterChanged = true
+      wake()
+    } catch {
+      model.error = error.localizedDescription
+      stop()
+    }
+  }
+
+  private func finishMeter(thrown: Bool) {
+    clearMeterPress()
+    gesture = nil
+    besideRing = false
+    nudge.pressEnded(thrown: thrown)
+    if thrown { UserDefaults.standard.set(nudge.thrown, forKey: "pitch.throwsMade") }
+  }
+
+  private func moveMeter(_ touch: UITouch, event: UIEvent?, lifting: Bool) {
+    guard let press = meterPress, press.layout == meter, pitch.canAim else {
+      cancel()
+      return
+    }
+    meterPause?.invalidate()
+    meterPause = nil
+
+    let final = MeterInput.Sample(point: touch.location(in: self), time: touch.timestamp)
+    var samples = (event?.coalescedTouches(for: touch) ?? []).compactMap { sample -> MeterInput.Sample? in
+      guard sample.timestamp < final.time else { return nil }
+      return MeterInput.Sample(point: sample.location(in: self), time: sample.timestamp)
+    }
+    samples.sort { $0.time < $1.time }
+    samples.append(final)
+
+    if gesture == .zone || gesture == .track {
+      // Keep the original down and recent pre-slop points. A stationary or hesitant
+      // press can stay undecided indefinitely, so retain only a short lead-in.
+      var last = press.lastTime
+      var pending = press.pending
+      for sample in samples where sample.time > last {
+        pending.append(sample)
+        last = sample.time
+      }
+      let crossed = pending.contains { hypot($0.point.x - startPoint.x, $0.point.y - startPoint.y) > MeterLayout.tapSlop }
+      if !crossed {
+        if lifting { run { try pitch.tapAim(at: final.point, size: bounds.size) } }
+        meterPress?.pending = Array(pending.suffix(32))
+        return
+      }
+      let claim: MeterLayout.Claim = gesture == .zone ? .zone : .besidePending
+      guard case .stroke(let grab) = press.layout.press(claim, from: startPoint, moved: true) else { return }
+      besideRing = claim == .besidePending
+      beginMeter(grab: grab)
+      samples = pending
+      meterPress?.pending.removeAll()
+    }
+
+    guard let contact = meterPress?.contact, var input = meterPress?.input else { return }
+    lastDialPoint = final.point
+    var frames: [MeterInput.Frame] = []
+    for sample in samples { frames += input.append(sample) }
+    if lifting { frames += input.finish(at: final) }
+    meterPress?.input = input
+    sendMeter(frames, contact: contact, lifting: lifting)
+    if pitch.isMeterContact(contact), pitch.dial.phase == "swinging" {
+      watchMeterPause(after: final.time, contact: contact)
+    }
+  }
+
+  private func watchMeterPause(after time: TimeInterval, contact: UInt64) {
+    // UIKit may deliver several samples in its next move. Give them time to
+    // arrive before treating quiet as a stop, then let the engine judge the hold.
+    let timer = Timer(timeInterval: 0.05, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, let press = self.meterPress, press.contact == contact else { return }
+        self.meterPause = nil
+        guard press.layout == self.meter, self.pitch.isMeterContact(contact), var input = press.input else {
+          self.cancel()
+          return
+        }
+        // One tick may finish interpolating the last movement before the stop.
+        let frames = input.hold(until: time + 4 * MeterInput.step)
+        self.meterPress?.input = input
+        self.sendMeter(frames, contact: contact)
+      }
+    }
+    meterPause = timer
+    RunLoop.main.add(timer, forMode: .common)
+  }
+
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
     if !freeTouches.isEmpty {
       moveFree(touches)
@@ -869,26 +968,15 @@ import UIKit
       return
     }
     guard let t = tracking, touches.contains(t) else { return }
+    if meterPress != nil {
+      moveMeter(t, event: event, lifting: false)
+      return
+    }
     let p = t.location(in: self)
     let slop = gesture == .aim ? AimDrag.slop : MeterLayout.tapSlop
     let crossed = !moved && hypot(p.x - startPoint.x, p.y - startPoint.y) > slop
     moved = moved || crossed
     switch gesture {
-    case .dial:
-      if pendingDial != nil { pendingDial = p } else { sampleDial(p) }
-    case .zone where moved, .track where moved:
-      // a drag after all: the press is where the stroke starts (the knob's home
-      // for the zone), fed this frame, and the finger the next, as a grab is
-      let grab = meter.press(gesture == .zone ? .zone : .besidePending, from: startPoint, moved: true)
-      meterGrab = if case .stroke(let g) = grab { g } else { 0 }
-      besideRing = gesture != .zone
-      gesture = .dial
-      nudge.meterPressed()
-      pitch.beginDial()
-      wake()
-      sampleDial(startPoint)
-      pendingDial = p
-      setNeedsDisplay()
     case .aim:
       // The slop is not travel: the circle starts moving from where the drag became one.
       if crossed { lastAimPoint = p }
@@ -900,7 +988,7 @@ import UIKit
     case .punishment: run { try pitch.movePunishment(to: p, size: bounds.size) }
     case .raise where moved:
       if let g = raiseShape { run { try pitch.raiseDrag(g, from: startPoint, to: p) } }
-    case .zone, .track, .raise, .body, nil: break
+    case .dial, .zone, .track, .raise, .body, nil: break
     }
   }
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -916,27 +1004,12 @@ import UIKit
     // the finger was down until now: a sleeping link saw none of it, and the
     // step after the lift would count the whole press as time stuck
     stepNudge()
+    if meterPress != nil { moveMeter(t, event: event, lifting: true) }
     switch gesture {
-    case .dial:
-      nudgeEnd = 0
-      wake()
-      let p = t.location(in: self)
-      if pendingDial != nil {
-        pendingDial = p
-        pendingLift = true
-      } else {
-        if p != lastDialPoint { sampleDial(p) }
-        pitch.sample(nil)
-      }
     case .aim:
       if moved {
         run { try pitch.settleAim() }
       } else {
-        run { try pitch.tapAim(at: t.location(in: self), size: bounds.size) }
-      }
-    case .zone, .track:
-      // a tap in the throw zone or beside the ring aims as a tap on the pitch does
-      if !moved {
         run { try pitch.tapAim(at: t.location(in: self), size: bounds.size) }
       }
     case .raise:
@@ -954,8 +1027,9 @@ import UIKit
       // a second fumble moves the nudge's deadline up: the sleeping link's
       // timer was set for the old one
       wake()
-    case .stance, .punishment, nil: break
+    case .stance, .punishment, .dial, .zone, .track, nil: break
     }
+    clearMeterPress()
     tracking = nil
     gesture = nil
     besideRing = false
@@ -965,10 +1039,10 @@ import UIKit
       freeTouches.removeAll { touches.contains($0.touch) }
       return
     }
-    let body = gesture == .body
-    if tracking != nil { stepNudge() }
+    guard let t = tracking, touches.contains(t) else { return }
+    stepNudge()
     cancel()
-    if body { wake() }
+    wake()
   }
 
   #if targetEnvironment(simulator)

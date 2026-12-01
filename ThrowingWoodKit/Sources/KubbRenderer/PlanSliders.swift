@@ -271,7 +271,7 @@ extension PitchSession {
     switch phase {
     case .cancel: return
     case .down, .move:
-      if held == nil { input.reset() }
+      if held == nil { resetContact() }
       held = slider
       heldFraction = f
       pendingSlide = (slider, f)
