@@ -256,7 +256,9 @@ import UIKit
     }
     let turf = colors.map {
       let tint = UIColor(cgColor: color($0))
-      if scene.look == "night" { return SimpleMaterial(color: tint, roughness: 1, isMetallic: false) }
+      if scene.look == "night" || scene.look == "tournament" {
+        return SimpleMaterial(color: tint, roughness: 1, isMetallic: false)
+      }
       return SimpleMaterial(color: tint, isMetallic: false)
     }
     earth.model = try ModelComponent(mesh: .generate(from: [descriptor]), materials: turf)

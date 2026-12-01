@@ -17,6 +17,21 @@ import UIKit
     root.name = "Tournament field"
     root.addChild(Self.sign(1))
     let palette = Daylit.ground("tournament", .grass)
+    // A continuous tournament lawn surrounds the actual sampled player terrain.
+    let surround = SimpleMaterial(color: UIColor(cgColor: color(palette.rough)), roughness: 1, isMetallic: false)
+    for (width, depth, x, z): (Float, Float, Float, Float) in [
+      (18.3, 48, -11.85, 0), (18.3, 48, 11.85, 0),
+      (5.4, 19.8, 0, -14.1), (5.4, 19.8, 0, 14.1)
+    ] {
+      let lawn = ModelEntity(mesh: .generatePlane(width: width, depth: depth), materials: [surround])
+      lawn.position = [x, -0.025, z]
+      root.addChild(lawn)
+    }
+    for (x, z, tint): (Float, Float, Int) in [(4.2, -19.5, 0xd8343c), (-12, -20.5, 0x2a5fb0)] {
+      let tent = Self.canopy(tint: tint)
+      tent.position = [x, 0, z]
+      root.addChild(tent)
+    }
     for i in 0..<8 {
       let rgb = i.isMultiple(of: 2) ? palette.pitch : palette.stripe
       let grass = SimpleMaterial(color: UIColor(cgColor: color(rgb)), roughness: 1, isMetallic: false)
@@ -24,6 +39,27 @@ import UIKit
       stripe.position = [0, -0.012, Float(i) - 3.5]
       turf.addChild(stripe)
     }
+  }
+
+  private static func canopy(tint: Int) -> Entity {
+    let tent = Entity()
+    let canvas = SimpleMaterial(color: .white, roughness: 1, isMetallic: false)
+    let valance = SimpleMaterial(color: UIColor(cgColor: color(tint)), roughness: 1, isMetallic: false)
+    let top = ModelEntity(mesh: .generateBox(size: [3, 0.18, 3]), materials: [valance])
+    top.position.y = 2.1
+    tent.addChild(top)
+    for side: Float in [-1, 1] {
+      let roof = ModelEntity(mesh: .generatePlane(width: 3, depth: 1.62), materials: [canvas])
+      roof.position = [0, 2.46, side * 0.75]
+      roof.orientation = simd_quatf(angle: side * 0.37, axis: [1,0,0])
+      tent.addChild(roof)
+      for end: Float in [-1, 1] {
+        let leg = ModelEntity(mesh: .generateCylinder(height: 2.1, radius: 0.032), materials: [canvas])
+        leg.position = [end * 1.44, 1.05, side * 1.44]
+        tent.addChild(leg)
+      }
+    }
+    return tent
   }
 
   private static func sign(_ number: Int) -> Entity {
