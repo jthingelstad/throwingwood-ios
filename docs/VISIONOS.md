@@ -29,3 +29,22 @@ xcodebuild test -scheme ThrowingWoodKit-Package -configuration Release \
 ```
 
 Regenerate the layered king icon with `swift run --package-path ThrowingWoodKit make-app-icons --vision`.
+
+## Play on a shared pitch
+
+Select **Play → Play online**. Create a pitch and share its link, or enter an existing code and select **Join** or **Watch**. Players choose a team in the lobby. The host can add a computer and start the match. A watcher can see the throw from the tabletop or the throwing line. Leaving the pitch brings back the local game.
+
+For the cross-play UI test, run the web preview and its development Worker on loopback. Pass their ports and a free peer port to the browser helper. It uses the web checkout's Playwright installation, launches a browser host and starts an in-memory local API. Set the optional `CHROME_CHANNEL=chrome` to use installed Google Chrome.
+
+```sh
+node tools/vision-crossplay.mjs /path/to/kubb.thingelstad.xyz 4322 8797 18443
+```
+
+When the browser reports ready, run the simulator test in another terminal. It joins Team B, compares the spatial board's first action hash with the browser's committed hash, then leaves and checks the hash again as a watcher. Stop the browser helper afterward. Start it again for a fresh pitch on every run.
+
+```sh
+TEST_RUNNER_VISION_BROWSER_PEER=18443 xcodebuild test \
+  -project ThrowingWood.xcodeproj -scheme ThrowingWoodVision \
+  -destination 'platform=visionOS Simulator,name=Apple Vision Pro' -parallel-testing-enabled NO \
+  -only-testing:ThrowingWoodVisionUITests/CrossplayTests
+```

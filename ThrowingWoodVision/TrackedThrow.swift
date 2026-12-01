@@ -8,6 +8,12 @@ import SwiftUI
 @MainActor @Observable
 final class TrackedThrow {
   var pitch: PitchSession?
+  weak var online: OnlinePitch?
+  func applyStroke(_ phase: PitchSession.StrokePhase, offset: CGPoint, time: Double, contact: UInt64) throws {
+    if let online { try online.applyStroke(phase, offset: offset, time: time, contact: contact) }
+    else { try pitch?.applyStroke(phase, offset: offset, time: time, contact: contact) }
+  }
+
   var isOpen = false
   var wantsHands = false
   var lineBoard: SpatialPitch?
@@ -93,7 +99,7 @@ final class TrackedThrow {
           let offset = CGPoint(x: Double(simd_dot(travel, stroke.right)) / 0.45,
                                y: -Double(simd_dot(travel, stroke.forward)) / 0.45)
           let lifted = gap > 0.032
-          try pitch.applyStroke(lifted ? .up : .move, offset: offset, time: update.timestamp - stroke.time,
+          try applyStroke(lifted ? .up : .move, offset: offset, time: update.timestamp - stroke.time,
                                 contact: stroke.contact)
           try updateBoard?()
           if lifted || !pitch.isMeterContact(stroke.contact) {
@@ -111,7 +117,7 @@ final class TrackedThrow {
           let direction = simd_normalize(forward)
           stroke = Stroke(hand: hand.id, contact: contact, start: point, time: update.timestamp,
                           forward: direction, right: simd_cross(direction, [0,1,0]))
-          try pitch.applyStroke(.down, offset: .zero, time: 0, contact: contact)
+          try applyStroke(.down, offset: .zero, time: 0, contact: contact)
           prompt = "Swing back, then forward. Open your pinch to release."
         }
         lastSample = update.timestamp
