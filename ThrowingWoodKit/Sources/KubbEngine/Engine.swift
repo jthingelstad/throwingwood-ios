@@ -367,7 +367,7 @@ public final class Engine {
     return text
   }
 
-  private var cachedGround: GroundReply?
+  private var cachedGround: (pitch: PitchGround?, token: Int?)?
 
   private var cachedGroundRevision: Int?
 
@@ -375,18 +375,28 @@ public final class Engine {
   public func pitchGround(revision: Int? = nil) throws -> PitchGround? {
     guard features.contains("ground") else { return nil }
     if cachedGround == nil || cachedGroundRevision != revision {
-      let reply = try JSONDecoder().decode(GroundReply.self, from: Data(call("ground").utf8))
+      let useDelta = features.contains("groundDelta")
+      let method = useDelta ? "groundDelta" : "ground"
+      let args = useDelta ? cachedGround?.token.map { #"{"token":\#($0)}"# } ?? "" : ""
+      let reply = try JSONDecoder().decode(GroundReply.self, from: Data(call(method, json: args).utf8))
+      var pitch = reply.pitch
+      if let delta = reply.delta {
+        guard let previous = cachedGround?.pitch else {
+          throw EngineError.call(method: method, message: "missing sample grid for delta")
+        }
+        pitch = try delta.pitch(from: previous)
+      }
       if reply.on {
-        guard let g = reply.pitch, g.nx >= 2, g.ny >= 2, g.step > 0,
+        guard let g = pitch, g.nx >= 2, g.ny >= 2, g.step > 0,
           g.h.count / g.nx == g.ny, g.h.count % g.nx == 0,
           g.hard.count == g.h.count, g.thick.count == g.h.count,
           g.slopeX.count == g.h.count, g.slopeY.count == g.h.count
-        else { throw EngineError.call(method: "ground", message: "invalid sample grid") }
+        else { throw EngineError.call(method: method, message: "invalid sample grid") }
       }
-      cachedGround = reply
+      cachedGround = (reply.on ? pitch : nil, reply.token)
       cachedGroundRevision = revision
     }
-    return cachedGround?.on == true ? cachedGround?.pitch : nil
+    return cachedGround?.pitch
   }
 
   /// The match's hash (FNV-1a 32 of its snapshot, 8 hex digits): equal hashes

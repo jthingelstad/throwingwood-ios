@@ -45,6 +45,25 @@ public final class PitchGround: Decodable, Sendable {
 
   public let detail: [Detail]?
 
+  fileprivate init(copy: PitchGround, top: Int, bottom: Int, detail: [Detail]?) {
+    scene = copy.scene
+    flat = copy.flat
+    x0 = copy.x0
+    y0 = copy.y0
+    step = copy.step
+    nx = copy.nx
+    ny = copy.ny
+    self.top = top
+    self.bottom = bottom
+    h = copy.h
+    hard = copy.hard
+    thick = copy.thick
+    slopeX = copy.slopeX
+    slopeY = copy.slopeY
+    obstacles = copy.obstacles
+    self.detail = detail
+  }
+
   private struct Cell {
     let i, nx: Int
     let dx, dy: Double
@@ -109,4 +128,28 @@ public final class PitchGround: Decodable, Sendable {
 struct GroundReply: Decodable {
   let on: Bool
   let pitch: PitchGround?
+  let token: Int?
+  let delta: Delta?
+
+  struct Delta: Decodable {
+    let top, bottom: Int
+    let detail: [Rectangle]?
+
+    struct Rectangle: Decodable {
+      let from: Int?
+      let sample: PitchGround.Detail?
+    }
+
+    func pitch(from previous: PitchGround) throws -> PitchGround {
+      let old = previous.detail ?? []
+      let updated = try detail?.map { rectangle in
+        if let sample = rectangle.sample, rectangle.from == nil { return sample }
+        if rectangle.sample == nil, let index = rectangle.from, index > 0, index <= old.count {
+          return old[index - 1]
+        }
+        throw EngineError.call(method: "groundDelta", message: "invalid detail rectangle")
+      }
+      return PitchGround(copy: previous, top: top, bottom: bottom, detail: updated)
+    }
+  }
 }
