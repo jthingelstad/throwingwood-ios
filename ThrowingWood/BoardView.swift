@@ -1003,10 +1003,11 @@ import UIKit
       cancel()
       return
     }
-    for sample in event?.coalescedTouches(for: touch) ?? [] {
-      press.stroke.append(.init(point: sample.location(in: self), time: sample.timestamp))
+    let final = MeterInput.Sample(point: touch.location(in: self), time: touch.timestamp)
+    let coalesced = (event?.coalescedTouches(for: touch) ?? []).map {
+      MeterInput.Sample(point: $0.location(in: self), time: $0.timestamp)
     }
-    let at = MeterInput.Sample(point: touch.location(in: self), time: touch.timestamp)
+    let at = press.stroke.append(coalesced: coalesced, endingAt: final)
     if lifting {
       directPress = nil
       run {
@@ -1022,7 +1023,6 @@ import UIKit
         }
       }
     } else {
-      press.stroke.append(at)
       directPress = press
     }
     setNeedsDisplay()
