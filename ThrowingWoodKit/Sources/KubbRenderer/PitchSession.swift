@@ -821,7 +821,14 @@ public final class PitchSession {
     invalidateMeterContact()
   }
 
-  private var directPlan: [String: (projectile: String?, value: Double, trimmed: Double)] = [:]
+  private struct DirectPlan {
+    let projectile: String?
+    let turn: Int?
+    let value, trimmed: Double
+    let restoreTarget: String?
+    let freeStance: Bool
+  }
+  private var directPlan: [String: DirectPlan] = [:]
 
   private func invalidateMeterContact() {
     if meterContact != nil { meterNeedsDisarm = true }
@@ -913,20 +920,30 @@ public final class PitchSession {
   @discardableResult public func applyDirectStroke(_ stroke: DirectStroke.Delivery, contact: UInt64) throws -> Bool {
     guard isMeterContact(contact), let release, openPlate == nil else { return false }
     if meterNeedsDisarm { try disarmInput() }
+    defer { meterContact = nil }
+    let neutral = sideStep ?? 0
+    let side = directSide(lean: stroke.lean, bend: stroke.bend)
+    var freeStance = false
+    var restoreTarget: String?
     if stroke.course != 0, let thrower = scene.thrower, let marker = scene.marker {
+      struct Before: Decodable { let stanceSet: Bool; let on: String? }
+      let before: Before = try read("aimState")
+      freeStance = !before.stanceSet
+      let snap = before.on != nil
+      restoreTarget = #"{"x":\#(marker.x),"y":\#(marker.y),"snap":\#(snap)}"#
+      if freeStance { try replan("setStance", #"{"x":\#(thrower.x),"y":\#(thrower.y)}"#) }
       let d = DirectStroke.rotate(x: marker.x - thrower.x, y: marker.y - thrower.y, course: stroke.course)
       try replan("setTarget", #"{"x":\#(thrower.x + d.x),"y":\#(thrower.y + d.y),"snap":false}"#)
     }
-    let neutral = sideStep ?? 0
-    let side = directSide(lean: stroke.lean, bend: stroke.bend)
-    if side != neutral {
-      directPlan[need?.side ?? ""] = (projectile, neutral, side)
-      try setDirectSide(side, kubb: throwsKubb)
+    if side != neutral || restoreTarget != nil {
+      directPlan[need?.side ?? ""] = DirectPlan(
+        projectile: projectile, turn: need?.turn, value: neutral, trimmed: side,
+        restoreTarget: restoreTarget, freeStance: freeStance)
     }
+    if side != neutral { try setDirectSide(side, kubb: throwsKubb) }
     let frames = stroke.frames(release: release, minimum: arcControl?.min ?? 0, maximum: arcControl?.max ?? 150)
     let event = try applyAimFrame(frames, inputFrame: true)
-    meterContact = nil
-    if event != "release" { try restoreDirectPlan() }
+    if event != "release" { try restoreDirectPlan(didThrow: false) }
     return event == "release"
   }
 
@@ -934,11 +951,18 @@ public final class PitchSession {
     try replan(kubb ? "setSpin" : "setTilt", kubb ? #"{"spin":\#(value)}"# : #"{"deg":\#(value)}"#)
   }
 
-  private func restoreDirectPlan() throws {
+  private func restoreDirectPlan(didThrow: Bool = true) throws {
     let key = need?.side ?? ""
-    guard let p = directPlan[key], canAim, p.projectile == projectile else { return }
+    guard let p = directPlan[key], canAim else { return }
     directPlan[key] = nil
-    if let sideStep, abs(sideStep - p.trimmed) < 0.0001 { try setDirectSide(p.value, kubb: throwsKubb) }
+    guard p.projectile == projectile, p.turn == need?.turn else { return }
+    if let target = p.restoreTarget, !didThrow || need == nil || throwsKubb {
+      try replan("setTarget", target)
+    }
+    if p.freeStance { try replan("setStance", "{}") }
+    if let sideStep, p.value != p.trimmed, abs(sideStep - p.trimmed) < 0.0001 {
+      try setDirectSide(p.value, kubb: throwsKubb)
+    }
   }
 
   public enum StrokePhase: String { case down, move, up, cancel }
