@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import KubbEngine
 import KubbPitch
 import Testing
@@ -10,7 +11,7 @@ import Testing
     .init(point: CGPoint(x: x, y: y), time: t)
   }
 
-  private func stroke(finish: Double = -21.6, velocity: Double = 590, draw: Double = 120,
+  private func stroke(finish: Double = -25.2, velocity: Double = 590, draw: Double = 120,
     lastX: (Double) -> Double = { _ in 0 }) throws -> DirectStroke.Delivery
   {
     var direct = DirectStroke(start: sample(0, 0, 1), travel: 120)
@@ -64,6 +65,18 @@ import Testing
     #expect(try #require(shallow["launch"]?["speed"]?.double) < speed)
   }
 
+  @Test func baselineStrokeToleratesThreePointsOfLateralWobble() throws {
+    let clean = try launch(stroke(velocity: 756, draw: 126))
+    let wobbled = try launch(stroke(velocity: 756, draw: 126) { 3 * sin($0 * .pi * 3) })
+    let reference = try #require(clean["launch"]?["speed"]?.double)
+    let variant = try #require(wobbled["launch"]?["speed"]?.double)
+    #expect(reference > 9 && reference < 11, "\(reference) m/s")
+    #expect(abs(reference - variant) < 0.1)
+    #expect(clean["verdicts"]?["powerV"]?.double == 0)
+    #expect(wobbled["verdicts"]?["powerV"]?.double == 0)
+    #expect(wobbled["verdicts"]?["releaseV"]?.double == 0)
+  }
+
   @Test func finishingLeanChangesBatonTiltAndBendChangesDrillSpinOnce() throws {
     let right = try stroke { max(0, $0 - 0.87) * 160 }
     let left = try stroke { -max(0, $0 - 0.87) * 160 }
@@ -77,6 +90,20 @@ import Testing
     let diagonal = try stroke { $0 * 39 }
     #expect(abs(diagonal.bend) < 0.01)
     #expect(diagonal.course > 0)
+  }
+
+  @Test func offCenterDirectAimStaysUnderTheContactInTheFrozenView() throws {
+    let pitch = try PracticePitch(appVersion: "test")
+    let size = CGSize(width: 390, height: 844)
+    let ring = try #require(pitch.marker(in: size))
+    let touch = CGPoint(x: ring.x + 78, y: ring.y + 70)
+    let view = pitch.directView()
+    try pitch.directAim(at: touch, size: size)
+    let scene = pitch.directScene(in: view)
+    let marker = try #require(scene.marker)
+    let projection = scene.projection(size, view.camera)
+    let shown = try #require(projection.project(projection.surfacePoint(marker.point)))
+    #expect(hypot(shown.x - touch.x, shown.y - touch.y) < 3)
   }
 
   @Test func steeringKeepsTheStanceAndTheNextPickupKeepsTheOriginalAim() throws {
@@ -115,6 +142,29 @@ import Testing
     let applied = try JSONNode.parse(peer.call("apply", json: action.text))
     #expect(applied["ok"]?.bool == true)
     #expect(try peer.call("hash") == board.engine.call("hash"))
+  }
+
+  @Test func reopenedInkastKeepsItsNeutralSpinAcrossTheSavedDirectDelivery() throws {
+    let fixture = try #require(Bundle.module.url(forResource: "inkast", withExtension: "json", subdirectory: "Fixtures/solo"))
+    let state = try String(contentsOf: fixture, encoding: .utf8)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let save = MatchSave(file: directory.appendingPathComponent("solo.json"))
+    let actor = try PracticePitch(appVersion: "test")
+    try actor.restore(state, save: save)
+    actor.dismissHandoff()
+    try actor.replan("setSpin", #"{"spin":0.5}"#)
+    let contact = try #require(actor.beginMeterInput())
+    let bend = try stroke { max(0, $0 - 0.87) * 160 }
+    #expect(try actor.applyDirectStroke(bend, contact: contact))
+    try actor.finishFlight()
+    let snapshot = try #require(try save.read())
+    let reopened = try PracticePitch(appVersion: "test")
+    try reopened.restore(snapshot, save: save)
+    reopened.dismissHandoff()
+    try reopened.tick(1 / 60)
+    #expect(reopened.throwsKubb)
+    #expect(reopened.sideStep == 0.5)
   }
 
   @Test func cancelDiscardsContactAndInkastReturnsToNeutralPlan() throws {

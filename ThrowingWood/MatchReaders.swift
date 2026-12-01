@@ -21,7 +21,7 @@ struct MeterReader: View {
         let watching = !pitch.canAim
         let linear = meter.linear != nil
         let direct = model.meter.kind == .direct && !watching
-        let prompt = watching ? MeterWords.watch : direct ? "PULL BACK" : (linear ? linearWords(pitch.dial.prompt) : pitch.dial.prompt)
+        let prompt: String? = watching ? MeterWords.watch : direct ? "PULL BACK" : (linear ? linearWords(pitch.dial.prompt) : pitch.dial.prompt)
         let frames = Self.frames(meter)
         if let words = MeterWords.spokenPrompt(prompt, metres: watching ? nil : pitch.distance) {
           element(frames.prompt)

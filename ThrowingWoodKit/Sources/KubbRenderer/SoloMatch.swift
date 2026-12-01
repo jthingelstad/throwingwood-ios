@@ -326,6 +326,7 @@ public struct PlacementCheck: Decodable {
 public struct MatchSave {
   public let file: URL
   public init(file: URL) { self.file = file }
+  var directPlanFile: URL { file.appendingPathExtension("direct-plan") }
   public func read() throws -> String? {
     do { return try String(contentsOf: file, encoding: .utf8) } catch let e as CocoaError
       where e.code == .fileReadNoSuchFile
@@ -339,6 +340,7 @@ public struct MatchSave {
   /// Home after a win: the save and its trail go; the finished match stays.
   public func clear() throws {
     clearTrail()
+    try? FileManager.default.removeItem(at: directPlanFile)
     do { try FileManager.default.removeItem(at: file) } catch let e as CocoaError
       where e.code == .fileNoSuchFile
     { return }

@@ -4,6 +4,7 @@ import Foundation
 /// A relative draw and forward stroke. Distances are measured in fractions of
 /// the usable draw travel so a short window can give the hand the same range.
 public struct DirectStroke {
+  static let drawDegrees = 124.0
   public struct Delivery: Equatable {
     public struct Step: Equatable {
       let time: Double
@@ -44,7 +45,7 @@ public struct DirectStroke {
   public var armed: Bool { back.y - start.point.y >= max(10, 0.12 * travel) }
   public var forwardProgress: Double { max(0, (start.point.y - last.point.y) / travel + draw) }
   public var finishTrim: Double { max(-1, min(1, (finishMark - last.point.y) / (0.34 * travel))) }
-  public var finishMark: CGFloat { start.point.y - 0.18 * travel }
+  public var finishMark: CGFloat { start.point.y - 0.21 * travel }
   public var readyToRelease: Bool { releaseSpeed(at: last) != nil }
 
   public mutating func append(_ sample: MeterInput.Sample) {
@@ -126,7 +127,7 @@ extension DirectStroke.Delivery {
   /// only longitudinal travel to touch.lua because the technique trim is
   /// supplied through the plan, where the engine can bound it.
   func frames(release: Double, minimum: Double, maximum: Double) -> String {
-    let back = min(165, max(31, 120 * draw))
+    let back = min(165, max(31, DirectStroke.drawDegrees * draw))
     let stop = min(150, maximum, max(2, minimum, release + 28 * finish))
     let width = back + stop
     let raw = forward.isEmpty ? [Step(time: width / 850, position: 1)] : forward
@@ -136,7 +137,7 @@ extension DirectStroke.Delivery {
       peak = max(peak, width * (step.position - previous.position) / max(0.008, step.time - previous.time))
       previous = step
     }
-    let intended = min(1080, 360 + 130 * speed)
+    let intended = min(1200, 820 + 56 * speed)
     let stretch = peak / intended
     let prefix = #"{"dt":0,"touch":[{"phase":"down","x":0,"y":0,"t":0},{"phase":"move","x":0,"y":\#(back / 600),"t":0.25}"#
     let moves = raw.map { step in

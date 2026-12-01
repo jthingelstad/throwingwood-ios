@@ -158,7 +158,7 @@ private struct ParkView: View {
         tableWood.update(pitch: pitch, offset: active ? tableOffset : .zero, scale: 0.4,
                          direct: direct, armed: active && tableStroke.armed, lean: tableStroke.lean, bend: tableStroke.bend,
                          tabletop: true, visible: direct && mayAct && pitch?.canAim == true && !choosingStance)
-        tableGuide.update(direct && active ? match.spatialPreview(tableStroke) : [])
+        tableGuide.update(direct && active ? match.spatialPreview(tableStroke) : [], look: match.pitch?.scene.look)
       }
       .accessibilityIdentifier("tabletop-pitch")
       .gesture(tabletopThrow, isEnabled: direct && mayAct && pitch?.canAim == true && !choosingStance)

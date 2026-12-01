@@ -9,7 +9,7 @@ import UIKit
   private enum Gesture { case aim, dial, body, zone, track, stance, raise, punishment, direct }
   private var gesture: Gesture?
   private var tracking: UITouch?
-  private var directPress: (stroke: DirectStroke, contact: UInt64)?
+  private var directPress: (stroke: DirectStroke, contact: UInt64, view: PitchSession.DirectView)?
   private var directLayout: DirectHUD {
     DirectHUD(bounds: bounds, safe: safeAreaInsets, side: model.meter.side)
   }
@@ -550,15 +550,19 @@ import UIKit
     if layer.magnificationFilter != filter { layer.magnificationFilter = filter }
     let reduced = UIAccessibility.isReduceMotionEnabled
     pitch.useLook(look, reduced: reduced)
+    let directView = directPress?.view
+    let shownCamera = directView?.camera ?? pitch.shownCamera
+    let showsDirect = model.meter.kind == .direct && pitch.canAim && pitch.openPlate == nil
+    let shownScene = showsDirect ? pitch.directScene(in: directView) : pitch.scene
     PitchRenderer.draw(
-      in: ctx, size: bounds.size, camera: backdrop ? pitch.camera : pitch.shownCamera,
+      in: ctx, size: bounds.size, camera: backdrop ? pitch.camera : shownCamera,
       // behind the options card the pitch is dressed as a match in the chosen scene
       // would be (its ground and set)
       scene: backdrop
         ? (model.screen == .options
           ? pitch.scene.scenery.dressed(look, surface: model.selections["surface"].flatMap(Surface.init(rawValue:)))
           : pitch.scene.scenery)
-        : pitch.scene, look: look,
+        : shownScene, look: look,
       effects: backdrop ? nil : pitch.effects, time: pitch.lookTime, reduced: reduced,
       neighbours: backdrop ? nil : model.neighbours.drawn(turned: pitch.scene.neighboursTurned))
     #if targetEnvironment(simulator)
@@ -647,7 +651,7 @@ import UIKit
       pitch.handoff == nil, pitch.need == nil || pitch.need?.aims == true
     {
       if model.meter.kind == .direct && pitch.canAim {
-        if pitch.openPlate == nil { directLayout.draw(in: ctx, pitch: pitch, stroke: directPress?.stroke) }
+        if pitch.openPlate == nil { directLayout.draw(in: ctx, pitch: pitch, stroke: directPress?.stroke, view: directView, skin: skin) }
         return
       }
       let hint = model.screen == .practice
@@ -801,11 +805,12 @@ import UIKit
       {
         gesture = .stance
       } else {
+        let view = pitch.directView()
         run {
           if !directLayout.hit(p) { try pitch.directAim(at: p, size: bounds.size) }
           if let contact = pitch.beginMeterInput() {
             let start = MeterInput.Sample(point: p, time: t.timestamp)
-            directPress = (.init(start: start, travel: directLayout.travel(from: p)), contact)
+            directPress = (.init(start: start, travel: directLayout.travel(from: p)), contact, view)
             gesture = .direct
           }
         }
@@ -1119,6 +1124,18 @@ import UIKit
   #if targetEnvironment(simulator)
     /// Review stills use the actual pitch, dial input, clock and drawing layers.
     private func prepareReview(_ mode: String) throws {
+      if mode == "direct-back" {
+        let m = pitch.marker(in: bounds.size) ?? CGPoint(x: bounds.midX, y: bounds.midY)
+        let touch = CGPoint(x: m.x - bounds.width * 0.18, y: m.y)
+        let view = pitch.directView()
+        try pitch.directAim(at: touch, size: bounds.size)
+        if let contact = pitch.beginMeterInput() {
+          var stroke = DirectStroke(start: .init(point: touch, time: 0), travel: directLayout.travel(from: touch))
+          stroke.append(.init(point: CGPoint(x: touch.x, y: touch.y + stroke.travel * 0.83), time: 0.32))
+          directPress = (stroke, contact, view)
+        }
+        return
+      }
       guard ["aim", "flight", "rest", "timing", "wind", "beside", "marks", "nudge"].contains(mode) else { return }
       let dt = 1.0 / 60
       // Snap the circle one kubb to the right of its initial target.
