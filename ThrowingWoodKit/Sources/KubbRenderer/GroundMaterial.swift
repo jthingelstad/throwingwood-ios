@@ -214,8 +214,20 @@ final class GroundMaterial {
 
 extension Painter {
   func terrainPatches() {
-    guard let ground = projection.terrain, !ground.flat, !mono else { return }
+    guard let ground = projection.terrain, !ground.flat, !mono else {
+      #if os(iOS)
+        TerrainInkWarp.shared.clear()
+      #endif
+      return
+    }
     let material = GroundMaterial.drawing(ground)
+    #if os(iOS)
+      if TerrainInkWarp.shared.draw(ctx, projection: projection, ground: ground, material: material) { return }
+    #endif
+    paintTerrainContours(material)
+  }
+
+  func paintTerrainContours(_ material: GroundMaterial) {
     let paths = material.paths(in: projection)
     ctx.saveGState()
     ctx.setShouldAntialias(false)
