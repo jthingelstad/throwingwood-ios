@@ -16,13 +16,17 @@ import UIKit
     materials: [SimpleMaterial(color: .systemYellow, isMetallic: false)])
   private var wood: [String: ModelEntity] = [:]
   private var ground: PitchGround?
-  private var hasGround = false
+  private var surface: Surface?
+  private var look: String?
+  private var set: String?
+  private let fixtures = Entity()
   private var footprints: [ModelEntity] = []
 
   public init() {
     root.addChild(soundSource)
     root.addChild(earth)
     root.addChild(marker)
+    root.addChild(fixtures)
     earth.name = "Pitch"
     earth.components.set(InputTargetComponent())
     earth.components.set(CollisionComponent(shapes: [.generateBox(size: [5.4, 0.15, 8.4])]))
@@ -54,10 +58,25 @@ import UIKit
   }
 
   public func update(_ scene: PitchScene) throws {
-    if !hasGround || ground !== scene.terrain {
-      try rebuildGround(scene.terrain)
+    if ground !== scene.terrain || surface != scene.surface || look != scene.look {
+      try rebuildGround(scene)
+      fixtures.children.removeAll()
+      for box in scene.terrain?.obstacles ?? [] {
+        let size = SIMD3<Float>(Float(2 * box.hx), Float(2 * box.hz), Float(2 * box.hy))
+        let entity = ModelEntity(mesh: .generateBox(size: size),
+                                 materials: [SimpleMaterial(color: .systemGray, isMetallic: false)])
+        entity.name = box.id
+        entity.position = worldPosition(V3(box.x, box.y, box.z), turned: false)
+        fixtures.addChild(entity)
+      }
+      surface = scene.surface
+      look = scene.look
       ground = scene.terrain
-      hasGround = true
+    }
+    if set != scene.set {
+      for entity in wood.values { entity.removeFromParent() }
+      wood.removeAll()
+      set = scene.set
     }
     let turned = scene.neighboursTurned
     let turn = simd_quatf(angle: turned ? .pi : 0, axis: [0, 1, 0])
@@ -66,7 +85,7 @@ import UIKit
       wood.removeValue(forKey: id)?.removeFromParent()
     }
     for item in scene.items {
-      let entity = wood[item.id] ?? addWood(item)
+      let entity = wood[item.id] ?? addWood(item, set: scene.set)
       let x = turned ? -item.x : item.x
       let y = turned ? 8 - item.y : item.y
       let height = (item.aboveGround ?? (item.kind == "stake")) ? ground?.height(x: x, y: y) ?? 0 : 0
@@ -95,7 +114,7 @@ import UIKit
     }
   }
 
-  private func addWood(_ item: Piece) -> ModelEntity {
+  private func addWood(_ item: Piece, set: String) -> ModelEntity {
     let mesh: MeshResource
     switch item.kind {
     case "baton": mesh = .generateCylinder(height: 0.30, radius: 0.022)
@@ -108,11 +127,15 @@ import UIKit
     if item.kind == "king" || item.kind == "kubb" {
       let king = item.kind == "king"
       let width: Float = king ? 0.091 : 0.071
-      let color = king ? UIColor.systemRed : UIColor(red: 0.10, green: 0.31, blue: 0.48, alpha: 1)
-      let band = ModelEntity(mesh: .generateBox(size: [width, king ? 0.05 : 0.022, width]),
-                             materials: [SimpleMaterial(color: color, isMetallic: false)])
-      band.position.y = king ? 0.115 : 0.05
-      entity.addChild(band)
+      let bands = Paint(set)?.bands ?? [(lo: 0.77, hi: 0.92, rgb: king ? 0xb22d26 : 0x194f7a)]
+      let height: Float = king ? 0.30 : 0.15
+      for band in bands {
+        let tint = UIColor(cgColor: color(band.rgb))
+        let mesh = MeshResource.generateBox(size: [width, Float(band.hi - band.lo) * height, width])
+        let stripe = ModelEntity(mesh: mesh, materials: [SimpleMaterial(color: tint, isMetallic: false)])
+        stripe.position.y = Float((band.lo + band.hi) / 2 - 0.5) * height
+        entity.addChild(stripe)
+      }
     }
     entity.name = item.id
     root.addChild(entity)
@@ -120,7 +143,8 @@ import UIKit
     return entity
   }
 
-  private func rebuildGround(_ ground: PitchGround?) throws {
+  private func rebuildGround(_ scene: PitchScene) throws {
+    let ground = scene.terrain
     var vertices: [SIMD3<Float>] = []
     var indices: [UInt32] = []
     var strips: [UInt32] = []
@@ -138,13 +162,21 @@ import UIKit
         }
       }
     }
-    var descriptor = MeshDescriptor(name: "Park")
+    var descriptor = MeshDescriptor(name: SceneID.entry(scene.look).name)
     descriptor.positions = MeshBuffer(vertices)
     descriptor.primitives = .triangles(indices)
     descriptor.materials = .perFace(strips)
-    let turf = [(0.29, 0.50, 0.25), (0.31, 0.53, 0.27), (0.21, 0.38, 0.18)].map { rgb in
-      SimpleMaterial(color: UIColor(red: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1), isMetallic: false)
+    let look = scene.look ?? "day"
+    let palette = Daylit.looks.contains(look) ? Daylit.ground(look, scene.surface) : GroundColors(scene.surface)
+    let colors: [Int]
+    switch scene.look {
+    case "night", "neon":
+      let dark = scene.look == "night" ? Night.ground(scene.surface) : Neon.ground(scene.surface)
+      colors = [dark.pitch, dark.pitch, dark.rough]
+    case "bw": colors = [0xe6e6e6, 0xfafafa, 0x545454]
+    default: colors = [palette.pitch, palette.stripe, palette.rough]
     }
+    let turf = colors.map { SimpleMaterial(color: UIColor(cgColor: color($0)), isMetallic: false) }
     earth.model = try ModelComponent(mesh: .generate(from: [descriptor]), materials: turf)
   }
 }
