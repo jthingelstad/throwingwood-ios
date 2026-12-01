@@ -63,8 +63,8 @@ struct DirectHUD {
     if let stroke {
       let edge = side == .left ? 1.0 : -1.0
       let x = min(bounds.maxX - safe.right - 25, max(bounds.minX + safe.left + 25, stroke.start.point.x + edge * 34))
-      let low = min(bounds.maxY - 12, stroke.start.point.y + stroke.travel)
       let high = max(bounds.minY + 14, stroke.finishMark - 0.34 * stroke.travel)
+      let low = max(high, min(bounds.maxY - safe.bottom - 9, stroke.start.point.y + 1.25 * stroke.travel))
       let current = min(low, max(high, stroke.last.point.y))
       line(ctx, [CGPoint(x: x, y: high), CGPoint(x: x, y: low)], ink, 6)
       line(ctx, [CGPoint(x: x, y: high), CGPoint(x: x, y: low)], white.withAlphaComponent(skin.mono ? 1 : 0.64), 2)
