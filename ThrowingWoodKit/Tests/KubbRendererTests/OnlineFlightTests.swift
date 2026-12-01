@@ -36,6 +36,23 @@ private func quick() -> PitchClient.Timing {
 /// handed to the pitch before it closes, never left to a restore from the pitch, which
 /// never got it.
 @Suite @MainActor struct OnlineFlightTests {
+  private func releaseMeter(on online: OnlinePitch) throws -> Bool {
+    let points = try SliceTests.armPoints(online.board.dial)
+    let first = try #require(points.first)
+    let last = try #require(points.last)
+    let clock = ClockMeter(center: .zero, radius: 1)
+    var input = MeterInput(layout: .clock(clock), grab: 0, start: .init(point: first, time: 0))
+    let contact = try #require(online.board.beginMeterInput())
+    var frames = input.begin()
+    for (index, point) in points.enumerated().dropFirst() {
+      frames += input.append(.init(point: point, time: Double(index) / 60))
+    }
+    frames += input.finish(at: .init(point: last, time: Double(points.count) / 60))
+    let released = try online.applyMeterFrames(frames, contact: contact)
+    #expect(try !online.applyMeterFrames(frames, contact: contact))
+    return released
+  }
+
   @Test(arguments: [false, true]) func backgroundingMidThrowStillSendsIt(leaving: Bool) async throws {
     let fake = FakePitch()
     let host = try PitchController(
@@ -85,15 +102,8 @@ private func quick() -> PitchClient.Timing {
     let before = host.sequence
 
     // the phone's swing, released; its throw then in flight on the board
-    for p in try SliceTests.armPoints(online.board.dial) {
-      online.board.sample(p)
-      try online.tick(1.0 / 60)
-      if online.board.inFlight { break }
-    }
-    if !online.board.inFlight {
-      online.board.sample(nil)
-      try online.tick(1.0 / 60)
-    }
+    let released = try releaseMeter(on: online)
+    try #require(released)
     try #require(online.board.inFlight, "the release did not slice")
     #expect(online.controller.outstanding.isEmpty, "nothing sent before the throw is complete")
 
@@ -155,16 +165,9 @@ private func quick() -> PitchClient.Timing {
     try #require(online.board.togoToThrow && online.board.canAim, "the phone's baton to go")
     // the swing, released: the baton is sealed and its commitment waits for the next turn
     // of the main queue; the app goes to the background before that turn comes
-    var sealed = false
-    for p in try SliceTests.armPoints(online.board.dial) + [nil] {
-      online.board.sample(p)
-      try online.tick(1.0 / 60)
-      if online.board.togoWaiting {
-        sealed = true
-        break
-      }
-    }
-    try #require(sealed, "the baton was not released")
+    let released = try releaseMeter(on: online)
+    try #require(released && online.board.togoWaiting, "the baton was not released")
+    #expect(!online.board.playing, "the other side still owes its baton")
     #expect(online.controller.outstanding.isEmpty, "not handed over yet")
     online.background()
     let commit = online.pitch.outbox.filter { $0.frame.ascii.contains("togoCommit") }
