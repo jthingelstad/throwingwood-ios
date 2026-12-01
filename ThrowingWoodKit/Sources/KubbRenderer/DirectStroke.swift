@@ -5,14 +5,21 @@ import Foundation
 /// the usable draw travel so a short window can give the hand the same range.
 public struct DirectStroke {
   public struct Delivery: Equatable {
+    public struct Step: Equatable {
+      let time: Double
+      let position: Double
+    }
+
+    public let forward: [Step]
     public let draw: Double
     public let speed: Double
     public let finish: Double
     public let lean: Double
     public let bend: Double
 
-    public init(draw: Double, speed: Double, finish: Double, lean: Double, bend: Double) {
+    public init(draw: Double, speed: Double, finish: Double, lean: Double, bend: Double, forward: [Step] = []) {
       (self.draw, self.speed, self.finish, self.lean, self.bend) = (draw, speed, finish, lean, bend)
+      self.forward = forward
     }
   }
 
@@ -33,6 +40,8 @@ public struct DirectStroke {
 
   public var draw: Double { Double(back.y - start.point.y) / travel }
   public var armed: Bool { back.y - start.point.y >= max(10, 0.12 * travel) }
+  public var forwardProgress: Double { max(0, (start.point.y - last.point.y) / travel + draw) }
+  public var finishTrim: Double { max(-1, min(1, (finishMark - last.point.y) / (0.34 * travel))) }
   public var finishMark: CGFloat { start.point.y - 0.18 * travel }
 
   public mutating func append(_ sample: MeterInput.Sample) {
@@ -73,10 +82,14 @@ public struct DirectStroke {
     let speed = velocity / travel
     guard speed >= 1.65 else { return nil }
     let side = heading
+    let length = rear.point.y - end.point.y
+    let path = forward.dropFirst().map {
+      Delivery.Step(time: $0.time - rear.time, position: (rear.point.y - $0.point.y) / length)
+    }
     return Delivery(
       draw: min(1.45, draw), speed: min(8, speed),
       finish: max(-1, min(1, (finishMark - end.point.y) / (0.34 * travel))),
-      lean: side.lean, bend: side.bend)
+      lean: side.lean, bend: side.bend, forward: path)
   }
 
   private func sample(atY y: CGFloat) -> MeterInput.Sample {
@@ -92,5 +105,32 @@ public struct DirectStroke {
 
   private static func deadBand(_ value: Double, _ threshold: Double) -> Double {
     value.sign == .minus ? min(0, value + threshold) : max(0, value - threshold)
+  }
+}
+
+extension DirectStroke.Delivery {
+  /// Use the measured shape of the return, scaled to the planned release. Feed
+  /// only longitudinal travel to touch.lua because the technique trim is
+  /// supplied through the plan, where the engine can bound it.
+  func frames(release: Double, minimum: Double, maximum: Double) -> String {
+    let back = min(165, max(31, 120 * draw))
+    let stop = min(150, maximum, max(2, minimum, release + 28 * finish))
+    let width = back + stop
+    let raw = forward.isEmpty ? [Step(time: width / 850, position: 1)] : forward
+    var previous = Step(time: 0, position: 0)
+    var peak = 0.0
+    for step in raw {
+      peak = max(peak, width * (step.position - previous.position) / max(0.008, step.time - previous.time))
+      previous = step
+    }
+    let intended = min(1080, 360 + 130 * speed)
+    let stretch = peak / intended
+    let prefix = #"{"dt":0,"touch":[{"phase":"down","x":0,"y":0,"t":0},{"phase":"move","x":0,"y":\#(back / 600),"t":0.25}"#
+    let moves = raw.map { step in
+      let offset = (back - width * step.position) / 600
+      return #",{"phase":"move","x":0,"y":\#(offset),"t":\#(0.25 + step.time * stretch)}"#
+    }.joined()
+    let end = 0.25 + (raw.last?.time ?? 0) * stretch + 0.0001
+    return prefix + moves + #",{"phase":"up","x":0,"y":\#(-stop / 600),"t":\#(end)}]}"#
   }
 }
