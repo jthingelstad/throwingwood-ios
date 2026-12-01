@@ -1,0 +1,113 @@
+import CoreGraphics
+import KubbPitch
+import Testing
+
+@testable import KubbRenderer
+
+@MainActor struct DirectStrokeTests {
+  private func sample(_ x: Double, _ y: Double, _ t: Double) -> MeterInput.Sample {
+    .init(point: CGPoint(x: x, y: y), time: t)
+  }
+
+  private func stroke(finish: Double = -21.6, velocity: Double = 590, draw: Double = 120,
+    lastX: (Double) -> Double = { _ in 0 }) throws -> DirectStroke.Delivery
+  {
+    var direct = DirectStroke(start: sample(0, 0, 1), travel: 120)
+    direct.append(sample(0, draw, 1.3))
+    direct.append(sample(0, draw, 1.8))
+    for i in 1...14 {
+      let fraction = Double(i) / 15
+      direct.append(sample(lastX(fraction), draw - (draw - finish) * fraction, 1.8 + (draw - finish) * fraction / velocity))
+    }
+    let delivery = direct.finish(at: sample(lastX(1), finish, 1.8 + (draw - finish) / velocity))
+    return try #require(delivery)
+  }
+
+  private func launch(_ d: DirectStroke.Delivery, drill: Bool = false) throws -> JSONNode {
+    let pitch = try PracticePitch(appVersion: "test")
+    if drill {
+      try pitch.reviewDrill()
+      try pitch.replan("setSpin", #"{"spin":0}"#)
+    }
+    let contact = try #require(pitch.beginMeterInput())
+    #expect(try pitch.applyDirectStroke(d, contact: contact))
+    #expect(!(try pitch.applyDirectStroke(d, contact: contact)))
+    try pitch.finishFlight()
+    let action = try #require(pitch.trail.actions.first)
+    #expect(pitch.trail.actions.count == 1)
+    return try JSONNode.parse(action.text)
+  }
+
+  @Test func tapWindingAndSlowReturnDoNotCommit() {
+    var tap = DirectStroke(start: sample(0, 0, 1), travel: 120)
+    let tapResult = tap.finish(at: sample(4, 4, 1.1))
+    #expect(tapResult == nil)
+    var pull = DirectStroke(start: sample(0, 0, 1), travel: 120)
+    pull.append(sample(0, 100, 1.3))
+    #expect(pull.armed)
+    let pullResult = pull.finish(at: sample(0, 100, 1.4))
+    #expect(pullResult == nil)
+    var slow = DirectStroke(start: sample(0, 0, 1), travel: 120)
+    slow.append(sample(0, 100, 1.3))
+    let slowResult = slow.finish(at: sample(0, -23, 2.8))
+    #expect(slowResult == nil)
+  }
+
+  @Test func laterFinishAddsLoftAtMatchedSpeedAndDeeperDrawAddsSpeed() throws {
+    let low = try launch(stroke(finish: 2))
+    let high = try launch(stroke(finish: -45))
+    #expect(try #require(high["launch"]?["loft"]?.double) > #require(low["launch"]?["loft"]?.double))
+    let speed = try #require(low["launch"]?["speed"]?.double)
+    #expect(abs(try #require(high["launch"]?["speed"]?.double) - speed) < 0.2)
+    let shallow = try launch(stroke(finish: 2, draw: 62))
+    #expect(try #require(shallow["launch"]?["speed"]?.double) < speed)
+  }
+
+  @Test func finishingLeanChangesBatonTiltAndBendChangesDrillSpinOnce() throws {
+    let right = try stroke { max(0, $0 - 0.87) * 160 }
+    let left = try stroke { -max(0, $0 - 0.87) * 160 }
+    #expect(right.course == 0)
+    let baton = try launch(right)
+    #expect(try #require(baton["launch"]?["tilt"]?.double) > 4)
+    #expect(baton["swing"]?["cant"]?.double == 0)
+    let rightKubb = try launch(right, drill: true)
+    let leftKubb = try launch(left, drill: true)
+    #expect(try #require(rightKubb["launch"]?["spin"]?.double) > #require(leftKubb["launch"]?["spin"]?.double))
+    let diagonal = try stroke { $0 * 39 }
+    #expect(abs(diagonal.bend) < 0.01)
+    #expect(diagonal.course > 0)
+  }
+
+  @Test func steeringKeepsTheStanceAndTheNextPickupKeepsTheOriginalAim() throws {
+    let pitch = try PracticePitch(appVersion: "test")
+    let before = try JSONNode.parse(pitch.engine.call("aimState"))
+    #expect(before["stanceSet"]?.bool == false)
+    let d = try stroke { $0 * 39 }
+    let contact = try #require(pitch.beginMeterInput())
+    #expect(try pitch.applyDirectStroke(d, contact: contact))
+    for _ in 0..<900 where pitch.playing { try pitch.tick(1 / 60) }
+    let action = try JSONNode.parse(try #require(pitch.trail.actions.first).text)
+    #expect(action["stance"]?["x"]?.double == before["x"]?.double)
+    #expect(action["stance"]?["y"]?.double == before["y"]?.double)
+    #expect(action["target"]?["x"]?.double != before["tx"]?.double)
+    let next = try JSONNode.parse(pitch.engine.call("aimState"))
+    #expect(next["stanceSet"]?.bool == false)
+    #expect(next["tx"]?.double == before["tx"]?.double)
+    #expect(next["ty"]?.double == before["ty"]?.double)
+  }
+
+  @Test func cancelDiscardsContactAndInkastReturnsToNeutralPlan() throws {
+    let pitch = try PracticePitch(appVersion: "test")
+    try pitch.reviewDrill()
+    try pitch.replan("setSpin", #"{"spin":0.5}"#)
+    let bend = try stroke { max(0, $0 - 0.87) * 160 }
+    let stale = try #require(pitch.beginMeterInput())
+    try pitch.cancelInput()
+    #expect(!(try pitch.applyDirectStroke(bend, contact: stale)))
+    let contact = try #require(pitch.beginMeterInput())
+    #expect(try pitch.applyDirectStroke(bend, contact: contact))
+    for _ in 0..<900 where pitch.playing { try pitch.tick(1 / 60) }
+    #expect(pitch.canAim)
+    #expect(pitch.sideStep == 0.5)
+  }
+}

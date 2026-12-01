@@ -647,7 +647,7 @@ import UIKit
       pitch.handoff == nil, pitch.need == nil || pitch.need?.aims == true
     {
       if model.meter.kind == .direct && pitch.canAim {
-        directLayout.draw(in: ctx, pitch: pitch, stroke: directPress?.stroke)
+        if pitch.openPlate == nil { directLayout.draw(in: ctx, pitch: pitch, stroke: directPress?.stroke) }
         return
       }
       let hint = model.screen == .practice
@@ -1011,7 +1011,10 @@ import UIKit
         }
         let thrown = try model.online?.applyDirectStroke(delivery, contact: press.contact)
           ?? pitch.applyDirectStroke(delivery, contact: press.contact)
-        if thrown { UserDefaults.standard.set(nudge.thrown + 1, forKey: "pitch.throwsMade") }
+        if thrown {
+          nudge.pressEnded(thrown: true)
+          UserDefaults.standard.set(nudge.thrown, forKey: "pitch.throwsMade")
+        }
       }
     } else {
       press.stroke.append(at)
