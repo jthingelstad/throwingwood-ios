@@ -16,10 +16,12 @@ public struct DirectStroke {
     public let finish: Double
     public let lean: Double
     public let bend: Double
+    public let course: Double
 
-    public init(draw: Double, speed: Double, finish: Double, lean: Double, bend: Double, forward: [Step] = []) {
+    public init(draw: Double, speed: Double, finish: Double, lean: Double, bend: Double, forward: [Step] = [], course: Double = 0) {
       (self.draw, self.speed, self.finish, self.lean, self.bend) = (draw, speed, finish, lean, bend)
       self.forward = forward
+      self.course = course
     }
   }
 
@@ -58,16 +60,18 @@ public struct DirectStroke {
     last = sample
   }
 
-  public var heading: (lean: Double, bend: Double) {
-    guard let end = forward.last, let rear = forward.first else { return (0, 0) }
+  public var heading: (lean: Double, bend: Double, course: Double) {
+    guard let end = forward.last, let rear = forward.first else { return (0, 0, 0) }
     let swing = rear.point.y - end.point.y
-    guard swing >= 14 else { return (0, 0) }
+    guard swing >= 14 else { return (0, 0, 0) }
     let segment = min(0.14 * travel, swing / 2)
     let mid = sample(atY: end.point.y + segment)
     let early = sample(atY: end.point.y + 2 * segment)
     let before = atan2(Double(mid.point.x - early.point.x), segment) * 180 / .pi
     let late = atan2(Double(end.point.x - mid.point.x), segment) * 180 / .pi
-    return (Self.deadBand(late, 5), Self.deadBand(late - before, 9))
+    let whole = atan2(Double(mid.point.x - rear.point.x), rear.point.y - mid.point.y) * 180 / .pi
+    let course = min(10, max(-10, Self.deadBand(whole, 7) * 0.45))
+    return (Self.deadBand(late - course, 5), Self.deadBand(late - before, 9), course)
   }
 
   public mutating func finish(at sample: MeterInput.Sample) -> Delivery? {
@@ -89,7 +93,7 @@ public struct DirectStroke {
     return Delivery(
       draw: min(1.45, draw), speed: min(8, speed),
       finish: max(-1, min(1, (finishMark - end.point.y) / (0.34 * travel))),
-      lean: side.lean, bend: side.bend, forward: path)
+      lean: side.lean, bend: side.bend, forward: path, course: side.course)
   }
 
   private func sample(atY y: CGFloat) -> MeterInput.Sample {
@@ -132,5 +136,12 @@ extension DirectStroke.Delivery {
     }.joined()
     let end = 0.25 + (raw.last?.time ?? 0) * stretch + 0.0001
     return prefix + moves + #",{"phase":"up","x":0,"y":\#(-stop / 600),"t":\#(end)}]}"#
+  }
+}
+
+extension DirectStroke {
+  static func rotate(x: Double, y: Double, course: Double) -> (x: Double, y: Double) {
+    let a = course * .pi / 180
+    return (x * cos(a) + y * sin(a), y * cos(a) - x * sin(a))
   }
 }

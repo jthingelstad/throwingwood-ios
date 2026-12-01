@@ -729,6 +729,7 @@ public final class PitchSession {
       try settleScene()
       revision += 1
     }
+    try restoreDirectPlan()
   }
 
   /// This board's own knock sounded within `half` s, or is due within `half` s of the
@@ -759,6 +760,7 @@ public final class PitchSession {
     stoodShow = nil
     raiseCatchUp = 0
     resetContact()
+    directPlan.removeAll()
     resetRaiseTouch()
     playback = nil
     result = nil
@@ -819,6 +821,8 @@ public final class PitchSession {
     invalidateMeterContact()
   }
 
+  private var directPlan: [String: (projectile: String?, value: Double, trimmed: Double)] = [:]
+
   private func invalidateMeterContact() {
     if meterContact != nil { meterNeedsDisarm = true }
     meterContact = nil
@@ -870,6 +874,73 @@ public final class PitchSession {
     return event == "release"
   }
 
+  /// Resolve the pitch under the first contact. A baton can address a drawn
+  /// piece, while inkast leaves a patch of open grass selectable beside it.
+  public func directAim(at point: CGPoint, size: CGSize) throws {
+    guard canAim else { return }
+    if !throwsKubb, let piece = standingTarget(near: point, size: size, reach: 10) {
+      try replan("setTarget", #"{"x":\#(piece.x),"y":\#(piece.y),"snap":true}"#)
+    } else {
+      try target(point, size: size, snap: false, tap: true)
+    }
+  }
+
+  /// Project the session's planned arc with a carry and loft estimate for the
+  /// stroke in progress. No landing simulation is done while a finger is down.
+  public func directGuide(in size: CGSize, draw: Double, finish: Double, course: Double) -> [CGPoint] {
+    let p = scene.projection(size, camera)
+    return directGuide(draw: draw, finish: finish, course: course).compactMap(p.project)
+  }
+
+  public func directGuide(draw: Double, finish: Double, course: Double) -> [SIMD3<Double>] {
+    guard let arc = scene.arc, let hand = arc.first else { return [] }
+    let carry = min(1.30, max(0.24, 0.24 + 0.76 * draw))
+    return arc.enumerated().map { index, point in
+      let f = Double(index) / Double(max(1, arc.count - 1))
+      let delta = point - hand
+      let offset = DirectStroke.rotate(x: delta.x, y: delta.y, course: course)
+      return hand + V3(offset.x * carry, offset.y * carry, delta.z + sin(.pi * f) * finish * 0.55)
+    }
+  }
+
+  public func directSide(lean: Double, bend: Double) -> Double {
+    let kubb = throwsKubb
+    let range = sideControl
+    let trim = kubb ? bend * 3 / 35 : lean
+    return max(range?.min ?? (kubb ? -3 : -20), min(range?.max ?? (kubb ? 3 : 20), (sideStep ?? 0) + trim))
+  }
+
+  @discardableResult public func applyDirectStroke(_ stroke: DirectStroke.Delivery, contact: UInt64) throws -> Bool {
+    guard isMeterContact(contact), let release, openPlate == nil else { return false }
+    if meterNeedsDisarm { try disarmInput() }
+    if stroke.course != 0, let thrower = scene.thrower, let marker = scene.marker {
+      let d = DirectStroke.rotate(x: marker.x - thrower.x, y: marker.y - thrower.y, course: stroke.course)
+      try replan("setTarget", #"{"x":\#(thrower.x + d.x),"y":\#(thrower.y + d.y),"snap":false}"#)
+    }
+    let neutral = sideStep ?? 0
+    let side = directSide(lean: stroke.lean, bend: stroke.bend)
+    if side != neutral {
+      directPlan[need?.side ?? ""] = (projectile, neutral, side)
+      try setDirectSide(side, kubb: throwsKubb)
+    }
+    let frames = stroke.frames(release: release, minimum: arcControl?.min ?? 0, maximum: arcControl?.max ?? 150)
+    let event = try applyAimFrame(frames, inputFrame: true)
+    meterContact = nil
+    if event != "release" { try restoreDirectPlan() }
+    return event == "release"
+  }
+
+  private func setDirectSide(_ value: Double, kubb: Bool) throws {
+    try replan(kubb ? "setSpin" : "setTilt", kubb ? #"{"spin":\#(value)}"# : #"{"deg":\#(value)}"#)
+  }
+
+  private func restoreDirectPlan() throws {
+    let key = need?.side ?? ""
+    guard let p = directPlan[key], canAim, p.projectile == projectile else { return }
+    directPlan[key] = nil
+    if let sideStep, abs(sideStep - p.trimmed) < 0.0001 { try setDirectSide(p.value, kubb: throwsKubb) }
+  }
+
   public enum StrokePhase: String { case down, move, up, cancel }
 
   public func cancelInput() throws {
@@ -891,6 +962,7 @@ public final class PitchSession {
   /// `budgetMs`: the engine's milliseconds for a throw in flight this frame
   /// (`Engine.sliceBudgetMs`; less where the frame's budget is shared, OnlinePitch).
   @discardableResult public func tick(_ delta: Double, budgetMs: Double? = nil) throws -> Bool {
+    try restoreDirectPlan()
     let dt = min(max(delta, 0.00001), 0.05)
     lookTime += dt
     knockAge += dt
