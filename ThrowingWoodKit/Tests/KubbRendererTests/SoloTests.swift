@@ -69,6 +69,25 @@ import Testing
     return try String(contentsOf: file, encoding: .utf8)
   }
 
+  @Test func theSavedMatchDecidesWhetherPlayResumesOrStarts() throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let save = MatchSave(file: folder.appending(path: "match.json"))
+    let board = try PitchSession(appVersion: "test")
+    try board.startSolo(name: "", selections: [:], save: save)
+    let originalHash = try board.engine.hash()
+    try board.restore(fixture("over"), save: nil)
+    try #require(board.need?.kind == "over")
+    try board.resumeOrStartSolo(name: "", selections: [:], save: save)
+    #expect(try board.engine.hash() == originalHash)
+
+    try save.write(fixture("over"))
+    try board.practice(scene: "day")
+    try board.resumeOrStartSolo(name: "", selections: [:], save: save)
+    #expect(board.need != nil && board.need?.kind != "over")
+    #expect(try save.read() == board.engine.call("snapshot"))
+  }
+
   @Test func matchFeedbackUsesTheDisplayedCardAndPlayingSide() throws {
     let aim = try fixture("aim"), over = try fixture("over")
     for membership in ["winner", "loser", "watcher"] {

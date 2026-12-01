@@ -27,7 +27,6 @@ private struct ParkView: View {
   @State private var board = SpatialPitch()
   @State private var message: String?
   @State private var choosingStance = false
-  @State private var playingSavedMatch = false
   @State private var revision = 0
   @State private var activeStroke: Stroke?
 
@@ -70,7 +69,6 @@ private struct ParkView: View {
           let game = try PitchSession(appVersion: version)
           if let snapshot = try soloSave.read() {
             try game.restore(snapshot, save: soloSave)
-            playingSavedMatch = true
           } else {
             try load(.throwLine, on: game)
           }
@@ -130,16 +128,11 @@ private struct ParkView: View {
               }
             }
             Button("Practice") {
-              change { try $0.practice(scene: "day"); playingSavedMatch = false }
+              change { try $0.practice(scene: "day") }
             }
             Button("Play the computer") {
               change { game in
-                if let snapshot = try soloSave.read(), !(playingSavedMatch && game.need?.kind == "over") {
-                  try game.restore(snapshot, save: soloSave)
-                } else {
-                  try game.startSolo(name: "", selections: ["scene": "day"], save: soloSave)
-                }
-                playingSavedMatch = true
+                try game.resumeOrStartSolo(name: "", selections: ["scene": "day"], save: soloSave)
               }
             }
           }
@@ -221,7 +214,6 @@ private struct ParkView: View {
     tracked.cancel()
     try game.restore(try bundled(position.resource), save: nil)
     game.dismissHandoff()
-    playingSavedMatch = false
     choosingStance = false
     activeStroke = nil
   }
