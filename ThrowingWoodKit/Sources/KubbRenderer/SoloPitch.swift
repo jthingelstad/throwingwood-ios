@@ -246,6 +246,9 @@ extension PitchSession {
     revision += 1
   }
 
+  /// A local match that can be resumed from this device, including its winner card.
+  public var hasSoloSave: Bool { save != nil }
+
   public func resign() throws {
     // a throw in flight completes first: the engine takes no action until it has
     try finishFlight()

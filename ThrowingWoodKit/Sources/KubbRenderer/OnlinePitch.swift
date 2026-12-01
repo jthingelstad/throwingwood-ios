@@ -108,6 +108,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   public let link: PitchLink
   public let teamMax: Int
   public let appVersion: String
+  public private(set) var sealedReplay: KeptReplay?
   public internal(set) var stage = Stage.connecting
   public private(set) var members: [PitchMember] = []
   /// Each team in throwing order, its members on the pitch and its computer seats
@@ -1152,9 +1153,10 @@ public enum LobbyEntry: Identifiable, Equatable {
     Task { [weak self] in
       if controller.pitch.isJoined { await controller.pitch.leave() }
       controller.close()
-      let sealed = (try? await api?.replay(pitch: code))??.sealed == true
+      let kept = try? await api?.replay(pitch: code)
       guard let self else { return }
-      self.stage = sealed ? .sealed : .notFound
+      self.sealedReplay = kept?.sealed == true ? kept : nil
+      self.stage = self.sealedReplay != nil ? .sealed : .notFound
       self.changed?()
     }
   }

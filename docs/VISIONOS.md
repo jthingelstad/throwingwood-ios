@@ -10,6 +10,12 @@ The app opens at a group of field kubbs, or resumes a saved solo match. Look at 
 
 **Throwing line** opens a mixed immersive space with the pitch in metres. It places the chosen stance at the player's feet on entry. **Try tracked throw** requests access to hands. Select **Arm throw**, open either hand, pinch, draw back, swing forward comfortably and open the pinch. Losing tracking cancels a held stroke. **Tabletop** exits the space. Raw joint samples are used on-device and discarded.
 
+## Play a solo match
+
+Choose **Play → Play the computer**. The setup card uses the engine's scene, computer and rules choices. An unfinished match resumes from its saved turn. The match menu has the score sheet and a resignation confirmation. During the computer's turn, **Skip computer turn** advances through its remaining actions. If you resign during the throw to go, throw your opening baton to finish. The winner card has the score sheet, notation sharing and **Play again**. The finished sheet survives relaunch.
+
+The tabletop shows terrain height, each venue's playing surface, painted wood and the engine's fixed obstacles. Court boards and Mars rocks keep their positions when play changes ends.
+
 ## Verify this target
 
 Run the app's UI test with an available Apple Vision Pro simulator:

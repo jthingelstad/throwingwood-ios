@@ -26,10 +26,14 @@ private struct ParkView: View {
   @State private var solo: PitchSession?
   @State private var online = VisionOnline()
   @State private var pendingLink: PitchLink?
-  private var pitch: PitchSession? { online.connection?.board ?? solo }
-  private var onPitch: Bool { !online.showing || online.connection?.stage == .match }
-  private var mayAct: Bool { onPitch && (online.connection.map { !$0.observing && $0.board.acceptsInput } ?? true) }
+  private var pitch: PitchSession? { online.finished ?? online.connection?.board ?? solo }
+  private var onPitch: Bool { !online.showing || online.connection?.stage == .match || online.finished != nil }
+  private var mayAct: Bool { !setup && sheet == nil && !confirmingResignation && online.finished == nil && onPitch && (online.connection.map { !$0.observing && $0.board.acceptsInput } ?? true) }
   @State private var board = SpatialPitch()
+  @State private var setup = false
+  @State private var confirmingResignation = false
+  @State private var selections: [String: String] = [:]
+  @State private var sheet: ScoreSheet?
   @State private var message: String?
   @State private var choosingStance = false
   @State private var revision = 0
@@ -58,7 +62,10 @@ private struct ParkView: View {
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
       if let url = activity.webpageURL { receiveLink(url) }
     }
-    .onChange(of: online.connection.map(ObjectIdentifier.init)) {
+    .onChange(of: online.connection?.stage) {
+      if online.connection?.stage == .sealed { online.openFinishedMatch() }
+    }
+    .onChange(of: pitch.map(ObjectIdentifier.init)) {
       do { try attachBoard() } catch { message = error.localizedDescription }
     }
     .onDisappear {
@@ -107,7 +114,8 @@ private struct ParkView: View {
           pitch.reduceMotion = reduceMotion
           let dt = Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18
           let moved: Bool
-          if let connection = online.connection { moved = try connection.tick(dt) }
+          if online.finished != nil { moved = false }
+          else if let connection = online.connection { moved = try connection.tick(dt) }
           else { moved = onPitch ? try pitch.tick(dt) : false }
           if moved {
             try board.update(pitch.scene)
@@ -127,16 +135,38 @@ private struct ParkView: View {
       if let message {
         Text(message)
         Button("Return to game") { self.message = nil; online.leave() }
+      } else if let sheet {
+        VisionScoreSheet(sheet: sheet) { self.sheet = nil }
+      } else if setup, let solo {
+        VisionSoloSetup(game: solo, selections: $selections, start: {
+          change { game in
+            try game.startSolo(name: PlayerName.load(.standard, names: game.names), selections: selections, save: soloSave)
+            game.options.keep(selections, in: .standard)
+            setup = false
+          }
+        }, back: { setup = false })
+      } else if confirmingResignation {
+        Text("Resign this match? The computer wins.")
+        HStack {
+          Button("Keep playing") { confirmingResignation = false }
+          Button("Resign match", role: .destructive) {
+            change { game in
+              try game.resign()
+              confirmingResignation = false
+            }
+          }
+        }
       } else if online.showing, !onPitch, let solo {
         VisionLobby(online: online, solo: solo)
       } else if let pitch {
         HStack {
           Text(SceneID.entry(pitch.scene.look).name).font(.headline)
-          Text(pitch.need?.winner.map { "\($0.winnerName) wins" } ?? pitch.result?.headline ?? pitch.railAt ?? "Practice")
+          Text(status(of: pitch))
           if let connection = online.connection {
-            Text(connection.observing ? "Watching" : connection.turnLabel)
+            Text((connection.observing || online.finished != nil) ? "Watching" : connection.turnLabel)
+            Button("Score sheet", action: showSheet)
             ShareLink("Share pitch", item: connection.link.url)
-            if connection.isHost && pitch.need?.winner != nil {
+            if online.finished == nil && connection.isHost && pitch.need?.winner != nil {
               Button("Rematch") {
                 Task { do { try await connection.rematch() } catch { message = error.localizedDescription } }
               }
@@ -151,6 +181,14 @@ private struct ParkView: View {
         }
         #endif
 
+        if online.connection == nil, pitch.need?.winner != nil, pitch.hasSoloSave {
+          HStack {
+            Button("Score sheet", action: showSheet)
+            Button("Play again") { prepareSetup(pitch) }
+          }
+        } else if online.connection == nil && pitch.computerTurn {
+          Button("Skip computer turn") { change { try $0.skipComputer() } }
+        }
         if trackingRequested {
           HStack {
             if tracked.wantsHands {
@@ -197,6 +235,20 @@ private struct ParkView: View {
     }
   }
 
+  private func status(of game: PitchSession) -> String {
+    if let winner = game.need?.winner { return "\(winner.winnerName) wins" }
+    if game.need?.resignPending != nil && game.togoToThrow { return "Throw your opening baton to finish the match." }
+    if let headline = game.result?.headline { return headline }
+    if let location = game.railAt { return location }
+    switch game.need?.kind {
+    case "togo": return "Throw to go"
+    case "raise": return "Raise a field kubb"
+    case "punish": return "Place the punishment kubb"
+    case "throw": return game.need?.setup?.thrower?.name ?? "Throw"
+    default: return "Practice"
+    }
+  }
+
   private var soloMenu: some View {
     Menu("Play") {
       Button("Play online") {
@@ -218,8 +270,21 @@ private struct ParkView: View {
       }
       Button("Play the computer") {
         change { game in
-          try game.resumeOrStartSolo(name: "", selections: ["scene": "day"], save: soloSave)
+          if !game.hasSoloSave, let snapshot = try soloSave.read() {
+            try game.restore(snapshot, save: soloSave)
+          }
+          if !game.hasSoloSave || game.need?.kind == "over" { prepareSetup(game) }
         }
+      }
+      if let solo {
+        if solo.hasSoloSave {
+          Button("Score sheet", action: showSheet)
+          if solo.need?.kind != "over" {
+            Button(solo.need?.resignPending == nil ? "Resign…" : "Resigning…") { suspendThrow(); confirmingResignation = true }
+              .disabled(solo.need?.resignPending != nil)
+          }
+        }
+        Text(solo.versionLabel.text)
       }
     }
   }
@@ -238,6 +303,25 @@ private struct ParkView: View {
     }
   }
 
+  private func suspendThrow() {
+    tracked.cancel()
+    if let stroke = activeStroke, let pitch, pitch.isMeterContact(stroke.id) {
+      change { try $0.cancelInput() }
+    }
+    activeStroke = nil
+  }
+
+  private func showSheet() {
+    suspendThrow()
+    change { sheet = try $0.sheet() }
+  }
+
+  private func prepareSetup(_ game: PitchSession) {
+    suspendThrow()
+    selections = game.options.load(.standard)
+    setup = true
+  }
+
   private func receiveLink(_ url: URL) {
     guard let link = PitchLink(url.absoluteString) else { return }
     guard let solo else { pendingLink = link; return }
@@ -245,6 +329,9 @@ private struct ParkView: View {
        [.connecting, .reconnecting, .lobby, .match].contains(game.stage) { return }
     tracked.cancel()
     change { try $0.cancelInput(); try $0.finishFlight() }
+    setup = false
+    confirmingResignation = false
+    sheet = nil
     online.enter(link, create: false, solo: solo)
   }
 
@@ -254,7 +341,7 @@ private struct ParkView: View {
     choosingStance = false
     guard let game = pitch else { return }
     tracked.pitch = game
-    tracked.online = online.connection
+    tracked.online = online.finished == nil ? online.connection : nil
     game.onFeedback = { [weak game, board] cue in
       if let scene = game?.scene { board.feedback(cue, scene: scene) }
     }
@@ -269,7 +356,13 @@ private struct ParkView: View {
   }
 
   private var soloSave: MatchSave {
-    MatchSave(file: URL.applicationSupportDirectory.appending(path: "solo-match.json"))
+    var directory = URL.applicationSupportDirectory
+    #if DEBUG && targetEnvironment(simulator)
+    if let value = ProcessInfo.processInfo.environment["VISION_TEST_SAVE"], let id = UUID(uuidString: value) {
+      directory = URL.temporaryDirectory.appending(path: id.uuidString, directoryHint: .isDirectory)
+    }
+    #endif
+    return MatchSave(file: directory.appending(path: "solo-match.json"))
   }
 
   private enum Position: String, CaseIterable {
