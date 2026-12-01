@@ -156,7 +156,7 @@ extension PitchSession {
     switch phase {
     case .down:
       guard canAim else { return }
-      input.reset()
+      resetContact()
       standDrag = StandDrag(span: StandPad.Span(standAim), fx: fx, fy: fy, dirty: true)
     case .move:
       guard standDrag != nil else { return }
