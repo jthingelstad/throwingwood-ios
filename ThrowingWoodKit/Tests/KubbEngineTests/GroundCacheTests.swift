@@ -59,7 +59,7 @@ struct GroundCacheTests {
       }
     }
 
-    _ = try engine.call("new", json: #"{"mode":"match","scene":"beach","cpu":"both","seed":31,"first":"A"}"#)
+    _ = try engine.call("new", json: #"{"mode":"match","scene":"beach","cpu":"A","seed":31,"first":"A","opening":"six"}"#)
     let start = try engine.call("snapshot")
     let fresh = try read()
     try check(fresh)
