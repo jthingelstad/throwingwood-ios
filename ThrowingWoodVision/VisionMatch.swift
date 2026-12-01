@@ -15,6 +15,10 @@ import SwiftUI
   var throwHint = ""
   private var contact: UInt64?
   private weak var thrower: PitchSession?
+  var currentDraw: UInt64? {
+    guard let pitch, pitch === thrower, let contact, pitch.isMeterContact(contact) else { return nil }
+    return contact
+  }
 
   func beginDraw() -> Bool {
     guard contact == nil, let pitch, let id = pitch.beginMeterInput() else { return false }
@@ -63,6 +67,31 @@ import SwiftUI
     }
     if !released { released = try sample(.up, end.offset, end.time, id) }
     throwHint = released ? "" : "For an assisted throw, pull toward you and let go."
+    try refresh()
+  }
+
+  func spatialPreview(_ stroke: VisionDirectStroke) -> [SIMD3<Float>] {
+    guard stroke.armed, let pitch else { return [] }
+    let turned = pitch.scene.neighboursTurned
+    return pitch.directGuide(draw: stroke.draw, finish: stroke.finishTrim, course: stroke.course).map {
+      [Float(turned ? -$0.x : $0.x), Float($0.z), Float(turned ? $0.y - 4 : 4 - $0.y)]
+    }
+  }
+
+  func releaseDirect(_ stroke: VisionDirectStroke) throws {
+    guard let id = currentDraw, let pitch else { cancel(); return }
+    defer { cancel() }
+    guard let delivery = stroke.delivery() else {
+      if stroke.armed { throwHint = "Wood lowered. Swing through before opening your fingers." }
+      return
+    }
+    let released: Bool
+    if let connection = online.connection {
+      released = try connection.applyDirectStroke(delivery, contact: id)
+    } else {
+      released = try pitch.applyDirectStroke(delivery, contact: id)
+    }
+    throwHint = released ? "" : "Try another throw."
     try refresh()
   }
 

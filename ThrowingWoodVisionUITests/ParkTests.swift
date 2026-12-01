@@ -60,6 +60,33 @@ final class ParkTests: XCTestCase {
     XCTAssertEqual(result.label, inSpace)
   }
 
+  @MainActor func testDirectTrialCarriesFromTabletopToThrowingLine() throws {
+    let app = XCUIApplication()
+    app.launchEnvironment["VISION_TEST_SAVE"] = UUID().uuidString
+    app.launchEnvironment["VISION_CONTROL_PROBE"] = "1"
+    app.launch()
+    let trial = app.descendants(matching: .any).matching(identifier: "direct-trial").firstMatch
+    let pull = app.staticTexts["Pull down and let go"]
+    let hint = app.staticTexts["direct-hint"]
+    XCTAssertTrue(trial.waitForExistence(timeout: 20))
+    if hint.exists { trial.tap() }
+    XCTAssertTrue(pull.waitForExistence(timeout: 5))
+    trial.tap()
+    XCTAssertTrue(hint.wait(for: \.label, toEqual: "Pinch the pitch or wood, draw down, then swing up and open your fingers.", timeout: 5))
+    app.buttons["Throwing line"].tap()
+    let leave = app.buttons["Return to tabletop"]
+    XCTAssertTrue(leave.waitForExistence(timeout: 15))
+    XCTAssertTrue(hint.wait(for: \.label, toEqual: "Pinch the wood, draw back, swing forward and open your fingers.", timeout: 5))
+    app.buttons["Throw"].tap()
+    let result = app.staticTexts["throw-result"]
+    let changed = NSPredicate(format: "exists == true AND label != %@", "Waiting for result")
+    XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: changed, object: result)], timeout: 25), .completed)
+    leave.tap()
+    XCTAssertTrue(trial.waitForExistence(timeout: 15))
+    trial.tap()
+    XCTAssertTrue(pull.waitForExistence(timeout: 10))
+  }
+
   @MainActor func testPullPadThrowsWhenReleased() throws {
     let app = XCUIApplication()
     app.launchEnvironment["VISION_TEST_SAVE"] = UUID().uuidString

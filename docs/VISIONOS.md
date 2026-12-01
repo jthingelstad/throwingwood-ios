@@ -12,6 +12,12 @@ The app opens at a group of field kubbs, or resumes a saved solo match. Look at 
 
 Choose **Play → Practice** and select a scene. Camping gives the tabletop luminous pieces and stardust from the recorded throw. At the throwing line, a full moon and stands of pines surround the pitch, with a campfire outside the left sideline. The room dims and stays visible through the gaps between the trees. Reduce Motion uses the same quieter throw effects as the other Apple renderer.
 
+## Direct throw trial
+
+Turn on **Direct trial** for the tabletop and throwing line. On the tabletop, look at the pitch and pinch to place the aim marker. Keep the pinch, draw down, swing up and open your fingers. You can also pinch the nearby wood to throw at the current marker. At the throwing line, pinch the pitch to aim and pinch the wood to begin your stroke. Draw toward your body and swing forward. A higher or lower finish changes the arc.
+
+The piece cocks during the draw and dots over the pitch sketch the projected flight. On the return, the baton leans with your stroke, or the kubb turns with a curved finish. Opening your fingers during the draw or returning slowly lowers the wood. **Throw** still provides an assisted throw. Turn off **Direct trial** at either presentation to return to the default gesture.
+
 ## Five-minute headset playtest
 
 1. Open **Play → Practice → Camping**, then **Throwing line**. Look at a kubb, pinch to aim, and press **Throw**. Watch the recorded flight for stardust. Try grabbing the wood, drawing it toward you, and releasing. Check whether the wood sits within comfortable reach.
