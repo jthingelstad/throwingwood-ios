@@ -1054,6 +1054,11 @@ public enum LobbyEntry: Identifiable, Equatable {
     return try withReleaseAim { try board.applyStroke(phase, offset: offset, time: time, contact: contact) }
   }
 
+  @discardableResult public func applyDirectStroke(_ stroke: DirectStroke.Delivery, contact: UInt64) throws -> Bool {
+    guard board.isMeterContact(contact) else { return false }
+    return try withReleaseAim { try board.applyDirectStroke(stroke, contact: contact) }
+  }
+
   private func withReleaseAim(_ apply: () throws -> Bool) throws -> Bool {
     let aim = stage == .match && !writing && board.need?.kind != "togo"
       ? JSONText(try board.engine.call("aimState")) : nil

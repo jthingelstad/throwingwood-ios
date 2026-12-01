@@ -59,7 +59,7 @@ extension PitchSession {
 
   /// The standing kubb or king beyond the throwing line whose drawn body (ground
   /// to top) passes nearest the point, within `AimDrag.snapReach`.
-  func standingTarget(near point: CGPoint, size: CGSize) -> Piece? {
+  func standingTarget(near point: CGPoint, size: CGSize, reach: Double = AimDrag.snapReach) -> Piece? {
     let p = scene.projection(size, camera)
     let tap = V2(point.x, point.y)
     var best: (Piece, Double)?
@@ -73,7 +73,7 @@ extension PitchSession {
       let ab = b - a
       let t = simd_length_squared(ab) > 0 ? max(0, min(1, simd_dot(tap - a, ab) / simd_length_squared(ab))) : 0
       let d = simd_length(tap - (a + t * ab))
-      if d <= AimDrag.snapReach, d < (best?.1 ?? .infinity) { best = (piece, d) }
+      if d <= reach, d < (best?.1 ?? .infinity) { best = (piece, d) }
     }
     return best?.0
   }
