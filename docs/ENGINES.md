@@ -12,11 +12,13 @@ A current browser cannot join a match already playing on 1.4.
 
 | Engine | Reference corpus | Why the app carries it |
 | --- | --- | --- |
-| 1.9.0 | 1.9.0, 34 matches / 1,353 actions | New solo, practice and shared matches between 1.9 clients. Sand on Beach retains impact depressions and raised rims that affect later throws. |
+| 1.9.1 | 1.9.0, 34 matches / 1,353 actions | New solo, practice and shared matches between 1.9 clients. Sand on Beach retains impact depressions and raised rims that affect later throws. |
 | 1.8.1 | 1.8.0, 33 matches / 1,334 actions | App 1.5.0, internal TestFlight build 371, and App 1.4.0, build 359. Nine scenes, seeded terrain, Court boards, Mars rocks and grass that retains settled wear. Beach keeps its original footprints. |
 | 1.7.0 | 1.7.0, 29 matches / 1,162 actions | App 1.3.0, internal TestFlight build 319. Matches on this minor retain their original terrain and Minnesota scene. |
 | 1.5.0 | 1.5.0, 29 / 1,173 | App 1.2.0, build 306. It was uploaded for outside testers. Their availability remains unconfirmed, so the web and iPhone retain the minor. |
 | 1.4.2 | 1.3.0, 21 / 886 | App 1.1.0 build 294 used the compatible patch 1.4.1. Retained for local saves and iPhone pitches. |
+
+Patch 1.9.1 transfers only changed terrain detail rectangles after a landing. It shares the 1.9.0 corpus and match hashes.
 
 Patch 1.8.1 supplies the absolute height and orientation of watched placements. It shares the 1.8.0 corpus and match hashes.
 

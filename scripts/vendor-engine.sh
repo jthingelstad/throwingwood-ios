@@ -51,7 +51,7 @@ set -euo pipefail
 # not just ones that have published so that we can push players to the new
 # engines."). App 1.6.0 keeps the earlier minors for supported shared pitches
 # and saved games. See docs/ENGINES.md for the builds.
-TAG=v1.9.0
+TAG=v1.9.1
 OLDER=(v1.8.1 v1.7.0 v1.5.0 v1.4.2)
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -162,6 +162,8 @@ check_one() {
       0.15.1) expected=0.15.0 ;;
       1.4.[012]) expected=1.3.0 ;;
       1.8.1) expected=1.8.0 ;;
+      1.9.1) expected=1.9.0 ;;
+
       *) expected=$version ;;
     esac
     [[ $corpus == "$expected" ]] || fail "golden corpus is $corpus, expected $expected; run sync"
