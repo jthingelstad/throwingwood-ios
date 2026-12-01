@@ -14,8 +14,8 @@ struct ThrowingLine<Controls: View>: View {
   @ViewBuilder let controls: () -> Controls
   @State private var board = SpatialPitch(fullSize: true)
   @State private var player = Entity()
-  @State private var wood = DirectWood()
-  @State private var flightGuide = DirectFlightGuide()
+  private var wood: DirectWood { match.lineWood }
+  private var flightGuide: DirectFlightGuide { match.lineGuide }
   @State private var stroke = VisionDirectStroke(travel: 0.24, tabletop: false)
   @State private var contact: UInt64?
   @State private var holding = false

@@ -7,6 +7,10 @@ import SwiftUI
   let online = VisionOnline()
   var pitch: PitchSession? { online.finished ?? online.connection?.board ?? solo }
   let tabletop = SpatialPitch()
+  let tableWood = DirectWood()
+  let lineWood = DirectWood()
+  let tableGuide = DirectFlightGuide()
+  let lineGuide = DirectFlightGuide()
   var lineBoard: SpatialPitch?
   var atLine = false
   var switching = false

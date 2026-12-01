@@ -41,9 +41,9 @@ private struct ParkView: View {
   @State private var choosingStance = false
 
   @AppStorage("vision.directThrow") private var direct = false
-  @State private var tableWood = DirectWood()
+  private var tableWood: DirectWood { match.tableWood }
   @State private var tableFrame = Entity()
-  @State private var tableGuide = DirectFlightGuide()
+  private var tableGuide: DirectFlightGuide { match.tableGuide }
   @State private var tableStroke = VisionDirectStroke(travel: 0.14, tabletop: true)
   @State private var tableOffset = SIMD3<Float>.zero
   @State private var tableTracking = false
