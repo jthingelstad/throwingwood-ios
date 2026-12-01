@@ -52,7 +52,8 @@ struct LocalPitchServerTests {
     let a = try await member(code, "Local_Host_0001", create: true)
     defer { a.close() }
     #expect(a.pitch.isHost)
-    #expect(try await a.prepareLobby(options: [:]))
+    // This reconnect probe drives normal throws. The blind opener has its own tests.
+    #expect(try await a.prepareLobby(options: ["togo": "off", "raising": "auto"]))
     try await a.joinTeam("A")
     let b = try await member(code, "Local_Guest_002")
     defer { b.close() }

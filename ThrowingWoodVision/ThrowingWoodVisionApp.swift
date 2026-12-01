@@ -6,7 +6,7 @@ import SwiftUI
 struct ThrowingWoodVisionApp: App {
   @State private var tracked = TrackedThrow()
   var body: some SwiftUI.Scene {
-    WindowGroup("Throwing Wood") { ParkView(tracked: tracked) }
+    Window("Throwing Wood", id: "park") { ParkView(tracked: tracked) }
       .windowStyle(.volumetric)
       .defaultSize(width: 0.85, height: 0.55, depth: 0.92, in: .meters)
     ImmersiveSpace(id: "tracked-throw") {
@@ -27,6 +27,7 @@ private struct ParkView: View {
   @State private var board = SpatialPitch()
   @State private var message: String?
   @State private var choosingStance = false
+  @State private var playingSavedMatch = false
   @State private var revision = 0
   @State private var activeStroke: Stroke?
 
@@ -48,6 +49,14 @@ private struct ParkView: View {
     .ornament(attachmentAnchor: .scene(.bottomFront), contentAlignment: .top) {
       controls.padding(18).glassBackgroundEffect()
     }
+    .onDisappear {
+      tracked.cancel()
+      tracked.updateBoard = nil
+      if trackingRequested { Task { await dismissSpace() } }
+    }
+    .onChange(of: tracked.isOpen) { wasOpen, isOpen in
+      if wasOpen && !isOpen { trackingRequested = false }
+    }
     .task(id: phase) {
       guard phase == .active else {
         activeStroke = nil
@@ -61,6 +70,7 @@ private struct ParkView: View {
           let game = try PitchSession(appVersion: version)
           if let snapshot = try soloSave.read() {
             try game.restore(snapshot, save: soloSave)
+            playingSavedMatch = true
           } else {
             try load(.throwLine, on: game)
           }
@@ -119,14 +129,17 @@ private struct ParkView: View {
                 try $0.showRecordedThrow(try bundled("ParkAction"))
               }
             }
-            Button("Practice") { change { try $0.practice(scene: "day") } }
+            Button("Practice") {
+              change { try $0.practice(scene: "day"); playingSavedMatch = false }
+            }
             Button("Play the computer") {
               change { game in
-                if let snapshot = try soloSave.read(), game.need?.kind != "over" {
+                if let snapshot = try soloSave.read(), !(playingSavedMatch && game.need?.kind == "over") {
                   try game.restore(snapshot, save: soloSave)
                 } else {
                   try game.startSolo(name: "", selections: ["scene": "day"], save: soloSave)
                 }
+                playingSavedMatch = true
               }
             }
           }
@@ -208,6 +221,7 @@ private struct ParkView: View {
     tracked.cancel()
     try game.restore(try bundled(position.resource), save: nil)
     game.dismissHandoff()
+    playingSavedMatch = false
     choosingStance = false
     activeStroke = nil
   }
