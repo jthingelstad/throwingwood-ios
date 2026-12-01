@@ -12,7 +12,7 @@ import Foundation
 // This file is the geometry and the touch rules, pure and testable. The app
 // draws them (ThrowingWood/PracticeHUD.swift, LinearMeterHUD.swift).
 
-public enum MeterKind: String, CaseIterable, Sendable { case clock, linear }
+public enum MeterKind: String, CaseIterable, Sendable { case clock, linear, direct }
 
 /// The screen edge the linear meter sits at (MENU, Meter side), and the bottom corner a
 /// wide screen's clock takes. A tall screen's clock stays centred.

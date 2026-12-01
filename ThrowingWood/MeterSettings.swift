@@ -33,22 +33,22 @@ struct MeterSettings: View {
   @Environment(\.screenGeometry) private var screen
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      FormRow("Meter") { full in
+      FormRow("Throw control") { full in
         Segmented(
-          label: "Meter", choices: [(MeterKind.clock, "Clock"), (MeterKind.linear, "Linear")],
+          label: "Throw control", choices: [(MeterKind.clock, "Clock"), (MeterKind.linear, "Linear"), (MeterKind.direct, "Direct")],
           value: $meter.kind, full: full)
       }
       if meter.kind == .linear && !shown(.linear) {
         note("This screen is too short for the linear meter, so the clock is shown.")
       }
       // Jamie, 2026-11-19: "Left and right handed folks may want it on one side or the other"
-      FormRow("Meter side") { full in
+      FormRow("Control side") { full in
         Segmented(
-          label: "Meter side", choices: [(MeterSide.left, "Left"), (MeterSide.right, "Right")],
+          label: "Control side", choices: [(MeterSide.left, "Left"), (MeterSide.right, "Right")],
           value: $meter.side, full: full)
       }
       // a tall screen's clock is in the middle: the side is the linear meter's there
-      if !screen.wide && !shown(.linear) {
+      if meter.kind == .clock && !screen.wide {
         note("On a screen held upright the clock stays in the middle; the side moves the linear meter.")
       }
     }

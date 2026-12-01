@@ -6,9 +6,13 @@ import UIKit
   private let model: GameModel
   private var display: CADisplayLink?, previous: CFTimeInterval?
   private var active = false
-  private enum Gesture { case aim, dial, body, zone, track, stance, raise, punishment }
+  private enum Gesture { case aim, dial, body, zone, track, stance, raise, punishment, direct }
   private var gesture: Gesture?
   private var tracking: UITouch?
+  private var directPress: (stroke: DirectStroke, contact: UInt64)?
+  private var directLayout: DirectHUD {
+    DirectHUD(bounds: bounds, safe: safeAreaInsets, side: model.meter.side)
+  }
   /// Fingers on the watcher's free camera, at their last place (one turns and tilts,
   /// two pinch, twist and slide).
   private var freeTouches: [(touch: UITouch, at: CGPoint)] = []
@@ -69,7 +73,7 @@ import UIKit
     isOpaque = true
     backgroundColor = .systemBackground
     contentMode = .redraw
-    accessibilityLabel = Self.practiceWords
+    accessibilityLabel = model.meter.kind == .direct ? DirectHUD.instructions : Self.practiceWords
     isAccessibilityElement = true
   }
   required init?(coder: NSCoder) { nil }
@@ -143,6 +147,11 @@ import UIKit
       nudge.pressEnded(thrown: false)
     }
     clearMeterPress()
+    if let press = directPress {
+      directPress = nil
+      if pitch.isMeterContact(press.contact) { run { try pitch.cancelInput() } }
+      setNeedsDisplay()
+    }
     if gesture == .body { nudge.pressEnded(thrown: false) }
     if gesture == .raise {
       pitch.raiseCancel()
@@ -348,6 +357,11 @@ import UIKit
       {
         cancel()
       }
+      if let press = directPress,
+        model.meter.kind != .direct || !pitch.isMeterContact(press.contact) || pitch.openPlate != nil
+      {
+        cancel()
+      }
       stepNudge()
       let busy = ticked || nudgeShow.show || meterChanged
       meterChanged = false
@@ -384,7 +398,7 @@ import UIKit
   private var nudgeEligible: Bool {
     // a finger on a slider or on STAND is busy elsewhere: those presses never
     // reach this view's touches, so they are asked of the pitch
-    nudgeAimWanted && !pitch.showsSide && tracking == nil
+    model.meter.kind != .direct && nudgeAimWanted && !pitch.showsSide && tracking == nil
       && pitch.held == nil && !pitch.standHeld && pitch.dial.phase == "idle"
   }
   /// Time passing for the nudge, on the wall clock (the display link sleeps).
@@ -632,6 +646,10 @@ import UIKit
     if model.screen == .practice || model.screen == .match, !pitch.playing, !pitch.raiseShowing, !pitch.wideOn,
       pitch.handoff == nil, pitch.need == nil || pitch.need?.aims == true
     {
+      if model.meter.kind == .direct && pitch.canAim {
+        directLayout.draw(in: ctx, pitch: pitch, stroke: directPress?.stroke)
+        return
+      }
       let hint = model.screen == .practice
       let meter = meter
       var ghost: NudgeFrame?
@@ -777,6 +795,22 @@ import UIKit
       run { try pitch.movePunishment(to: p, size: bounds.size) }
     } else if !pitch.canAim {
       return
+    } else if model.meter.kind == .direct {
+      if let stance = pitch.stancePoint(in: bounds.size),
+        hypot(p.x - stance.x, p.y - stance.y) < MeterLayout.stanceReach && !directLayout.hit(p)
+      {
+        gesture = .stance
+      } else {
+        run {
+          if !directLayout.hit(p) { try pitch.directAim(at: p, size: bounds.size) }
+          if let contact = pitch.beginMeterInput() {
+            let start = MeterInput.Sample(point: p, time: t.timestamp)
+            directPress = (.init(start: start, travel: directLayout.travel(from: p)), contact)
+            gesture = .direct
+          }
+        }
+        wake()
+      }
     } else {
       // the meter's first claims, the thrower's mark, the meter's later claims, then the
       // aim; a press on the target's ring is the aim whatever the body, the zone or the
@@ -958,6 +992,35 @@ import UIKit
     RunLoop.main.add(timer, forMode: .common)
   }
 
+  private func moveDirect(_ touch: UITouch, event: UIEvent?, lifting: Bool) {
+    guard var press = directPress, pitch.isMeterContact(press.contact),
+      model.meter.kind == .direct, pitch.openPlate == nil else {
+      cancel()
+      return
+    }
+    for sample in event?.coalescedTouches(for: touch) ?? [] {
+      press.stroke.append(.init(point: sample.location(in: self), time: sample.timestamp))
+    }
+    let at = MeterInput.Sample(point: touch.location(in: self), time: touch.timestamp)
+    if lifting {
+      directPress = nil
+      run {
+        guard let delivery = press.stroke.finish(at: at) else {
+          try pitch.cancelInput()
+          return
+        }
+        let thrown = try model.online?.applyDirectStroke(delivery, contact: press.contact)
+          ?? pitch.applyDirectStroke(delivery, contact: press.contact)
+        if thrown { UserDefaults.standard.set(nudge.thrown + 1, forKey: "pitch.throwsMade") }
+      }
+    } else {
+      press.stroke.append(at)
+      directPress = press
+    }
+    setNeedsDisplay()
+    wake()
+  }
+
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
     if !freeTouches.isEmpty {
       moveFree(touches)
@@ -968,6 +1031,10 @@ import UIKit
       return
     }
     guard let t = tracking, touches.contains(t) else { return }
+    if directPress != nil {
+      moveDirect(t, event: event, lifting: false)
+      return
+    }
     if meterPress != nil {
       moveMeter(t, event: event, lifting: false)
       return
@@ -988,7 +1055,7 @@ import UIKit
     case .punishment: run { try pitch.movePunishment(to: p, size: bounds.size) }
     case .raise where moved:
       if let g = raiseShape { run { try pitch.raiseDrag(g, from: startPoint, to: p) } }
-    case .dial, .zone, .track, .raise, .body, nil: break
+    case .dial, .zone, .track, .raise, .body, .direct, nil: break
     }
   }
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -1005,6 +1072,7 @@ import UIKit
     // step after the lift would count the whole press as time stuck
     stepNudge()
     if meterPress != nil { moveMeter(t, event: event, lifting: true) }
+    if directPress != nil { moveDirect(t, event: event, lifting: true) }
     switch gesture {
     case .aim:
       if moved {
@@ -1027,7 +1095,7 @@ import UIKit
       // a second fumble moves the nudge's deadline up: the sleeping link's
       // timer was set for the old one
       wake()
-    case .stance, .punishment, .dial, .zone, .track, nil: break
+    case .stance, .punishment, .dial, .zone, .track, .direct, nil: break
     }
     clearMeterPress()
     tracking = nil
