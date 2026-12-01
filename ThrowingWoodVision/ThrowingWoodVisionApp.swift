@@ -30,7 +30,7 @@ private struct ParkView: View {
   @State private var pendingLink: PitchLink?
   private var pitch: PitchSession? { match.pitch }
   private var onPitch: Bool { !online.showing || online.connection?.stage == .match || online.finished != nil }
-  private var mayAct: Bool { !setup && !choosingPractice && sheet == nil && !confirmingResignation && online.finished == nil && onPitch && (online.connection.map { !$0.observing && $0.board.acceptsInput } ?? true) }
+  private var mayAct: Bool { phase == .active && !match.switching && message == nil && !setup && !choosingPractice && sheet == nil && !confirmingResignation && online.finished == nil && onPitch && (online.connection.map { !$0.observing && $0.board.acceptsInput } ?? true) }
   private var board: SpatialPitch { match.tabletop }
   @State private var setup = false
   @State private var choosingPractice = false
@@ -40,12 +40,25 @@ private struct ParkView: View {
   @State private var message: String?
   @State private var choosingStance = false
 
+  @AppStorage("vision.directThrow") private var direct = false
+  @State private var tableWood = DirectWood()
+  @State private var tableFrame = Entity()
+  @State private var tableGuide = DirectFlightGuide()
+  @State private var tableStroke = VisionDirectStroke(travel: 0.14, tabletop: true)
+  @State private var tableOffset = SIMD3<Float>.zero
+  @State private var tableTracking = false
+  @State private var tableContact: UInt64?
+  @GestureState private var tableDragging = false
+
   @State private var pull: CGFloat?
   @GestureState private var pulling = false
   private var ownsGame: Bool { match.atLine == immersive }
 
   var body: some View {
     presentation
+    .onChange(of: direct) { if ownsGame { suspendThrow() } }
+    .onChange(of: choosingStance) { if ownsGame { suspendThrow() } }
+    .onChange(of: mayAct) { if ownsGame && !mayAct { suspendThrow() } }
     .onOpenURL { receiveLink($0) }
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
       if let url = activity.webpageURL { receiveLink(url) }
@@ -129,18 +142,33 @@ private struct ParkView: View {
     let _ = match.revision
     if immersive {
       ThrowingLine(match: match, mayThrow: mayAct && pitch?.canAim == true,
-                   target: target, controls: { controls })
+                   direct: direct, target: target, controls: { controls })
         .preferredSurroundingsEffect(pitch?.scene.look == "night" ? .systemDark : nil)
     } else {
       RealityView { content in
         content.add(board.root)
+        board.root.addChild(tableGuide.root)
+        content.add(tableFrame)
+        tableFrame.addChild(tableWood.root)
+        tableWood.root.position = [0.24, 0.09, 0.26]
         board.root.scale = .init(repeating: 0.102)
         board.root.orientation = .init(angle: 0.48, axis: [1, 0, 0])
+      } update: { _ in
+        let active = tableContact != nil && tableContact == match.currentDraw
+        tableWood.update(pitch: pitch, offset: active ? tableOffset : .zero, scale: 0.4,
+                         direct: direct, armed: active && tableStroke.armed, lean: tableStroke.lean, bend: tableStroke.bend,
+                         tabletop: true, visible: direct && mayAct && pitch?.canAim == true && !choosingStance)
+        tableGuide.update(direct && active ? match.spatialPreview(tableStroke) : [])
       }
       .accessibilityIdentifier("tabletop-pitch")
-      .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { tap in
+      .gesture(tabletopThrow, isEnabled: direct && mayAct && pitch?.canAim == true && !choosingStance)
+      .simultaneousGesture(SpatialTapGesture().targetedToAnyEntity().onEnded { tap in
+        guard tap.entity.name == "Pitch", !direct || choosingStance || pitch?.canAim != true else { return }
         target(tap.convert(tap.location3D, from: .local, to: board.root))
       })
+      .onChange(of: tableDragging) {
+        if !tableDragging && tableTracking { resetTableContact() }
+      }
       .ornament(attachmentAnchor: .scene(.bottomFront), contentAlignment: .top) {
         controls.padding(18).glassBackgroundEffect()
       }
@@ -148,8 +176,49 @@ private struct ParkView: View {
   }
 
   private func target(_ point: SIMD3<Float>) {
-    guard mayAct else { return }
+    guard mayAct, match.currentDraw == nil else { return }
     change { try $0.spatialTarget(point, stance: choosingStance) }
+  }
+
+
+  private var tabletopThrow: some Gesture {
+    DragGesture(minimumDistance: 0, coordinateSpace: .global)
+      .targetedToEntity(where: .has(InputTargetComponent.self))
+      .updating($tableDragging) { _, active, _ in active = true }
+      .onChanged { drag in
+        if !tableTracking {
+          tableTracking = true
+          if drag.entity.name == "Pitch" {
+            target(drag.convert(drag.startLocation3D, from: .global, to: board.root))
+          } else if drag.entity !== tableWood.piece { return }
+          guard match.beginDraw() else { return }
+          tableContact = match.currentDraw
+          tableStroke.start(at: drag.time)
+        }
+        recordTableContact(drag)
+      }
+      .onEnded { drag in
+        defer { resetTableContact() }
+        guard tableContact != nil, tableContact == match.currentDraw, mayAct else { return }
+        recordTableContact(drag)
+        change { _ in try match.releaseDirect(tableStroke) }
+      }
+  }
+
+  private func recordTableContact(_ drag: EntityTargetValue<DragGesture.Value>) {
+    guard tableContact != nil, tableContact == match.currentDraw else { return }
+    let from = drag.convert(drag.startLocation3D, from: .global, to: tableFrame)
+    let to = drag.convert(drag.location3D, from: .global, to: tableFrame)
+    let offset = to - from
+    tableOffset = [max(-0.12, min(0.12, offset.x)), max(-0.13, min(0.13, offset.y)), 0]
+    tableStroke.record(offset, at: drag.time)
+  }
+
+  private func resetTableContact() {
+    if tableContact != nil, tableContact == match.currentDraw { match.cancel() }
+    tableContact = nil
+    tableTracking = false
+    tableOffset = .zero
   }
 
   @ViewBuilder private var controls: some View {
@@ -208,6 +277,9 @@ private struct ParkView: View {
             Button("Leave pitch") { online.leave() }
           } else { soloMenu }
           lineButton
+          Toggle("Direct trial", isOn: $direct)
+            .toggleStyle(.button)
+            .accessibilityIdentifier("direct-trial")
         }
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["VISION_CONTROL_PROBE"] == "1" {
@@ -244,7 +316,13 @@ private struct ParkView: View {
               change { _ in try match.release(strength: match.strength) }
             }.buttonStyle(.borderedProminent)
           }
-          if immersive {
+          if direct {
+            Text(match.throwHint.isEmpty
+              ? (immersive ? "Pinch the wood, draw back, swing forward and open your fingers."
+                           : "Pinch the pitch or wood, draw down, then swing up and open your fingers.")
+              : match.throwHint)
+              .accessibilityIdentifier("direct-hint")
+          } else if immersive {
             Text(match.throwHint.isEmpty ? "Grab the wood, pull it toward you, then let go. Or choose Throw." : match.throwHint)
           } else {
             Text(pull == nil ? "Pull down and let go" : "Release to throw")

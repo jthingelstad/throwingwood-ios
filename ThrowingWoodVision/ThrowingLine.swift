@@ -9,11 +9,15 @@ import SwiftUI
 struct ThrowingLine<Controls: View>: View {
   let match: VisionMatch
   let mayThrow: Bool
+  let direct: Bool
   let target: (SIMD3<Float>) -> Void
   @ViewBuilder let controls: () -> Controls
   @State private var board = SpatialPitch(fullSize: true)
   @State private var player = Entity()
-  @State private var grip = ModelEntity()
+  @State private var wood = DirectWood()
+  @State private var flightGuide = DirectFlightGuide()
+  @State private var stroke = VisionDirectStroke(travel: 0.24, tabletop: false)
+  @State private var contact: UInt64?
   @State private var holding = false
   @State private var draw: Float = 0
   @State private var displacement = SIMD3<Float>.zero
@@ -25,42 +29,34 @@ struct ThrowingLine<Controls: View>: View {
   var body: some View {
     RealityView { content, attachments in
       content.add(board.root)
+      board.root.addChild(flightGuide.root)
       content.add(player)
-      player.addChild(grip)
+      player.addChild(wood.root)
+      wood.root.position = [0.15, -0.35, -0.50]
       board.root.isEnabled = false
-      grip.name = "Throwing wood"
-      grip.components.set(InputTargetComponent())
-      grip.components.set(HoverEffectComponent())
       if let panel = attachments.entity(for: "line-controls") { player.addChild(panel) }
     } update: { _, attachments in
       if let panel = attachments.entity(for: "line-controls") {
         panel.position = [-0.30, -0.23, -0.93]
       }
-      grip.isEnabled = ready && mayThrow
-      grip.position = SIMD3<Float>(0.15, -0.35, -0.50) + displacement
-      let kubb = match.pitch?.projectile == "kubb"
-      let piece = kubb ? "kubb" : "baton"
-      let appearance = piece + (match.pitch?.scene.look == "night" ? "-night" : "")
-      if grip.model == nil || grip.name != appearance {
-        grip.name = appearance
-        let mesh: MeshResource = kubb ? .generateBox(size: [0.07, 0.15, 0.07], cornerRadius: 0.003)
-                                      : .generateCylinder(height: 0.30, radius: 0.022)
-        let wood = SpatialPitch.woodMaterial(kind: piece, look: match.pitch?.scene.look)
-        grip.model = ModelComponent(mesh: mesh, materials: [wood])
-        grip.orientation = simd_quatf(angle: kubb ? 0 : .pi / 3, axis: [0,0,1])
-        grip.components.set(CollisionComponent(shapes: [.generateBox(size: [0.10, kubb ? 0.18 : 0.32, 0.10])]))
-      }
+      let active = contact != nil && contact == match.currentDraw
+      wood.update(pitch: match.pitch, offset: active ? displacement : .zero, scale: 1,
+                  direct: direct, armed: active && stroke.armed, lean: stroke.lean, bend: stroke.bend,
+                  tabletop: false, visible: ready && mayThrow)
+      flightGuide.update(direct && active ? match.spatialPreview(stroke) : [])
     } attachments: {
       Attachment(id: "line-controls") {
         controls().padding(16).glassBackgroundEffect()
       }
     }
-    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global).targetedToEntity(grip)
+    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global).targetedToEntity(wood.piece)
       .updating($dragging) { _, active, _ in active = true }.onChanged { drag in
-      guard mayThrow else { resetGrip(); return }
+      guard mayThrow else { return }
       if !holding {
         guard match.beginDraw() else { return }
         started = drag.time
+        contact = match.currentDraw
+        stroke.start(at: drag.time)
         holding = true
       }
       record(drag)
@@ -70,11 +66,12 @@ struct ThrowingLine<Controls: View>: View {
       finishGrip(at: drag.time)
     })
     .simultaneousGesture(SpatialTapGesture().targetedToAnyEntity().onEnded { tap in
-      guard tap.entity.name == "Pitch" else { return }
+      guard !holding, tap.entity.name == "Pitch" else { return }
       target(tap.convert(tap.location3D, from: .local, to: board.root))
     })
     .onChange(of: dragging) { if !dragging && holding { resetGrip() } }
-    .onChange(of: mayThrow) { if !mayThrow { resetGrip() } }
+    .onChange(of: mayThrow) { if !mayThrow { match.cancel() } }
+    .onChange(of: direct) { match.cancel() }
     .task {
       defer {
         resetGrip()
@@ -119,9 +116,14 @@ struct ThrowingLine<Controls: View>: View {
   }
 
   private func record(_ drag: EntityTargetValue<DragGesture.Value>) {
+    guard contact != nil, contact == match.currentDraw else { return }
     let from = drag.convert(drag.startLocation3D, from: .global, to: player)
     let to = drag.convert(drag.location3D, from: .global, to: player)
     displacement = to - from
+    if direct {
+      stroke.record(displacement, at: drag.time)
+      return
+    }
     draw = max(draw, displacement.z)
     let t = drag.time.timeIntervalSince(started)
     if t <= 4 {
@@ -131,7 +133,14 @@ struct ThrowingLine<Controls: View>: View {
   }
 
   private func finishGrip(at time: Date) {
-    if mayThrow, draw >= 0.02 {
+    defer { resetGrip() }
+    guard mayThrow, contact != nil, contact == match.currentDraw else { return }
+    if direct {
+      do { try match.releaseDirect(stroke) }
+      catch { match.throwHint = "The throw could not be completed." }
+      return
+    }
+    if draw >= 0.02 {
       do {
         if displacement.z < -0.012 && time.timeIntervalSince(started) <= 4 {
           try match.releaseSwing(samples)
@@ -140,11 +149,11 @@ struct ThrowingLine<Controls: View>: View {
         }
       } catch { match.throwHint = "The throw could not be completed." }
     } else { match.throwHint = "Pull the wood a little closer before letting go." }
-    resetGrip()
   }
 
   private func resetGrip() {
-    if holding { match.cancel() }
+    if contact != nil, contact == match.currentDraw { match.cancel() }
+    contact = nil
     holding = false
     draw = 0
     displacement = .zero
