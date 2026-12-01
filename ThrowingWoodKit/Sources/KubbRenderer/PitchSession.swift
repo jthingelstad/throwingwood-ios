@@ -859,6 +859,18 @@ public final class PitchSession {
     return false
   }
 
+  /// A spatial gesture projected onto the engine's touch pendulum. The host reports
+  /// displacement in short-edge units and seconds since the contact began.
+  public func applyStroke(_ phase: StrokePhase, offset: CGPoint, time: Double, contact: UInt64) throws {
+    guard isMeterContact(contact), time.isFinite, offset.x.isFinite, offset.y.isFinite else { return }
+    if meterNeedsDisarm { try disarmInput() }
+    let args = #"{"dt":0,"touch":[{"phase":"\#(phase.rawValue)","x":\#(offset.x),"y":\#(offset.y),"t":\#(time)}]}"#
+    let event = try applyAimFrame(args, inputFrame: true)
+    if event != nil || phase == .up || phase == .cancel { meterContact = nil }
+  }
+
+  public enum StrokePhase: String { case down, move, up, cancel }
+
   public func cancelInput() throws {
     resetContact()
     guard canAim else { return }

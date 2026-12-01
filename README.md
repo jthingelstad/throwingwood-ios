@@ -5,6 +5,8 @@ wooden batons at wooden blocks. Throwing Wood began on the Playdate and plays
 in a browser at [throwingwood.com](https://throwingwood.com); this is the
 iPhone version, which plays on an iPad too: the same game on a bigger screen.
 
+The native visionOS prototype shares this package and has its own Xcode scheme. [Play the Park turn on Vision Pro](docs/VISIONOS.md).
+
 ## What's here
 
 Choose **Play online**, **Practice** or **Play the computer**. In practice, pick a scene and tap
