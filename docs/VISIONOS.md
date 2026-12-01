@@ -12,6 +12,13 @@ The app opens at a group of field kubbs, or resumes a saved solo match. Look at 
 
 Choose **Play → Practice** and select a scene. Camping gives the tabletop luminous pieces and stardust from the recorded throw. At the throwing line, a full moon and stands of pines surround the pitch, with a campfire outside the left sideline. The room dims and stays visible through the gaps between the trees. Reduce Motion uses the same quieter throw effects as the other Apple renderer.
 
+## Five-minute headset playtest
+
+1. Open **Play → Practice → Camping**, then **Throwing line**. Look at a kubb, pinch to aim, and press **Throw**. Watch the recorded flight for stardust. Try grabbing the wood, drawing it toward you, and releasing. Check whether the wood sits within comfortable reach.
+2. Choose **Return to tabletop**. Check that Camping and the result of your throw are still there. Choose **Play → Practice → Tournament** and enter the throwing line again.
+3. Find the number 1 by the far corner of your own pitch. Look across a numbered neighboring pitch until a baton flies and hits wood. Turn your head while listening. Check whether you can locate the game by ear and whether your own next throw is easy to follow. With Reduce Motion enabled, the neighboring pitches are still and quiet.
+4. Return to the tabletop. Listen for any neighboring knock that continues there. The most useful feedback is which pitch you heard, how the spacing felt, and which throw control you used.
+
 ## Play a solo match
 
 Choose **Play → Play the computer**. The setup card uses the engine's scene, computer and rules choices. An unfinished match resumes from its saved turn. The match menu has the score sheet and a resignation confirmation. During the computer's turn, **Skip computer turn** advances through its remaining actions. If you resign during the throw to go, throw your opening baton to finish. The winner card has the score sheet, notation sharing and **Play again**. The finished sheet survives relaunch.

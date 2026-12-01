@@ -54,6 +54,49 @@ import Testing
     Issue.record("The recorded Camping throw produced no visible sparks.")
   }
 
+  @Test func tournamentRendersAnEngineThrowAndEmitsItsSoundAtTheNumberedPitch() throws {
+    let game = try PitchSession(appVersion: "test")
+    try game.practice(scene: "tournament")
+    let board = SpatialPitch(fullSize: true)
+    try board.update(game.scene)
+    board.tickTournament(session: game, dt: 0)
+    let venue = try #require(board.tournament)
+    #expect(board.root.findEntity(named: "Pitch sign 1") != nil)
+    var sawThrow = false, heardStrike = false
+    for _ in 0..<1500 {
+      venue.neighbours.drain()
+      venue.tick(session: game, dt: 0.08) { source, sound in
+        guard sound.kind != .land else { return }
+        let pitch = venue.neighbours.field.pitches.first { source.name == "Pitch " + String($0.id + 1) + " sounds" }
+        if let pitch {
+          let expected = SIMD3<Float>(Float(pitch.offset.x), 0.15, -Float(pitch.offset.y))
+          #expect(simd_distance(source.position(relativeTo: board.root), expected) < 0.001)
+          #expect(source.components[SpatialAudioComponent.self] != nil)
+          #expect(sound.gain > 0 && sound.gain < 0.72)
+          heardStrike = true
+        }
+      }
+      for pitch in venue.neighbours.field.pitches {
+        guard let (playback, _) = pitch.playing,
+              let court = venue.root.findEntity(named: "Pitch " + String(pitch.id + 1)),
+              let projectile = court.findEntity(named: playback.recording.projectile.id),
+              projectile.position.y > 0.2 else { continue }
+        sawThrow = true
+      }
+      if sawThrow && heardStrike { break }
+    }
+    #expect(sawThrow)
+    #expect(heardStrike)
+    game.reduceMotion = true
+    board.tickTournament(session: game, dt: 0.1)
+    #expect(!venue.neighbours.running)
+    #expect(venue.root.findEntity(named: "Pitch sign 2") != nil)
+    try game.practice(scene: "night")
+    try board.update(game.scene)
+    #expect(board.tournament == nil && venue.root.parent == nil)
+    #expect(board.root.findEntity(named: "Pitch 2 sounds") == nil)
+  }
+
   @Test func collisionFixturesKeepTheirWorldPoseAcrossEndsAndLeaveWithTheScene() throws {
     let session = try PitchSession(appVersion: "test")
     let board = SpatialPitch()

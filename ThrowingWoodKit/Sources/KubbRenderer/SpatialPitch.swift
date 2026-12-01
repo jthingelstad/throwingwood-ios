@@ -24,6 +24,7 @@ import UIKit
 
   private let fullSize: Bool
   private var clearing: Entity?
+  private(set) var tournament: SpatialTournament?
   private var stardust: SpatialStardust?
 
   public init(fullSize: Bool = false) {
@@ -51,6 +52,7 @@ import UIKit
 
   public func feedback(_ cue: PitchFeedback, scene: PitchScene) {
     guard let sound = cue.sound, let take = knocks.randomElement() else { return }
+    tournament?.stopSounds()
     if let position = scene.projectileCentre {
       soundSource.position = worldPosition(position, turned: scene.neighboursTurned)
     }
@@ -65,6 +67,7 @@ import UIKit
   public func update(_ scene: PitchScene, effects: SceneEffects? = nil) throws {
     let changedLook = look != scene.look
     if changedLook {
+      closeTournament()
       clearing?.removeFromParent()
       clearing = nil
       stardust?.root.removeFromParent()
@@ -138,6 +141,13 @@ import UIKit
   }
 
   private func addWood(_ item: Piece, set: String) -> ModelEntity {
+    let entity = Self.makeWood(item, set: set, look: look)
+    root.addChild(entity)
+    wood[item.id] = entity
+    return entity
+  }
+
+  static func makeWood(_ item: Piece, set: String, look: String?) -> ModelEntity {
     let mesh: MeshResource
     switch item.kind {
     case "baton": mesh = .generateCylinder(height: 0.30, radius: 0.022)
@@ -160,9 +170,24 @@ import UIKit
       }
     }
     entity.name = item.id
-    root.addChild(entity)
-    wood[item.id] = entity
     return entity
+  }
+
+  public func tickTournament(session: PitchSession, dt: Double) {
+    guard fullSize, session.scene.look == "tournament" else { closeTournament(); return }
+    if tournament == nil {
+      let field = SpatialTournament()
+      root.addChild(field.root)
+      tournament = field
+    }
+    tournament?.tick(session: session, dt: dt) { source, sound in
+      if let take = knocks.randomElement() { tournament?.play(on: source, sound: sound, take: take) }
+    }
+  }
+
+  public func closeTournament() {
+    tournament?.close()
+    tournament = nil
   }
 
   public static func woodMaterial(kind: String, look: String?) -> any Material {

@@ -2,27 +2,35 @@ import XCTest
 
 final class ParkTests: XCTestCase {
   @MainActor func testCampingPracticeAtTheThrowingLine() throws {
+    try throwInPractice("Camping")
+  }
+
+  @MainActor func testTournamentPracticeAtTheThrowingLine() throws {
+    try throwInPractice("Tournament")
+  }
+
+  @MainActor private func throwInPractice(_ venue: String) throws {
     let app = XCUIApplication()
     app.launchEnvironment["VISION_TEST_SAVE"] = UUID().uuidString
+    app.launchEnvironment["VISION_CONTROL_PROBE"] = "1"
     app.launch()
     let play = app.buttons["Play"]
     XCTAssertTrue(play.waitForExistence(timeout: 20))
     play.tap()
     app.buttons["Practice"].tap()
     XCTAssertTrue(app.buttons["Mars"].waitForExistence(timeout: 5))
-    app.buttons["Camping"].tap()
-    XCTAssertTrue(app.staticTexts["Camping"].waitForExistence(timeout: 10))
+    app.buttons[venue].tap()
+    XCTAssertTrue(app.staticTexts[venue].waitForExistence(timeout: 10))
     app.buttons["Throwing line"].tap()
     XCTAssertTrue(app.buttons["Return to tabletop"].waitForExistence(timeout: 15))
-    let status = app.staticTexts["pitch-status"]
-    let before = status.label
+    let status = app.staticTexts["throw-result"]
     app.buttons["Throw"].tap()
-    let changed = NSPredicate(format: "exists == true AND label != %@", before)
+    let changed = NSPredicate(format: "exists == true AND label != %@", "Waiting for result")
     let result = XCTNSPredicateExpectation(predicate: changed, object: status)
     XCTAssertEqual(XCTWaiter.wait(for: [result], timeout: 25), .completed)
     app.buttons["Return to tabletop"].tap()
     XCTAssertTrue(app.buttons["Throwing line"].waitForExistence(timeout: 15))
-    XCTAssertTrue(app.staticTexts["Camping"].exists)
+    XCTAssertTrue(app.staticTexts[venue].exists)
   }
 
   @MainActor func testThrowButtonCommitsAndThrowingLineReplacesTabletop() throws {

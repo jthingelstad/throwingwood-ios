@@ -78,6 +78,7 @@ struct ThrowingLine<Controls: View>: View {
     .task {
       defer {
         resetGrip()
+        board.closeTournament()
         if match.lineBoard === board { match.lineBoard = nil }
       }
       let world = WorldTrackingProvider()

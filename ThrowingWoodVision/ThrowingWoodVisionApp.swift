@@ -71,6 +71,7 @@ private struct ParkView: View {
       guard ownsGame else { return }
       online.active = phase == .active
       guard online.active else {
+        match.lineBoard?.closeTournament()
         pull = nil
         match.cancel()
         change { try $0.cancelInput() }
@@ -111,6 +112,9 @@ private struct ParkView: View {
           if online.finished != nil { moved = false }
           else if let connection = online.connection { moved = try connection.tick(dt) }
           else { moved = onPitch ? try pitch.tick(dt) : false }
+          if immersive, onPitch, online.finished == nil {
+            match.lineBoard?.tickTournament(session: pitch, dt: dt)
+          } else if immersive { match.lineBoard?.closeTournament() }
           if moved {
             try match.refresh()
           }
