@@ -291,7 +291,7 @@ import SwiftUI
       do {
         if try await game.start(seed: Int.random(in: 1...0x7fffffff), at: MatchClock.start().json) {
           // a Kid pitch's match counts its start and finish only (docs/ANALYTICS.md)
-          AppCounter.shared.count(.action(game.kidPitch ? .matchStartedKid : .tvMatchStarted))
+          AppCounter.shared.count(.action(Self.kid(game) ? .matchStartedKid : .tvMatchStarted))
           return
         }
       } catch { game.note = "Could not start the match." }
@@ -329,7 +329,7 @@ import SwiftUI
   func playAgain() {
     remote()
     guard let game = online, game.isHost else { return }
-    if !game.kidPitch { AppCounter.shared.count(.action(.playAgain)) }
+    if !Self.kid(game) { AppCounter.shared.count(.action(.playAgain)) }
     replay = nil
     recorder.clear()
     Task {
@@ -713,7 +713,7 @@ import SwiftUI
         countedFinish.map({ $0.pitch != ObjectIdentifier(game) || $0.n != n }) ?? true
       {
         countedFinish = (ObjectIdentifier(game), n)
-        AppCounter.shared.count(.action(game.kidPitch ? .matchFinishedKid : .tvMatchFinished))
+        AppCounter.shared.count(.action(Self.kid(game) ? .matchFinishedKid : .tvMatchFinished))
       }
       show = next
     }
@@ -727,6 +727,10 @@ import SwiftUI
 
   /// The screen shown, counted when it is another than the last counted (docs/ANALYTICS.md):
   /// the start, the lobby of a pitch this TV made, a match watched.
+  /// A Kid match: the lobby's option, or the engine's `need.kid` on the board (a match
+  /// joined to watch after it started never saw the lobby).
+  private static func kid(_ game: OnlinePitch) -> Bool { game.kidPitch || game.board.need?.kid == true }
+
   private func countScreen() {
     let shown: CountedScreen? =
       switch screen {
@@ -735,7 +739,7 @@ import SwiftUI
       case .pitch:
         // nothing from inside a Kid match but its start and finish (docs/ANALYTICS.md)
         online?.stage == .match
-          ? (online?.kidPitch == true ? nil : .tvMatch)
+          ? (online.map(Self.kid) == true ? nil : .tvMatch)
           : (made && online?.stage == .lobby ? .tvLobby : nil)
       }
     guard let shown, shown != countedScreen else { return }

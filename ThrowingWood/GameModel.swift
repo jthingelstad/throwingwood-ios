@@ -408,7 +408,8 @@ import UIKit
       // the device's own match: the plain restore (typed names from before generated
       // names stay, seen only by this device's player; a share checks the whole match)
       try pitch.restore(snapshot, save: save)
-      countedSoloOpen = true
+      // a match kept on its winner card was counted finished before the relaunch
+      countedSoloOpen = pitch.need?.kind != "over"
       return true
     } catch let old as OldMatch {
       save.dropOld(engine: old.engine)
