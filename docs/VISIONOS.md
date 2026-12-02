@@ -105,14 +105,17 @@ position in metres and the quaternion, with the frame.
 
 All nine scenes come from the engine's scene catalogue. The ground is drawn from the engine's `ground` answer,
 which from engine 1.11 is flat on every pitch (the owner's decision of 2026-12-01: a ground shape a player cannot
-learn goes, and Real Pitch is how each surface treats wood); no wear, craters or footprints are drawn. Each uses its own set's
-paint (Classic, USA at the Tournament, Minnesota in Snow, NASA on Mars), and Mars's rocks and the Court's fixtures
-stand where the engine has them. At life size Camping stands in its clearing of pines under the moon, by a campfire, and the Tournament has its
+learn goes, and Real Pitch is how each surface treats wood); no wear, craters or footprints are drawn. Each scene
+uses its own set's paint (Classic, USA at the Tournament, Minnesota in Snow, NASA on Mars), and Mars's rocks and
+the Court's fixtures stand where the engine has them.
+
+At life size Camping stands in its clearing of pines under the moon, by a campfire, and the Tournament has its
 numbered neighbouring pitches playing their own matches round yours (their own engine on their own queue, quiet and
-far; still under Reduce Motion), from the kit's scenery (`SpatialScenery`). Techno is a set of light: dark pieces with glowing edges in team colours, a pink
-king, a light trail behind the thrown piece and a ring where a piece hits the floor, with a synthesized knock.
-The Court's knock is a duller thud on its foam mat. Every other scene uses the iPhone's wood knocks. Every knock
-is spatial, from where the throw is. Reduce Motion drops the trail and keeps the rings from growing.
+far), both from the kit's scenery (`SpatialScenery`). Snow falls in Snow. Techno is a set of light: dark pieces
+with glowing edges in team colours, a pink king, a light trail behind the thrown piece and a ring where a piece hits
+the floor, with a synthesized knock. The Court's knock is a duller thud on its foam mat. Every other scene uses the
+iPhone's wood knocks, and every knock is spatial, from where the throw is. Reduce Motion drops the trail and the
+falling snow, keeps the rings from growing and stands the Tournament's neighbours still.
 
 Online play is not in this build. The prototype's path could not be carried into this app with little effort, so it
 was left out; the iPhone and the web keep online play.
@@ -157,7 +160,7 @@ The simulator has no hand tracking and no floor, so these are guesses until some
 Kit tests (the stroke mapping, the charge, placing a life-size pitch, a throw through the engine, the piece numbers):
 
 ```sh
-swift test --package-path ThrowingWoodKit --filter "SpatialPlayTests|PieceSpecsTests"
+swift test --package-path ThrowingWoodKit --filter "SpatialPlayTests|PieceSpecsTests|SurfaceSpecsTests"
 ```
 
 The app, and its UI tests on the existing **Apple Vision Pro** simulator (one at a time; shut it down after):
@@ -170,13 +173,13 @@ xcodebuild test -project ThrowingWood.xcodeproj -scheme ThrowingWoodVision \
 xcrun simctl shutdown "Apple Vision Pro"
 ```
 
-The UI tests play a whole solo turn at life size through Hold to throw, feed the tracked-hand path one synthetic
-underhand swing (`VISION_FAKE_SWING`, Debug only: a pinch at the wood, the backswing at the planned draw, a release
-a hand's width up; it knocks a kubb down), switch to the table and back, open the last
-throw's replay and inspect it with contacts and the surface readout, relaunch and resume, practise in every scene
-and in Techno, and open a set. `XCUIScreen` returns no
-picture of a visionOS simulator, so for review pictures run a watcher that answers the tests' requests with
-`simctl io screenshot`, and pass its folder:
+The UI tests (`ThrowingWoodVisionUITests/VisionTests.swift`) play a whole solo turn at life size through Hold to
+throw; feed the tracked-hand path one synthetic underhand swing (`VISION_FAKE_SWING`, Debug only: a pinch at the
+wood, the backswing at the planned draw, a release a hand's width up; it knocks a kubb down); switch to the table
+and back; open the last throw's replay and inspect it with contacts and the surface readout; relaunch and resume;
+resign a Kid match and play again; practise in every scene and in Techno; show the wood on the table; and open a
+set. `XCUIScreen` returns no picture of a visionOS simulator, so for review pictures run a watcher that answers the
+tests' requests with `simctl io screenshot`, and pass its folder:
 
 ```sh
 dir=$(mktemp -d); udid=<the simulator's id>
