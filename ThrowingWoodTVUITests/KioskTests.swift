@@ -104,13 +104,13 @@ final class KioskTests: XCTestCase {
     XCTAssertTrue(cover.waitForExistence(timeout: 40))
     let faded = Date().timeIntervalSince(launched)
     XCTAssertGreaterThan(faded, 17, "the menu stays about 20 s")
-    XCTAssertFalse(host.exists, "the menu is gone")
+    XCTAssertFalse(host.isEnabled, "the menu is gone (faded, and off for the remote)")
     let code1 = liveCode(app)
     shot("02-screensaver")
 
     // 2. any press brings the menu back at once, and presses nothing in it
     XCUIRemote.shared.press(.select)
-    XCTAssertTrue(host.waitForExistence(timeout: 5))
+    XCTAssertTrue(eventually(5) { !cover.exists && host.isEnabled })
     XCTAssertTrue(eventually(5) { host.hasFocus })
     XCTAssertFalse(app.staticTexts["pitch-code"].exists, "the press only woke the menu")
     shot("03-menu-again")
