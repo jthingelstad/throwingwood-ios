@@ -354,6 +354,7 @@ import simd
       return b
     }
     let n = s.need
+    if n?.kid == true { b.scene += " · Kid match" }
     let teams = n?.teams ?? [:]
     b.teamA = teams["A"] ?? "You"
     b.teamB = teams["B"] ?? "Computer"
