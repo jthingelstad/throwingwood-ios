@@ -480,6 +480,13 @@ public enum SpatialPalette {
     public static func toothX(width: Float) -> Float { width / 2 - 0.011 }
   }
 
+  /// A kubb set's name as the engine words it (core/scenes.lua `setName`: "USA", "NASA"),
+  /// for the headset's labels; an id it does not know is shown as it is.
+  public static func setName(_ id: String) -> String {
+    ["classic": "Classic", "usa": "USA", "sweden": "Sweden", "minnesota": "Minnesota",
+     "wisconsin": "Wisconsin", "nasa": "NASA"][id] ?? id
+  }
+
   /// A set's painted bands on a kubb or the king: (from, to) as fractions of its height
   /// from the foot, and the colour. Classic wood is plain.
   public static func bands(set: String) -> [(lo: Double, hi: Double, rgb: Int)] {
