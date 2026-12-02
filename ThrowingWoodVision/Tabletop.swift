@@ -11,6 +11,7 @@ struct TabletopView: View {
   @State private var rig = TableRig()
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @GestureState private var pinching = false
+  @Environment(\.scenePhase) private var phase
 
   var body: some View {
     RealityView { content, attachments in
@@ -41,6 +42,14 @@ struct TabletopView: View {
     }
     .gesture(pinchGesture)
     .simultaneousGesture(pieceTap)
+    .onChange(of: phase, initial: true) {
+      rig.active = phase == .active
+      // in the background a computed throw lands and is kept, and nothing stays held
+      if phase != .active {
+        rig.dropGrip()
+        game.background()
+      }
+    }
     .onChange(of: pinching) {
       // a pinch the system took away (no onEnded, which may come after the state resets):
       // nothing is thrown, the charge stops
@@ -68,7 +77,7 @@ struct TabletopView: View {
         let d = (now - last).components
         last = now
         let dt = min(0.05, Double(d.seconds) + Double(d.attoseconds) * 1e-18)
-        if game.place == .table {
+        if game.place == .table, rig.active {
           game.onCue = { [weak rig] cue, at in rig?.cue(cue, at: at) }
           game.tick(dt)
         }
@@ -132,6 +141,8 @@ struct TabletopView: View {
   let wood = Entity()
   var ends: [Entity] = []
   var placeButton: Entity?
+  /// The scene is in the foreground: only then does the clock run.
+  var active = true
   var pinch: LifeRig.Pinch?
   private var yaw: Float = 0
   private var woodKey = ""
