@@ -7,6 +7,9 @@ message with hand tracking denied), S4 (a leave confirmation on the Apple TV) an
 wording. Where this report says "1.8.0" of the App Store submission, read 1.9.0; the
 findings below were made on 1.8.0 and are kept as they were found. App Store Connect was
 prepared for 1.9.0 the same day: "App Store Connect state, 2026-12-02" at the end.
+Build 481 (commit `554723c`) was uploaded for iPhone and iPad, Apple Vision Pro and Apple TV
+as external TestFlight builds on 2026-12-02; pull request 140's privacy manifest changes are
+not in 481.
 
 Written on 2026-12-02 for the owner's App Store submission of 1.8.0: the iPhone and iPad
 app, and the first App Store versions of the Apple TV and Apple Vision Pro apps, all in one
