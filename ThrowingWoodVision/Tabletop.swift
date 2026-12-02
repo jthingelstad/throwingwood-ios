@@ -10,6 +10,7 @@ struct TabletopView: View {
   let goHome: () -> Void
   @State private var rig = TableRig()
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @GestureState private var pinching = false
 
   var body: some View {
     RealityView { content, attachments in
@@ -40,6 +41,17 @@ struct TabletopView: View {
     }
     .gesture(pinchGesture)
     .simultaneousGesture(pieceTap)
+    .onChange(of: pinching) {
+      // a pinch the system took away (no onEnded, which may come after the state resets):
+      // nothing is thrown, the charge stops
+      guard !pinching else { return }
+      DispatchQueue.main.async {
+        guard let was = rig.pinch else { return }
+        rig.pinch = nil
+        if was == .wood { rig.dropGrip() }
+        if was == .ground, game.charge != nil { game.cancelCharge() }
+      }
+    }
     .ornament(attachmentAnchor: .scene(.top), contentAlignment: .bottom) {
       CoachChip(game: game)
     }
@@ -73,6 +85,7 @@ struct TabletopView: View {
   private var pinchGesture: some Gesture {
     DragGesture(minimumDistance: 0)
       .targetedToAnyEntity()
+      .updating($pinching) { _, state, _ in state = true }
       .onChanged { v in
         if rig.pinch == nil {
           if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
@@ -204,6 +217,12 @@ struct TabletopView: View {
     let offset = simd_quatf(angle: g.aim, axis: [0, 1, 0]).act(at - g.origin)
     swing.record(offset, at: time)
     wood.position = at
+  }
+
+  /// The wood let go without a throw (a pinch the system cancelled).
+  func dropGrip() {
+    grip = nil
+    swing.cancel()
   }
 
   func dragEnded(game: Game) {

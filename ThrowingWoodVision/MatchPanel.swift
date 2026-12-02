@@ -145,7 +145,12 @@ struct HoldToThrow: View {
         .updating($held) { _, s, _ in s = true }
         .onChanged { _ in if game.charge == nil { game.beginCharge() } }
         .onEnded { _ in game.endCharge() })
-      .onChange(of: held) { if !held && game.charge != nil { game.endCharge() } }
+      // let go ends the charge in onEnded, which may come after the state resets; a hold
+      // the system took away (no onEnded) throws nothing
+      .onChange(of: held) {
+        guard !held else { return }
+        DispatchQueue.main.async { if game.charge != nil { game.cancelCharge() } }
+      }
       .accessibilityIdentifier("hold-to-throw")
       .accessibilityAddTraits(.isButton)
   }
