@@ -180,6 +180,8 @@ import KubbEngine
   private var heldEvents: [PitchClient.Event] = []
   /// The rest of a call that started the job (`later`), run as soon as it is complete.
   private var afterJob: [() throws -> Void] = []
+  /// `refreshSeat` waits in `afterJob` for the job in flight.
+  private var seatWaiting = false
   /// This member's own actions waiting for the engine (`submit`): taken in order once no
   /// job is in flight and the events held meanwhile are handled.
   private var ownWaiting: [() -> Void] = []
@@ -271,6 +273,7 @@ import KubbEngine
   private func failJob(_ error: Error) {
     job = nil
     afterJob = []
+    seatWaiting = false
     lastError = String(describing: error)
     state = .failed
     mayAct = false
@@ -1053,6 +1056,20 @@ import KubbEngine
   }
 
   private func refreshSeat() throws {
+    // a job in flight (a sliced resume or rebuild) takes no `setControl`: the seat is made
+    // again once it is complete, from the members and host as they are then (a host back
+    // after its grace, Apple TV QA 2026-12-02: "setControl: a applyFrom is in flight")
+    if job != nil {
+      if !seatWaiting {
+        seatWaiting = true
+        afterJob.append { [weak self] in
+          guard let self else { return }
+          self.seatWaiting = false
+          try self.refreshSeat()
+        }
+      }
+      return
+    }
     guard state == .match else {
       mayAct = false
       return
