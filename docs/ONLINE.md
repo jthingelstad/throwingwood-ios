@@ -47,12 +47,12 @@ on `GET /open` while the host is there.
 
 A match belongs to the engine major.minor it started on, for its whole life
 (kubb-engine docs/PITCH.md "Engines in one match"), and the app negotiates the newest engine the host and every seated player carry.
-App 1.8.0 carries 1.12 alone (docs/ENGINES.md), so it shares a pitch only with a build
-or a web tab on 1.12; a player on any other minor is asked to update (below).
+App 1.9.0 carries 1.13 alone (docs/ENGINES.md), so it shares a pitch only with a build
+or a web tab on 1.13; a player on any other minor is asked to update (below).
 
 - Presence is `pitch.announce`: `engines`, every major.minor this build carries, and
   the legacy `engine` written as the room's engine with the `+engines` mark
-  (`"1.12+engines"`). The room's engine is `pitch.engineFor` counting this member;
+  (`"1.13+engines"`). The room's engine is `pitch.engineFor` counting this member;
   before the room is known it is the newest. It is announced again whenever the
   answer changes.
 - The lobby asks `engineFor` (the host and the lineup; watchers do not count) and
@@ -395,7 +395,7 @@ The pitch server speaks revision 2 since 2026-11-28, and only revision 2 since 2
 
 ### On a pitch running an older engine
 
-App 1.8.0 carries engine 1.12 alone, so it plays no pitch on an older engine: such a
+App 1.9.0 carries engine 1.13 alone, so it plays no pitch on an older engine: such a
 match is refused ("Engines in one room"). The check below stays in the code for an engine
 without `applyFrom` and is not reached while only the newest engine is carried. On such an
 engine `PitchController.senderRefusal` refuses, before
