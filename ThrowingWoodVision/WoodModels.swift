@@ -72,10 +72,13 @@ import UIKit
     case "night": tint = UnlitMaterial(color: color(0xfff0b0))
     default: tint = mat(0xc9a227, rough: 0.4)
     }
-    let tooth = MeshResource.generateBox(size: [0.022, 0.03, 0.022])
+    // cut into the top of the engine's 30 cm, never on top of it (SpatialPalette.Crown)
+    typealias Crown = SpatialPalette.Crown
+    let tooth = MeshResource.generateBox(size: [Crown.tooth, Crown.toothHeight, Crown.tooth])
+    let across = Crown.toothX(width: w)
     for (x, z) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] as [(Float, Float)] {
       let t = ModelEntity(mesh: tooth, materials: [tint])
-      t.position = [x * (w / 2 - 0.011), h / 2 + 0.015, z * (w / 2 - 0.011)]
+      t.position = [x * across, Crown.toothY(height: h), z * across]
       e.addChild(t)
     }
   }

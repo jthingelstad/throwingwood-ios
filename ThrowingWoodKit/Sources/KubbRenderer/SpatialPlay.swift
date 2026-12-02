@@ -462,6 +462,20 @@ public enum SpatialPalette {
     return [-2.5, -0.5, 1.5].contains { x >= $0 && x < $0 + 1 }
   }
 
+  /// The king's crown as drawn: four gold teeth at its top corners, cut into the engine's
+  /// height as a real king's crown is cut into its 30 cm (the phone draws it so), never set
+  /// on top of it: the drawn king is exactly as tall as the engine's box. Each tooth stands
+  /// a hair proud of the faces, as a set's painted bands do.
+  public enum Crown {
+    /// A tooth across (m): 22 mm, and the 0.75 mm each way that keeps it proud of the face.
+    public static let tooth: Float = 0.0235
+    public static let toothHeight: Float = 0.03
+    /// A tooth's centre above the king's centre, for a king `height` tall.
+    public static func toothY(height: Float) -> Float { height / 2 - toothHeight / 2 }
+    /// A tooth's centre across, from the king's axis, for a king `width` wide.
+    public static func toothX(width: Float) -> Float { width / 2 - 0.011 }
+  }
+
   /// A set's painted bands on a kubb or the king: (from, to) as fractions of its height
   /// from the foot, and the colour. Classic wood is plain.
   public static func bands(set: String) -> [(lo: Double, hi: Double, rgb: Int)] {
