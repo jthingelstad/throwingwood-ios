@@ -494,56 +494,63 @@ kubb,lawn game,baton,king,viking chess,backyard,throw,toss,scenes,kids,multiplay
 
 ## Screenshots
 
-For 1.8.0 every picture below is stale, and the Apple TV and Vision Pro need sets of their
-own: [store/RELEASE-1.8.0.md](store/RELEASE-1.8.0.md) "Screenshots" lists each, the sizes
-and the commands.
+The 1.9.0 iPhone (two sizes) and iPad sets were taken on 2026-12-02 and are described
+below. The Apple TV and Apple Vision Pro sets and their commands are in
+[store/RELEASE-1.8.0.md](store/RELEASE-1.8.0.md) "Screenshots".
 
-The app is universal, so the store takes an iPhone set and an iPad set. Apple's
-specification (read 2026-11-22,
-[Apple's screenshot specification](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)):
-iPhone needs one set in the large Dynamic Island class (1260 x 2736, 1290 x 2796 or
-1320 x 2868) or, failing that, the Face ID large class (1284 x 2778 or 1242 x 2688);
-every smaller iPhone class is scaled from it, so the iPhone 17 size (1206 x 2622, the
-medium class) is no longer needed. An app that runs on iPad needs one set in the
-13-inch class (2064 x 2752 or 2048 x 2732, portrait or landscape); the 11-inch and
-smaller are scaled from it. One to ten pictures a size, PNG or JPEG, no alpha channel.
+Apple's specification (read 2026-12-02,
+[Apple's screenshot specification](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications)):
+iPhone needs "at least one screenshot for iPhone with Dynamic Island (medium display)"
+(1206 x 2622 or 1179 x 2556, the iPhone 17; the API's `APP_IPHONE_61`); the large Dynamic
+Island class (1260 x 2736, 1290 x 2796 or 1320 x 2868, `APP_IPHONE_67`) is accepted beside
+it, and both are uploaded. An app that runs on iPad needs one set in the 13-inch class
+(2064 x 2752 or 2048 x 2732, `APP_IPAD_PRO_3GEN_129`). Apple TV takes 1920 x 1080 or
+3840 x 2160 (`APP_APPLE_TV`), Apple Vision Pro 3840 x 2160 (`APP_APPLE_VISION_PRO`). One to
+ten pictures a set, PNG or JPEG, no alpha channel.
 
-The sixteen portrait PNGs under `docs/store/` come from the Release simulator app on the
-iPhone 17 Pro Max (1320 x 2868) and the iPad Pro 13-inch (M5, 2064 x 2752), status bar
-at 9:41 with a full battery (the iPad's shows the simulator's date; its status bar takes
-no date), the whole framebuffer (no Dynamic Island or rounded corners drawn, as a
-device's own screenshot; the simulator now and then draws the island into a capture, and
-the tool takes that one again), real screens with invented names and no words added
-(`tools/store-snapshots.sh`, which flattens the alpha the simulator leaves on an iPad's
-PNG). An iPad keeps the phone's control sizes, so its pictures are mostly pitch; that is
-the app as it is, not a framing choice.
+The iPhone and iPad PNGs under `docs/store/` come from the Release simulator app on the
+iPhone 17 Pro Max (1320 x 2868), the iPhone 17 (1206 x 2622) and the iPad Pro 13-inch (M5,
+2064 x 2752), each booted, shot and shut down in turn, status bar at 9:41 with a full
+battery (the iPad's shows the simulator's date; its status bar takes no date), the whole
+framebuffer (no Dynamic Island or rounded corners drawn, as a device's own screenshot; the
+simulator now and then draws the island into a capture, and the tool takes that one again),
+real screens with invented names and no words added (`tools/store-snapshots.sh`, which
+flattens the alpha the simulator leaves). An iPad keeps the phone's control sizes, so its
+pictures are mostly pitch; that is the app as it is, not a framing choice.
 
 Every one is play on a pitch (the owner, 2026-11-22: "i want to make sure we highlight
-some of the different scenes in the screenshots. no scoresheet -- show gameplay."): all
-seven scenes, no menu, no scene tiles, no winner card and no score sheet. The first three
-are the ones a search result shows, so they are the throw itself and the two scenes that
-look least like it. The set was retaken on 2026-11-22 from build 260 (commit `991223e`) for
-1.0.0, and again on 2026-11-27 from build 294's code for 1.1.0 (the iOS 27.2 simulator; the
-raise is now the held view over the lying kubbs with their numbers, and the hit is seen
-from the player's own side). `ASC_LOCALIZATION` points `tools/asc-upload-media.py` at a
-version's localization other than 1.0.0's.
-In order:
+some of the different scenes in the screenshots. no scoresheet -- show gameplay."): no
+menu, no scene tiles, no winner card and no score sheet, every pitch flat and unmarked, and
+never "The king is in the way". The first three are the ones a search result shows, so they
+sell the game: the throw on the clock, a double falling, a match online. Then the scenes
+that look most different. In order:
 
-1. `1-aim`: Park. The clock wound back to its band, FLICK!, the circle on a group of four field kubbs 4 m off.
-2. `2-techno`: Techno. A baton down on the grid, its impact rings spreading past the lit kubbs.
-3. `3-camping`: Camping. A baton in the air under the full moon, stardust behind it, the king glowing.
-4. `4-kid`: Beach. A Kid match, STAND open on the Kid line ("Stand anywhere from behind your line up to the Kid line"), three kubbs a side, the sea behind.
-5. `5-tournament`: Tournament. The player's baton in flight on mown grass, numbered pitch corners and another match in play beyond the baseline.
-6. `6-raise`: Minnesota. Raising field kubbs in the snow: one of two tipped up by a finger, its end lit.
-7. `7-drive`: Black & White. A low drive in slow motion, the baton at a row of field kubbs, one bit.
-8. `8-hit`: Park. The hit: a field kubb down beside the baton, the verdict and its chips.
+1. `1-meter`: Park. The clock wound back to its band, FLICK!, the circle on a group of field kubbs 4 m off.
+2. `2-double`: Park. A drive into the group in slow motion, two field kubbs going down at once (KLAK, KLAK!).
+3. `3-online`: Park, online. The friend's throw ("Sleepy Oak throws", a generated name) watched on the faded clock, HOLLER, the last baton's verdict.
+4. `4-camping`: Camping. A baton in the air under the full moon, stardust behind it, the king glowing.
+5. `5-techno`: Techno. A drive into the lit kubbs on the grid, TOK!
+6. `6-mars`: Mars. The clock wound back on the red ground, the kubbs' long shadows.
+7. `7-court`: Court. A baton in the air over the foam mat inside its low boards, the hall behind.
+8. `8-snow`: Snow. A drive into the group among the pines, the snow falling.
+9. `9-tournament`: Tournament. The player's baton in flight on the mown stripes, numbered pitch corners and another match in play beyond.
+10. `10-bw`: Black & White. The double in one bit.
 
-Six of the shots are the review tool's own (`ring`, `flight`, `kidstand`,
-`neighboursflight`, `drive-flight-5`, `drive-verdict`); `wound` and `raisemanydrag` are two
-more in `tools/solo-snapshots.py` for this set (`STORE_SHOTS`), from review modes the app
-already has (`drivemeterwound`, `raisedrag`). `--player` names side A in every fixture.
+All but `3-online` are the solo tool's (`tools/solo-snapshots.py`): `flight`,
+`neighboursflight`, and three of `STORE_SHOTS` (`wound`, the `drivemeterwound` review mode;
+`double`, `driveflight` 42 frames into the advantage fixture's drive from 1.5 m), each with
+`--scene`. `--player` names side A in every fixture. `3-online` is a real online match on
+this machine: the web checkout's local pitch server and site and one Playwright browser as
+the friend (`node tools/tv-crossplay.mjs <web checkout> 4322 8797 18553`), the app started
+by hand on the simulator (PLAY ONLINE, START A PITCH, JOIN B, the browser sent to Team A
+with `curl -X POST 'http://127.0.0.1:18553/join?code=<code>'`, START, one swing for the
+throw to go), and `xcrun simctl io <device> screenshot --mask=ignored` every 0.3 s while
+the friend throws; the frame kept is the friend's second baton of the opening turn. Its
+code lives only on that local server.
 
-Each is `iphone-17-pro-max-<n>-<name>.png` and `ipad-pro-13-<n>-<name>.png`.
+Each is `iphone-17-pro-max-<n>-<name>.png`, `iphone-17-<n>-<name>.png` and
+`ipad-pro-13-<n>-<name>.png`; the iPad set has no `3-online` (nine pictures). The Apple TV and Vision Pro sets are not kept here (no store
+tool makes them); their commands are in store/RELEASE-1.8.0.md.
 
 ## App previews
 

@@ -62,8 +62,8 @@ TEXT_SHOTS = ["options", "settings", "appicon", "practicemenu", "handoff", "kidh
 # in a scene is the match a scene would have started (engine 0.14: the scene decides).
 SCENES = {
     "day": ("grass", "classic"), "beach": ("sand", "classic"), "night": ("grass", "classic"),
-    "neon": ("grid", "classic"), "minnesota": ("snow", "minnesota"), "tournament": ("grass", "usa"),
-    "bw": ("grass", "classic"),
+    "neon": ("grid", "classic"), "tournament": ("grass", "usa"), "court": ("foam", "classic"),
+    "snow": ("snow", "minnesota"), "bw": ("grass", "classic"), "mars": ("regolith", "nasa"),
 }
 # The match with the linear meter (and the nudge) beside the plan's sliders:
 # name: (MATCH_REVIEW mode, fixture, meter, side). The meter is a launch
@@ -131,13 +131,16 @@ for i, at in enumerate([0.05, 0.3, 0.42, 0.55, 0.68, 0.8, 0.9, 0.98]):
 for i, at in enumerate([0, 0.2, 0.4, 0.6, 0.8, 1.0]):
     DRIVE_SHOTS[f"cpu-watch-{i}"] = ("cpuwatch", "computer", "clock", "right", {"CPU_AT": str(at)})
 DRIVE_SHOTS["cpu-then-raise"] = ("cpuraisehand", "computer", "clock", "right", {})
-# The App Store's own two (tools/store-snapshots.sh), asked for by name: the clock wound
+# The App Store's own (tools/store-snapshots.sh), asked for by name: the clock wound
 # to its band, aimed at the advantage fixture's group from the baseline (DRIVE_AT 6
-# stands the thrower back there, about 4 m off, ARC over the knee), and one kubb of two
-# tipped up by a finger, its end lit.
+# stands the thrower back there, about 4 m off, ARC over the knee), one kubb of two
+# tipped up by a finger, its end lit, and a double falling.
 STORE_SHOTS = {
     "wound": ("drivemeterwound", "advantage", "clock", "right", {"DRIVE_AT": "6"}),
     "raisemanydrag": ("raisedrag", "raise-many", "clock", "right", {}),
+    # a drive at the advantage fixture's group from 1.5 m, 42 frames on: two field kubbs
+    # falling at once (KLAK! KLAK!, the slow motion a double earns)
+    "double": ("driveflight", "advantage", "clock", "right", {"DRIVE_AT": "1.5", "FLIGHT_FRAMES": "42"}),
 }
 ENV = {shot: v[4] for shot, v in {**DRIVE_SHOTS, **STORE_SHOTS}.items()}
 ON_REQUEST |= set(DRIVE_SHOTS) | set(STORE_SHOTS)
@@ -160,7 +163,7 @@ APP = "com.throwingwood.app"
 # The review devices under the iOS 26.2 runtime and their picture names: both
 # phones, and a small and a large iPad (the same game on a bigger screen).
 DEVICES = {
-    "iPhone 16e": "iphone-16e", "iPhone 17 Pro Max": "iphone-17-pro-max",
+    "iPhone 16e": "iphone-16e", "iPhone 17": "iphone-17", "iPhone 17 Pro Max": "iphone-17-pro-max",
     "iPad mini (A17 Pro)": "ipad-mini", "iPad Pro 13-inch (M5)": "ipad-pro-13",
 }
 PHONES = ["iPhone 16e", "iPhone 17 Pro Max"]
