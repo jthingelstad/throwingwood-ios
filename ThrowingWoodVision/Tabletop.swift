@@ -169,10 +169,11 @@ struct TabletopView: View {
 
   func placeAttachments(_ game: Game) {
     let ends = game.session?.spatialRaiseEnds ?? []
+    let points = RaiseButtons.apart(ends.map { table.convert(position: $0.point, to: base) }, minimum: 0.045)
     for (i, e) in self.ends.enumerated() {
-      if let end = ends.first(where: { $0.index == i }) {
+      if let k = ends.firstIndex(where: { $0.index == i }) {
         e.isEnabled = true
-        e.position = table.convert(position: end.point, to: base) + [0, 0.05, 0]
+        e.position = points[k] + [0, 0.05, 0]
         e.scale = .init(repeating: 0.6)
       } else { e.isEnabled = false }
     }

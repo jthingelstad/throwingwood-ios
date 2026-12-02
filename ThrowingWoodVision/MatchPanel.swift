@@ -282,7 +282,7 @@ struct PlaceKubbSlot: View {
   let game: Game
   var body: some View {
     let _ = game.revision
-    if let p = game.session?.spatialPunishment, game.inspection == nil {
+    if let p = game.session?.spatialPunishment, game.inspection == nil, game.replay == nil {
       PlaceKubbButton(game: game, ok: p.ok)
     }
   }
@@ -332,5 +332,20 @@ struct CoachChip: View {
         .glassBackgroundEffect()
         .accessibilityIdentifier("coach")
     }
+  }
+}
+
+/// The two raise numbers kept apart where the kubb is drawn small (AGENTS.md, RaiseTouch.apart):
+/// two points pushed out along the line between them to at least `minimum` apart.
+enum RaiseButtons {
+  static func apart(_ points: [SIMD3<Float>], minimum: Float) -> [SIMD3<Float>] {
+    guard points.count == 2 else { return points }
+    let mid = (points[0] + points[1]) / 2
+    var d = points[1] - points[0]
+    d.y = 0
+    let length = simd_length(d)
+    guard length < minimum else { return points }
+    let dir = length > 1e-5 ? d / length : SIMD3<Float>(1, 0, 0)
+    return [mid - dir * minimum / 2, mid + dir * minimum / 2]
   }
 }

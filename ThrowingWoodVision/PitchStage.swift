@@ -345,18 +345,18 @@ import UIKit
       }
     }
     if i.contacts {
-      // what each upright piece stands on: its foot against the ground under it
-      for p in pieces where p.kind != "stake" {
-        let up = p.rotation.act([0, 1, 0])
-        let half: Float = p.kind == "king" ? 0.15 : p.kind == "baton" ? 0.022 : 0.075
-        let foot = p.upright ? p.position - up * (up.y > 0 ? half : -half) : p.position - [0, half * 0.47, 0]
-        let (x, y) = SpatialFrame.pitch(p.position)
-        let h = Float(terrain?.height(x: x, y: y) ?? 0)
-        let gap = foot.y - h
-        let ok = abs(gap) < 0.006
-        let dot = ModelEntity(mesh: .generateSphere(radius: 0.012), materials: [UnlitMaterial(color: ok ? .systemGreen : .systemOrange)])
-        dot.position = [foot.x, h + 0.004, foot.z]
-        overlays.addChild(dot)
+      // what each piece rests on: its lowest point, from its own shape and pose, against
+      // the ground under it (green within 6 mm)
+      if let specs {
+        for p in pieces where p.kind != "stake" {
+          let low = Self.lowestPoint(p, specs: specs)
+          let (x, y) = SpatialFrame.pitch(low)
+          let h = Float(terrain?.height(x: x, y: y) ?? 0)
+          let ok = abs(low.y - h) < 0.006
+          let dot = ModelEntity(mesh: .generateSphere(radius: 0.012), materials: [UnlitMaterial(color: ok ? .systemGreen : .systemOrange)])
+          dot.position = [low.x, h + 0.004, low.z]
+          overlays.addChild(dot)
+        }
       }
       if let track = i.track {
         let until = i.at ?? track.duration
@@ -383,6 +383,32 @@ import UIKit
         r.position = impact.point + [0, 0.01, 0]
         overlays.addChild(r)
       }
+    }
+  }
+
+  /// A piece's lowest point (its support in the down direction), from the engine's shape: a
+  /// box's half extents, or the baton's capsule or flat-ended cylinder.
+  static func lowestPoint(_ p: SpatialPiece, specs: PieceSpecs) -> SIMD3<Float> {
+    let ax = p.rotation.act([1, 0, 0]), ay = p.rotation.act([0, 1, 0]), az = p.rotation.act([0, 0, 1])
+    switch p.kind {
+    case "baton":
+      let k = specs.baton
+      let r = Float(k.radius)
+      let end = ay * (ay.y > 0 ? -1 : 1)
+      if specs.batonEnd {
+        // a flat-ended cylinder: down its axis to the lower end, then across its face
+        let half = Float(k.length / 2)
+        var across = SIMD3<Float>(0, -1, 0) - ay * (-ay.y)
+        across = simd_length(across) > 1e-4 ? simd_normalize(across) * r : .zero
+        return p.position + end * half + across
+      }
+      return p.position + end * Float(k.halfLength) + [0, -r, 0]
+    default:
+      let k = p.kind == "king" ? specs.king : specs.kubb
+      // the box's corner furthest down: each local axis signed against up
+      let hx = Float(k.hx), hy = Float(k.hy), hz = Float(k.hz)
+      return p.position - ax * hx * (ax.y >= 0 ? 1 : -1) - ay * hz * (ay.y >= 0 ? 1 : -1)
+        - az * hy * (az.y >= 0 ? 1 : -1)
     }
   }
 

@@ -289,15 +289,21 @@ import simd
 
   // MARK: Raising, punishment, the computer
 
+  /// Nothing acts on the match while a replay or an inspected moment is showing.
+  private var live: Bool { replay == nil && inspection == nil }
+
   func raise(end index: Int) {
+    guard live else { return }
     perform { s in _ = try s.raiseTap(index) }
   }
 
   func pickLying(_ id: String) {
+    guard live else { return }
     perform { s in try s.pickLying(id: id) }
   }
 
   func placePunishment() {
+    guard live else { return }
     perform { s in try s.placePunishment() }
   }
 
