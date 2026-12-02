@@ -507,11 +507,11 @@ struct MatchScreen: View {
         }
         // VoiceOver's order: the header, the prompt and distance, the meter, the tray,
         // the minimap (the build list's)
-        MeterReader(model: model, pitch: pitch, need: n, playing: playing).accessibilitySortPriority(9)
+        MeterReader(model: model, pitch: pitch, need: n, playing: playing, revision: revision).accessibilitySortPriority(9)
         if !playing && pitch.canAim && !((n.kind == "raise" || n.kind == "punish") && pitch.acceptsInput) {
           tray.accessibilitySortPriority(8)
         }
-        MapReader(model: model, pitch: pitch, need: n).accessibilitySortPriority(7)
+        MapReader(model: model, pitch: pitch, need: n, revision: revision).accessibilitySortPriority(7)
         if pitch.freeOn && pitch.handoff == nil && n.winner == nil {
           FreeViewControls(model: model, pitch: pitch, revision: revision)
         }
