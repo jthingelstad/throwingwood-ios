@@ -30,6 +30,9 @@ import Testing
     // the king's codes alone are enough
     #expect(ShotReplay.notable(try Self.result(#"{"flag":"1 DOWN","ruling":{"code":"kingWin"}}"#)))
     #expect(ShotReplay.notable(try Self.result(#"{"flag":"1 DOWN","ruling":{"parts":[{"code":"kingEarly"}]}}"#)))
+    // a king shot's replay says the king fell, not the recording's "1 DOWN"
+    #expect(ShotReplay.headline(try Self.result(#"{"flag":"1 DOWN","ruling":{"short":"KING DOWN","code":"kingWin"}}"#)) == "KING DOWN")
+    #expect(ShotReplay.headline(try Self.result(#"{"flag":"2 DOWN","ruling":{"short":"2 DOWN"}}"#)) == "2 DOWN")
     // nor a throw to go, whatever it toppled
     #expect(!ShotReplay.notable(try Self.result(#"{"flag":"2 DOWN","togo":true}"#)))
   }

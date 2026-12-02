@@ -12,6 +12,9 @@ import SwiftUI
   static let hostLine = "Everyone joins on their phone and throws from there. The TV shows the match."
   static let watch = "Watch an open game"
   static let watchLine = "Pick a game that is on now and watch it here."
+  /// The open games list's line on a TV, which watches and never joins (OpenGames.intro is
+  /// the phone's: "Join one and pick a side, or watch a match.").
+  static let gamesIntro = "These pitches are open to anyone. Pick one to watch it here."
   static let scan = "Scan to join"
   static let waiting = "Waiting for players. Join a team on your phone."
   static let startMatch = "START MATCH"
@@ -179,7 +182,7 @@ struct TVGames: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 28) {
       Text(OpenGames.title).font(display(80)).foregroundStyle(Color.tvInk)
-      Text(OpenGames.intro).font(text(30)).foregroundStyle(Color.tvInk)
+      Text(TVWords.gamesIntro).font(text(30)).foregroundStyle(Color.tvInk)
       ScrollView {
         VStack(alignment: .leading, spacing: 24) {
           switch model.gamesState {
@@ -192,6 +195,7 @@ struct TVGames: View {
             TVButton(title: "WATCH · " + TVWords.spaced(g.pitch), line: OpenGames.line(g, now: model.gamesNow)) {
               model.watch(g.pitch)
             }
+            .focused($spot, equals: .game(g.id))
           }
         }
         .padding(24)
@@ -199,6 +203,7 @@ struct TVGames: View {
       HStack(spacing: 30) {
         TextField("Pitch code or link", text: $code).font(text(30)).frame(width: 600)
           .textInputAutocapitalization(.never).autocorrectionDisabled()
+          .focused($spot, equals: .code)
           .onSubmit { model.watch(code) }
         TVButton(title: "WATCH THIS CODE") { model.watch(code) }.disabled(code.isEmpty)
         Spacer()
@@ -209,7 +214,20 @@ struct TVGames: View {
     .foregroundStyle(Color.tvInk)
     .padding(80)
     .onExitCommand { model.backToStart() }
+    // the first game takes the focus when the list has one, not the code field (where
+    // SELECT opens the keyboard), unless the remote is already somewhere in the list or
+    // the field
+    .onChange(of: model.games.first?.id, initial: true) { _, first in
+      guard let first else { return }
+      switch spot {
+      case .code?: return
+      case .game(let id)? where model.games.contains(where: { $0.id == id }): return
+      default: spot = .game(first)
+      }
+    }
   }
+  private enum Spot: Hashable { case game(String), code }
+  @FocusState private var spot: Spot?
 }
 
 /// A pitch: its lobby (the room's join card when this TV made it), the match, or what

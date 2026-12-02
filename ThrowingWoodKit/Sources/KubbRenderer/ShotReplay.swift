@@ -39,7 +39,7 @@ import Foundation
     playback = Playback(shot.recording, rings: SceneID.entry(shot.scene.look).ring, floor: shot.scene.surface)
     frames = shot.frames
     shown = shot.frames.reduce(0) { $0 + $1.dt }
-    headline = shot.recording.result.headline
+    headline = Self.headline(shot.recording.result)
     scene = shot.scene
     camera = first.camera
     scene.arc = nil
@@ -89,6 +89,19 @@ import Foundation
     scene.projectileIds = playback.recording.projectileIds
     scene.spins = SpinTune.spins(from: lastShown, to: scene.items)
     lastShown = Dictionary(scene.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+  }
+
+  /// The replay's flag: the throw's own (`headline`), but the king's fall named as the
+  /// match's ruling names it ("KING DOWN", "KING TOO EARLY: GAME OVER"): a baton that
+  /// fells the king and nothing else is "1 DOWN" by the recording's count.
+  static func headline(_ r: ThrowResult) -> String? {
+    let codes = r.ruling?.codes ?? []
+    if !codes.contains("kingUp"), codes.contains("kingWin") || codes.contains("kingEarly"),
+      let short = r.ruling?.short, short.hasPrefix("KING")
+    {
+      return short
+    }
+    return r.headline
   }
 
   /// A throw worth seeing again: two kubbs or more down at once, or the king knocked over
