@@ -56,9 +56,14 @@ import simd
   /// or for a new player how to throw. Empty when there is nothing to say.
   var coachLine: String {
     guard canThrow else { return "" }
-    // the king between the stance and a field kubb (engine 1.13.0): first, with the last
-    // stroke's hint under it when there is one
-    if kingWarning { return hint.isEmpty ? KingWords.inTheWay : KingWords.inTheWay + "\n" + hint }
+    // the king between the stance and a field kubb (engine 1.13.0): first, with whatever
+    // else the line says (a stroke's hint, the swing being off, how to throw) under it
+    let rest = coachRest
+    guard kingWarning else { return rest }
+    return rest.isEmpty ? KingWords.inTheWay : KingWords.inTheWay + "\n" + rest
+  }
+
+  private var coachRest: String {
     if !hint.isEmpty { return hint }
     if handsOff, let line = hands.coachLine { return line }
     guard throwsMade < 3 else { return "" }

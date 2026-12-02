@@ -45,7 +45,7 @@ touch (`SpatialSwing` in `KubbRenderer/SpatialPlay.swift`):
 
 While the aim's line from the stance to the target meets the king on its way to a field kubb (engine 1.13.0's
 `aim.kingInLine`, `PitchSession.kingWarning`), the line by the wood says "The king is in the way", at life size and on
-the table, first and with any stroke's hint under it; it goes the moment the target or the stance moves off the line,
+the table, first, with the rest of the line (a stroke's hint, the swing being off, how to throw) under it; it goes the moment the target or the stance moves off the line,
 and VoiceOver says it once each time it comes (`Game.kingWarning`). The target ring and the stance are the engine's
 (`aim.marker`, `aim.thrower`), so a stance it offers off the target's axis to keep the king out of the line is drawn
 where the engine puts it.
