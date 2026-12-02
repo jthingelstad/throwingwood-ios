@@ -104,9 +104,16 @@ import Testing
       try #require(app.need?.kind == "raise" && app.need?.side == "A")
       app.sideView(size: size, safe: safe)
       #expect(app.scene.heldRaise == true && app.camera.kind == "raise", "the held raise camera, not the watching one")
-      // each lying kubb drawn long enough to see and tip (1.4.0's camera drew it about 5 pt)
+      // each lying kubb drawn large enough to see and tip (1.4.0's camera drew it about 5 pt),
+      // the picked one measured by its drawn outline like the rest: a kubb lying end-on to
+      // the camera is short between its end caps yet plainly visible (engine 1.12.0's
+      // computer inkast leaves this one at -87.5 degrees: 19.4 pt cap to cap, outline
+      // 14.6 x 30 pt), and the old 5 pt camera still fails this
       let g = try #require(app.raiseGeometry(in: size))
-      #expect(g.caps[0].distance(to: g.caps[1]) >= 20, "the picked kubb \(g.caps[0].distance(to: g.caps[1])) pt long")
+      let gw = (g.outline.map(\.x).max() ?? 0) - (g.outline.map(\.x).min() ?? 0)
+      let gh = (g.outline.map(\.y).max() ?? 0) - (g.outline.map(\.y).min() ?? 0)
+      #expect(max(gw, gh) >= 20, "the picked kubb \(gw) x \(gh) pt")
+      #expect(min(gw, gh) >= 10, "the picked kubb no sliver: \(gw) x \(gh) pt")
       for o in app.lyingShapes(in: size) {
         let s = o.shape.outline
         let w = (s.map(\.x).max() ?? 0) - (s.map(\.x).min() ?? 0), h = (s.map(\.y).max() ?? 0) - (s.map(\.y).min() ?? 0)
