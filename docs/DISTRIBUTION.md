@@ -415,13 +415,17 @@ already says what the counts send (its pull request 225).
 
 **Privacy manifests.** Each app carries its own. `ThrowingWood/PrivacyInfo.xcprivacy`
 (iPhone and iPad) declares the five types above and Product Interaction (not linked,
-Analytics only); it still also declares `NSPrivacyCollectedDataTypeName`, which this
-worksheet takes off, and one of the two should change so they agree
-(docs/store/RELEASE-1.8.0.md, S10). `ThrowingWoodTV/PrivacyInfo.xcprivacy` declares User ID,
-Device ID and Gameplay Content as the iPhone does (the TV plays on the same pitches through
-the same `OnlinePitch`) and Product Interaction; `ThrowingWoodVision/PrivacyInfo.xcprivacy`
-declares Product Interaction alone, the headset's only data that leaves it. The TV and
-Vision Pro manifests came with the counts (RELEASE-1.8.0.md, M3).
+Analytics only), and no Contact Info Name, as this worksheet answers (every name is
+generated; RELEASE-1.8.0.md, S10). `ThrowingWoodTV/PrivacyInfo.xcprivacy` declares User ID
+and Gameplay Content as the iPhone does (the TV plays on the same pitches through the same
+`OnlinePitch`) and Product Interaction, but not Device ID: the TV joins as a player only the
+12 character codes it makes, which take a member id of their own, and watches under an
+observer id held in memory, so it never keeps or sends the device-wide `kubb.member` id
+(`DeviceMemberIDStore`) that the iPhone still uses on an older, shorter code.
+`ThrowingWoodVision/PrivacyInfo.xcprivacy` declares Product Interaction alone, the
+headset's only data that leaves it. The TV and Vision Pro manifests came with the counts
+(RELEASE-1.8.0.md, M3). `PrivacyManifestTests` holds the three manifests to this, and scans
+each app and the kit for a required-reason API category its manifest does not declare.
 
 Each manifest declares two required-reason categories. `CA92.1` covers the app's own UserDefaults for settings and its random member key in GameModel, GameFeedback and DeviceMemberIDStore. `35F9.1` covers elapsed time within the app. PitchAudio compares systemUptime to each sound voice's busy-until time; the TV's kiosk clock (TVModel.now) and the headset's charge of a held throw read it too. That clock stays on device. The report's wall-clock timestamp comes from Date. The core, Lua and musl supply game logic and math. [Apple's required reasons](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)
 
