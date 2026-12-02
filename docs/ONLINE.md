@@ -500,6 +500,11 @@ budget (`Engine.sliceBudgetMs`) is shared: `OnlinePitch.tick` pumps the controll
   Its own 200 ms clock pumps a slice when nothing else does. An engine error in a later
   slice is taken as the same error from the whole call: a rebuild refusing its start is the
   match out of step (`.start`), this member's own action is answered as not taken.
+  A job in flight keeps `OnlinePitch.tick` asking for frames. When one ends, after what
+  waited for it and the events it held, the controller calls `jobEnded` once, whoever ran
+  the last slice (a frame, or the clock when frames are slow): the screen refreshes then
+  and `changed` fires, so a watcher arriving mid-match sees the rebuilt match without
+  waiting for another event (`WatcherMidMatchTests`, both ways).
 - **This member's own action** goes to the controller at once (`PitchController.submit`,
   never behind a task): applied now, or queued behind the job in flight and the events it
   held, and sent the moment it is complete. `finishFlight` completes every job and what

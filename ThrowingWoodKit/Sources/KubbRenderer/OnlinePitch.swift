@@ -280,6 +280,23 @@ public enum LobbyEntry: Identifiable, Equatable {
     controller.present = { [weak self] in try self?.present($0) }
     controller.didReceive = { [weak self] in self?.receive($0) }
     controller.onClock = { [weak self] in self?.clock($0) }
+    controller.jobEnded = { [weak self] in self?.jobEnded() }
+  }
+
+  /// A job of the pitch's engine ended (the rebuild of a match from the pitch's log, for one
+  /// arriving mid-match, or another member's throw): what it made goes on the screen now,
+  /// the match or the out-of-step card, without waiting for another event from the pitch,
+  /// and the screen is told once, after all of it. Whoever ran the last slice: a frame, or
+  /// the presence clock when frames are slow (a device catching up on a long match; the
+  /// release gate's run, 2026-12-02, where the frame then saw nothing end and the screen
+  /// was never told). A failure there is the pitch's, shown as any refresh's is.
+  private func jobEnded() {
+    guard !ended, !suspended else { return }
+    do {
+      try refreshPitch()
+      try seat()
+    } catch { fail(error) }
+    changed?()
   }
 
   public func connect() {
@@ -1107,19 +1124,8 @@ public enum LobbyEntry: Identifiable, Equatable {
     released = false
     // one budget a frame for the throws in flight (engine 1.7.0): the pitch's engine first,
     // the board's the rest of it
-    let rebuilding = controller.inFlight
+    // a job of the pitch's engine that ends in this slice is shown by `jobEnded`
     let spent = controller.pump()
-    // a job of the pitch's engine ended in this frame (the rebuild of a match from the
-    // pitch's log, for one arriving mid-match): what it made goes on the screen now, the
-    // match or the out-of-step card, without waiting for another event from the pitch
-    // (a failure there is the pitch's, shown as any refresh's is, never the frame's)
-    if rebuilding && !controller.inFlight {
-      do {
-        try refreshPitch()
-        try seat()
-      } catch { fail(error) }
-      changed?()
-    }
     let drew = try board.tick(dt, budgetMs: board.sliceBudgetMs - spent)
     // the queue drains whenever the board is free and the last frame left it busy or
     // actions wait: from the state, not from catching the moment it ended in this
