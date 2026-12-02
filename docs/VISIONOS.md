@@ -217,7 +217,10 @@ wood, the backswing at the planned draw, a release a hand's width up; it knocks 
 and back; open the last throw's replay and inspect it with contacts and the surface readout; relaunch and resume;
 resign a Kid match and play again; practise in every scene and in Techno; show the wood on the table; open a
 set; pick Camping on Home, start a match on it and see Resume name it after Home on the board; use New match… and,
-in practice, Change scene from More, then Home on the table's board; and open two sets from Home in turn. `XCUIScreen` returns no picture of a visionOS simulator, so for review pictures run a watcher that answers the
+in practice, Change scene from More, then Home on the table's board; and open two sets from Home in turn. With
+`TEST_RUNNER_KING_BEHIND` and `TEST_RUNNER_KING_CLEAR` set to the text of the kit's `Fixtures/king/behind.json` and
+`clear.json`, `testTheKingInTheWayByTheWood` resumes each (`VISION_TEST_KEPT`, Debug) and checks "The king is in the
+way" by the wood at life size and on the table, and none on a clear line. `XCUIScreen` returns no picture of a visionOS simulator, so for review pictures run a watcher that answers the
 tests' requests with `simctl io screenshot`, and pass its folder:
 
 ```sh
