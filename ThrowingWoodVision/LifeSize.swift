@@ -32,6 +32,11 @@ struct LifeSizeView: View {
         rig.stage.root.addChild(e)
         rig.placeButton = e
       }
+      if let e = attachments.entity(for: "coach") {
+        e.components.set(BillboardComponent())
+        content.add(e)
+        rig.coach = e
+      }
     } update: { _, _ in
       let _ = game.revision
       rig.placeAttachments(game)
@@ -43,6 +48,7 @@ struct LifeSizeView: View {
         Attachment(id: "end-\(i)") { RaiseEndSlot(game: game, index: i) }
       }
       Attachment(id: "place") { PlaceKubbSlot(game: game) }
+      Attachment(id: "coach") { CoachChip(game: game) }
     }
     .gesture(pinchGesture)
     .simultaneousGesture(pieceTap)
@@ -123,6 +129,7 @@ struct WoodComponent: Component {}
   var panel: Entity?
   var ends: [Entity] = []
   var placeButton: Entity?
+  var coach: Entity?
   enum Pinch { case wood, ground, other }
   var pinch: Pinch?
 
@@ -332,7 +339,15 @@ struct WoodComponent: Component {}
       wood.position = restPoint
       wood.orientation = anchor.rotation * simd_quatf(angle: game.throwsKubb ? 0 : -0.25 * side, axis: [0, 0, 1])
     }
+    // a hand near the wood: it grows a little, to say a pinch will take it
+    let near = handNear && grip == nil
+    wood.scale = .init(repeating: near ? 1.12 : 1)
+    // the coach's line floats a little above and ahead of the wood
+    coach?.position = anchor.room(anchoredSpot + [side * 0.1, 0, -0.55]) + [0, hip + 0.35, 0]
+    coach?.isEnabled = fade == nil && opacity >= 1
   }
+
+  private var handNear = false
 
   private func aimYaw(_ game: Game) -> Float {
     guard let s = game.session, let m = s.spatialMarker, let t = s.spatialStanceSpot else { return 0 }
@@ -354,7 +369,9 @@ struct WoodComponent: Component {}
       if h.gap > 0.045 { letGo(game) } else if h.time - g.start > 4 { grip = nil; swing.cancel() }
       return
     }
-    guard h.gap < 0.02, simd_distance(h.pinch, restPoint) < 0.24 else { return }
+    let distance = simd_distance(h.pinch, restPoint)
+    handNear = distance < 0.3
+    guard h.gap < 0.02, distance < 0.3 else { return }
     game.leftHanded = h.left
     grip = (h.pinch, h.left, aimYaw(game), h.time, true)
     samples.removeAll()

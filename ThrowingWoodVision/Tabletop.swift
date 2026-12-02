@@ -40,6 +40,9 @@ struct TabletopView: View {
     }
     .gesture(pinchGesture)
     .simultaneousGesture(pieceTap)
+    .ornament(attachmentAnchor: .scene(.top), contentAlignment: .bottom) {
+      CoachChip(game: game)
+    }
     .ornament(attachmentAnchor: .scene(.bottomFront), contentAlignment: .top) {
       MatchPanel(game: game, place: .table, switchPlace: switchPlace, goHome: goHome,
                  turnTable: { rig.turn(by: $0) })
