@@ -300,7 +300,7 @@ above (`TEST_RUNNER_TV_BROWSER_PEER`), and restart the helper between runs:
   plays Team B, every action at the browser's hash; the phone leaves and two minutes later
   the screensaver has a new code; two phones, the second joining during the countdown, which
   starts again, and plays Team B; the pitch server stopped and started empty: the code goes
-  within seconds and a new one comes back, and a phone joins it. About 15 minutes.
+  within seconds and a new one comes back, and a phone joins it. About 8 minutes.
 - `RemoteTests`: from the screensaver, hosting by hand (the screensaver's pitch, no countdown,
   START from the remote), the open games list, and watching a pitch by its code.
 - `AttractTests` with `TEST_RUNNER_TV_ATTRACT_MINUTES=20` (and `TEST_RUNNER_TV_PITCH_PORT`, the
