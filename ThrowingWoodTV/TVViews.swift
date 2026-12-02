@@ -73,14 +73,33 @@ extension Color {
 /// match's own scene over a match (`SceneSkin`, the iPhone's match-scoped skin).
 struct TVPaint {
   let ink, paper, go, onGo, muted: Color
+  /// Black & White (one bit, so a word cannot stand on a shadow) and Snow: white words on
+  /// a white pitch are gone, so a word on the pitch goes on a paper plate (`onPitch`).
+  let plated: Bool
   private let a, onA, b, onB: Color
-  init(_ skin: SceneSkin) {
+  init(_ skin: SceneSkin, look: String? = nil) {
+    plated = skin.mono || look == "snow"
     (ink, paper, go, onGo, muted) = (Color(skin.ink), Color(skin.paper), Color(skin.accent), Color(skin.onAccent), Color(skin.muted))
     (a, onA, b, onB) = (Color(skin.teamA), Color(skin.onTeamA), Color(skin.teamB), Color(skin.onTeamB))
   }
   static let day = TVPaint(.day)
   func team(_ side: String?) -> Color { side == "B" ? b : a }
   func onTeam(_ side: String?) -> Color { side == "B" ? onB : onA }
+}
+
+extension View {
+  /// Words drawn straight on the pitch (the flag, the replay's flag, SLOW MOTION, the
+  /// address): paper with a hard ink shadow, or in Black & White and Snow ink on a paper plate.
+  @ViewBuilder func onPitch(_ paint: TVPaint, shadow: CGFloat) -> some View {
+    if paint.plated {
+      foregroundStyle(paint.ink)
+        .padding(.horizontal, shadow * 3).padding(.vertical, shadow)
+        .background(RoundedRectangle(cornerRadius: 8).fill(paint.paper))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(paint.ink, lineWidth: 4))
+    } else {
+      foregroundStyle(paint.paper).shadow(color: paint.ink, radius: 0, x: shadow, y: shadow)
+    }
+  }
 }
 
 func display(_ size: CGFloat) -> Font { .custom("LondrinaSolid-Black", size: size) }
@@ -309,15 +328,19 @@ struct TVOutOfStep: View {
               TVButton(title: TrustWords.takeOff(sender.name)) { game.takeOff(sender.id) }
             }
             TVButton(title: TrustWords.newMatch, go: true) { model.playAgain() }
+              .focused($goFocused)
           } else {
             TVButton(title: TrustWords.wait, go: true) { game.waitOutOfStep() }
+              .focused($goFocused)
           }
           TVButton(title: TrustWords.leave) { model.leave() }
         }
       }
       .frame(width: 1100, alignment: .leading)
     }
+    .onAppear { goFocused = true }
   }
+  @FocusState private var goFocused: Bool
 }
 
 // MARK: - The lobby
@@ -470,7 +493,7 @@ struct TVBroadcast: View {
   let game: OnlinePitch
   @FocusState private var againFocused: Bool
   /// The match's own scene's colours (Black & White stays one bit).
-  private var paint: TVPaint { TVPaint(SceneSkin.of(model.show.look)) }
+  private var paint: TVPaint { TVPaint(SceneSkin.of(model.show.look), look: model.show.look) }
   var body: some View {
     let s = model.show
     ZStack {
@@ -484,26 +507,32 @@ struct TVBroadcast: View {
                 .padding(.horizontal, 26).padding(.vertical, 8)
                 .background(RoundedRectangle(cornerRadius: 8).fill(paint.go))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(paint.ink, lineWidth: 4))
-              Text(r).font(display(36)).foregroundStyle(paint.paper).shadow(color: paint.ink, radius: 0, x: 3, y: 3)
+              Text(r).font(display(36)).onPitch(paint, shadow: 3)
             }
             .accessibilityElement(children: .combine).accessibilityLabel("Replay, \(r)")
             .accessibilityIdentifier("replay")
           } else if s.slow {
-            Text(TVWords.slow).font(display(36)).foregroundStyle(paint.paper).shadow(color: paint.ink, radius: 0, x: 3, y: 3)
+            Text(TVWords.slow).font(display(36)).onPitch(paint, shadow: 3)
           }
+        }
+        if let stale = s.stale {
+          Text(stale).font(display(44)).foregroundStyle(paint.onGo)
+            .padding(.horizontal, 26).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 8).fill(paint.go))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(paint.ink, lineWidth: 4))
+            .padding(.top, 24)
+            .accessibilityIdentifier("out-of-step")
         }
         Spacer()
         if let flag = s.flag, s.replay == nil, s.winner == nil {
-          Text(flag).font(display(110)).foregroundStyle(paint.paper)
-            .shadow(color: paint.ink, radius: 0, x: 6, y: 6)
+          Text(flag).font(display(110)).onPitch(paint, shadow: 6)
             .accessibilityIdentifier("flag")
         }
         Spacer()
         HStack(alignment: .bottom) {
           lowerThird(s)
           Spacer()
-          Text("throwingwood.com/p/" + game.link.code).font(text(24, .semibold)).foregroundStyle(paint.paper)
-            .shadow(color: paint.ink, radius: 0, x: 2, y: 2)
+          Text("throwingwood.com/p/" + game.link.code).font(text(24, .semibold)).onPitch(paint, shadow: 2)
         }
       }
       .padding(.horizontal, 80).padding(.vertical, 54)
