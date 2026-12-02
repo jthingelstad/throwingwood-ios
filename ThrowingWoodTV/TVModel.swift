@@ -177,7 +177,7 @@ import SwiftUI
       guard !Task.isCancelled else { return }
       defer { connecting = false }
       guard !updates.state.blocksOnline else {
-        notice = "Update Throwing Wood to play online."
+        notice = TVWords.updateOnline
         screen = .start
         syncIdle()
         return
@@ -203,6 +203,25 @@ import SwiftUI
     if let board = ensureAttract()?.board { return PlayerName.load(.standard, names: board.names) }
     if namesBoard == nil { namesBoard = try PitchSession(appVersion: Self.version) }
     return PlayerName.load(.standard, names: namesBoard!.names)
+  }
+
+  /// This TV hosts the pitch on screen (it made it and is not watching).
+  var hostsPitch: Bool {
+    guard let game = online else { return false }
+    return game.isHost && !game.observing
+  }
+
+  /// The remote's Menu asks first ("Leave this pitch?", QA tvos 2) where leaving loses
+  /// something: a pitch this TV hosts (the host passes to a phone, and the TV cannot take it
+  /// back), or a match under way, until its winner card. A status card (connecting, gone,
+  /// refused) and the start screen leave at once.
+  var asksBeforeLeaving: Bool {
+    guard let game = online else { return false }
+    switch game.stage {
+    case .lobby, .outOfStep: return hostsPitch
+    case .match: return hostsPitch || show.winner == nil
+    default: return false
+    }
   }
 
   /// Back to the start screen, off the pitch for good (`leave`: a host passes the pitch on).

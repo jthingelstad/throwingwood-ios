@@ -24,6 +24,16 @@ import SwiftUI
   static let replay = "REPLAY"
   static let slow = "SLOW MOTION"
   static let hostWaits = "Waiting for the host to start the next match."
+  /// A TV updates from its own App Store, and it shows pitches rather than playing them
+  /// (QA tvos 9): one plain sentence each, for the site's must-update and a pitch's refusal.
+  static let updateOnline = "This Apple TV needs a newer Throwing Wood to show pitches. Update it in the App Store on this Apple TV."
+  static let updatePitch = "This pitch needs a newer Throwing Wood. Update it in the App Store on this Apple TV."
+  /// The remote's Menu on a pitch the TV hosts or a match being played (QA tvos 2): asked
+  /// first, with STAY focused, since leaving hands the pitch to a phone for good.
+  static let leaveTitle = "Leave this pitch?"
+  static let leaveHosting = "The pitch goes on on the phones, and one of them becomes its host. This TV cannot host it again."
+  static let leaveWatching = "The match goes on on the phones."
+  static let stay = "STAY"
 
   /// "Lucky Larch’s turn · They throw 6 batons."
   static func handoff(_ c: MatchNeed.Handoff) -> String {
@@ -47,7 +57,7 @@ import SwiftUI
     case .replaced: "This TV joined this pitch from somewhere else."
     case .kicked: "Taken off this pitch."
     // the pitch takes a newer protocol than this build (PROTOCOL.md section 12 item 12)
-    case .update: "\(UpdateWords.onlineTitle). This pitch needs a newer version of Throwing Wood."
+    case .update: updatePitch
     case .sealed: "This link holds a recorded match."
     case .namesRefused: "Cannot show this match."
     case .sceneUnavailable(let scene): "This pitch uses a scene this TV cannot draw (\(scene))."
@@ -230,7 +240,27 @@ struct TVGames: View {
 struct TVPitch: View {
   @Bindable var model: TVModel
   @FocusState private var pictureFocused: Bool
+  /// Menu was pressed where leaving needs a yes (`TVModel.asksBeforeLeaving`).
+  @State private var asking = false
   var body: some View {
+    ZStack {
+      shown.disabled(asking)
+      if asking {
+        TVLeaveCard(model: model, hosting: model.hostsPitch) { asking = false }
+      }
+    }
+    .onPlayPauseCommand { if !asking { model.wide.toggle() } }
+    .onExitCommand {
+      // Menu again on the question is STAY; from the start screen and the screensaver it
+      // never asks (they are not this view)
+      if asking { asking = false } else if model.asksBeforeLeaving { asking = true } else { model.leave() }
+    }
+    .onChange(of: model.asksBeforeLeaving) { _, ask in if !ask { asking = false } }
+    // STAY gives the match's picture the focus back, or the remote's Menu would reach the
+    // system and leave the app
+    .onChange(of: asking) { _, now in if !now { pictureFocused = true } }
+  }
+  @ViewBuilder private var shown: some View {
     ZStack {
       if let game = model.online {
         switch game.stage {
@@ -255,14 +285,43 @@ struct TVPitch: View {
         Text(model.probe).font(text(14)).opacity(0.01).accessibilityIdentifier("pitch-probe").accessibilityLabel(model.probe)
       }
     }
-    .onPlayPauseCommand { model.wide.toggle() }
-    .onExitCommand { model.leave() }
   }
   private func ends(_ game: OnlinePitch) -> Bool {
     switch game.stage {
     case .connecting, .reconnecting, .unreachable, .lobby, .match: false
     default: true
     }
+  }
+}
+
+/// "Leave this pitch?" with STAY focused (the remote's SELECT stays), and LEAVE PITCH.
+struct TVLeaveCard: View {
+  let model: TVModel
+  let hosting: Bool
+  let stay: () -> Void
+  @FocusState private var stayFocused: Bool
+  var body: some View {
+    ZStack {
+      Color.tvInk.opacity(0.5).ignoresSafeArea()
+      Plate {
+        VStack(alignment: .leading, spacing: 30) {
+          Text(TVWords.leaveTitle).font(display(64)).foregroundStyle(Color.tvInk)
+          Text(hosting ? TVWords.leaveHosting : TVWords.leaveWatching).font(text(32)).foregroundStyle(Color.tvInk)
+            .fixedSize(horizontal: false, vertical: true)
+          HStack(spacing: 30) {
+            TVButton(title: TVWords.stay, go: true, action: stay)
+              .focused($stayFocused)
+              .accessibilityIdentifier("leave-stay")
+            TVButton(title: TVWords.leave) { stay(); model.leave() }
+              .accessibilityIdentifier("leave-confirm")
+          }
+        }
+        .frame(width: 1000, alignment: .leading)
+      }
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("leave-question")
+    }
+    .onAppear { stayFocused = true }
   }
 }
 
@@ -699,8 +758,11 @@ struct TVBroadcast: View {
     .clipShape(RoundedRectangle(cornerRadius: 10))
     .overlay(RoundedRectangle(cornerRadius: 10).stroke(paint.ink, lineWidth: 4))
     .accessibilityElement(children: .combine)
+    // every kubb standing on each side's half, field kubbs too (`need.standing`, the
+    // iPhone's header numbers): the iPhone's words (QA tvos 4)
     .accessibilityLabel(
-      "Base kubbs standing: \(s.teams["A"] ?? "Team A") \(s.standing["A"] ?? 0), \(s.teams["B"] ?? "Team B") \(s.standing["B"] ?? 0)")
+      HeaderWords.counts(a: s.standing["A"] ?? 0, b: s.standing["B"] ?? 0, teamA: s.teams["A"], teamB: s.teams["B"]))
+    .accessibilityIdentifier("score-bug")
   }
 
   @ViewBuilder private func lowerThird(_ s: Broadcast) -> some View {

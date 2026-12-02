@@ -57,9 +57,36 @@ final class RemoteTests: XCTestCase {
     XCTAssertTrue(eventually(10) { start.hasFocus })
     XCUIRemote.shared.press(.select)
     XCTAssertTrue(eventually(30) { !start.exists }, "START MATCH from the remote")
+    // the score bug says what its numbers are, in the iPhone's words (QA tvos 4)
+    let bug = app.descendants(matching: .any)["score-bug"].firstMatch
+    XCTAssertTrue(bug.waitForExistence(timeout: 30))
+    XCTAssertTrue(bug.label.hasPrefix("Kubbs standing: "), bug.label)
+    XCTAssertFalse(bug.label.contains("Base"), bug.label)
+    shot("14-match-score-bug")
     _ = try await post("leave", ["slot": "1"])
+
+    // Menu on a pitch this TV hosts asks first, STAY focused (QA tvos 2): SELECT stays,
+    // Menu again stays, and LEAVE PITCH leaves
+    let question = app.descendants(matching: .any)["leave-question"].firstMatch
+    let stay = app.buttons["leave-stay"].firstMatch
     XCUIRemote.shared.press(.menu)
-    XCTAssertTrue(host.waitForExistence(timeout: 20), "LEAVE with the remote's Menu: the start menu")
+    XCTAssertTrue(question.waitForExistence(timeout: 10), "Menu in a hosted match asks before leaving")
+    XCTAssertTrue(app.staticTexts["Leave this pitch?"].exists)
+    XCTAssertTrue(eventually(5) { stay.hasFocus }, "STAY has the focus")
+    shot("15-leave-this-pitch")
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(eventually(5) { !question.exists }, "STAY closes the question")
+    XCTAssertFalse(host.exists, "still on the pitch")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(question.waitForExistence(timeout: 10))
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(eventually(5) { !question.exists }, "Menu again is STAY")
+    XCTAssertFalse(host.exists, "still on the pitch")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(question.waitForExistence(timeout: 10))
+    XCTAssertTrue(focus(app, on: app.buttons["leave-confirm"].firstMatch))
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(host.waitForExistence(timeout: 20), "LEAVE PITCH: the start menu")
 
     // the open games list, and a pitch watched by its code
     let watch = app.buttons["Watch an open game"]
@@ -76,8 +103,10 @@ final class RemoteTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Watching"].waitForExistence(timeout: 30), "watching the browser's pitch")
     XCTAssertEqual(app.staticTexts["pitch-code"].label, hosted.code)
     shot("13-watching-a-code")
+    // watching a lobby loses nothing: Menu leaves at once, no question
     XCUIRemote.shared.press(.menu)
     XCTAssertTrue(host.waitForExistence(timeout: 20))
+    XCTAssertFalse(app.descendants(matching: .any)["leave-question"].exists)
     _ = try await post("leave", ["slot": "9"])
   }
 }

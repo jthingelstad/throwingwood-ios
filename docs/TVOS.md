@@ -32,7 +32,8 @@ picture and its scenes, and `PitchAudio` for the knocks. The app adds only its s
   view, which follows each throw from the thrower's end to where it lands, and the end and
   raise cameras between throws (Play/Pause on the remote switches to the engine's wide view
   of the whole pitch and back). Over it, a broadcast's few things: the score bug (each
-  team's name and its base kubbs standing, the throwing side underlined), the thrower's
+  team's name and every kubb standing on its half, field kubbs too, as the iPhone's header
+  counts them; VoiceOver reads the iPhone's "Kubbs standing: ...", the throwing side underlined), the thrower's
   lower third (generated name and "Turn 4 · baton 2 of 6"), the hand-off as a lower third
   ("Lucky Larch’s turn · They throw 6 batons."), the flag a throw ends on, and the pitch's
   address so anyone in the room can join or watch.
@@ -231,7 +232,20 @@ pitch connection closes (`OnlinePitch.background`), and on return the app reconn
 same member: the same player id and key (Keychain) for a pitch it made, the same observer id
 for a pitch it watches. The kit's client reconnects through a dropped connection with the
 web's timings. A pitch that ends or expires shows what happened ("No game here", "Taken off
-this pitch") with BACK. The remote's Menu leaves the pitch.
+this pitch") with BACK. The remote's Menu leaves the pitch, but first asks "Leave this
+pitch?" (STAY focused, so SELECT or Menu again stays; LEAVE PITCH leaves) where leaving loses
+something: a pitch this TV hosts, in its lobby or match (the host passes to a phone and the TV
+cannot take it back), and any match under way until its winner card (`TVModel.asksBeforeLeaving`).
+A status card leaves at once; the start screen and the screensaver never ask. Where this build
+must update, the TV says where: "Update it in the App Store on this Apple TV." (`TVWords`).
+
+The TV's privacy manifest (`ThrowingWoodTV/PrivacyInfo.xcprivacy`) declares what it collects
+online as the iPhone's does, as far as it applies: User ID (its generated name and the member
+id and key of each pitch) and Gameplay Content. Not Device ID: it joins only pitches of a 12
+character code (member ids of their own) or watches (an observer id in memory), so it never
+keeps or sends the device-wide `kubb.member` id. Its required-reason APIs are UserDefaults
+(`CA92.1`, its own settings) and system boot time (`35F9.1`, the kiosk's clock and the sound
+voices, on the device). `PrivacyManifestTests` holds the three manifests to this.
 
 ## Run it
 
