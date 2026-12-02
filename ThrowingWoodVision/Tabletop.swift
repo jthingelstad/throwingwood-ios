@@ -13,19 +13,20 @@ struct TabletopView: View {
 
   var body: some View {
     RealityView { content, attachments in
-      content.add(rig.table)
+      content.add(rig.base)
+      rig.base.addChild(rig.table)
       rig.table.addChild(rig.stage.root)
-      content.add(rig.wood)
+      rig.base.addChild(rig.wood)
       for i in 0..<2 {
         if let e = attachments.entity(for: "end-\(i)") {
           e.components.set(BillboardComponent())
-          content.add(e)
+          rig.base.addChild(e)
           rig.ends.append(e)
         }
       }
       if let e = attachments.entity(for: "place") {
         e.components.set(BillboardComponent())
-        content.add(e)
+        rig.base.addChild(e)
         rig.placeButton = e
       }
     } update: { _, _ in
@@ -33,17 +34,9 @@ struct TabletopView: View {
       rig.placeAttachments(game)
     } attachments: {
       ForEach(0..<2, id: \.self) { i in
-        Attachment(id: "end-\(i)") {
-          if let end = game.session?.spatialRaiseEnds.first(where: { $0.index == i }), game.inspection == nil, game.replay == nil {
-            RaiseEndButton(game: game, end: end)
-          }
-        }
+        Attachment(id: "end-\(i)") { RaiseEndSlot(game: game, index: i) }
       }
-      Attachment(id: "place") {
-        if let p = game.session?.spatialPunishment, game.inspection == nil {
-          PlaceKubbButton(game: game, ok: p.ok)
-        }
-      }
+      Attachment(id: "place") { PlaceKubbSlot(game: game) }
     }
     .gesture(groundGesture)
     .gesture(woodGesture)
@@ -54,7 +47,6 @@ struct TabletopView: View {
     }
     .task {
       await rig.stage.prepareSound()
-      if game.place == .table { game.onCue = { [weak rig] cue, at in rig?.cue(cue, at: at) } }
       let clock = ContinuousClock()
       var last = clock.now
       while !Task.isCancelled {
@@ -62,7 +54,10 @@ struct TabletopView: View {
         let d = (now - last).components
         last = now
         let dt = min(0.05, Double(d.seconds) + Double(d.attoseconds) * 1e-18)
-        if game.place == .table { game.tick(dt) }
+        if game.place == .table {
+          game.onCue = { [weak rig] cue, at in rig?.cue(cue, at: at) }
+          game.tick(dt)
+        }
         rig.stage.reduceMotion = reduceMotion
         rig.frame(game, dt: dt)
         try? await Task.sleep(for: .milliseconds(11))
@@ -91,7 +86,7 @@ struct TabletopView: View {
     DragGesture(minimumDistance: 0)
       .targetedToEntity(where: .has(WoodComponent.self))
       .onChanged { v in
-        rig.drag(to: v.convert(v.location3D, from: .local, to: rig.table), time: v.time.timeIntervalSinceReferenceDate, game: game)
+        rig.drag(to: v.convert(v.location3D, from: .local, to: rig.base), time: v.time.timeIntervalSinceReferenceDate, game: game)
       }
       .onEnded { _ in rig.dragEnded(game: game) }
   }
@@ -111,6 +106,8 @@ struct TabletopView: View {
 @MainActor final class TableRig {
   static let scale: Float = 0.075
   let stage = PitchStage(tabletop: true)
+  /// The volume's own frame (metres), holding the table, the wood and the buttons.
+  let base = Entity()
   /// The table: the pitch's frame, scaled and turned in the volume.
   let table = Entity()
   let wood = Entity()
@@ -160,7 +157,7 @@ struct TabletopView: View {
     }
     if grip == nil {
       let stance = s.spatialStanceSpot ?? [0, 0, 4]
-      wood.position = table.convert(position: stance + [0, 0, 0.9], to: nil) + [0, 0.04, 0]
+      wood.position = table.convert(position: stance + [0, 0, 0.9], to: base) + [0, 0.04, 0]
     }
   }
 
@@ -169,14 +166,14 @@ struct TabletopView: View {
     for (i, e) in self.ends.enumerated() {
       if let end = ends.first(where: { $0.index == i }) {
         e.isEnabled = true
-        e.position = table.convert(position: end.point, to: nil) + [0, 0.05, 0]
+        e.position = table.convert(position: end.point, to: base) + [0, 0.05, 0]
         e.scale = .init(repeating: 0.6)
       } else { e.isEnabled = false }
     }
     if let b = placeButton {
       if let p = game.session?.spatialPunishment {
         b.isEnabled = true
-        b.position = table.convert(position: p.point, to: nil) + [0, 0.07, 0]
+        b.position = table.convert(position: p.point, to: base) + [0, 0.07, 0]
         b.scale = .init(repeating: 0.6)
       } else { b.isEnabled = false }
     }

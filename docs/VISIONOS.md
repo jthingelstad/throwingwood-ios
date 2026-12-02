@@ -1,94 +1,178 @@
-# Throwing Wood on visionOS
+# Throwing Wood on Apple Vision Pro
 
-Open the **ThrowingWoodVision** scheme in the iPhone Xcode project. The minimum deployment target is visionOS 26. The Park prototype uses the same vendored engines and Swift package as iPhone.
+The **ThrowingWoodVision** scheme in the iPhone Xcode project builds the headset app (visionOS 26, bundle
+`com.throwingwood.app`, the same kit and the same engine as the iPhone). The game is the engine's session: every
+rule, throw, raise, verdict and the computer's play come from the vendored kubb-engine through `PitchSession`. The
+headset app draws it in RealityKit and turns a hand's swing into the same throw action the iPhone's Direct control
+sends. Nothing in the app decides a rule or a throw.
 
-## Play the Park turn
+## What a player sees
 
-The app opens at a group of field kubbs, or resumes a saved solo match. Look at the tabletop and pinch to aim. Select **Stand** and tap the pitch to change your legal stance. Choose **Throw** to send the wood at the target. The strength slider sets the backswing. On the tabletop you can also pull down on the throw pad and release to choose power by distance.
+**Home** is one window with a few large choices:
 
-**Play** opens three repeatable positions. **Drill the group** starts a human inkast. **Choose a raise** starts a human raise with two legal ends. **Throw at the group** restores the batting position. **Watch the shot** replays a recorded baton through that group. It takes three kubbs and ends on web-reference hash `dc4e4d41`. These four JSON resources come from engine 1.9, golden driver match 13, seed 1013 with hand raising and a 16-turn limit. Preserve the numeric text when reading or updating the snapshot and action.
+- **Resume match**, when a kept match is not over.
+- **Play the computer**: pick one of the nine scenes, then the opponent (Kid, Beginner, Club, Pro, the engine's
+  row). The scene is a unit: its ground, its set and its sounds. There is no other picker.
+- **Practice**: pick a scene and throw.
+- **Inspect a set**: pick a scene and its set stands on the table at true size.
+- **Throw by holding**: the one accessibility throw, off unless turned on.
 
-### Watch the recorded shot
+The player's name is the generated one the iPhone keeps (`PlayerName`); nothing is typed.
 
-Choose **Play → Watch the shot** from the tabletop or the throwing line. The full-size pitch opens with the baton at release. Choose **Play shot** to watch at quarter speed. **Pause** at the first knock, switch to **Target side**, and look across the group at the same instant. **Resume** continues from there. At **3 DOWN**, choose **Replay** to see the same throw from either side. You can turn your head or lean around the wood at either viewpoint.
+A match or practice opens at **life size**: a mixed immersive space with the pitch in true metres (5 m by 8 m inside
+the stakes) on the room's floor, the thrower's spot at the person's feet and the room visible round it. Camping and
+Techno dim the room. **Tabletop** (the board's button) puts the same match on a table in a volume, for playing seated
+and for watching the computer. Either switches to the other at any time; it is one session.
 
-Choose **Back to game** at any point to return to the turn and the place you entered from. To try the replay candidate in Xcode, run the **ThrowingWoodVision** scheme on an Apple Vision Pro simulator.
+### Throwing
 
-### Play at full scale
+The wood (a baton, or a kubb on an inkast) waits by the throwing hand at hip height. **Pinch it, swing the arm
+underhand, open the fingers**: hand tracking (`HandTrackingProvider`) follows the pinch point at the headset's rate,
+and the stroke goes through the kit's `DirectStroke`, the same mapping the iPhone's Direct control uses for a
+touch (`SpatialSwing` in `KubbRenderer/SpatialPlay.swift`):
 
-**Throwing line** opens a mixed immersive space with the pitch in metres. It places the chosen stance at the player's feet on entry. The tabletop window closes and the controls move beside the pitch. Look at a spot on the pitch and pinch to aim. Grab the wood in front of you, draw it towards your chest, and release for an assisted throw. For an underhand throw, swing forward past the pickup point before letting go. Both use the engine’s normal release and flight. **Throw** also works seated at the line. **Return to tabletop** brings back the same game.
+- how far the hand goes back along the throw is the draw (a 0.45 m backswing is the full draw: `lifeTravel`);
+- the speed of the return and its release are measured as on the phone, and a slow or stopped return is no throw;
+- a release a hand's width above the pick-up is neutral; well above lofts the throw, well below flattens it
+  (`neutralRise`);
+- the swing's sideways drift steers up to ten degrees, as on the phone.
 
-Choose **Play → Practice** and select a scene. Camping gives the tabletop luminous pieces and stardust from the recorded throw. At the throwing line, a full moon and stands of pines surround the pitch, with a campfire outside the left sideline. The room dims and stays visible through the gaps between the trees. Reduce Motion uses the same quieter throw effects as the other Apple renderer.
+Aim comes from where the person looks: a look and a pinch on the pitch (or a kubb, which highlights under the gaze)
+moves the target ring there, snapped as the engine snaps it. Looking at the target while pinching the wood sets the
+target and takes the wood in one motion. While the wood is drawn back a faint dotted arc shows the flight the stroke
+so far would make. The same swing always makes the same throw: nothing random is added to a person's throw.
 
-## Direct throw trial
+On the **table**, pinch the wood at the near edge, pull it back toward you (or down), flick it forward and let go:
+the same mapping at table scale (`tableTravel`, 0.14 m).
 
-Turn on **Direct trial** for the tabletop and throwing line. On the tabletop, look at the pitch and pinch to place the aim marker. Keep the pinch, draw down, swing up and open your fingers. You can also pinch the nearby wood to throw at the current marker. At the throwing line, pinch the pitch to aim and pinch the wood to begin your stroke. Draw toward your body and swing forward. A higher or lower finish changes the arc.
+**Throw by holding** (Home, or More on the board): look at the target, pinch and hold, let go. The charge rises at a
+fixed pace (`SpatialCharge`, full in 2.6 s), a ring at the target fills as it charges and a mark on it shows the
+planned strength. It is the one fallback for people who cannot swing, and it is how the simulator plays: the board's
+**Hold to throw** button is the same pinch and hold.
 
-The piece cocks during the draw and dots over the pitch sketch the projected flight. On the return, the baton leans with your stroke, or the kubb turns with a curved finish. Opening your fingers during the draw or returning slowly lowers the wood. **Throw** still provides an assisted throw. Turn off **Direct trial** at either presentation to return to the default gesture.
+### A match
+
+The opening throw to the king, field kubbs, inkasting thrown kubbs, raising, the advantage line, punishment kubbs,
+the king shot and the winner are all the engine's. The headset adds:
+
+- **Raising**: numbered pads stand at the two ends of the lying kubb; pinch the number of a legal end. A refused end
+  is dimmed. Pinch another lying kubb to raise it first.
+- **Punishment**: a ring shows where the kubb would go; look and pinch the ground to move it, then **Place kubb**.
+- **The computer's turn** plays by itself at the iPhone's pace, its throws flying toward you at life size. **Skip**
+  on the board plays the rest of it at once (the engine's `skipComputer`).
+- **The board** stands a little ahead and to the left, facing the player: the scene, the turn and baton, both teams
+  with their base kubbs standing, and one line saying what happens now. Under it: Replay, Inspect, Tabletop or
+  Life-size, and More (score sheet, resign, throw by holding, home).
+- The match is kept after every action and **Resume match** carries it on after a relaunch.
+
+**Changing ends without walking**: at each of the person's own throws the pitch comes to them. If the thrower's spot
+moved (the advantage line, a punishment stance) or the person walked off to look at the far end, the pitch fades
+out, moves so the spot is at their feet, and fades back in (0.6 s). It never turns: the yaw is the way the person
+faced when the space opened (`PitchAnchor`). It never moves while they watch the computer.
+
+### Replay
+
+**Replay** on the board plays the last throw again on its own clock (never the match's): quarter speed by default,
+**Slow** off for full speed, **Pause**, **Again**. At life size **From the line** stands the person behind where it
+was thrown and **By the targets** beside where it landed, each with the same fade.
+
+### Inspecting
+
+**Inspect a set**: the scene's corner stake, kubb, king and baton at true size in a volume. Pinch one to pick it
+up, turn it, bring it close (`ManipulationComponent`). Its size and mass are the engine's own numbers, read from a
+throwaway Lua state of the vendored engine with the pointer tune applied (`PieceSpecs` in `KubbEngine`), so the
+weighed pieces, the 7 mm bevels and the baton's rimmed ends show as the engine plays them.
+
+**Inspect** on the board (or during a replay) freezes the moment: the match stops, and at life size you can walk
+round it. On the table, the turn buttons turn it. Overlays, each switchable:
+
+- **Shapes**: each piece's collision shape from the engine's numbers (the bevel is drawn as a rounded edge).
+- **Contacts**: where each piece meets the ground under it (green within 6 mm, orange otherwise) and the last throw's
+  piece-to-piece contacts up to that moment, drawn between the two pieces' centres (the engine records which pieces
+  met and when, not the point).
+- **Path**: the thrown piece's path and its hard ground impacts.
+- **Heights**: the engine's height field with vertical exaggeration (1 to 40 times) and 1 cm contour bands.
+
+Pinch a piece to read its pose exactly as the engine has it: position in metres and the quaternion, with the frame.
+
+### Scenes
+
+All nine scenes are drawn from the engine's scene catalogue and its height field, so dips and rises are under the
+player's feet (Court and Techno are flat). No wear, craters or footprints are drawn. Each uses its own set's
+paint (Classic, USA at the Tournament, Minnesota in Snow, NASA on Mars), and Mars's rocks and the Court's fixtures
+stand where the engine has them. Techno is a set of light: dark pieces with glowing edges in team colours, a pink
+king, a light trail behind the thrown piece and a ring where a piece hits the floor, with a synthesized knock.
+The Court's knock is a duller thud on its foam mat. Every other scene uses the iPhone's wood knocks. Every knock
+is spatial, from where the throw is. Reduce Motion drops the trail and keeps the rings from growing.
+
+Online play is not in this build. The prototype's path could not be carried into this app with little effort, so it
+was left out; the iPhone and the web keep online play.
 
 ## Five-minute headset playtest
 
-1. Open **Play → Practice → Camping**, then **Throwing line**. Look at a kubb, pinch to aim, and press **Throw**. Watch the recorded flight for stardust. Try grabbing the wood, drawing it toward you, and releasing. Check whether the wood sits within comfortable reach.
-2. Choose **Return to tabletop**. Check that Camping and the result of your throw are still there. Choose **Play → Practice → Tournament** and enter the throwing line again.
-3. Find the number 1 by the far corner of your own pitch. Look across a numbered neighboring pitch until a baton flies and hits wood. Turn your head while listening. Check whether you can locate the game by ear and whether your own next throw is easy to follow. With Reduce Motion enabled, the neighboring pitches are still and quiet.
-4. Return to the tabletop. Listen for any neighboring knock that continues there. The most useful feedback is which pitch you heard, how the spacing felt, and which throw control you used.
+1. **Home**: choose Play the computer, Park, Club. The pitch appears on the floor with your feet on the near
+   baseline. Walk onto it, look round, then come back. Is the floor where the pitch is? Is the board readable?
+2. **The throw to go**: the baton waits by your right hand. Look at the king, pinch the baton, swing underhand
+   and open your fingers. Then throw a few batons at the far kubbs. Is the wood where your hand expects it? Does a
+   comfortable swing reach 8 m, or does it fall short or fly long? Does a higher finish lob it?
+3. **The computer's turn**: watch its batons come toward you. Press Skip once. Raise a kubb by pinching an end's
+   number. If one of your thrown kubbs is a punishment, place it.
+4. **Tabletop**: press Tabletop on the board and play a throw seated with pinch, pull back and flick. Press
+   Life-size to come back.
+5. **Replay and inspect**: press Replay, switch to By the targets, pause near a hit, press Inspect, turn on Heights
+   and drag the exaggeration up, and walk round the frozen pitch. Pinch a kubb to read its pose.
+6. **Inspect a set** from Home in Techno: pick up the king and bring it close.
 
-## Play a solo match
+Report back: whether the swing felt natural and how far off it threw, where the wood should wait, the board's
+distance and size, any discomfort when the pitch moved, and anything that looked wrong in a scene.
 
-Choose **Play → Play the computer**. The setup card uses the engine's scene, computer and rules choices. An unfinished match resumes from its saved turn. The match menu has the score sheet and a resignation confirmation. During the computer's turn, **Skip computer turn** advances through its remaining actions. If you resign during the throw to go, throw your opening baton to finish. The winner card has the score sheet, notation sharing and **Play again**. The finished sheet survives relaunch.
+## What only a headset can verify
 
-The tabletop shows terrain height, each venue's playing surface, painted wood and the engine's fixed obstacles. Court boards and Mars rocks keep their positions when play changes ends.
+The simulator has no hand tracking and no floor, so these are guesses until someone wears it:
 
-## Verify this target
+- **The swing's feel and reach**: `lifeTravel` (0.45 m of backswing for the full draw) and `neutralRise` (a natural
+  release 10 cm above the pick-up). Both are single constants in `SpatialPlay.swift`.
+- **Pinch thresholds**: closed under 2 cm between thumb and index tips, open over 4.5 cm. Fast releases may open
+  late or early.
+- **Where the wood waits**: 24 cm to the throwing side, 8 cm ahead of the spot, at hip height (56% of eye height).
+- **Gaze plus pinch**: whether looking at the target while pinching the wood both aims and takes it reliably, or the
+  two fight.
+- **Comfort**: the fade when the pitch comes to you, the board's place (ahead left, about 1.6 m) and size, the
+  height of the raise numbers.
+- **Floor placement**: the space's origin is taken as the floor under the person when it opens.
+- **Spatial audio**: that knocks sound from where they happen, and the Techno and Court sounds.
 
-Run the app's UI test with an available Apple Vision Pro simulator:
+## Building and testing
+
+Kit tests (the stroke mapping, the charge, placing a life-size pitch, a throw through the engine, the piece numbers):
 
 ```sh
+swift test --package-path ThrowingWoodKit --filter "SpatialPlayTests|PieceSpecsTests"
+```
+
+The app, and its UI tests on the existing **Apple Vision Pro** simulator (one at a time; shut it down after):
+
+```sh
+xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWoodVision \
+  -destination 'generic/platform=visionOS Simulator' CODE_SIGNING_ALLOWED=NO build
 xcodebuild test -project ThrowingWood.xcodeproj -scheme ThrowingWoodVision \
   -destination 'platform=visionOS Simulator,name=Apple Vision Pro' -parallel-testing-enabled NO
+xcrun simctl shutdown "Apple Vision Pro"
 ```
 
-For the return direction, start a fresh browser helper with the same arguments and append `--native-throw`. From the package directory, run the following test. It throws through the measured spatial stroke path, backgrounds the native connection mid-flight, rejoins, and compares the native board with the browser's completed action.
+The UI tests play a whole solo turn at life size through Hold to throw, switch to the table and back, open the last
+throw's replay and inspect it with the height field on, practise in Techno, and open a set. `XCUIScreen` returns no
+picture of a visionOS simulator, so for review pictures run a watcher that answers the tests' requests with
+`simctl io screenshot`, and pass its folder:
 
 ```sh
-cd ThrowingWoodKit
-TEST_RUNNER_VISION_BROWSER_PEER=18443 xcodebuild test -scheme ThrowingWoodKit-Package -configuration Release \
-  -destination 'platform=visionOS Simulator,name=Apple Vision Pro' -parallel-testing-enabled NO \
-  -only-testing:KubbRendererTests/NativeCrossplayTests OTHER_SWIFT_FLAGS='$(inherited) -enable-testing'
+dir=$(mktemp -d); udid=<the simulator's id>
+while true; do for f in $dir/*.request(N); do xcrun simctl io $udid screenshot "${f%.request}.png"; rm $f; done; sleep 0.25; done &
+TEST_RUNNER_VISION_SHOTS=$dir xcodebuild test ...
 ```
 
-Run the golden comparison from the package directory:
+## Preparing a TestFlight build
 
-```sh
-cd ThrowingWoodKit
-xcodebuild test -scheme ThrowingWoodKit-Package -configuration Release \
-  -destination 'platform=visionOS Simulator,name=Apple Vision Pro' -parallel-testing-enabled NO \
-  -only-testing:KubbEngineTests/GoldenTests OTHER_SWIFT_FLAGS='$(inherited) -enable-testing'
-```
-
-Regenerate the layered king icon with `swift run --package-path ThrowingWoodKit make-app-icons --vision`.
-
-## Play on a shared pitch
-
-Select **Play → Play online**. Create a pitch and share its link, or enter an existing code and select **Join** or **Watch**. Players choose a team in the lobby. The host can add a computer and start the match. A watcher can see the throw from the tabletop or the throwing line. Leaving the pitch brings back the local game.
-
-For the cross-play UI test, run the web preview and its development Worker on loopback. Pass their ports and a free peer port to the browser helper. It uses the web checkout's Playwright installation, launches a browser host and starts an in-memory local API. Set the optional `CHROME_CHANNEL=chrome` to use installed Google Chrome.
-
-```sh
-node tools/vision-crossplay.mjs /path/to/kubb.thingelstad.xyz 4322 8797 18443
-```
-
-When the browser reports ready, run the simulator test in another terminal. It joins Team B, compares the spatial board's first action hash with the browser's committed hash, then leaves and checks the hash again as a watcher. Stop the browser helper afterward. Start it again for a fresh pitch on every run.
-
-```sh
-TEST_RUNNER_VISION_BROWSER_PEER=18443 xcodebuild test \
-  -project ThrowingWood.xcodeproj -scheme ThrowingWoodVision \
-  -destination 'platform=visionOS Simulator,name=Apple Vision Pro' -parallel-testing-enabled NO \
-  -only-testing:ThrowingWoodVisionUITests/CrossplayTests
-```
-
-## Prepare a TestFlight candidate
-
-From a clean commit on main, run `scripts/testflight.sh --visionos --archive-only`. This runs the full Mac release suite, archives the native headset target, verifies its signature and checks the embedded commit. The archive and test log are under `build/testflight/<version>-<build>/visionOS/`. In a linked worktree, `THROWINGWOOD_SIGNING_CONFIG` can point to the existing local signing configuration. Xcode must already have a usable device signing profile for a local archive.
-
-Use `scripts/testflight.sh --visionos` for an authorized internal upload. The existing iPhone and visionOS apps share `com.throwingwood.app`. App Store Connect platform configuration, tester groups and review submissions belong to Jamie.
+From a clean commit on main, `scripts/testflight.sh --visionos --archive-only` runs the full Mac release suite,
+archives the headset target and checks its signature; `scripts/testflight.sh --visionos` uploads. The iPhone and
+headset apps share `com.throwingwood.app`. App Store Connect, tester groups and review are Jamie's.

@@ -103,14 +103,18 @@ import simd
     } ?? []
   }
 
+  /// The last match's scene and opponent, for Play again.
+  private(set) var lastStart: (scene: String, level: String)?
+
   func startMatch(scene: String, level: String) {
+    lastStart = (scene, level)
     perform { s in
-      var picks = s.options.load(.standard)
-      picks = s.options.choosing(scene: scene, picks)
+      // the engine's own rules (the opening throw to the king, raising by hand, its wind):
+      // the headset asks only where and whom, so nothing kept from another card applies
+      var picks = s.options.choosing(scene: scene, s.options.defaults)
       picks["computer"] = level
       let name = PlayerName.load(.standard, names: s.names)
       try s.startSolo(name: name, selections: picks, throw: ThrowChoice.load(.standard), save: save)
-      s.options.keep(picks, in: .standard)
       kind = .match
       resetPresentation()
     }
@@ -143,6 +147,7 @@ import simd
   }
 
   private func resetPresentation() {
+    cachedPieces = nil
     lastTrack = nil
     replay = nil
     inspection = nil

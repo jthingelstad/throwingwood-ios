@@ -150,13 +150,12 @@ struct SceneSwatch: View {
     ZStack {
       RoundedRectangle(cornerRadius: 10).fill(Color(color(g.pitch)))
       RoundedRectangle(cornerRadius: 10).strokeBorder(Color(color(g.line)).opacity(0.8), lineWidth: 2)
-      ZStack(alignment: .bottom) {
+      ZStack(alignment: .top) {
         Rectangle().fill(Color(id == "neon" ? color(0x0b1219) : id == "night" ? color(SpatialPalette.campingGlow.kubb) : id == "bw" ? .white : color(0xdcb47e)))
-        VStack(spacing: 0) {
-          ForEach(Array(bands.enumerated()), id: \.offset) { _, b in
-            Rectangle().fill(Color(color(b.rgb))).frame(height: CGFloat(b.hi - b.lo) * 34)
-          }
-          Spacer(minLength: 0)
+        ForEach(Array(bands.enumerated()), id: \.offset) { _, b in
+          Rectangle().fill(Color(color(b.rgb)))
+            .frame(height: CGFloat(b.hi - b.lo) * 34)
+            .offset(y: CGFloat(1 - b.hi) * 34)
         }
       }
       .frame(width: 16, height: 34)

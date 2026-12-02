@@ -40,17 +40,9 @@ struct LifeSizeView: View {
         MatchPanel(game: game, place: .life, switchPlace: switchPlace, goHome: goHome)
       }
       ForEach(0..<2, id: \.self) { i in
-        Attachment(id: "end-\(i)") {
-          if let end = game.session?.spatialRaiseEnds.first(where: { $0.index == i }), game.inspection == nil, game.replay == nil {
-            RaiseEndButton(game: game, end: end)
-          }
-        }
+        Attachment(id: "end-\(i)") { RaiseEndSlot(game: game, index: i) }
       }
-      Attachment(id: "place") {
-        if let p = game.session?.spatialPunishment, game.inspection == nil {
-          PlaceKubbButton(game: game, ok: p.ok)
-        }
-      }
+      Attachment(id: "place") { PlaceKubbSlot(game: game) }
     }
     .gesture(groundGesture)
     .gesture(woodGesture)
@@ -58,7 +50,6 @@ struct LifeSizeView: View {
     .preferredSurroundingsEffect(rig.dims(game) ? .systemDark : nil)
     .task {
       await rig.stage.prepareSound()
-      game.onCue = { [weak rig] cue, at in rig?.cue(cue, at: at) }
       let clock = ContinuousClock()
       var last = clock.now
       while !Task.isCancelled {
@@ -66,7 +57,10 @@ struct LifeSizeView: View {
         let d = (now - last).components
         last = now
         let dt = min(0.05, Double(d.seconds) + Double(d.attoseconds) * 1e-18)
-        if game.place == .life { game.tick(dt) }
+        if game.place == .life {
+          game.onCue = { [weak rig] cue, at in rig?.cue(cue, at: at) }
+          game.tick(dt)
+        }
         rig.stage.reduceMotion = reduceMotion
         rig.frame(game, dt: dt)
         try? await Task.sleep(for: .milliseconds(11))
@@ -149,6 +143,25 @@ struct WoodComponent: Component {}
   // the stroke
   private var swing = SpatialSwing(mode: .swing, travel: SpatialSwing.lifeTravel)
   private var grip: (origin: SIMD3<Float>, left: Bool, aim: Float, start: Double, tracked: Bool)?
+  /// The stroke so far in the pitch's frame, so a target set by a look during the stroke
+  /// still measures it along the throw.
+  private var samples: [(offset: SIMD3<Float>, time: Double)] = []
+
+  private func record(_ offset: SIMD3<Float>, at time: Double, game: Game) {
+    samples.append((offset, time))
+    let aim = aimYaw(game)
+    if var g = grip, abs(g.aim - aim) > 0.001 {
+      // the target moved: measure the whole stroke again along the new line
+      g.aim = aim
+      grip = g
+      swing = SpatialSwing(mode: swing.mode, travel: swing.travel)
+      swing.start(at: g.start)
+      let turn = simd_quatf(angle: aim, axis: [0, 1, 0])
+      for s in samples { swing.record(turn.act(s.offset), at: s.time) }
+      return
+    }
+    swing.record(simd_quatf(angle: grip?.aim ?? 0, axis: [0, 1, 0]).act(offset), at: time)
+  }
 
   init() {
     wood.components.set(WoodComponent())
@@ -165,6 +178,10 @@ struct WoodComponent: Component {}
   // MARK: Placing the pitch
 
   private var stanceSpot: SIMD3<Float> = [0, 0, 4]
+
+  /// The spot the pitch was last brought to: the wood waits there, even when the engine's
+  /// stance slides along the baseline as the target changes.
+  private var anchoredSpot: SIMD3<Float> = [0, 0, 4]
 
   /// The anchor that puts the thrower's spot at the person's feet, facing as they first faced.
   private func baseAnchor() -> PitchAnchor {
@@ -214,7 +231,7 @@ struct WoodComponent: Component {}
     let s = game.session
     if let spot = s?.spatialStanceSpot, s?.canAim == true { stanceSpot = spot }
     let key = [s?.need?.kind ?? "", String(s?.need?.turn ?? 0), String(s?.need?.setup?.n ?? 0), s?.need?.side ?? "",
-               String(format: "%.2f %.2f", stanceSpot.x, stanceSpot.z), game.replay.map { "r" + $0.viewpoint.rawValue } ?? "",
+               String(format: "%.1f", stanceSpot.z), game.replay.map { "r" + $0.viewpoint.rawValue } ?? "",
                String(game.kind != nil)].joined(separator: "|")
     if key != placedFor {
       placedFor = key
@@ -226,6 +243,7 @@ struct WoodComponent: Component {}
         let a = baseAnchor()
         if opacity == 0 || wasReplay || (s?.canAim == true && (anchor.yaw != a.yaw || anchor.needsMoving(stance: stanceSpot, feet: feet))) {
           moveTo(a)
+          anchoredSpot = stanceSpot
         }
         wasReplay = false
       }
@@ -265,9 +283,9 @@ struct WoodComponent: Component {}
   private func placePanel() {
     guard let panel else { return }
     let r = simd_quatf(angle: entryYaw ?? 0, axis: [0, 1, 0])
-    let spot = feet + r.act([-0.95, 1.3, -1.25])
+    let spot = feet + r.act([-0.72, 1.12, -1.45])
     panel.position = spot
-    let toward = feet + [0, 1.3, 0] - spot
+    let toward = feet + [0, 1.12, 0] - spot
     panel.orientation = simd_quatf(angle: atan2(toward.x, toward.z), axis: [0, 1, 0])
     panel.scale = .init(repeating: 1.25)
   }
@@ -307,7 +325,7 @@ struct WoodComponent: Component {}
       wood.components.set(CollisionComponent(shapes: [.generateBox(size: [0.16, 0.34, 0.16])]))
     }
     let side: Float = game.leftHanded ? -1 : 1
-    let rest = anchor.room(stanceSpot + [side * 0.24, 0, -0.08])
+    let rest = anchor.room(anchoredSpot + [side * 0.24, 0, -0.08])
     restPoint = [rest.x, hip, rest.z]
     if grip == nil {
       wood.position = restPoint
@@ -330,9 +348,7 @@ struct WoodComponent: Component {}
     }
     if let g = grip {
       guard g.tracked, g.left == h.left else { return }
-      let room = h.pinch - g.origin
-      let offset = simd_quatf(angle: g.aim, axis: [0, 1, 0]).act(anchor.rotation.inverse.act(room))
-      swing.record(offset, at: h.time)
+      record(anchor.rotation.inverse.act(h.pinch - g.origin), at: h.time, game: game)
       wood.position = h.pinch
       if h.gap > 0.045 { letGo(game) } else if h.time - g.start > 4 { grip = nil; swing.cancel() }
       return
@@ -340,20 +356,23 @@ struct WoodComponent: Component {}
     guard h.gap < 0.02, simd_distance(h.pinch, restPoint) < 0.24 else { return }
     game.leftHanded = h.left
     grip = (h.pinch, h.left, aimYaw(game), h.time, true)
+    samples.removeAll()
     swing = SpatialSwing(mode: .swing, travel: SpatialSwing.lifeTravel)
     swing.start(at: h.time)
   }
 
+  /// A pinch-and-drag on the wood, where there is no hand tracking (the tracked hand owns
+  /// the wood where there is).
   func drag(to at: SIMD3<Float>, time: Double, game: Game) {
-    guard game.canThrow, !tracker.available || !game.holdToThrow else { return }
+    guard game.canThrow, !game.holdToThrow, !tracker.available else { return }
     if grip == nil {
       grip = (at, game.leftHanded, aimYaw(game), time, false)
+      samples.removeAll()
       swing = SpatialSwing(mode: .pull, travel: 0.25)
       swing.start(at: time)
     }
     guard let g = grip, !g.tracked else { return }
-    let offset = simd_quatf(angle: g.aim, axis: [0, 1, 0]).act(at - g.origin)
-    swing.record(offset, at: time)
+    record(at - g.origin, at: time, game: game)
     wood.position = anchor.room(at)
   }
 

@@ -74,6 +74,9 @@ struct MatchPanel: View {
     }
     HStack(spacing: 12) {
       if b.over {
+        if let again = game.lastStart {
+          Button("Play again") { game.startMatch(scene: again.scene, level: again.level) }.buttonStyle(.borderedProminent)
+        }
         Button("Score sheet") { sheet = game.sheet() }
         Button("Home", action: goHome)
       } else {
@@ -259,5 +262,28 @@ struct PlaceKubbButton: View {
       .font(.title3.bold())
       .disabled(!ok)
       .accessibilityIdentifier("place-kubb")
+  }
+}
+
+/// The numbered end `index` of the lying kubb, while there is one to raise.
+struct RaiseEndSlot: View {
+  let game: Game
+  let index: Int
+  var body: some View {
+    let _ = game.revision
+    if let end = game.session?.spatialRaiseEnds.first(where: { $0.index == index }), game.inspection == nil, game.replay == nil {
+      RaiseEndButton(game: game, end: end)
+    }
+  }
+}
+
+/// Place kubb, while a punishment kubb waits to be placed.
+struct PlaceKubbSlot: View {
+  let game: Game
+  var body: some View {
+    let _ = game.revision
+    if let p = game.session?.spatialPunishment, game.inspection == nil {
+      PlaceKubbButton(game: game, ok: p.ok)
+    }
   }
 }
