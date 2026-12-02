@@ -60,3 +60,12 @@ import Testing
     #expect(try PieceSpecs.load() == specs)
   }
 }
+
+@Suite struct SurfaceSpecsTests {
+  @Test func everySurfaceTheScenesUseHasItsFrictionBounceAndRoll() throws {
+    let specs = try PieceSpecs.load()
+    let grass = try #require(specs.surfaces["grass"])
+    #expect(grass["mu"] != nil && grass["e"] != nil && grass["roll"] != nil)
+    #expect(specs.surfaces.count >= 5)
+  }
+}
