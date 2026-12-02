@@ -49,8 +49,9 @@ import KubbEngine
   /// The pitch refused one of this member's actions for its sender (`why: "sender"`): no
   /// dropped baton is taken again until the members change, or a member the pitch does not
   /// let act for a side would send it again about once a second.
-  /// The connected members (and host) when it was refused; nil when nothing is held.
-  private var togoSenderRefused: [String]?
+  /// The connected members (and host) when it was refused, and the match; nil when
+  /// nothing is held. A later match is not held by it.
+  private var togoSenderRefused: (members: [String], n: Int?)?
   public struct Outstanding: Sendable {
     public let id: String
     public let n, seq: Int
@@ -1011,7 +1012,7 @@ import KubbEngine
   }
   /// The members changed: a baton a sender refusal held may be this member's again.
   private func membersChanged() throws {
-    guard let then = togoSenderRefused, then != connectedNow() else { return }
+    guard let then = togoSenderRefused, then.members != connectedNow() else { return }
     togoSenderRefused = nil
     try retakeTogo()
   }
@@ -1633,7 +1634,9 @@ import KubbEngine
   /// The batons to go a rollback dropped, taken again while the match still waits for
   /// them, each applied, sent and shown on the board as this member's own.
   private func retakeTogo() throws {
-    guard !droppedTogo.isEmpty, !awaitingState, state == .match, togoSenderRefused == nil else { return }
+    guard !droppedTogo.isEmpty, !awaitingState, state == .match,
+      togoSenderRefused == nil || togoSenderRefused?.n != head?.n
+    else { return }
     let batons = droppedTogo
     droppedTogo = []
     // a baton of another match (the pitch moved on while this member was away) is gone
@@ -1683,7 +1686,7 @@ import KubbEngine
   /// newer than any action this member has seen).
   private func refused(_ id: String, why: String?) throws {
     guard outstanding.contains(where: { $0.id == id }) else { return }
-    if why == "sender" { togoSenderRefused = connectedNow() }
+    if why == "sender" { togoSenderRefused = (connectedNow(), head?.n) }
     try rollback()
     resync()
   }
