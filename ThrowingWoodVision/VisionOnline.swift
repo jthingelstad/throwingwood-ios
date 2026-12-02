@@ -160,6 +160,7 @@ struct VisionLobby: View {
     case .full: "This pitch is full."
     case .replaced: "This player joined from another device."
     case .kicked: "Taken off this pitch."
+    case .update: UpdateWords.onlineTitle + "."
     case .sealed: "This link holds a recorded match."
     case .namesRefused: "Cannot show this match."
     case .sceneUnavailable(let scene): "This pitch uses an unavailable scene (\(scene))."
