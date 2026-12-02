@@ -26,6 +26,8 @@ import Foundation
 
   private let playback: Playback
   private let frames: [ShotRecorder.Frame]
+  /// The frames' real time on the original's clock (s).
+  private let shown: Double
   /// Real time into the replay, on the original's clock (s), and the time held at the end.
   private var clock = 0.0, held = 0.0
   private var nextCue = 0
@@ -35,6 +37,7 @@ import Foundation
     guard let first = shot.frames.first else { return nil }
     playback = Playback(shot.recording)
     frames = shot.frames
+    shown = shot.frames.reduce(0) { $0 + $1.dt }
     headline = shot.recording.result.headline
     scene = shot.scene
     camera = first.camera
@@ -45,7 +48,7 @@ import Foundation
   }
 
   /// The length of the replay in seconds, its hold included.
-  public var duration: Double { frames.reduce(0) { $0 + $1.dt } / Self.speed + Self.hold }
+  public var duration: Double { shown / Self.speed + Self.hold }
 
   /// Moves the replay on by `dt` seconds of real time. True while it is still showing.
   @discardableResult public func tick(_ dt: Double) -> Bool {
@@ -73,7 +76,7 @@ import Foundation
       onFeedback?(playback.feedback[nextCue].cue)
       nextCue += 1
     }
-    if clock >= elapsed && index == frames.count - 1 {
+    if clock >= shown {
       held += dt
       if held >= Self.hold { done = true }
     }

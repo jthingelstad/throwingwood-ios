@@ -209,7 +209,7 @@ struct TVPitch: View {
         default: TVStatus(model: model, text: TVWords.status(game), ends: ends(game))
         }
       } else {
-        TVStatus(model: model, text: model.notice.isEmpty ? "Making the pitch…" : model.notice, ends: !model.notice.isEmpty)
+        TVStatus(model: model, text: model.notice.isEmpty ? "Connecting to the pitch…" : model.notice, ends: !model.notice.isEmpty)
       }
       if TVModel.probing {
         Text(model.probe).font(text(14)).opacity(0.01).accessibilityIdentifier("pitch-probe").accessibilityLabel(model.probe)
@@ -246,7 +246,7 @@ struct TVStatus: View {
 struct TVLobby: View {
   @Bindable var model: TVModel
   let game: OnlinePitch
-  @Namespace private var namespace
+  @FocusState private var startFocused: Bool
   var body: some View {
     HStack(alignment: .top, spacing: 70) {
       Plate {
@@ -270,14 +270,14 @@ struct TVLobby: View {
           Text("Also here: " + others.map(\.name).joined(separator: ", ")).font(text(28)).foregroundStyle(Color.tvInk)
         }
         if game.isHost && !game.observing {
-          if let scene = game.optionRows.first(where: { $0.id == "scene" }) {
-            sceneRow(scene)
-          }
           HStack(spacing: 30) {
             TVButton(title: TVWords.startMatch, go: true) { model.startMatch() }
               .disabled(!game.canStart)
-              .prefersDefaultFocus(true, in: namespace)
+              .focused($startFocused)
             Text(startLine).font(text(28)).foregroundStyle(Color.tvInk).fixedSize(horizontal: false, vertical: true)
+          }
+          if let scene = game.optionRows.first(where: { $0.id == "scene" }) {
+            sceneRow(scene)
           }
         } else {
           Text(TVWords.hostWaits).font(text(30)).foregroundStyle(Color.tvInk)
@@ -289,7 +289,8 @@ struct TVLobby: View {
       }
     }
     .padding(70)
-    .focusScope(namespace)
+    // the remote's focus goes to START MATCH as soon as there is a match to start
+    .onChange(of: game.canStart, initial: true) { _, can in if can { startFocused = true } }
   }
 
   private var startLine: String {
@@ -323,7 +324,7 @@ struct TVLobby: View {
     let value = game.options["scene"] ?? row.choices.first?[0] ?? "day"
     return ScrollView(.horizontal) {
       HStack(spacing: 18) {
-        Text("SCENE").font(text(24, .bold)).foregroundStyle(Color.tvInk)
+        Text("SCENE").font(text(24, .bold)).foregroundStyle(Color.tvInk).padding(.trailing, 16)
         ForEach(row.choices, id: \.self) { choice in
           let picked = choice[0] == value
           Button { model.pick("scene", choice[0]) } label: {
@@ -378,6 +379,7 @@ struct QRCode: View {
 struct TVBroadcast: View {
   @Bindable var model: TVModel
   let game: OnlinePitch
+  @FocusState private var againFocused: Bool
   var body: some View {
     let s = model.show
     ZStack {
@@ -394,6 +396,7 @@ struct TVBroadcast: View {
               Text(r).font(display(36)).foregroundStyle(Color.tvPaper).shadow(color: .black, radius: 0, x: 3, y: 3)
             }
             .accessibilityElement(children: .combine).accessibilityLabel("Replay, \(r)")
+            .accessibilityIdentifier("replay")
           } else if s.slow {
             Text(TVWords.slow).font(display(36)).foregroundStyle(Color.tvPaper).shadow(color: .black, radius: 0, x: 3, y: 3)
           }
@@ -470,6 +473,8 @@ struct TVBroadcast: View {
           TVButton(title: TVWords.leave) { model.leave() }
           if game.isHost && !game.observing {
             TVButton(title: TVWords.playAgain, go: true) { model.playAgain() }
+              .focused($againFocused)
+              .onAppear { againFocused = true }
           }
         }
       }

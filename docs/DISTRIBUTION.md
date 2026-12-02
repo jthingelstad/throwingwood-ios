@@ -250,6 +250,18 @@ player sees").
 `scripts/asc.swift` calls the App Store Connect API for the rest (groups,
 What to Test, review submissions).
 
+### The Apple TV build
+
+The Apple TV app (`ThrowingWoodTV`, [TVOS.md](TVOS.md)) shares `com.throwingwood.app`
+and its App Store record with the iPhone and visionOS apps; the owner added the tvOS
+platform in App Store Connect on 2026-12-01. `scripts/testflight.sh --tvos` archives it
+for `generic/platform=tvOS` exactly as `--visionos` archives the headset: the same full
+Mac suite first (`release-tests.log`), the same export options, the archive under
+`build/testflight/<version>-<build>/tvOS/`, the embedded commit checked, and the same
+`release-tests` status after an upload. `--tvos --archive-only` makes a signed local
+candidate without uploading. Each upload is the owner's call; tester groups and review
+submissions stay his.
+
 ## Outside testers and the App Store
 
 `scripts/testflight.sh --external` makes a build Apple can review for a
