@@ -37,8 +37,11 @@ import simd
   /// Where the pieces were the moment the last throw began (the inspector's "before").
   private var wasPlaying = false
   private var handoffAge = 0.0
-  /// The charge held now (the accessibility throw), seconds.
-  private(set) var charge: Double?
+  /// When the charge held now began (the accessibility throw), on the system's clock: the
+  /// same hold makes the same throw however the frames fall.
+  private var chargeStart: TimeInterval?
+  /// Seconds the charge has been held, while it is.
+  var charge: Double? { chargeStart.map { ProcessInfo.processInfo.systemUptime - $0 } }
   var hint = ""
   /// Sounds and rings are the presentation's: it sets these.
   var onCue: ((PitchFeedback, SIMD3<Float>?) -> Void)?
@@ -140,7 +143,7 @@ import simd
   func leave() {
     replay = nil
     inspection = nil
-    charge = nil
+    chargeStart = nil
     if let s = session { try? s.finishFlight() }
     kind = nil
     bump()
@@ -151,7 +154,7 @@ import simd
     lastTrack = nil
     replay = nil
     inspection = nil
-    charge = nil
+    chargeStart = nil
     hint = ""
     wasPlaying = false
     bump()
@@ -175,7 +178,7 @@ import simd
         handoffAge += dt
         if handoffAge > 1.6 { s.dismissHandoff(); handoffAge = 0; bump() }
       } else { handoffAge = 0 }
-      if charge != nil { charge! += dt; bump() }
+      if chargeStart != nil { bump() }
       if moved { bump() }
     } catch { message = String(describing: error) }
   }
@@ -242,13 +245,13 @@ import simd
   // The accessibility throw.
   func beginCharge() {
     guard canThrow else { return }
-    charge = 0
+    chargeStart = ProcessInfo.processInfo.systemUptime
     bump()
   }
 
   func endCharge() {
     guard let held = charge else { return }
-    charge = nil
+    chargeStart = nil
     if let d = SpatialCharge.delivery(draw: SpatialCharge.draw(after: held)) {
       release(d)
     } else {
@@ -258,7 +261,7 @@ import simd
   }
 
   func cancelCharge() {
-    charge = nil
+    chargeStart = nil
     bump()
   }
 
@@ -348,8 +351,13 @@ import simd
       return b
     }
     if let turn = n?.turn {
-      if let setup = n?.setup { b.title = "Turn \(turn) · \(setup.projectile == "kubb" ? "kubb" : "baton") \(setup.n) of \(setup.of)" }
-      else { b.title = "Turn \(turn)" }
+      // the iPhone's header words: "Turn 4 · baton 2 of 6 · 2 field kubbs"
+      let setup = n?.setup
+      b.title = HeaderWords.line(turn: turn, n: setup?.n, of: setup?.of, projectile: setup?.projectile,
+                                 watching: false, at: s.railAt, thrower: setup?.thrower)
+    }
+    if let a = b.baseA, let bb = b.baseB {
+      b.countsLabel = HeaderWords.counts(a: a, b: bb, teamA: b.teamA, teamB: b.teamB)
     }
     b.computer = s.computerTurn || n?.cpu == true
     if let result = s.result?.headline {
@@ -382,6 +390,7 @@ struct Board: Equatable {
   var baseB: Int?
   var computer = false
   var over = false
+  var countsLabel = ""
 }
 
 /// The last throw on its own clock: full speed or slow, paused or playing.

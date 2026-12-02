@@ -44,8 +44,7 @@ struct LifeSizeView: View {
       }
       Attachment(id: "place") { PlaceKubbSlot(game: game) }
     }
-    .gesture(groundGesture)
-    .gesture(woodGesture)
+    .gesture(pinchGesture)
     .simultaneousGesture(pieceTap)
     .preferredSurroundingsEffect(rig.dims(game) ? .systemDark : nil)
     .task {
@@ -72,32 +71,35 @@ struct LifeSizeView: View {
     .onDisappear { rig.tracker.stop() }
   }
 
-  private var groundGesture: some Gesture {
+  /// One pinch-and-hold, by what it starts on: the wood (without hand tracking, a drag that
+  /// throws), or the ground (look there: the target, and with Throw by holding, the charge).
+  private var pinchGesture: some Gesture {
     DragGesture(minimumDistance: 0)
-      .targetedToEntity(rig.stage.ground)
+      .targetedToAnyEntity()
       .onChanged { v in
-        guard !rig.aiming else { return }
-        rig.aiming = true
-        let p = v.convert(v.startLocation3D, from: .local, to: rig.stage.root)
-        game.aim(at: p)
-        if game.holdToThrow { game.beginCharge() }
+        if rig.pinch == nil {
+          if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
+            rig.pinch = .wood
+          } else if v.entity === rig.stage.ground {
+            rig.pinch = .ground
+            game.aim(at: v.convert(v.startLocation3D, from: .local, to: rig.stage.root))
+            if game.holdToThrow { game.beginCharge() }
+          } else {
+            rig.pinch = .other
+          }
+        }
+        if rig.pinch == .wood {
+          rig.drag(to: v.convert(v.location3D, from: .local, to: rig.place), time: v.time.timeIntervalSinceReferenceDate, game: game)
+        }
       }
       .onEnded { _ in
-        rig.aiming = false
-        if game.charge != nil { game.endCharge() }
+        switch rig.pinch {
+        case .wood?: rig.dragEnded(game: game)
+        case .ground?: if game.charge != nil { game.endCharge() }
+        default: break
+        }
+        rig.pinch = nil
       }
-  }
-
-  /// Without hand tracking (the simulator): take the wood with a pinch and drag it back and
-  /// through, as on the table.
-  private var woodGesture: some Gesture {
-    DragGesture(minimumDistance: 0)
-      .targetedToEntity(where: .has(WoodComponent.self))
-      .onChanged { v in
-        let at = v.convert(v.location3D, from: .local, to: rig.place)
-        rig.drag(to: at, time: v.time.timeIntervalSinceReferenceDate, game: game)
-      }
-      .onEnded { _ in rig.dragEnded(game: game) }
   }
 
   private var pieceTap: some Gesture {
@@ -123,7 +125,8 @@ struct WoodComponent: Component {}
   var panel: Entity?
   var ends: [Entity] = []
   var placeButton: Entity?
-  var aiming = false
+  enum Pinch { case wood, ground, other }
+  var pinch: Pinch?
 
   private var anchor = PitchAnchor(yaw: 0, translation: .zero)
   /// The yaw the space opened with: the way the person faced.

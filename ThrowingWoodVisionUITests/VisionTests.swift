@@ -126,6 +126,15 @@ final class VisionTests: XCTestCase {
     element(app, "inspector-done").tap()
     element(app, "replay-done").tap()
     XCTAssertTrue(title.waitForExistence(timeout: 10))
+
+    // the match is kept: a relaunch offers it again and carries on
+    app.terminate()
+    app.launch()
+    let resume = element(app, "resume")
+    XCTAssertTrue(resume.waitForExistence(timeout: 30))
+    resume.tap()
+    XCTAssertTrue(title.waitForExistence(timeout: 30))
+    XCTAssertTrue(title.label.hasPrefix("Turn 3"), "resumed at \(title.label)")
   }
 
   @MainActor func testInspectASet() throws {
@@ -139,6 +148,25 @@ final class VisionTests: XCTestCase {
     XCTAssertTrue(numbers.label.contains("90") || app.staticTexts["90 × 90 × 300 mm"].exists)
     Thread.sleep(forTimeInterval: 1)
     shot("05-set-inspector")
+  }
+
+  /// Every scene the engine offers opens at life size, with its own ground and set.
+  @MainActor func testEveryScenePractises() throws {
+    let app = launch()
+    let practice = element(app, "practice")
+    XCTAssertTrue(practice.waitForExistence(timeout: 30))
+    for id in ["day", "beach", "night", "tournament", "court", "snow", "bw", "neon", "mars"] {
+      XCTAssertTrue(practice.waitForExistence(timeout: 20), id)
+      practice.tap()
+      element(app, "scene-\(id)").tap()
+      let scene = element(app, "board-scene")
+      XCTAssertTrue(element(app, "hold-to-throw").waitForExistence(timeout: 30), id)
+      Thread.sleep(forTimeInterval: 1.5)
+      shot("07-scene-\(id)")
+      XCTAssertFalse(scene.label.isEmpty)
+      element(app, "more").tap()
+      app.buttons["Home"].tap()
+    }
   }
 
   @MainActor func testTechnoPractice() throws {

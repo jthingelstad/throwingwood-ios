@@ -16,6 +16,7 @@ struct ThrowingWoodVisionApp: App {
     WindowGroup(id: "table") {
       Navigator(game: game) { nav in
         TabletopView(game: game, switchPlace: nav.switchPlace, goHome: nav.goHome)
+          .onDisappear { nav.closed(.table) }
       }
     }
     .windowStyle(.volumetric)
@@ -24,6 +25,7 @@ struct ThrowingWoodVisionApp: App {
     ImmersiveSpace(id: "life") {
       Navigator(game: game) { nav in
         LifeSizeView(game: game, switchPlace: nav.switchPlace, goHome: nav.goHome)
+          .onDisappear { nav.closed(.life) }
       }
     }
     .immersionStyle(selection: .constant(.mixed), in: .mixed)
@@ -42,6 +44,8 @@ struct Nav {
   let switchPlace: () -> Void
   let goHome: () -> Void
   let inspectSet: (String) -> Void
+  /// A presentation the system closed (the Digital Crown, a window's close button): home again.
+  let closed: (Game.Place) -> Void
 }
 
 struct Navigator<Content: View>: View {
@@ -52,7 +56,7 @@ struct Navigator<Content: View>: View {
   @Environment(\.openImmersiveSpace) private var openSpace
   @Environment(\.dismissImmersiveSpace) private var dismissSpace
 
-  var body: some View { content(Nav(enter: enter, switchPlace: switchPlace, goHome: goHome, inspectSet: inspectSet)) }
+  var body: some View { content(Nav(enter: enter, switchPlace: switchPlace, goHome: goHome, inspectSet: inspectSet, closed: closed)) }
 
   /// Into a match or a practice: at life size, the table if the space cannot open.
   func enter() {
@@ -93,6 +97,13 @@ struct Navigator<Content: View>: View {
       openWindow(id: "home")
       if wasLife { await dismissSpace() } else { dismissWindow(id: "table") }
     }
+  }
+
+  func closed(_ place: Game.Place) {
+    // switching sets the new place first, and going home leaves the match first
+    guard game.kind != nil, game.place == place else { return }
+    game.leave()
+    openWindow(id: "home")
   }
 
   func inspectSet(_ scene: String) {
