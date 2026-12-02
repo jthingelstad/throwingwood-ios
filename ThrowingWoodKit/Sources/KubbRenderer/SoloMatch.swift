@@ -174,6 +174,11 @@ public struct MatchNeed: Decodable {
     public let thrower: Player?
     /// The king shot (from the baseline, even in a Kid match).
     public let kingShot: Bool?
+    /// The aim the engine offered this person's baton could not keep the king out of the
+    /// line to a field kubb (engine 1.13.0, kubb-engine docs/SESSION.md "The king out of
+    /// the line"); absent otherwise. The aim's own `kingInLine` says the same from the
+    /// start, and follows every move after it.
+    public let kingInLine: Bool?
     /// What the engine raised and placed itself just before this throw (engine 0.16.0,
     /// kubb-engine docs/SESSION.md "need"): on the first throw need after it, else nil.
     let settled: Settled?

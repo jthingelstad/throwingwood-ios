@@ -224,6 +224,14 @@ public enum FitHeightRule {
   }
 }
 
+/// The warning while a baton's line meets the king (engine 1.13.0, kubb-engine
+/// docs/SESSION.md "The king out of the line"): shown beside the aim while the engine's
+/// `aim.kingInLine` is true for this device's own throw (`PitchSession.kingWarning`), on
+/// the iPhone, the iPad and the Vision Pro alike, and said once by VoiceOver when it comes.
+public enum KingWords {
+  public static let inTheWay = "The king is in the way"
+}
+
 /// The throw to go's words (engine 1.4.0, kubb-engine docs/SESSION.md "The throw to go"):
 /// each team throws one baton at the king, the nearer that leaves it standing throws first.
 /// The engine's own line (`result.text`) is the game file's; these are the screen's, short

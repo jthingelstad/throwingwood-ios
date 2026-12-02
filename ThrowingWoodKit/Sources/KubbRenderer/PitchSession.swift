@@ -86,6 +86,10 @@ struct Aim: Decodable {
   let kidY: Double?
   let lineY, forwardY, halfWidth, backMax: Double?
   let rail: Rail?
+  /// The line from the stance to the circle, as aimed now, passes within the king's
+  /// reach on its way to a field kubb, a person's baton in a match (engine 1.13.0,
+  /// kubb-engine docs/SESSION.md "The king out of the line"); absent otherwise.
+  let kingInLine: Bool?
 }
 struct AimOutput: Decodable {
   let aim: Aim, camera: Camera
@@ -305,6 +309,14 @@ public final class PitchSession {
     return owe.map { n.teams?[$0] ?? "Team \($0)" }
   }
   public private(set) var windText: String?, advantageText: String?, slow = false
+  /// The engine's `aim.kingInLine` as last read (engine 1.13.0): the line as aimed now
+  /// meets the king on its way to a field kubb. Every aim the engine gives sets it, so it
+  /// follows the stance and the circle as they move.
+  public private(set) var kingInLine = false
+  /// "The king is in the way" shows now (KingWords): the engine says the line meets the
+  /// king, and the throw is this device's own to aim (a person's, not the computer's, a
+  /// watched remote one's or one in flight).
+  public var kingWarning: Bool { kingInLine && canAim && need?.kind == "throw" }
   /// What the thrower aims at, the engine's rail (`rail.r1`: "FIELD 2", "BASE 5", "KING").
   public private(set) var railAt: String?
   /// The throw's distance in m, stance to target (the engine's plan `dist`), for the
@@ -620,6 +632,7 @@ public final class PitchSession {
   func aim(_ a: Aim, camera c: Camera) {
     windText = a.wind?.text
     advantageText = a.advText
+    kingInLine = a.kingInLine == true
     railAt = a.rail?.r1
     distance = a.plan?.dist
     camera = c

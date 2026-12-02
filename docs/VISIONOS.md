@@ -43,6 +43,13 @@ touch (`SpatialSwing` in `KubbRenderer/SpatialPlay.swift`):
   (`neutralRise`);
 - the swing's sideways drift steers up to ten degrees, as on the phone.
 
+While the aim's line from the stance to the target meets the king on its way to a field kubb (engine 1.13.0's
+`aim.kingInLine`, `PitchSession.kingWarning`), the line by the wood says "The king is in the way", at life size and on
+the table, first and with any stroke's hint under it; it goes the moment the target or the stance moves off the line,
+and VoiceOver says it once each time it comes (`Game.kingWarning`). The target ring and the stance are the engine's
+(`aim.marker`, `aim.thrower`), so a stance it offers off the target's axis to keep the king out of the line is drawn
+where the engine puts it.
+
 For a player's first three throws a line by the wood says how ("Pinch the baton, swing underhand, open your
 fingers"), and a stroke that was not a throw says why there ("Swing through before you let go"). A hand near the
 wood makes it grow a little, to say a pinch will take it (within 30 cm).
