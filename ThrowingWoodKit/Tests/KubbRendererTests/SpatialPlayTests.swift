@@ -160,6 +160,24 @@ import simd
 
   // MARK: - PitchAnchor
 
+  /// Only the Tournament's grass is mown in stripes, three 1 m bands along the pitch as the
+  /// phone draws them; Park and every other scene are plain (QA 2026-12-02: Park had
+  /// crosswise stripes).
+  @Test func onlyTheTournamentIsMownInStripes() {
+    let across = stride(from: -2.45, through: 2.45, by: 0.1).map { $0 }
+    for look in ["day", "beach", "night", "court", "snow", "bw", "neon", "mars"] {
+      let surface = SceneID.entry(look).surface
+      #expect(!across.contains { SpatialPalette.mown(look: look, surface: surface, x: $0) }, "\(look)")
+    }
+    let mown = across.filter { SpatialPalette.mown(look: "tournament", surface: .grass, x: $0) }
+    #expect(mown.count == 30)
+    #expect(SpatialPalette.mown(look: "tournament", surface: .grass, x: -2.45))
+    #expect(!SpatialPalette.mown(look: "tournament", surface: .grass, x: -1.45))
+    #expect(SpatialPalette.mown(look: "tournament", surface: .grass, x: 0))
+    #expect(SpatialPalette.mown(look: "tournament", surface: .grass, x: 2.45))
+    #expect(!SpatialPalette.mown(look: "tournament", surface: .sand, x: 0))
+  }
+
   @Test func theYawTurnsThePitchToTheWayAPersonFaces() {
     #expect(PitchAnchor.yaw(facing: [0, 0, -1]) == 0)
     #expect(abs(PitchAnchor.yaw(facing: [-1, 0, 0]) - .pi / 2) < 1e-6)
