@@ -14,6 +14,12 @@
 #   scripts/testflight.sh --tvos --archive-only        signed local Apple TV candidate
 #   scripts/testflight.sh --tvos                       internal tvOS upload
 #
+# The team has no Apple TV registered, so there is no tvOS development
+# profile to archive with. The tvOS archive is built unsigned and signed for
+# the App Store at export (a distribution profile needs no device): first to
+# a local .ipa whose signature and entitlements are checked, then for upload.
+# Its --archive-only signs that local .ipa too, so it uses the key below.
+#
 # See AGENTS.md and docs/DISTRIBUTION.md for distribution ownership.
 #
 # Needs the team in Config/Signing.local.xcconfig and the app made in App
@@ -70,7 +76,7 @@ version=$(scripts/version.sh)
 # found while the operation can still be retried without another Apple build.
 if (( ! archive_only )); then repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner); fi
 auth=()
-if [[ $archive_only == 0 && -f Config/AppStoreConnect.local ]]; then
+if [[ ( $archive_only == 0 || $platform == tvOS ) && -f Config/AppStoreConnect.local ]]; then
   key_id=$(sed -nE 's/^ASC_KEY_ID=([A-Z0-9]+)$/\1/p' Config/AppStoreConnect.local)
   issuer=$(sed -nE 's/^ASC_ISSUER_ID=([0-9a-f-]+)$/\1/p' Config/AppStoreConnect.local)
   key=$HOME/.appstoreconnect/private_keys/AuthKey_$key_id.p8
@@ -102,16 +108,61 @@ archive="$out/$scheme.xcarchive"
 echo "Throwing Wood for $platform $version, build $build ($sha)"
 provision=()
 if (( ! archive_only )); then provision=(-allowProvisioningUpdates); fi
+unsigned=()
+if [[ $platform == tvOS ]]; then
+  # No development profile without a registered Apple TV: archive unsigned
+  # and let the export sign it for the App Store.
+  provision=()
+  unsigned=(CODE_SIGNING_ALLOWED=NO)
+  team=$(sed -nE 's/^[[:space:]]*DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*([A-Z0-9]{10}).*$/\1/p' "$signing" | head -n 1)
+  # An unsigned archive names no team, so the export options do.
+  cp "$options" "$out/ExportOptions-tvOS.plist"
+  options=$out/ExportOptions-tvOS.plist
+  /usr/libexec/PlistBuddy -c "Add :teamID string $team" "$options"
+fi
 xcodebuild -project ThrowingWood.xcodeproj -scheme "$scheme" -configuration Release \
   -destination "generic/platform=$platform" -archivePath "$archive" -xcconfig "$signing" \
-  ${provision[@]+"${provision[@]}"} ${auth[@]+"${auth[@]}"} -quiet archive
+  ${provision[@]+"${provision[@]}"} ${auth[@]+"${auth[@]}"} ${unsigned[@]+"${unsigned[@]}"} -quiet archive
 app="$archive/Products/Applications/$scheme.app"
 archived=$(/usr/libexec/PlistBuddy -c 'Print :ThrowingWoodCommit' "$app/Info.plist")
 if [[ $archived != "$sha" || $(git rev-parse HEAD) != "$sha" || -n $(git status --porcelain) ]]; then
   echo "The archive or checkout differs from the tested commit. Start the release again." >&2
   exit 1
 fi
-codesign --verify --deep --strict "$app"
+if [[ $platform == tvOS ]]; then
+  # Sign a local copy for the App Store and check it before anything uploads.
+  local_options=$out/ExportOptions-tvOS-local.plist
+  cp "$options" "$local_options"
+  /usr/libexec/PlistBuddy -c "Set :destination export" "$local_options"
+  xcodebuild -exportArchive -archivePath "$archive" \
+    -exportOptionsPlist "$local_options" -exportPath "$out/signed" \
+    -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}
+  ditto -x -k "$out/signed/$scheme.ipa" "$out/signed/ipa"
+  signed_app="$out/signed/ipa/Payload/$scheme.app"
+  codesign --verify --deep --strict "$signed_app"
+  codesign -d --entitlements - --xml "$signed_app" > "$out/signed/entitlements.plist" 2>/dev/null
+  has() { /usr/libexec/PlistBuddy -c "Print :$1" "$out/signed/entitlements.plist" 2>/dev/null; }
+  if [[ $(has application-identifier) != "$team.com.throwingwood.app" || $(has get-task-allow) == true ]]; then
+    echo "The signed Apple TV app is not an App Store build of com.throwingwood.app: $out/signed/entitlements.plist" >&2
+    exit 1
+  fi
+  # An unsigned archive carries no entitlements of its own; any the target
+  # declares must still be in the signed app.
+  declared=$(xcodebuild -project ThrowingWood.xcodeproj -target "$scheme" -configuration Release \
+    -xcconfig "$signing" -showBuildSettings 2>/dev/null | sed -nE 's/^[[:space:]]*CODE_SIGN_ENTITLEMENTS = (.+)$/\1/p')
+  if [[ -n $declared ]]; then
+    for k in $(/usr/libexec/PlistBuddy -c Print "$declared" | sed -nE 's/^    ([^ ]+) = .*$/\1/p'); do
+      if ! has "$k" > /dev/null; then
+        echo "The signed Apple TV app lacks $k from $declared. A registered Apple TV is needed to archive it signed." >&2
+        exit 1
+      fi
+    done
+  fi
+  echo "Signed for the App Store: $out/signed/$scheme.ipa"
+  if (( archive_only )); then exit 0; fi
+else
+  codesign --verify --deep --strict "$app"
+fi
 if (( archive_only )); then
   echo "Verified signed archive: $archive"
   exit 0
