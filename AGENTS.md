@@ -76,13 +76,13 @@ agrees. So:
   released engine, its own, 21 matches and 880 actions; v1.4.0 to v1.4.2 keep v1.3.0's, 21
   matches and 886 actions; v1.5.0 its own, 29 matches and 1173 actions; v1.7.0 its own, 29
   matches and 1162 actions (the faithful pieces); v1.8.0 its own, 33 matches and 1334 actions, retained by v1.8.1; v1.9.1 retains v1.9.0’s 34 matches and 1353 actions;
-  v1.10.0 its own, 34 matches and 1196 actions; v1.11.0 its own, 34 matches and 1172 actions; arbitrary older corpora are not accepted). Never edit the
+  v1.10.0 its own, 34 matches and 1196 actions; v1.11.0 its own, 34 matches and 1172 actions; v1.12.0 its own, 34 matches and 1287 actions; arbitrary older corpora are not accepted). Never edit the
   vendored files; a fix belongs
   in kubb-engine, then here by moving to its next tag. Never write in the
   kubb-engine checkout from here.
 - **The newest engine only** (the owner, 2026-12-01: "No person other than me has played
   any of these. Just drop backward compatibility and playing saved games as a requirement
-  until we get further along."). App 1.7.0 carries engine 1.11.0 alone, named by `TAG`;
+  until we get further along."). App 1.8.0 carries engine 1.12.0 alone, named by `TAG`;
   `check` fails on any older engine folder, `Supported.swift`, `.copy("Engines")` or stale
   built bundle. A match belongs to the engine it was started on (its `match.engine`
   major.minor), so a saved game, replay or pitch from an older engine is never played,
@@ -552,7 +552,7 @@ checks this; keep it passing when a setting is added.
 A scene is the engine's (core/scenes, engine 0.14; Jamie, 2026-11-21: "a Scene should
 have an allowed set of surfaces and pitch types"): it decides a match's surface and kubb
 set, and the app draws the world, the controls' skin and the throw's effects for it. Physics comes from the engine, including each surface's treatment of wood, fixtures and local gravity.
-The nine scenes on 1.11 are Park (`day`), Beach, Camping (`night`), Tournament,
+The nine scenes on 1.12 are Park (`day`), Beach, Camping (`night`), Tournament,
 Court, Snow, Black & White (`bw`), Techno (`neon`) and Mars. "A scene, pitch surface, set
 are a single unit" (the owner, 2026-12-01): each has one surface and one kubb set, and no
 screen offers a surface or set choice. Court plays on `foam`, a soft EVA mat drawn matte in
@@ -566,7 +566,7 @@ surface this build does not know decodes as grass (`Surface.init(from:)`), never
 
 - **The catalogue** is the engine's; `SceneID.catalogue` is the app's copy for the
   renderer, held to the engine's `scenes()` by a test. `SceneID.drawn` lists the scenes
-  this build draws besides the day (Minnesota's drawing stays, unreachable on 1.11).
+  this build draws besides the day (Minnesota's drawing stays, unreachable on 1.12).
 - Read selectable scenes and their defaults from the engine that owns the match or
   lobby. The app carries no other engine, so no other engine's scenes are played. When a
   menu reopens, validate the stored choice against its current engine's option row.

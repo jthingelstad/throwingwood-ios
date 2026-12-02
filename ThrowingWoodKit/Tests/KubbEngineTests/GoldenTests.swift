@@ -71,7 +71,7 @@ func goldenFolder(_ minor: String) -> String {
 /// The corpus each carried engine is pinned to, and its size: a new engine, or one we
 /// decide to support again (docs/ENGINES.md), changes this on purpose.
 let pinnedCorpora: [String: (corpus: String, matches: Int)] = [
-  "1.11": ("1.11.0", 34)
+  "1.12": ("1.12.0", 34)
 ]
 
 /// One golden match on one carried engine.
@@ -148,7 +148,7 @@ let appleLibmProof = ProcessInfo.processInfo.environment["KUBB_APPLE_LIBM_PROOF"
   /// The newest engine alone, with its own reference corpus (the owner, 2026-12-01:
   /// "Just drop backward compatibility"; docs/ENGINES.md).
   @Test func everyCarriedEngineHasItsOwnCorpus() throws {
-    #expect(Engine.carried == ["1.11"])
+    #expect(Engine.carried == ["1.12"])
     #expect(Set(pinnedCorpora.keys) == Set(Engine.carried))
     for mm in Engine.carried {
       let engine = try Engine(minor: mm, appVersion: testAppVersion)
@@ -158,7 +158,7 @@ let appleLibmProof = ProcessInfo.processInfo.environment["KUBB_APPLE_LIBM_PROOF"
       #expect(corpus.matches.count == pinnedCorpora[mm]?.matches)
       #expect(corpus.tune == Engine.tune)
     }
-    for gone in ["1.10", "1.9", "1.8", "1.7", "1.5", "1.4", "1.0", "0.18", "0.9"] {
+    for gone in ["1.11", "1.10", "1.9", "1.8", "1.7", "1.5", "1.4", "1.0", "0.18", "0.9"] {
       #expect(throws: EngineError.notCarried(gone)) { try Engine(minor: gone, appVersion: testAppVersion) }
     }
   }
