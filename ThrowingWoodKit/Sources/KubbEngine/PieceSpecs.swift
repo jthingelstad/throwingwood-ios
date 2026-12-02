@@ -49,6 +49,10 @@ public struct PieceSpecs: Sendable, Equatable {
   /// kind's own numbers are the body's template, which the pitch's stakes resize.
   public let stakeHeight: Double
   public let stakeRadius: Double
+  /// How each surface treats wood (core/world.lua `world.surfaces`): every number its
+  /// parameter set has, by the engine's own names (`mu` friction, `e` restitution, `roll`
+  /// rolling resistance, and whatever else that engine gives), keyed by surface id.
+  public let surfaces: [String: [String: Double]]
 
   /// The engine's numbers, read once and kept.
   public static func load() throws -> PieceSpecs { try loaded.get() }
@@ -76,7 +80,7 @@ public struct PieceSpecs: Sendable, Equatable {
       kubb: try kind("kubb"), king: try kind("king"), baton: try kind("baton"), stake: try kind("stake"),
       realWeights: wire.tune.realWeights > 0, batonEnd: wire.tune.batonEnd > 0, batonRim: wire.tune.batonRim,
       bevel: wire.tune.bevel > 0, bevelSize: wire.tune.bevelSize, rimPoints: wire.tune.rimPoints,
-      stakeHeight: wire.stakeHeight, stakeRadius: wire.stakeRadius)
+      stakeHeight: wire.stakeHeight, stakeRadius: wire.stakeRadius, surfaces: wire.surfaces ?? [:])
   }
 
   private struct Wire: Decodable {
@@ -97,6 +101,7 @@ public struct PieceSpecs: Sendable, Equatable {
     let kinds: [String: K]
     let tune: Tune
     let stakeHeight, stakeRadius: Double
+    let surfaces: [String: [String: Double]]?
   }
 
   // Each kind's template (body.kinds), its mass by body.massOf and the bevel and rim a new
@@ -117,7 +122,16 @@ public struct PieceSpecs: Sendable, Equatable {
         }
       end
       local t = body.tune
+      local surfaces = {}
+      for id, set in pairs(tw.world.surfaces or {}) do
+        local numbers = {}
+        for k, v in pairs(set) do
+          if type(v) == "number" then numbers[k] = v end
+        end
+        surfaces[id] = numbers
+      end
       return json.encode {
+        surfaces = surfaces,
         kinds = kinds,
         tune = { realWeights = t.realWeights, batonEnd = t.batonEnd, batonRim = t.batonRim,
           bevel = t.bevel, bevelSize = t.bevelSize, rimPoints = t.rimPoints },

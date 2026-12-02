@@ -131,16 +131,14 @@ import UIKit
               shown: Shown, inspection: Inspection?, dt: Double) {
     let looksChanged = newLook != look
     look = newLook
-    let exaggerate: Float = inspection?.heights == true ? inspection!.exaggeration : 1
-    let contours = inspection?.heights == true && inspection!.contours
-    let key = "\(look)|\(surface.rawValue)|\(ObjectIdentifier(terrain ?? PitchStage.flat).hashValue)|\(exaggerate)|\(contours)"
+    let key = "\(look)|\(surface.rawValue)|\(ObjectIdentifier(terrain ?? PitchStage.flat).hashValue)"
     if key != groundKey {
       groundKey = key
-      buildGround(terrain, surface: surface, exaggerate: exaggerate, contours: contours)
+      buildGround(terrain, surface: surface)
       buildFixtures(terrain)
     }
     if looksChanged { for (id, e) in pieces { e.removeFromParent(); pieces[id] = nil } }
-    drawPieces(Self.lifted(shown.pieces, terrain, exaggerate), set: set, inspecting: inspection != nil)
+    drawPieces(shown.pieces, set: set, inspecting: inspection != nil)
     let skin = SceneSkin.of(look)
     let accent = color(skin.mono ? skin.ink : skin.accent)
 
@@ -200,7 +198,7 @@ import UIKit
     drawCrossLines(inspection == nil ? shown.crossLines : [], terrain: terrain, accent: accent)
     drawSnow()
     drawEffects(shown, dt: dt)
-    drawOverlays(inspection, terrain: terrain, exaggerate: exaggerate)
+    drawOverlays(inspection, terrain: terrain)
   }
 
   /// The advantage line (and a Kid match's line): dashes across the pitch on the ground.
@@ -242,15 +240,15 @@ import UIKit
 
   private static let flat = PitchGround.flatStandIn
 
-  /// With the height field exaggerated, each piece rides up with the ground under it.
-  static func lifted(_ pieces: [SpatialPiece], _ terrain: PitchGround?, _ exaggerate: Float) -> [SpatialPiece] {
-    guard exaggerate != 1, let terrain else { return pieces }
-    return pieces.map { p in
-      let (x, y) = SpatialFrame.pitch(p.position)
-      let lift = Float(terrain.height(x: x, y: y)) * (exaggerate - 1)
-      return SpatialPiece(id: p.id, kind: p.kind, team: p.team, position: p.position + [0, lift, 0],
-                          rotation: p.rotation, engine: p.engine)
+  /// The piece an entity belongs to (its model or one of the model's bands, edges or crown):
+  /// the id of the model that hangs from the pieces' container, or nil for anything else.
+  func pieceID(of entity: Entity) -> String? {
+    var e: Entity? = entity
+    while let x = e {
+      if x.parent === piecesRoot { return x.name.isEmpty ? nil : x.name }
+      e = x.parent
     }
+    return nil
   }
 
   private func drawPieces(_ shown: [SpatialPiece], set: String, inspecting: Bool) {
@@ -326,17 +324,17 @@ import UIKit
 
   // MARK: The inspector's overlays
 
-  private func drawOverlays(_ i: Inspection?, terrain: PitchGround?, exaggerate: Float) {
+  private func drawOverlays(_ i: Inspection?, terrain: PitchGround?) {
     guard let i else {
       if !overlayKey.isEmpty { overlays.children.removeAll(); overlayKey = "" }
       return
     }
-    let key = "\(ObjectIdentifier(i).hashValue)|\(i.shapes)|\(i.contacts)|\(i.path)|\(i.selected ?? "")|\(exaggerate)"
+    let key = "\(ObjectIdentifier(i).hashValue)|\(i.shapes)|\(i.contacts)|\(i.path)|\(i.selected ?? "")"
     guard key != overlayKey else { return }
     overlayKey = key
     overlays.children.removeAll()
     let specs = try? PieceSpecs.load()
-    let pieces = Self.lifted(i.pieces, terrain, exaggerate)
+    let pieces = i.pieces
     if i.shapes, let specs {
       for p in pieces {
         let shape = Wood.collisionShape(p.kind, specs: specs)
@@ -353,7 +351,7 @@ import UIKit
         let half: Float = p.kind == "king" ? 0.15 : p.kind == "baton" ? 0.022 : 0.075
         let foot = p.upright ? p.position - up * (up.y > 0 ? half : -half) : p.position - [0, half * 0.47, 0]
         let (x, y) = SpatialFrame.pitch(p.position)
-        let h = Float(terrain?.height(x: x, y: y) ?? 0) * exaggerate
+        let h = Float(terrain?.height(x: x, y: y) ?? 0)
         let gap = foot.y - h
         let ok = abs(gap) < 0.006
         let dot = ModelEntity(mesh: .generateSphere(radius: 0.012), materials: [UnlitMaterial(color: ok ? .systemGreen : .systemOrange)])
@@ -390,19 +388,17 @@ import UIKit
 
   // MARK: Ground
 
-  private func buildGround(_ terrain: PitchGround?, surface: Surface, exaggerate: Float, contours: Bool) {
+  private func buildGround(_ terrain: PitchGround?, surface: Surface) {
     let palette = SpatialPalette.ground(look: look, surface: surface)
     let step = 0.1
     let xs = stride(from: -3.6, through: 3.6001, by: step).map { $0 }
     let ys = stride(from: -1.6, through: 9.6001, by: step).map { $0 }
     var vertices: [SIMD3<Float>] = []
-    var heights: [Double] = []
     vertices.reserveCapacity(xs.count * ys.count)
     for y in ys {
       for x in xs {
         let h = terrain?.height(x: x, y: y) ?? 0
-        heights.append(h)
-        vertices.append(SpatialFrame.point(x: x, y: y, z: h * Double(exaggerate), turned: false))
+        vertices.append(SpatialFrame.point(x: x, y: y, z: h, turned: false))
       }
     }
     var indices: [UInt32] = []
@@ -415,11 +411,7 @@ import UIKit
         let x = xs[c] + step / 2, y = ys[r] + step / 2
         let inside = abs(x) < 2.5 && y > 0 && y < 8
         var m: UInt32
-        if contours {
-          let h = (heights[Int(a)] + heights[Int(a) + 1] + heights[Int(b)] + heights[Int(b) + 1]) / 4
-          m = UInt32(abs(Int(floor(h * 1000 / 10))) % 2)
-          if !inside { m += 2 }
-        } else if !inside {
+        if !inside {
           m = 2
         } else {
           m = (look == "day" || look == "tournament") && Int(floor(y)) % 2 == 1 ? 1 : 0
@@ -432,9 +424,7 @@ import UIKit
     d.primitives = .triangles(indices)
     d.materials = .perFace(faces)
     let mats: [any RealityKit.Material]
-    if contours {
-      mats = [mat(0xf2e3b6), mat(0x9c7a45), mat(0x6f6f6f), mat(0x4a4a4a)]
-    } else if look == "neon" {
+    if look == "neon" {
       var floor = PhysicallyBasedMaterial()
       floor.baseColor = .init(tint: color(0x03070d))
       floor.roughness = 0.25
@@ -451,10 +441,10 @@ import UIKit
     if let mesh = try? MeshResource.generate(from: [d]) {
       ground.model = ModelComponent(mesh: mesh, materials: mats)
     }
-    buildLines(terrain, palette: palette, exaggerate: exaggerate)
+    buildLines(terrain, palette: palette)
   }
 
-  private func buildLines(_ terrain: PitchGround?, palette: (pitch: Int, stripe: Int, rough: Int, line: Int), exaggerate: Float) {
+  private func buildLines(_ terrain: PitchGround?, palette: (pitch: Int, stripe: Int, rough: Int, line: Int)) {
     var segments: [(SIMD2<Double>, SIMD2<Double>)] = [
       ([-2.5, 0], [2.5, 0]), ([-2.5, 8], [2.5, 8]), ([-2.5, 4], [2.5, 4]),
       ([-2.5, 0], [-2.5, 8]), ([2.5, 0], [2.5, 8]),
@@ -478,7 +468,7 @@ import UIKit
       for i in 0...n {
         let p = s.0 + (s.1 - s.0) * Double(i) / Double(n)
         for q in [p - side, p + side] {
-          let h = (terrain?.height(x: q.x, y: q.y) ?? 0) * Double(exaggerate) + 0.006
+          let h = (terrain?.height(x: q.x, y: q.y) ?? 0) + 0.006
           vertices.append(SpatialFrame.point(x: q.x, y: q.y, z: h, turned: false))
         }
       }

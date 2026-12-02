@@ -196,16 +196,11 @@ struct InspectorControls: View {
       HStack {
         Toggle("Shapes", isOn: $inspection.shapes)
         Toggle("Contacts", isOn: $inspection.contacts)
+          .accessibilityIdentifier("toggle-contacts")
         Toggle("Path", isOn: $inspection.path)
-        Toggle("Heights", isOn: $inspection.heights)
-          .accessibilityIdentifier("toggle-heights")
       }.toggleStyle(.button)
-      if inspection.heights {
-        HStack {
-          Text("Height ×\(Int(inspection.exaggeration))").font(.headline.monospacedDigit()).frame(width: 130, alignment: .leading)
-          Slider(value: $inspection.exaggeration, in: 1...40, step: 1).accessibilityIdentifier("exaggeration")
-          Toggle("Contours", isOn: $inspection.contours).toggleStyle(.button)
-        }
+      if let surface = game.session?.spatialSurface {
+        SurfaceReadout(surface: surface)
       }
       if let id = inspection.selected, let p = inspection.pieces.first(where: { $0.id == id }) {
         PoseText(piece: p)
@@ -289,5 +284,35 @@ struct PlaceKubbSlot: View {
     if let p = game.session?.spatialPunishment, game.inspection == nil {
       PlaceKubbButton(game: game, ok: p.ok)
     }
+  }
+}
+
+/// How the pitch's surface treats wood: the engine's own constants for it.
+struct SurfaceReadout: View {
+  let surface: Surface
+  @State private var numbers: [String: Double]?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      if let n = numbers {
+        Text("\(surface.name): friction \(f(n["mu"])) · bounce \(f(n["e"])) · rolling \(f(n["roll"], 3))")
+          .font(.headline.monospacedDigit())
+        let rest = n.keys.filter { !["mu", "e", "roll"].contains($0) }.sorted()
+        if !rest.isEmpty {
+          Text(rest.map { "\($0) \(f(n[$0], 3))" }.joined(separator: "  "))
+            .font(.system(.footnote, design: .monospaced)).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      } else {
+        Text(surface.name).font(.headline)
+      }
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("surface-readout")
+    .task(id: surface) { numbers = (try? PieceSpecs.load())?.surfaces[surface.rawValue] }
+  }
+
+  private func f(_ v: Double?, _ digits: Int = 2) -> String {
+    v.map { String(format: "%.\(digits)f", $0) } ?? "–"
   }
 }

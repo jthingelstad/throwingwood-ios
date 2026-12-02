@@ -100,9 +100,7 @@ struct TabletopView: View {
     SpatialTapGesture()
       .targetedToAnyEntity()
       .onEnded { v in
-        var e: Entity? = v.entity
-        while let x = e, x.parent !== rig.stage.root, x.parent != nil { e = x.parent }
-        guard let id = e?.name, !id.isEmpty, id != "ground" else { return }
+        guard let id = rig.stage.pieceID(of: v.entity) else { return }
         rig.tapped(piece: id, game: game)
       }
   }

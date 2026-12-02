@@ -440,9 +440,6 @@ struct Board: Equatable {
   var shapes = true
   var contacts = false
   var path = true
-  var heights = false
-  var exaggeration: Float = 10
-  var contours = true
   var selected: String?
 
   init(pieces: [SpatialPiece], track: SpatialTrack?, at: Double?) {

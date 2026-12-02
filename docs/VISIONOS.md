@@ -91,14 +91,17 @@ round it. On the table, the turn buttons turn it. Overlays, each switchable:
   piece-to-piece contacts up to that moment, drawn between the two pieces' centres (the engine records which pieces
   met and when, not the point).
 - **Path**: the thrown piece's path and its hard ground impacts.
-- **Heights**: the engine's height field with vertical exaggeration (1 to 40 times) and 1 cm contour bands.
 
-Pinch a piece to read its pose exactly as the engine has it: position in metres and the quaternion, with the frame.
+Under them, the pitch's surface as the engine treats wood on it: its friction, bounce and rolling resistance and
+the rest of its parameter set, read by name from the engine's `world.surfaces` (`PieceSpecs.surfaces`), so a new
+engine's surfaces show without a change here. Pinch a piece to read its pose exactly as the engine has it:
+position in metres and the quaternion, with the frame.
 
 ### Scenes
 
-All nine scenes are drawn from the engine's scene catalogue and its height field, so dips and rises are under the
-player's feet (Court and Techno are flat). No wear, craters or footprints are drawn. Each uses its own set's
+All nine scenes come from the engine's scene catalogue. The ground is drawn from the engine's `ground` answer,
+which from engine 1.11 is flat on every pitch (the owner's decision of 2026-12-01: a ground shape a player cannot
+learn goes, and Real Pitch is how each surface treats wood); no wear, craters or footprints are drawn. Each uses its own set's
 paint (Classic, USA at the Tournament, Minnesota in Snow, NASA on Mars), and Mars's rocks and the Court's fixtures
 stand where the engine has them. Techno is a set of light: dark pieces with glowing edges in team colours, a pink
 king, a light trail behind the thrown piece and a ring where a piece hits the floor, with a synthesized knock.
@@ -119,8 +122,8 @@ was left out; the iPhone and the web keep online play.
    number. If one of your thrown kubbs is a punishment, place it.
 4. **Tabletop**: press Tabletop on the board and play a throw seated with pinch, pull back and flick. Press
    Life-size to come back.
-5. **Replay and inspect**: press Replay, switch to By the targets, pause near a hit, press Inspect, turn on Heights
-   and drag the exaggeration up, and walk round the frozen pitch. Pinch a kubb to read its pose.
+5. **Replay and inspect**: press Replay, switch to By the targets, pause near a hit, press Inspect, turn on
+   Contacts, and walk round the frozen pitch. Pinch a kubb to read its pose; read the surface's numbers.
 6. **Inspect a set** from Home in Techno: pick up the king and bring it close.
 
 Report back: whether the swing felt natural and how far off it threw, where the wood should wait, the board's
@@ -161,7 +164,8 @@ xcrun simctl shutdown "Apple Vision Pro"
 ```
 
 The UI tests play a whole solo turn at life size through Hold to throw, switch to the table and back, open the last
-throw's replay and inspect it with the height field on, practise in Techno, and open a set. `XCUIScreen` returns no
+throw's replay and inspect it with contacts and the surface readout, relaunch and resume, practise in every scene
+and in Techno, and open a set. `XCUIScreen` returns no
 picture of a visionOS simulator, so for review pictures run a watcher that answers the tests' requests with
 `simctl io screenshot`, and pass its folder:
 
