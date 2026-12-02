@@ -1,0 +1,263 @@
+import KubbEngine
+import KubbRenderer
+import SwiftUI
+
+/// The board beside the pitch: whose turn and the score, with the few controls a match
+/// needs. It changes with what is happening (a match, a replay, an inspected moment).
+struct MatchPanel: View {
+  @Bindable var game: Game
+  let place: Game.Place
+  let switchPlace: () -> Void
+  let goHome: () -> Void
+  var turnTable: ((Float) -> Void)? = nil
+  @State private var sheet: ScoreSheet?
+  @State private var confirmResign = false
+
+  var body: some View {
+    let _ = game.revision
+    VStack(alignment: .leading, spacing: 14) {
+      if let message = game.message {
+        Text(message).font(.title3)
+        Button("Back") { game.message = nil }
+      } else if let sheet {
+        sheetView(sheet)
+      } else if let i = game.inspection {
+        InspectorControls(game: game, inspection: i, turnTable: turnTable)
+      } else if let r = game.replay {
+        ReplayControls(game: game, replay: r, life: place == .life)
+      } else {
+        score
+        actions
+      }
+    }
+    .padding(26)
+    .frame(width: 560, alignment: .leading)
+    .glassBackgroundEffect()
+  }
+
+  private var score: some View {
+    let b = game.board
+    return VStack(alignment: .leading, spacing: 8) {
+      Text(b.scene.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        .accessibilityIdentifier("board-scene")
+      Text(b.title).font(.system(size: 34, weight: .bold, design: .rounded))
+        .accessibilityIdentifier("board-title")
+      if !b.teamA.isEmpty {
+        HStack(spacing: 22) {
+          team(b.teamA, base: b.baseA, tint: Color(color(SceneSkin.day.teamA)))
+          team(b.teamB, base: b.baseB, tint: Color(color(SceneSkin.day.teamB)))
+        }
+      }
+      Text(b.line).font(.title2).lineLimit(2)
+        .accessibilityIdentifier("board-line")
+      if !game.hint.isEmpty {
+        Text(game.hint).font(.headline).foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private func team(_ name: String, base: Int?, tint: Color) -> some View {
+    HStack(spacing: 8) {
+      Circle().fill(tint).frame(width: 14, height: 14)
+      Text(name).font(.headline).lineLimit(1)
+      if let base {
+        Text("\(base)").font(.title3.monospacedDigit().weight(.bold))
+          .accessibilityLabel("\(base) base kubbs standing")
+      }
+    }
+  }
+
+  @ViewBuilder private var actions: some View {
+    let b = game.board
+    if game.holdToThrow && game.canThrow {
+      HoldToThrow(game: game)
+    }
+    HStack(spacing: 12) {
+      if b.over {
+        Button("Score sheet") { sheet = game.sheet() }
+        Button("Home", action: goHome)
+      } else {
+        if game.session?.computerTurn == true || game.session?.raiseShowing == true {
+          Button("Skip") { game.skipComputer() }.buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("skip-computer")
+        }
+        if game.lastTrack != nil {
+          Button("Replay") { game.startReplay() }
+        }
+        Button("Inspect") { game.inspect() }
+        Button(place == .life ? "Tabletop" : "Life-size", action: switchPlace)
+          .accessibilityIdentifier("switch-place")
+        Menu("More") {
+          if game.kind == .match {
+            Button("Score sheet") { sheet = game.sheet() }
+            Button("Resign", role: .destructive) { confirmResign = true }
+          }
+          Toggle("Throw by holding", isOn: $game.holdToThrow)
+          Button("Home", action: goHome)
+        }
+        .accessibilityIdentifier("more")
+      }
+    }
+    .confirmationDialog("Resign this match? The computer wins.", isPresented: $confirmResign) {
+      Button("Resign match", role: .destructive) { game.resign() }
+      Button("Keep playing", role: .cancel) {}
+    }
+  }
+
+  private func sheetView(_ s: ScoreSheet) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Score sheet").font(.title.bold())
+      ScrollView {
+        Text(s.shown.joined(separator: "\n")).font(.system(.body, design: .monospaced))
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }.frame(height: 260)
+      HStack {
+        Button("Back") { sheet = nil }
+        ShareLink("Share", item: s.text)
+      }
+    }
+  }
+}
+
+/// Look at the target, pinch and hold, let go: the accessibility throw. The ring on the
+/// pitch fills as it charges; its mark is the planned strength.
+struct HoldToThrow: View {
+  let game: Game
+  @GestureState private var held = false
+
+  var body: some View {
+    let charging = game.charge != nil
+    Text(charging ? "Let go to throw" : "Hold to throw")
+      .font(.title2.bold())
+      .frame(maxWidth: .infinity, minHeight: 64)
+      .background(charging ? Color.accentColor.opacity(0.55) : Color.white.opacity(0.14), in: .capsule)
+      .contentShape(.capsule)
+      .hoverEffect()
+      .gesture(DragGesture(minimumDistance: 0)
+        .updating($held) { _, s, _ in s = true }
+        .onChanged { _ in if game.charge == nil { game.beginCharge() } }
+        .onEnded { _ in game.endCharge() })
+      .onChange(of: held) { if !held && game.charge != nil { game.endCharge() } }
+      .accessibilityIdentifier("hold-to-throw")
+      .accessibilityAddTraits(.isButton)
+  }
+}
+
+struct ReplayControls: View {
+  let game: Game
+  @Bindable var replay: Replay
+  let life: Bool
+
+  var body: some View {
+    let _ = game.revision
+    VStack(alignment: .leading, spacing: 14) {
+      Text("The last throw").font(.system(size: 30, weight: .bold, design: .rounded))
+      Text(replay.time >= replay.track.duration ? (replay.track.headline ?? "") : String(format: "%.2f s of %.2f s", replay.time, replay.track.duration))
+        .font(.title3.monospacedDigit())
+        .accessibilityIdentifier("replay-time")
+      if life {
+        Picker("Watch from", selection: $replay.viewpoint) {
+          ForEach(Replay.Viewpoint.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.segmented)
+      }
+      HStack(spacing: 12) {
+        if replay.time >= replay.track.duration {
+          Button("Again") { replay.restart() }
+        } else {
+          Button(replay.playing ? "Pause" : "Play") { replay.playing.toggle() }
+            .accessibilityIdentifier("replay-play")
+        }
+        Toggle("Slow", isOn: $replay.slow).toggleStyle(.button)
+        Button("Inspect") { game.inspect() }
+        Button("Done") { game.endReplay() }.buttonStyle(.borderedProminent)
+          .accessibilityIdentifier("replay-done")
+      }
+    }
+  }
+}
+
+struct InspectorControls: View {
+  let game: Game
+  @Bindable var inspection: Inspection
+  let turnTable: ((Float) -> Void)?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text(inspection.at.map { String(format: "Held at %.2f s", $0) } ?? "This position")
+        .font(.system(size: 30, weight: .bold, design: .rounded))
+        .accessibilityIdentifier("inspector-title")
+      HStack {
+        Toggle("Shapes", isOn: $inspection.shapes)
+        Toggle("Contacts", isOn: $inspection.contacts)
+        Toggle("Path", isOn: $inspection.path)
+        Toggle("Heights", isOn: $inspection.heights)
+          .accessibilityIdentifier("toggle-heights")
+      }.toggleStyle(.button)
+      if inspection.heights {
+        HStack {
+          Text("Height ×\(Int(inspection.exaggeration))").font(.headline.monospacedDigit()).frame(width: 130, alignment: .leading)
+          Slider(value: $inspection.exaggeration, in: 1...40, step: 1).accessibilityIdentifier("exaggeration")
+          Toggle("Contours", isOn: $inspection.contours).toggleStyle(.button)
+        }
+      }
+      if let id = inspection.selected, let p = inspection.pieces.first(where: { $0.id == id }) {
+        PoseText(piece: p)
+      } else {
+        Text("Look at a piece and pinch to read its pose.").font(.callout).foregroundStyle(.secondary)
+      }
+      HStack {
+        if let turnTable {
+          Button { turnTable(-.pi / 4) } label: { Image(systemName: "rotate.left") }.accessibilityLabel("Turn left")
+          Button { turnTable(.pi / 4) } label: { Image(systemName: "rotate.right") }.accessibilityLabel("Turn right")
+        }
+        Spacer()
+        Button("Done") { game.endInspection() }.buttonStyle(.borderedProminent)
+          .accessibilityIdentifier("inspector-done")
+      }
+    }
+  }
+}
+
+/// A piece's pose exactly as the engine gave it.
+struct PoseText: View {
+  let piece: SpatialPiece
+  var body: some View {
+    let e = piece.engine
+    VStack(alignment: .leading, spacing: 2) {
+      Text("\(piece.kind.capitalized) \(piece.id)\(piece.team.map { " · team \($0)" } ?? "") · \(piece.upright ? "standing" : "lying")")
+        .font(.headline)
+      Text(String(format: "x %.4f  y %.4f  z %.4f m  (frame %@)", e.x, e.y, e.z, e.frame))
+      Text(String(format: "q w %.5f  x %.5f  y %.5f  z %.5f", e.qw, e.qx, e.qy, e.qz))
+    }
+    .font(.system(.callout, design: .monospaced))
+    .accessibilityIdentifier("pose-text")
+  }
+}
+
+/// A numbered end on a lying kubb: pinch it to stand the kubb on that end.
+struct RaiseEndButton: View {
+  let game: Game
+  let end: SpatialRaiseEnd
+
+  var body: some View {
+    Button { game.raise(end: end.index) } label: {
+      Text("\(end.index + 1)").font(.system(size: 30, weight: .heavy, design: .rounded))
+        .frame(width: 60, height: 60)
+    }
+    .buttonBorderShape(.circle)
+    .opacity(end.ok ? 1 : 0.45)
+    .accessibilityLabel("Raise end \(end.index + 1)\(end.ok ? "" : ", not allowed")")
+    .accessibilityIdentifier("raise-end-\(end.index + 1)")
+  }
+}
+
+struct PlaceKubbButton: View {
+  let game: Game
+  let ok: Bool
+  var body: some View {
+    Button("Place kubb") { game.placePunishment() }
+      .font(.title3.bold())
+      .disabled(!ok)
+      .accessibilityIdentifier("place-kubb")
+  }
+}

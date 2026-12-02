@@ -1,0 +1,439 @@
+import Foundation
+import KubbEngine
+import KubbRenderer
+import Observation
+import simd
+
+/// One game for the whole app: the engine's session, played at life size or on the table.
+/// Every rule, throw and verdict is the session's; this only drives its clock, keeps the
+/// last throw for a replay and freezes a moment for the inspector.
+@MainActor @Observable final class Game {
+  enum Kind: Equatable { case match, practice }
+  enum Place: Equatable { case table, life }
+
+  static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+
+  private(set) var session: PitchSession?
+  private(set) var kind: Kind?
+  var place: Place = .table
+  /// Bumped whenever something drawn may have changed.
+  private(set) var revision = 0
+  var message: String?
+
+  /// The accessibility throw: look, pinch and hold to charge, let go. Off by default.
+  var holdToThrow: Bool {
+    didSet { UserDefaults.standard.set(holdToThrow, forKey: Self.holdKey) }
+  }
+  static let holdKey = "vision.holdToThrow"
+  /// The hand the wood waits by.
+  var leftHanded: Bool {
+    didSet { UserDefaults.standard.set(leftHanded, forKey: "vision.leftHanded") }
+  }
+
+  /// The last throw played, kept whole.
+  private(set) var lastTrack: SpatialTrack?
+  var replay: Replay?
+  var inspection: Inspection?
+  /// Where the pieces were the moment the last throw began (the inspector's "before").
+  private var wasPlaying = false
+  private var handoffAge = 0.0
+  /// The charge held now (the accessibility throw), seconds.
+  private(set) var charge: Double?
+  var hint = ""
+  /// Sounds and rings are the presentation's: it sets these.
+  var onCue: ((PitchFeedback, SIMD3<Float>?) -> Void)?
+
+  init() {
+    let defaults = UserDefaults.standard
+    #if DEBUG
+    if ProcessInfo.processInfo.environment["VISION_HOLD_TO_THROW"] == "1" { defaults.set(true, forKey: Self.holdKey) }
+    #endif
+    holdToThrow = defaults.bool(forKey: Self.holdKey)
+    leftHanded = defaults.bool(forKey: "vision.leftHanded")
+  }
+
+  // MARK: Saving
+
+  var save: MatchSave {
+    var directory = URL.applicationSupportDirectory
+    #if DEBUG
+    if let value = ProcessInfo.processInfo.environment["VISION_TEST_SAVE"], let id = UUID(uuidString: value) {
+      directory = URL.temporaryDirectory.appending(path: id.uuidString, directoryHint: .isDirectory)
+    }
+    #endif
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return MatchSave(file: directory.appending(path: "vision-match.json"))
+  }
+
+  /// A kept match that is not over (read at home).
+  private(set) var canResume = false
+
+  /// Look at the kept match without entering it.
+  func checkSaved() {
+    guard kind == nil else { return }
+    do {
+      let s = try ensureSession()
+      guard let text = try save.read(), !text.isEmpty else { canResume = false; return }
+      try s.restore(text, save: save)
+      canResume = s.need != nil && s.need?.kind != "over"
+    } catch { canResume = false }
+  }
+
+  private func ensureSession() throws -> PitchSession {
+    if let session { return session }
+    let s = try PitchSession(appVersion: Self.version)
+    s.onFeedback = { [weak self] cue in self?.cue(cue) }
+    session = s
+    return s
+  }
+
+  // MARK: Starting
+
+  /// The scenes the engine offers, its order.
+  var scenes: [(id: String, name: String)] {
+    (try? ensureSession())?.options.rows.first { $0.id == "scene" }?.choices.compactMap {
+      $0.count >= 2 ? ($0[0], $0[1]) : nil
+    } ?? SceneID.shownNames
+  }
+
+  /// The computer's levels, Kid first (the engine's row).
+  var levels: [(id: String, name: String)] {
+    (try? ensureSession())?.options.rows.first { $0.id == "computer" }?.choices.compactMap {
+      $0.count >= 2 ? ($0[0], $0[1]) : nil
+    } ?? []
+  }
+
+  func startMatch(scene: String, level: String) {
+    perform { s in
+      var picks = s.options.load(.standard)
+      picks = s.options.choosing(scene: scene, picks)
+      picks["computer"] = level
+      let name = PlayerName.load(.standard, names: s.names)
+      try s.startSolo(name: name, selections: picks, throw: ThrowChoice.load(.standard), save: save)
+      s.options.keep(picks, in: .standard)
+      kind = .match
+      resetPresentation()
+    }
+  }
+
+  func resume() {
+    perform { s in
+      guard let text = try save.read() else { return }
+      try s.restore(text, save: save)
+      kind = .match
+      resetPresentation()
+    }
+  }
+
+  func practice(scene: String) {
+    perform { s in
+      try s.practice(scene: scene, throw: ThrowChoice.load(.standard))
+      kind = .practice
+      resetPresentation()
+    }
+  }
+
+  func leave() {
+    replay = nil
+    inspection = nil
+    charge = nil
+    if let s = session { try? s.finishFlight() }
+    kind = nil
+    bump()
+  }
+
+  private func resetPresentation() {
+    lastTrack = nil
+    replay = nil
+    inspection = nil
+    charge = nil
+    hint = ""
+    wasPlaying = false
+    bump()
+  }
+
+  // MARK: The clock
+
+  /// One display frame. The pitch stands still while it is inspected.
+  func tick(_ dt: Double) {
+    guard let s = session, kind != nil else { return }
+    if inspection != nil { return }
+    if let r = replay {
+      if r.advance(dt, cue: { cue, at in onCue?(cue, at) }) { bump() }
+      return
+    }
+    do {
+      let moved = try s.tick(dt)
+      if s.hasPlayback && !wasPlaying, let track = s.spatialTrack() { lastTrack = track }
+      wasPlaying = s.hasPlayback
+      if s.handoff != nil {
+        handoffAge += dt
+        if handoffAge > 1.6 { s.dismissHandoff(); handoffAge = 0; bump() }
+      } else { handoffAge = 0 }
+      if charge != nil { charge! += dt; bump() }
+      if moved { bump() }
+    } catch { message = String(describing: error) }
+  }
+
+  func bump() { revision &+= 1 }
+
+  @ObservationIgnored private var cachedPieces: (revision: Int, pieces: [SpatialPiece])?
+  /// The live pitch's pieces, read again only when the session changed.
+  func pieces(of s: PitchSession) -> [SpatialPiece] {
+    if !s.playing, let c = cachedPieces, c.revision == s.revision { return c.pieces }
+    let p = s.spatialPieces
+    cachedPieces = (s.revision, p)
+    return p
+  }
+
+  private func cue(_ cue: PitchFeedback) {
+    onCue?(cue, nil)
+  }
+
+  private func perform(_ body: (PitchSession) throws -> Void) {
+    do {
+      let s = try ensureSession()
+      try body(s)
+      bump()
+    } catch let old as OldMatch {
+      message = VersionWords.oldMatch
+      _ = old
+    } catch { message = String(describing: error) }
+  }
+
+  // MARK: Throwing
+
+  /// The person may throw now.
+  var canThrow: Bool {
+    guard let s = session, kind != nil, replay == nil, inspection == nil else { return false }
+    return s.canAim
+  }
+
+  /// The wood waiting is a kubb (an inkast) rather than a baton.
+  var throwsKubb: Bool { session?.need?.setup?.projectile == "kubb" }
+
+  /// A throw: the stroke goes to the session as the iPhone's Direct throw does.
+  @discardableResult func release(_ delivery: DirectStroke.Delivery) -> Bool {
+    guard canThrow, let s = session, let id = s.beginMeterInput() else { return false }
+    do {
+      let thrown = try s.applyDirectStroke(delivery, contact: id)
+      hint = thrown ? "" : "Swing through, then open your fingers."
+      bump()
+      return thrown
+    } catch {
+      message = String(describing: error)
+      return false
+    }
+  }
+
+  func aim(at point: SIMD3<Float>, stance: Bool = false) {
+    guard let s = session, inspection == nil, replay == nil else { return }
+    do {
+      try s.aimSpatially(point, stance: stance)
+      bump()
+    } catch { message = String(describing: error) }
+  }
+
+  // The accessibility throw.
+  func beginCharge() {
+    guard canThrow else { return }
+    charge = 0
+    bump()
+  }
+
+  func endCharge() {
+    guard let held = charge else { return }
+    charge = nil
+    if let d = SpatialCharge.delivery(draw: SpatialCharge.draw(after: held)) {
+      release(d)
+    } else {
+      hint = "Hold a little longer before letting go."
+      bump()
+    }
+  }
+
+  func cancelCharge() {
+    charge = nil
+    bump()
+  }
+
+  var chargeDraw: Double? { charge.map(SpatialCharge.draw(after:)) }
+
+  // MARK: Raising, punishment, the computer
+
+  func raise(end index: Int) {
+    perform { s in _ = try s.raiseTap(index) }
+  }
+
+  func pickLying(_ id: String) {
+    perform { s in try s.pickLying(id: id) }
+  }
+
+  func placePunishment() {
+    perform { s in try s.placePunishment() }
+  }
+
+  func skipComputer() {
+    perform { s in
+      if s.raiseShowing { try s.skipRaise() }
+      try s.skipComputer()
+    }
+  }
+
+  func resign() {
+    perform { s in try s.resign() }
+  }
+
+  func sheet() -> ScoreSheet? { try? session?.sheet() }
+
+  // MARK: Replay
+
+  func startReplay() {
+    guard let track = lastTrack else { return }
+    inspection = nil
+    replay = Replay(track: track)
+    bump()
+  }
+
+  func endReplay() {
+    replay = nil
+    bump()
+  }
+
+  // MARK: Inspecting a position
+
+  func inspect() {
+    let pieces = replay?.pieces ?? session?.spatialPieces ?? []
+    inspection = Inspection(pieces: pieces, track: replay?.track ?? lastTrack, at: replay?.time)
+    replay?.playing = false
+    bump()
+  }
+
+  func endInspection() {
+    inspection = nil
+    bump()
+  }
+
+  // MARK: What the board says
+
+  var board: Board {
+    guard let s = session, let kind else { return Board() }
+    var b = Board()
+    b.scene = SceneID.entry(s.spatialLook).name
+    if kind == .practice {
+      b.title = "Practice"
+      b.line = s.result?.headline ?? (throwsKubb ? "Throw the kubb" : "Throw at a kubb")
+      return b
+    }
+    let n = s.need
+    let teams = n?.teams ?? [:]
+    b.teamA = teams["A"] ?? "You"
+    b.teamB = teams["B"] ?? "Computer"
+    b.baseA = n?.standing?["A"]
+    b.baseB = n?.standing?["B"]
+    if let r = replay {
+      b.title = "Replay"
+      b.line = r.track.headline ?? ""
+      return b
+    }
+    if let w = n?.winner {
+      b.title = "\(w.winnerName) wins"
+      b.line = "Turn \(w.turns)"
+      b.over = true
+      return b
+    }
+    if let turn = n?.turn {
+      if let setup = n?.setup { b.title = "Turn \(turn) · \(setup.projectile == "kubb" ? "kubb" : "baton") \(setup.n) of \(setup.of)" }
+      else { b.title = "Turn \(turn)" }
+    }
+    b.computer = s.computerTurn || n?.cpu == true
+    if let result = s.result?.headline {
+      b.line = result
+    } else if let h = s.handoff {
+      b.line = HandoffWords.title(h, own: h.to == "A")
+    } else {
+      switch n?.kind {
+      case "togo": b.line = s.togoToThrow ? "Your throw to go: at the king" : "Waiting for the computer"
+      case "raise": b.line = n?.cpu == true ? "The computer raises" : "Raise the kubb: pick an end"
+      case "punish": b.line = n?.cpu == true ? "The computer places a kubb" : "Place the punishment kubb"
+      case "throw":
+        if n?.cpu == true { b.line = "The computer throws" }
+        else if n?.setup?.kingShot == true { b.line = "The king shot" }
+        else { b.line = throwsKubb ? "Throw the kubb into their half" : "Your throw" }
+      default: b.line = ""
+      }
+    }
+    return b
+  }
+}
+
+struct Board: Equatable {
+  var scene = ""
+  var title = ""
+  var line = ""
+  var teamA = ""
+  var teamB = ""
+  var baseA: Int?
+  var baseB: Int?
+  var computer = false
+  var over = false
+}
+
+/// The last throw on its own clock: full speed or slow, paused or playing.
+@MainActor @Observable final class Replay {
+  enum Viewpoint: String, CaseIterable { case line = "From the line", target = "By the targets" }
+  let track: SpatialTrack
+  var time = 0.0
+  var slow = true
+  var playing = true
+  var viewpoint: Viewpoint = .line
+  private var nextCue = 0
+
+  init(track: SpatialTrack) { self.track = track }
+
+  var pieces: [SpatialPiece] { track.pieces(at: time) }
+
+  func advance(_ dt: Double, cue: (PitchFeedback, SIMD3<Float>?) -> Void) -> Bool {
+    guard playing else { return false }
+    time = min(track.duration, time + dt * (slow ? 0.25 : 1))
+    while nextCue < track.cues.count, track.cues[nextCue].time <= time {
+      cue(track.cues[nextCue].cue, nil)
+      nextCue += 1
+    }
+    if time >= track.duration { playing = false }
+    return true
+  }
+
+  func restart() {
+    time = 0
+    nextCue = 0
+    playing = true
+  }
+
+  /// The thrown piece's first and last points: where it was thrown from and where it went.
+  var ends: (from: SIMD3<Float>, to: SIMD3<Float>)? {
+    let p = track.path(step: 0.05)
+    guard let a = p.first, let b = p.last else { return nil }
+    return (a, b)
+  }
+}
+
+/// A moment held still for looking at: its pieces, the throw it came from, and what to show.
+@MainActor @Observable final class Inspection {
+  let pieces: [SpatialPiece]
+  let track: SpatialTrack?
+  let at: Double?
+  var shapes = true
+  var contacts = false
+  var path = true
+  var heights = false
+  var exaggeration: Float = 10
+  var contours = true
+  var selected: String?
+
+  init(pieces: [SpatialPiece], track: SpatialTrack?, at: Double?) {
+    self.pieces = pieces
+    self.track = track
+    self.at = at
+  }
+}
