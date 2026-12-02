@@ -447,12 +447,8 @@ import UIKit
         indices += [a, a + 1, b, a + 1, b + 1, b]
         let x = xs[c] + step / 2, y = ys[r] + step / 2
         let inside = abs(x) < 2.5 && y > 0 && y < 8
-        var m: UInt32
-        if !inside {
-          m = 2
-        } else {
-          m = (look == "day" || look == "tournament") && Int(floor(y)) % 2 == 1 ? 1 : 0
-        }
+        // the rough round the pitch, the Tournament's mowing stripes, and plain ground
+        let m: UInt32 = !inside ? 2 : SpatialPalette.mown(look: look, surface: surface, x: x) ? 1 : 0
         faces += [m, m]
       }
     }

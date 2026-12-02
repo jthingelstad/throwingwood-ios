@@ -454,6 +454,14 @@ public enum SpatialPalette {
     }
   }
 
+  /// Whether the pitch's ground at `x` (m across, Team A's frame) is a mowing stripe. Only
+  /// the Tournament's grass is mown in stripes (the scenes brief; Park, Camping and Beach are
+  /// plain): three 1 m bands along the pitch, where the phone's `PitchRenderer` draws them.
+  public static func mown(look: String, surface: Surface, x: Double) -> Bool {
+    guard look == "tournament", surface == .grass else { return false }
+    return [-2.5, -0.5, 1.5].contains { x >= $0 && x < $0 + 1 }
+  }
+
   /// A set's painted bands on a kubb or the king: (from, to) as fractions of its height
   /// from the foot, and the colour. Classic wood is plain.
   public static func bands(set: String) -> [(lo: Double, hi: Double, rgb: Int)] {
