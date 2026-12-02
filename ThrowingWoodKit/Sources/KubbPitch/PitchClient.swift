@@ -102,6 +102,14 @@ import Foundation
   public private(set) var s = 0
   /// Resyncs sent for a gap in `s` (tests).
   public private(set) var gaps = 0
+  /// Frames this client could not read (not JSON, or nested past `JSONNode.parseFrame`'s
+  /// depth): each is dropped; `unreadableLimit` of them end the client, never a loop.
+  public private(set) var unreadable = 0
+  static let unreadableLimit = 3
+  /// Why the client ended itself for good, when it did: a second `bad-key`, `bad-message`,
+  /// or unreadable frames. The screen does not reconnect after one (review finding 10).
+  public private(set) var finalError: PitchError?
+  static let endsForGood: Set<String> = ["bad-key", "bad-message", "unreadable"]
   public var isHost: Bool { host == you }
   public var isJoined: Bool { joined }
   public var membersJSON: JS { .array(members.map { .raw($0.raw) }) }
@@ -207,7 +215,7 @@ import Foundation
   }
 
   public func connect() {
-    guard stopped, status != .replaced else { return }
+    guard stopped, status != .replaced, finalError == nil else { return }
     stopped = false
     open()
   }
@@ -367,7 +375,15 @@ import Foundation
   func receive(_ frame: String) {
     keepAlive()
     if frame == "pong" { return }
-    guard let msg = try? JSONNode.parse(frame), let t = msg["t"]?.string else { return }
+    guard let msg = try? JSONNode.parseFrame(frame) else {
+      // one is counted and dropped; more end the client with a plain error, never a spin
+      unreadable += 1
+      if unreadable >= Self.unreadableLimit {
+        close(as: .closed, error: PitchError("unreadable", "Cannot reach the server."))
+      }
+      return
+    }
+    guard let t = msg["t"]?.string else { return }
     // Nothing counts before this connection's `joined` (a frame for an earlier member).
     if !joined && t != "joined" && t != "error" { return }
     if Self.stamped.contains(t) || (t == "ok" && msg["dup"]?.bool != true) {
@@ -740,6 +756,7 @@ import Foundation
   }
   public func close() { close(as: .closed, error: PitchError("closed")) }
   private func close(as status: Status, error: PitchError) {
+    if Self.endsForGood.contains(error.code) { finalError = error }
     stopped = true
     joined = false
     generation += 1

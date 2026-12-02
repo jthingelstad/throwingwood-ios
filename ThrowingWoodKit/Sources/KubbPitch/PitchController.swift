@@ -46,6 +46,11 @@ import KubbEngine
   private var droppedTogo: [JSONText] = []
   /// The match (`n`) the dropped batons were thrown in: only that match takes them again.
   private var droppedTogoMatch: Int?
+  /// The pitch refused one of this member's actions for its sender (`why: "sender"`): no
+  /// dropped baton is taken again until the members change, or a member the pitch does not
+  /// let act for a side would send it again about once a second.
+  /// The connected members (and host) when it was refused; nil when nothing is held.
+  private var togoSenderRefused: [String]?
   public struct Outstanding: Sendable {
     public let id: String
     public let n, seq: Int
@@ -996,6 +1001,18 @@ import KubbEngine
       over: last?.over ?? head.over)
   }
 
+  /// The connected members and the host, sorted: what decides who acts.
+  private func connectedNow() -> [String] {
+    pitch.members.filter { $0["connected"]?.bool == true }.compactMap { $0["id"]?.string }.sorted()
+      + ["host:" + (pitch.host ?? "")]
+  }
+  /// The members changed: a baton a sender refusal held may be this member's again.
+  private func membersChanged() throws {
+    guard let then = togoSenderRefused, then != connectedNow() else { return }
+    togoSenderRefused = nil
+    try retakeTogo()
+  }
+
   private func context() -> JS {
     .object([
       ("players", .raw(match?["players"]?.raw ?? JSONText(#"{"A":[],"B":[]}"#))),
@@ -1086,12 +1103,14 @@ import KubbEngine
         if head != nil { noteHost(pitch.host) }
         try announce()
         try refreshSeat()
+        try membersChanged()
         if state == .versionMismatch, head == nil, try !Self.started(pitch.document) {
           state = .lobby
           mismatch = nil
         }
       case .left:
         if head != nil { noteHost(pitch.host) }
+        try membersChanged()
         if pitch.isHost, !observing, state == .lobby {
           let present = JS.array(pitch.members.compactMap { $0["id"]?.string }.map(JS.string))
           Task { [weak self] in
@@ -1342,6 +1361,7 @@ import KubbEngine
     outstanding.removeAll()
     pitch.dropActs()
     droppedTogo = []
+    togoSenderRefused = nil
     reveals = [:]
     heldReveals = [:]
     keepReveals()
@@ -1596,18 +1616,36 @@ import KubbEngine
   /// The batons to go a rollback dropped, taken again while the match still waits for
   /// them, each applied, sent and shown on the board as this member's own.
   private func retakeTogo() throws {
-    guard !droppedTogo.isEmpty, !awaitingState, state == .match else { return }
+    guard !droppedTogo.isEmpty, !awaitingState, state == .match, togoSenderRefused == nil else { return }
     let batons = droppedTogo
     droppedTogo = []
     // a baton of another match (the pitch moved on while this member was away) is gone
     guard let n = head?.n, n == droppedTogoMatch else { return }
     for a in batons {
-      guard (try call("need"))["kind"]?.string == "togo" else { return }
+      let need = try call("need")
+      guard need["kind"]?.string == "togo" else { return }
+      // only a baton this member may throw now, by the rule it acts by everywhere
+      // (`pitch.mayAct`, and the side among the batons `controlFor` gives it): another
+      // member throws the rest
+      guard !observing, !partWay, try mayThrowTogo(a, need: need) else { continue }
       let out = try applyOwn(a)
       guard out["ok"]?.bool != false else { continue }
       try commit(a)
       if let match { try present?(.apply(action: a, match: match)) }
     }
+  }
+
+  /// May this member throw baton to go `a` for `need` now: `pitch.mayAct`, and the baton's
+  /// side one `controlFor` names as this member's (a host stands in only for a side with
+  /// nobody of its own connected).
+  private func mayThrowTogo(_ a: JSONText, need: JSONNode) throws -> Bool {
+    guard let side = (try? JSONNode.parse(a))?["side"]?.string else { return false }
+    let ctx = context()
+    guard
+      try pitchCall("mayAct", [("need", .raw(need.raw)), ("ctx", ctx), ("me", .string(pitch.you))]).bool == true
+    else { return false }
+    let mine = try pitchCall("controlFor", [("ctx", ctx), ("me", .string(pitch.you)), ("need", .raw(need.raw))])
+    return mine["togo"]?.items.contains { $0.string == side } == true
   }
 
   /// The pitch stored this member's oldest outstanding action: it is the head now.
@@ -1628,6 +1666,7 @@ import KubbEngine
   /// newer than any action this member has seen).
   private func refused(_ id: String, why: String?) throws {
     guard outstanding.contains(where: { $0.id == id }) else { return }
+    if why == "sender" { togoSenderRefused = connectedNow() }
     try rollback()
     resync()
   }
