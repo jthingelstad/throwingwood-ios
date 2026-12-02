@@ -70,9 +70,6 @@ planned strength. It is the one fallback for people who cannot swing, and it is 
 (read "Throw") throws at the planned strength, the hold let go on the mark (`SpatialCharge.planned`), as its default
 action and as "Throw at the planned strength".
 
-The app's privacy manifest (`ThrowingWoodVision/PrivacyInfo.xcprivacy`) collects nothing (no network use) and
-declares UserDefaults (`CA92.1`) and system boot time (`35F9.1`, the hold's clock), as the iPhone's does.
-
 ### A match
 
 The opening throw to the king, field kubbs, inkasting thrown kubbs, raising, the advantage line, punishment kubbs,
