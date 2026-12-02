@@ -261,9 +261,31 @@ platform in App Store Connect on 2026-12-01. `scripts/testflight.sh --tvos` arch
 for `generic/platform=tvOS` exactly as `--visionos` archives the headset: the same full
 Mac suite first (`release-tests.log`), the same export options, the archive under
 `build/testflight/<version>-<build>/tvOS/`, the embedded commit checked, and the same
-`release-tests` status after an upload. `--tvos --archive-only` makes a signed local
-candidate without uploading. Each upload is the owner's call; tester groups and review
-submissions stay his.
+`release-tests` status after an upload. Each upload is the owner's call; tester groups
+and review submissions stay his.
+
+The signing differs, because the team has no Apple TV registered. Automatic signing
+archives with a development profile, and a tvOS development profile needs a registered
+device ("Your team has no devices from which to generate a provisioning profile", the
+first try, build 435, 2026-12-01). So the `--tvos` path, and only it:
+
+- archives with `CODE_SIGNING_ALLOWED=NO`, unsigned (an ad hoc signature is refused for
+  the tvOS SDK);
+- exports that archive with the App Store options plus `teamID` (an unsigned archive
+  names no team) to a local `ThrowingWoodTV.ipa` under the run's `signed/`, signed by
+  `-allowProvisioningUpdates` and the API key with the cloud-managed distribution
+  certificate and an App Store profile, which needs no device;
+- checks that copy: `codesign --verify --deep --strict`, `application-identifier` is the
+  team's `com.throwingwood.app`, no `get-task-allow`, and every entitlement the
+  `ThrowingWoodTV` target declares (`CODE_SIGN_ENTITLEMENTS`; none today, since the TV
+  opens no links) is present, as an unsigned archive carries none of its own;
+- then exports again for upload exactly as the other platforms do.
+
+`--tvos --archive-only` stops after the checked local `.ipa`, so unlike the other
+platforms' archive-only it uses the API key. If the TV target ever declares an
+entitlement the App Store profile does not supply, the check stops the release: pair an
+Apple TV with Xcode once (Devices and Simulators) so the team has a tvOS device, then
+archive signed as the other platforms do.
 
 ## Outside testers and the App Store
 

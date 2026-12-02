@@ -147,6 +147,14 @@ Regenerate the layered icon and the Top Shelf picture with
 `scripts/testflight.sh --tvos` (DISTRIBUTION.md "The Apple TV build"). Uploads, tester
 groups and review submissions are the owner's.
 
+The team has no Apple TV registered, so there is no tvOS development profile: the TV
+archive is built unsigned and signed for the App Store at export, which needs no device,
+and the script checks the signed `.ipa` (its bundle id, no `get-task-allow`, and any
+entitlement the target declares) before it uploads. The target declares no entitlements
+(no associated domains: the TV opens no links). Its layered icon and Top Shelf pictures
+are in its asset catalog (`App Icon & Top Shelf Image`), and its Info.plist is
+`Config/Info-TV.plist`.
+
 ## Living-room playtest (TV and two phones)
 
 About fifteen minutes. One Apple TV with the TestFlight build, two iPhones with the iPhone
