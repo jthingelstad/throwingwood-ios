@@ -51,6 +51,75 @@ if CommandLine.arguments.dropFirst().first == "--vision" {
   exit(0)
 }
 
+if CommandLine.arguments.dropFirst().first == "--tvos" {
+  // The Apple TV's brand assets (docs/TVOS.md): the layered icon at its two home screen
+  // scales and the App Store's size, Front the king and Back Park, and the static Top
+  // Shelf picture, standard and wide, each at 1x and 2x.
+  let catalog = here.deletingLastPathComponent().appending(path: "../../../ThrowingWoodTV/Assets.xcassets").standardized
+  let brand = catalog.appending(path: "App Icon & Top Shelf Image.brandassets")
+  let info: [String: Any] = ["author": "make-app-icons", "version": 1]
+  func write(_ dir: URL, _ contents: [String: Any]) throws {
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    try json(contents.merging(["info": info]) { a, _ in a }).write(to: dir.appending(path: "Contents.json"))
+  }
+  func stack(_ name: String, width: Int, height: Int, scales: [Int]) throws {
+    let dir = brand.appending(path: "\(name).imagestack")
+    for layer in ["Front", "Back"] {
+      let set = dir.appending(path: "\(layer).imagestacklayer/Content.imageset")
+      var images: [[String: Any]] = []
+      for scale in scales {
+        let file = "\(layer)@\(scale)x.png"
+        guard
+          let image = AppIconArt.tvLayer(foreground: layer == "Front", width: width * scale, height: height * scale, zoom: 1.6)
+        else { throw CocoaError(.fileWriteUnknown) }
+        try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
+        try png(image, set.appending(path: file))
+        images.append(["filename": file, "idiom": "tv", "scale": "\(scale)x"])
+      }
+      try write(set, ["images": images])
+      try write(set.deletingLastPathComponent(), [:])
+    }
+    try write(dir, ["layers": ["Front", "Back"].map { ["filename": "\($0).imagestacklayer"] }])
+  }
+  func shelf(_ name: String, width: Int, height: Int) throws {
+    let set = brand.appending(path: "\(name).imageset")
+    var images: [[String: Any]] = []
+    for scale in [1, 2] {
+      let file = "\(name.replacingOccurrences(of: " ", with: ""))@\(scale)x.png"
+      guard let image = AppIconArt.tvLayer(foreground: false, width: width * scale, height: height * scale, zoom: 4)
+      else { throw CocoaError(.fileWriteUnknown) }
+      // the king over his field, flattened: the shelf takes one opaque picture
+      let ctx = CGContext(
+        data: nil, width: width * scale, height: height * scale, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+      let rect = CGRect(x: 0, y: 0, width: width * scale, height: height * scale)
+      ctx.draw(image, in: rect)
+      if let king = AppIconArt.tvLayer(foreground: true, width: width * scale, height: height * scale, zoom: 4) {
+        ctx.draw(king, in: rect)
+      }
+      try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
+      try png(ctx.makeImage()!, set.appending(path: file))
+      images.append(["filename": file, "idiom": "tv", "scale": "\(scale)x"])
+    }
+    try write(set, ["images": images])
+  }
+  try? FileManager.default.removeItem(at: brand)
+  try stack("App Icon - App Store", width: 1280, height: 768, scales: [1])
+  try stack("App Icon", width: 400, height: 240, scales: [1, 2])
+  try shelf("Top Shelf Image", width: 1920, height: 720)
+  try shelf("Top Shelf Image Wide", width: 2320, height: 720)
+  try write(brand, [
+    "assets": [
+      ["filename": "App Icon - App Store.imagestack", "idiom": "tv", "role": "primary-app-icon", "size": "1280x768"],
+      ["filename": "App Icon.imagestack", "idiom": "tv", "role": "primary-app-icon", "size": "400x240"],
+      ["filename": "Top Shelf Image Wide.imageset", "idiom": "tv", "role": "top-shelf-image-wide", "size": "2320x720"],
+      ["filename": "Top Shelf Image.imageset", "idiom": "tv", "role": "top-shelf-image", "size": "1920x720"],
+    ]
+  ])
+  try write(catalog, [:])
+  exit(0)
+}
+
 for icon in AppIconArt.icons {
   let set = catalogue.appending(path: "\(icon.asset).appiconset")
   try? FileManager.default.removeItem(at: set)
