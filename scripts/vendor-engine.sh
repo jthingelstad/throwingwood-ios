@@ -32,7 +32,7 @@
 set -euo pipefail
 
 # The engine every match plays on, decided here and nowhere else (docs/ENGINES.md).
-TAG=v1.11.0
+TAG=v1.12.0
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 source_dir=${KUBB_ENGINE_SOURCE:-$root/../kubb-engine}
