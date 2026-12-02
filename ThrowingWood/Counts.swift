@@ -7,8 +7,10 @@ import KubbRenderer
 // has not ruled on Kid matches).
 
 extension GameModel {
-  /// A Kid match is the one on the pitch (its Kid line is drawn).
-  var kidMatchShown: Bool { pitch?.kidLineOut != nil }
+  /// A Kid match is the one on the pitch: the engine's `need.kid`, on every need of a Kid
+  /// match (a raise and the end included), never the drawn line, which a restore does not
+  /// bring back until the next throw.
+  var kidMatchShown: Bool { pitch?.need?.kid == true }
 
   /// One action, unless a Kid match is on the screen.
   func count(_ action: CountedAction?) {
