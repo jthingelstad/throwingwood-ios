@@ -675,6 +675,8 @@ struct MatchScreen: View {
       return label
     }
     if let r = pitch.engineRaising, let side = r.side, let team = n.teams?[side] { return team }
+    // a raise or punishment kubb by hand: the raising side's name as the score shows it
+    if let name = HeaderWords.handRaise(n)?.name { return name }
     return fallback
   }
 
@@ -689,6 +691,7 @@ struct MatchScreen: View {
           n.kind == "togo"
             ? (pitch.togoToThrow && pitch.acceptsInput ? TogoWords.yours : TogoWords.header)
             : pitch.engineRaising.map { HeaderWords.engineRaise(turn: n.turn ?? 1, k: $0.k, of: $0.of, placed: $0.placed) }
+            ?? HeaderWords.handRaise(n)?.line
             ?? HeaderWords.line(
               turn: n.turn ?? 1, n: n.setup?.n, of: n.setup?.of, projectile: n.setup?.projectile, watching: watching,
               at: n.kind == "throw" ? pitch.railAt : nil, thrower: n.kind == "throw" ? n.setup?.thrower : nil)

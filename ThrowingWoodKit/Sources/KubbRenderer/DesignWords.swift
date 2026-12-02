@@ -55,6 +55,19 @@ public enum HeaderWords {
     placed ? "Turn \(turn) · punishment kubb" : "Turn \(turn) · raise \(k) of \(of)"
   }
 
+  /// The header for a raise or punishment kubb by hand (QA ios 5): the engine's own raise's
+  /// words, "Turn 3 · raise 1 of 2" or "Turn 3 · punishment kubb" (the need's `n` and
+  /// `of`), over the raising side's name as the lobby and the score show it (`teams`), not
+  /// the need's `team` in capitals. Nil for any other need.
+  public static func handRaise(_ need: MatchNeed) -> (line: String, name: String?)? {
+    guard need.kind == "raise" || need.kind == "punish" else { return nil }
+    let turn = need.turn ?? 1
+    let name = need.side.flatMap { need.teams?[$0] }
+    if need.kind == "punish" { return (engineRaise(turn: turn, k: 0, of: 0, placed: true), name) }
+    guard let k = need.n, let of = need.of else { return ("Turn \(turn)", name) }
+    return (engineRaise(turn: turn, k: k, of: of, placed: false), name)
+  }
+
   /// What the thrower aims at, from the engine's rail (session.lua aimView `rail.r1`:
   /// "FIELD 2", "BASE 5", "KING"), when it is not the base kubbs the numbers show: "2
   /// field kubbs", "1 field kubb", "at the king"; nil for the base kubbs or nothing.

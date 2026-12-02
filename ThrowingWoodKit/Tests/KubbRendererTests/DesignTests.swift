@@ -65,10 +65,32 @@ import Testing
     #expect(HeaderWords.menu == "MENU" && HeaderWords.menuLabel == "Menu")
   }
 
+  /// Raising by hand (QA ios 5): "Turn 2 · raise 1 of 1" over the raising side's name as
+  /// the score shows it, never "TURN 2" over the need's capitals; a punishment kubb likewise.
+  @Test func aRaiseByHandSaysWhichRaiseOverTheSidesName() throws {
+    for (fixture, line) in [("raise", "Turn 2 · raise"), ("punish", "Turn 2 · punishment kubb")] {
+      let app = try PitchSession(appVersion: "test")
+      let file = try #require(Bundle.module.url(forResource: fixture, withExtension: "json", subdirectory: "Fixtures/solo"))
+      try app.restore(try String(contentsOf: file, encoding: .utf8), save: nil)
+      let need = try #require(app.need)
+      #expect(need.kind == fixture)
+      let header = try #require(HeaderWords.handRaise(need))
+      #expect(header.line.hasPrefix(line), "\(header.line)")
+      if fixture == "raise" { #expect(header.line.firstMatch(of: /raise \d+ of \d+$/) != nil, "\(header.line)") }
+      let name = try #require(header.name)
+      #expect(name == need.teams?[need.side ?? ""] && name != name.uppercased(), "\(name)")
+    }
+    let throwing = try PitchSession(appVersion: "test")
+    let aim = try #require(Bundle.module.url(forResource: "aim", withExtension: "json", subdirectory: "Fixtures/solo"))
+    try throwing.restore(try String(contentsOf: aim, encoding: .utf8), save: nil)
+    #expect(try HeaderWords.handRaise(#require(throwing.need)) == nil)
+  }
+
   /// The app's header shows these words and no longer the old ones.
   @Test func theAppsHeaderUsesTheNewWords() throws {
     let text = try String(contentsOf: Self.app.appending(path: "MatchCards.swift"), encoding: .utf8)
     #expect(text.contains("HeaderWords.line(") && text.contains("HeaderWords.counts("))
+    #expect(text.contains("HeaderWords.handRaise(n)?.line") && text.contains("HeaderWords.handRaise(n)?.name"))
     for old in ["batons left", "ellipsis.circle", "accessibilityLabel(\"Match menu\")", "You \\(counts"] {
       #expect(!text.contains(old), "MatchCards.swift still has \(old)")
     }
