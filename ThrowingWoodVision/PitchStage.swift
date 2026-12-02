@@ -146,7 +146,7 @@ import UIKit
     marker.isEnabled = shown.marker != nil && inspection == nil
     if let m = shown.marker {
       let r = Float(shown.markerRadius)
-      marker.model = ModelComponent(mesh: Self.annulus(inner: r - (tabletop ? 0.06 : 0.035), outer: r), materials: [UnlitMaterial(color: accent)])
+      marker.model = ModelComponent(mesh: Self.annulus(inner: r - (tabletop ? 0.11 : 0.035), outer: r + (tabletop ? 0.04 : 0)), materials: [UnlitMaterial(color: accent)])
       marker.position = m + [0, 0.012, 0]
     }
     stancePlate.isEnabled = shown.stance != nil && inspection == nil

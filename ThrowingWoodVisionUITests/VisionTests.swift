@@ -20,7 +20,7 @@ final class VisionTests: XCTestCase {
   @MainActor private func launch(hold: Bool = true, extra: [String: String] = [:]) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchEnvironment["VISION_TEST_SAVE"] = UUID().uuidString
-    if hold { app.launchEnvironment["VISION_HOLD_TO_THROW"] = "1" }
+    app.launchEnvironment["VISION_HOLD_TO_THROW"] = hold ? "1" : "0"
     for (k, v) in extra { app.launchEnvironment[k] = v }
     app.launch()
     return app
@@ -157,6 +157,22 @@ final class VisionTests: XCTestCase {
     app.buttons["Play again"].tap()
     let fresh = NSPredicate(format: "NOT (label ENDSWITH %@)", " wins")
     XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: fresh, object: title)], timeout: 30), .completed)
+  }
+
+  /// Without Throw by holding, the wood waits at the table's near edge for a pinch.
+  @MainActor func testTheTableOffersTheWood() throws {
+    let app = launch(hold: false)
+    let practice = element(app, "practice")
+    XCTAssertTrue(practice.waitForExistence(timeout: 30))
+    practice.tap()
+    element(app, "scene-tournament").tap()
+    let switchPlace = element(app, "switch-place")
+    XCTAssertTrue(switchPlace.waitForExistence(timeout: 30))
+    XCTAssertFalse(element(app, "hold-to-throw").exists)
+    switchPlace.tap()
+    XCTAssertTrue(element(app, "board-title").waitForExistence(timeout: 20))
+    Thread.sleep(forTimeInterval: 2)
+    shot("03b-tabletop-wood")
   }
 
   @MainActor func testInspectASet() throws {
