@@ -4,12 +4,12 @@
 
 The app carries the newest engine only (the owner, 2026-12-01: "No person other than me
 has played any of these. Just drop backward compatibility and playing saved games as a
-requirement until we get further along."). App 1.7.0 carries engine 1.10.0 and nothing
+requirement until we get further along."). App 1.7.0 carries engine 1.11.0 and nothing
 else: every solo match, practice and pitch plays on it.
 
 | Engine | Reference corpus | Why the app carries it |
 | --- | --- | --- |
-| 1.10.0 | 1.10.0, 34 matches / 1,196 actions | Every match. The pitch does not change during a match, the Court is a foam mat, Black & White is grass alone. |
+| 1.11.0 | 1.11.0, 34 matches / 1,172 actions | Every match. Every pitch is flat, the pitch does not change during a match, the Court is a foam mat, Black & White is grass alone. |
 
 The decision lives in `TAG` in `scripts/vendor-engine.sh`, which vendors that release
 byte for byte into `ThrowingWoodKit/Sources/KubbEngine/Engine/` and its golden driver and
@@ -24,7 +24,9 @@ run too). A new release: set `TAG`, `scripts/vendor-engine.sh sync`, run the tes
 
 Engines 1.9, 1.8, 1.7, 1.5 and 1.4 went with app 1.7.0 on 2026-12-01. Engine 1.10 shares
 no match with them (kubb-engine CHANGELOG 1.10.0: its snapshot's engine tag refuses a 1.9
-or older match, save, pitch document or recording).
+or older match, save, pitch document or recording). Engine 1.10 went on 2026-12-02, before
+1.7.0 was uploaded: 1.11 shares no match with it either (kubb-engine CHANGELOG 1.11.0), so a
+1.10 save, replay or pitch is an old match like the rest.
 
 ## A match from an older engine
 
@@ -58,7 +60,11 @@ The per-engine loader still works with an empty older set and could go in a foll
 `pitch.engineFor`, the version cards), `VersionLabel`'s "Also plays" line, the session's
 fallbacks for engines before 1.5 (no `applyFrom`, `rebuild` or `slices`; the 1.0 raise
 camera; no throw levels), the Minnesota scene's drawing, and the practice `setSurface`
-call (`PitchSession.surface`), which no screen offers now.
+call (`PitchSession.surface`), which no screen offers now. From engine 1.11.0 every pitch
+is flat (`ground` answers `flat = true` with every height and slope 0), so the relief paths
+could go too: `GroundMesh`'s heights and slope tone, and the `!flat` branches in
+`PitchRenderer`, `PitchScene`, `GroundMaterial` and `Wood` (their tests draw the older
+sloped fixtures in `Fixtures/ground/`).
 
 ## The neighbours' engine
 

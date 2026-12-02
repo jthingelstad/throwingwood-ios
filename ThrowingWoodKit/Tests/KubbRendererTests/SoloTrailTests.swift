@@ -245,7 +245,7 @@ import Testing
   /// engine before 1.0, or 0.9, by an earlier build) is never played on another engine:
   /// the restore refuses it, changing nothing, so the app can drop it with
   /// VersionWords.oldMatch and start afresh.
-  @Test(arguments: ["1.0.0", "0.18.0", "0.9.0", "0.8.2", "0.7.4"]) func aKeptMatchOnAnOlderEngineIsRefused(_ engine: String)
+  @Test(arguments: ["1.10.0", "1.0.0", "0.18.0", "0.9.0", "0.8.2", "0.7.4"]) func aKeptMatchOnAnOlderEngineIsRefused(_ engine: String)
     throws
   {
     let (save, snapshot, dir) = try keptOn(engine, finished: false)
@@ -270,7 +270,7 @@ import Testing
   /// A match finished on an older engine and reopened on its winner card: its
   /// finished-match file names the engine, so it is refused the same way, and the file
   /// goes with the save. A finished file of the newest engine stays.
-  @Test(arguments: ["1.0.0", "0.18.0", "0.9.0"]) func aFinishedMatchOnAnOlderEngineIsRefused(_ engine: String) throws {
+  @Test(arguments: ["1.10.0", "1.0.0", "0.18.0", "0.9.0"]) func aFinishedMatchOnAnOlderEngineIsRefused(_ engine: String) throws {
     let old = Engine.majorMinor(engine)!
     let (save, snapshot, dir) = try keptOn(engine, finished: true)
     defer { try? FileManager.default.removeItem(at: dir) }
@@ -299,6 +299,7 @@ import Testing
     let app = try PitchSession(appVersion: "test")
     #expect(throws: OldMatch(engine: "0.9")) { try app.restore(snapshot, save: nil, engine: "0.9.0") }
     #expect(throws: OldMatch(engine: "1.0")) { try app.restoreFromOutside(snapshot, replay: nil, engine: "1.0.0") }
+    #expect(throws: OldMatch(engine: "1.10")) { try app.restore(snapshot, save: nil, engine: "1.10.0") }
     #expect(throws: OldMatch(engine: "1.9")) { try app.restore(snapshot, save: nil, engine: "1.9.1") }
     #expect(throws: OldMatch(engine: "1.4")) { try app.restore(snapshot, save: nil, engine: "1.4.0") }
     #expect(app.need == nil)

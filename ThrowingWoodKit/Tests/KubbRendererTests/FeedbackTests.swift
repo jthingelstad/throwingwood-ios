@@ -21,21 +21,21 @@ struct FeedbackTests {
   @Test(arguments: ["clean", "multi", "king", "miss-grass", "miss-sand", "miss-snow"])
   func recordedCues(name: String) throws {
     // Independent expected strikes, in 240 Hz solver steps, from the six fixture throws.
-    // Recorded under Wasmoon on engine 1.8.1 (node tools/feel-fixtures.mjs).
+    // Recorded under Wasmoon on engine 1.11.0, the flat pitch (node tools/feel-fixtures.mjs).
     // Contact times can fall between 240 Hz ticks at the engine's substep boundary.
     typealias Strike = (tick: Double, gain: Double?, haptic: PitchHaptic)
-    let land: Strike = (212.375, nil, .landing(.grass, 0.3385707909905252))
+    let land: Strike = (212.75, nil, .landing(.grass, 0.33858804808147946))
     let first: Strike = (209.625, 0.7200000000000001, .contact(1.0))
     let strikes: [Strike]
     switch name {
     case "clean": strikes = [first, land]
     case "multi":
-      strikes = [first, (210.875, 0.27608853791628996, .contact(0.1779417368820183)), land]
+      strikes = [first, (210.75, 0.31120227352298385, .contact(0.24296717319071082)), land]
     case "king":
-      strikes = [(92.125, 0.8, .contact(1.0)), (92.125, nil, .king), (101.625, nil, .landing(.grass, 0.3890390331356432))]
-    case "miss-grass": strikes = [(133, nil, .landing(.grass, 0.4040707941795235))]
-    case "miss-sand": strikes = [(133, nil, .landing(.sand, 0.40912591831644357))]
-    default: strikes = [(133, nil, .landing(.snow, 0.35937690566943153))]
+      strikes = [(92.125, 0.8, .contact(1.0)), (92.125, nil, .king), (109, nil, .landing(.grass, 0.28665047829387147))]
+    case "miss-grass": strikes = [(133, nil, .landing(.grass, 0.41164040040808136))]
+    case "miss-sand": strikes = [(133, nil, .landing(.sand, 0.38312847678259165))]
+    default: strikes = [(133, nil, .landing(.snow, 0.34792542371805985))]
     }
     let cues = try fixture(name).cues
     try #require(cues.count == strikes.count)
