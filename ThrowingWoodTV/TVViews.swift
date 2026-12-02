@@ -198,6 +198,7 @@ struct TVGames: View {
       }
       HStack(spacing: 30) {
         TextField("Pitch code or link", text: $code).font(text(30)).frame(width: 600)
+          .textInputAutocapitalization(.never).autocorrectionDisabled()
           .onSubmit { model.watch(code) }
         TVButton(title: "WATCH THIS CODE") { model.watch(code) }.disabled(code.isEmpty)
         Spacer()
@@ -215,14 +216,23 @@ struct TVGames: View {
 /// stands in their way.
 struct TVPitch: View {
   @Bindable var model: TVModel
+  @FocusState private var pictureFocused: Bool
   var body: some View {
     ZStack {
       if let game = model.online {
         switch game.stage {
         case .lobby: TVLobby(model: model, game: game)
         case .match:
+          // the match has no control of its own, but the remote's Menu and Play/Pause go
+          // to what has the focus: the picture holds it, or neither would do anything
           TVBoard(model: model).ignoresSafeArea()
+            .focusable()
+            .focusEffectDisabled()
+            .focused($pictureFocused)
+            .onAppear { pictureFocused = true }
+            .accessibilityLabel("The match")
           TVBroadcast(model: model, game: game)
+        case .outOfStep: TVOutOfStep(model: model, game: game)
         default: TVStatus(model: model, text: TVWords.status(game), ends: ends(game))
         }
       } else {
@@ -247,13 +257,47 @@ struct TVStatus: View {
   let model: TVModel
   let text: String
   let ends: Bool
+  @FocusState private var backFocused: Bool
   var body: some View {
     Plate {
       VStack(alignment: .leading, spacing: 30) {
         Text(text).font(display(56)).foregroundStyle(Color.tvInk).fixedSize(horizontal: false, vertical: true)
-        if ends { TVButton(title: TVWords.back, go: true) { model.leave() } }
+        // always a way out with the focus on it (and so the remote's Menu works): BACK when
+        // the pitch has ended for this TV, LEAVE PITCH while it is still connecting
+        TVButton(title: ends ? TVWords.back : TVWords.leave, go: ends) { model.leave() }
+          .focused($backFocused)
       }
       .frame(width: 900, alignment: .leading)
+    }
+    .onAppear { backFocused = true }
+    .onChange(of: ends) { backFocused = true }
+  }
+}
+
+/// The match is out of step (engine 1.5, `OnlinePitch.Stage.outOfStep`; the iPhone's card,
+/// TrustWords): the phones wait for the host, so a TV that hosts must be able to take the
+/// sender off and start a new match, or the pitch is stuck until it leaves.
+struct TVOutOfStep: View {
+  let model: TVModel
+  let game: OnlinePitch
+  var body: some View {
+    Plate {
+      VStack(alignment: .leading, spacing: 30) {
+        Text(TrustWords.title).font(display(64)).foregroundStyle(Color.tvInk)
+        Text(game.outOfStepLine).font(text(32)).foregroundStyle(Color.tvInk).fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 30) {
+          if game.isHost, !game.observing {
+            if let sender = game.outOfStepSender {
+              TVButton(title: TrustWords.takeOff(sender.name)) { game.takeOff(sender.id) }
+            }
+            TVButton(title: TrustWords.newMatch, go: true) { model.playAgain() }
+          } else {
+            TVButton(title: TrustWords.wait, go: true) { game.waitOutOfStep() }
+          }
+          TVButton(title: TrustWords.leave) { model.leave() }
+        }
+      }
+      .frame(width: 1100, alignment: .leading)
     }
   }
 }

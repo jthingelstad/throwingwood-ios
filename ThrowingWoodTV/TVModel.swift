@@ -59,11 +59,23 @@ import SwiftUI
 
   /// "Watch": an open game, or a code, as an observer.
   func watch(_ input: String) {
-    guard let link = PitchLink(input) else {
+    guard let link = PitchLink(Self.typed(input)) else {
       notice = "Enter a Throwing Wood pitch code or link."
       return
     }
     enter(link.observing(true), create: false)
+  }
+
+  /// A code as someone types what a screen shows: in fours ("k7mp q2rs twxy", as the TV
+  /// shows it) or the address without its scheme ("throwingwood.com/p/<code>", as the TV
+  /// and the web show it). A full link is left to `PitchLink`.
+  static func typed(_ input: String) -> String {
+    let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.contains("://") else { return text }
+    for host in ["throwingwood.com/p/", "www.throwingwood.com/p/"] where text.lowercased().hasPrefix(host) {
+      return "https://throwingwood.com/p/" + text.dropFirst(host.count).filter { !$0.isWhitespace }
+    }
+    return text.filter { !$0.isWhitespace }
   }
 
   private func enter(_ link: PitchLink, create: Bool) {
