@@ -10,12 +10,27 @@ struct MatchPanel: View {
   let switchPlace: () -> Void
   let goHome: () -> Void
   var turnTable: ((Float) -> Void)? = nil
+  /// At life size: bring the board to where the person is looking.
+  var moveBoard: (() -> Void)? = nil
   @State private var sheet: ScoreSheet?
   @State private var confirmResign = false
+  @State private var confirmNew = false
 
   var body: some View {
     let _ = game.revision
     VStack(alignment: .leading, spacing: 14) {
+      // always on the board: life size has no window bar, so this is the way out and the way
+      // to bring the board back within reach (the match is kept, as the Digital Crown keeps it)
+      HStack(spacing: 10) {
+        Spacer()
+        if let moveBoard {
+          Button(action: moveBoard) { Label("Move board here", systemImage: "arrow.down.forward.and.arrow.up.backward") }
+            .accessibilityIdentifier("move-board")
+        }
+        Button(action: goHome) { Label("Home", systemImage: "house") }
+          .accessibilityIdentifier("board-home")
+      }
+      .font(.callout)
       if let message = game.message {
         Text(message).font(.title3)
         Button("Back") { game.message = nil }
@@ -27,6 +42,13 @@ struct MatchPanel: View {
           Button("Keep playing") { confirmResign = false }.buttonStyle(.borderedProminent)
           Button("Resign", role: .destructive) { confirmResign = false; game.resign() }
             .accessibilityIdentifier("confirm-resign")
+        }
+      } else if confirmNew {
+        Text("Start a new match? This one stays kept until the new one starts.").font(.title2.weight(.semibold))
+        HStack(spacing: 12) {
+          Button("Keep playing") { confirmNew = false }.buttonStyle(.borderedProminent)
+          Button("New match") { confirmNew = false; goHome() }
+            .accessibilityIdentifier("confirm-new-match")
         }
       } else if let i = game.inspection {
         InspectorControls(game: game, inspection: i, turnTable: turnTable)
@@ -86,7 +108,6 @@ struct MatchPanel: View {
           Button("Play again") { game.startMatch(scene: again.scene, level: again.level) }.buttonStyle(.borderedProminent)
         }
         Button("Score sheet") { sheet = game.sheet() }
-        Button("Home", action: goHome)
       } else {
         if game.session?.computerTurn == true || game.session?.raiseShowing == true {
           Button("Skip") { game.skipComputer() }.buttonStyle(.borderedProminent)
@@ -100,11 +121,24 @@ struct MatchPanel: View {
           .accessibilityIdentifier("switch-place")
         Menu("More") {
           if game.kind == .match {
+            // back to Home, where the scene is chosen; the kept match stays until a new one starts
+            Button("New match…") { confirmNew = true }
             Button("Score sheet") { sheet = game.sheet() }
             Button("Resign", role: .destructive) { confirmResign = true }
+          } else {
+            Menu("Change scene") {
+              ForEach(game.scenes, id: \.id) { s in
+                Button {
+                  game.scene = s.id
+                  game.practice(scene: s.id)
+                } label: {
+                  if s.id == game.session?.spatialLook { Label(s.name, systemImage: "checkmark") } else { Text(s.name) }
+                }
+              }
+            }
+            .accessibilityIdentifier("change-scene")
           }
           Toggle("Throw by holding", isOn: $game.holdToThrow)
-          Button("Home", action: goHome)
           if let version = game.session?.versionLabel.text { Text(version) }
         }
         .accessibilityIdentifier("more")

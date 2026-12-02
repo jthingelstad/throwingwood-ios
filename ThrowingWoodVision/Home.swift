@@ -2,32 +2,24 @@ import KubbEngine
 import KubbRenderer
 import SwiftUI
 
-/// The first window: a few large choices. Play the computer (a scene, an opponent, go),
-/// practice, look at a set, or carry on a kept match.
+/// The first window: the scene, always in view, and a few large choices that act on it.
+/// Play the computer (then the opponent), practise, look at the scene's set, or carry on a
+/// kept match.
 struct HomeView: View {
   @Bindable var game: Game
   let enter: () -> Void
   let inspectSet: (String) -> Void
-  @State private var step: Step = .main
-  @State private var scene = "day"
-  @State private var level = ""
-
-  enum Step { case main, scene(Purpose), level }
-  enum Purpose { case match, practice, set }
+  @State private var choosingLevel = false
 
   var body: some View {
     VStack(spacing: 28) {
-      switch step {
-      case .main: main
-      case .scene(let purpose): scenes(purpose)
-      case .level: levels
-      }
+      if choosingLevel { levels } else { main }
     }
     .padding(44)
     .frame(minWidth: 640, minHeight: 520)
     .onAppear {
+      choosingLevel = false
       game.checkSaved()
-      scene = UserDefaults.standard.string(forKey: "vision.scene") ?? "day"
     }
     .alert(game.message ?? "", isPresented: Binding(get: { game.message != nil && game.kind == nil }, set: { if !$0 { game.message = nil } })) {
       Button("OK") { game.message = nil }
@@ -35,35 +27,73 @@ struct HomeView: View {
   }
 
   private var main: some View {
-    VStack(spacing: 22) {
+    VStack(spacing: 26) {
       VStack(spacing: 6) {
         Text("Kubb").font(.system(size: 26, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
         Text("Throwing Wood").font(.system(size: 56, weight: .heavy, design: .rounded))
       }
-      .padding(.bottom, 8)
-      if game.canResume {
-        big("Resume match", systemImage: "play.fill", prominent: true, id: "resume") {
-          game.resume()
-          enter()
+      HStack(alignment: .top, spacing: 40) {
+        scenes
+        VStack(spacing: 18) {
+          if game.canResume {
+            big("Resume match · \(game.resumeScene)", systemImage: "play.fill", prominent: true, id: "resume") {
+              game.resume()
+              enter()
+            }
+          }
+          big("Play the computer", systemImage: "figure.cricket", prominent: !game.canResume, id: "play-computer") {
+            choosingLevel = true
+          }
+          HStack(spacing: 18) {
+            big("Practice", systemImage: "scope", id: "practice") {
+              game.practice(scene: game.scene)
+              enter()
+            }
+            big("Inspect a set", systemImage: "cube.transparent", id: "inspect-set") { inspectSet(game.scene) }
+          }
+          Toggle(isOn: $game.holdToThrow) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("Throw by holding").font(.headline)
+              Text("Look at the target, pinch and hold, let go. For anyone who cannot swing.")
+                .font(.callout).foregroundStyle(.secondary)
+            }
+          }
+          .accessibilityIdentifier("hold-setting")
+          Text(versionText).font(.footnote).foregroundStyle(.secondary)
+        }
+        .frame(width: 440)
+      }
+    }
+  }
+
+  /// The nine scenes, three rows of three, the chosen one marked. A scene is its ground,
+  /// its set and its sounds.
+  private var scenes: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Scene").font(.title2.weight(.bold))
+        .accessibilityAddTraits(.isHeader)
+      LazyVGrid(columns: Array(repeating: GridItem(.fixed(132), spacing: 12), count: 3), spacing: 12) {
+        ForEach(game.scenes, id: \.id) { s in
+          let chosen = s.id == game.scene
+          Button {
+            game.scene = s.id
+          } label: {
+            VStack(spacing: 6) {
+              SceneSwatch(id: s.id)
+              Text(s.name).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity, minHeight: 96)
+          }
+          .buttonStyle(.bordered)
+          .buttonBorderShape(.roundedRectangle(radius: 20))
+          .tint(chosen ? .accentColor : nil)
+          .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(chosen ? Color.white : .clear, lineWidth: 3))
+          .accessibilityIdentifier("scene-\(s.id)")
+          .accessibilityLabel(s.name)
+          .accessibilityAddTraits(chosen ? .isSelected : [])
         }
       }
-      big("Play the computer", systemImage: "figure.cricket", prominent: !game.canResume, id: "play-computer") {
-        step = .scene(.match)
-      }
-      HStack(spacing: 18) {
-        big("Practice", systemImage: "scope", id: "practice") { step = .scene(.practice) }
-        big("Inspect a set", systemImage: "cube.transparent", id: "inspect-set") { step = .scene(.set) }
-      }
-      Toggle(isOn: $game.holdToThrow) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Throw by holding").font(.headline)
-          Text("Look at the target, pinch and hold, let go. For anyone who cannot swing.")
-            .font(.callout).foregroundStyle(.secondary)
-        }
-      }
-      .frame(maxWidth: 520)
-      .accessibilityIdentifier("hold-setting")
-      Text(versionText).font(.footnote).foregroundStyle(.secondary)
+      .frame(width: 3 * 132 + 2 * 12)
     }
   }
 
@@ -75,6 +105,7 @@ struct HomeView: View {
     Button(action: action) {
       Label(title, systemImage: systemImage)
         .font(.title2.weight(.semibold))
+        .lineLimit(1).minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, minHeight: 64)
     }
     .buttonStyle(.bordered)
@@ -84,57 +115,23 @@ struct HomeView: View {
     .accessibilityIdentifier(id)
   }
 
-  private func scenes(_ purpose: Purpose) -> some View {
-    VStack(spacing: 22) {
-      Text(purpose == .set ? "Which set?" : "Where do you play?").font(.system(size: 40, weight: .bold, design: .rounded))
-      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 3), spacing: 16) {
-        ForEach(game.scenes, id: \.id) { s in
-          Button {
-            scene = s.id
-            UserDefaults.standard.set(s.id, forKey: "vision.scene")
-            switch purpose {
-            case .match: step = .level
-            case .practice: game.practice(scene: s.id); enter()
-            case .set: inspectSet(s.id); step = .main
-            }
-          } label: {
-            VStack(spacing: 8) {
-              SceneSwatch(id: s.id)
-              Text(s.name).font(.title3.weight(.semibold))
-              if purpose == .set {
-                Text(setName(SceneID.kubbs(of: s.id))).font(.callout).foregroundStyle(.secondary)
-              }
-            }
-            .frame(maxWidth: .infinity, minHeight: 118)
-          }
-          .buttonStyle(.bordered)
-          .buttonBorderShape(.roundedRectangle(radius: 22))
-          .accessibilityIdentifier("scene-\(s.id)")
-          .accessibilityLabel(s.name)
-        }
-      }
-      .frame(maxWidth: 680)
-      Button("Back") { step = .main }.font(.title3)
-    }
-  }
-
   private var levels: some View {
     VStack(spacing: 22) {
       Text("Who do you play?").font(.system(size: 40, weight: .bold, design: .rounded))
-      Text(SceneID.entry(scene).name).font(.title3).foregroundStyle(.secondary)
+      Text(SceneID.entry(game.scene).name).font(.title3).foregroundStyle(.secondary)
+        .accessibilityIdentifier("level-scene")
       ForEach(game.levels, id: \.id) { l in
         big(l.name, systemImage: l.id == "kid" ? "figure.and.child.holdinghands" : "person.fill", id: "level-\(l.id)") {
-          game.startMatch(scene: scene, level: l.id)
+          game.startMatch(scene: game.scene, level: l.id)
           enter()
         }
       }
       Text("Kid is a gentle match for children; the rest are the computer's standard.")
         .font(.callout).foregroundStyle(.secondary)
-      Button("Back") { step = .scene(.match) }.font(.title3)
+      Button("Back") { choosingLevel = false }.font(.title3)
     }
+    .frame(maxWidth: 520)
   }
-
-  private func setName(_ id: String) -> String { SpatialPalette.setName(id) + " set" }
 }
 
 /// A scene's ground and its kubb's paint, as a small swatch.

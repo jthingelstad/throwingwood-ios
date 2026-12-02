@@ -8,14 +8,20 @@ sends. Nothing in the app decides a rule or a throw.
 
 ## What a player sees
 
-**Home** is one window with a few large choices:
+**Home** is one window: the **Scene** choice, always in view, beside a few large choices that act on it.
 
-- **Resume match**, when a kept match is not over.
-- **Play the computer**: pick one of the nine scenes, then the opponent (Kid, Beginner, Club, Pro, the engine's
-  row). The scene is a unit: its ground, its set and its sounds. There is no other picker.
-- **Practice**: pick a scene and throw.
-- **Inspect a set**: pick a scene and its set stands on the table at true size.
+- **Scene**: the nine scenes as swatches with their names, three rows of three, the chosen one marked. A scene is a
+  unit: its ground, its set and its sounds; there is no other picker. The choice is kept on the device
+  (`vision.scene`).
+- **Resume match · Camping**, when a kept match is not over, naming its scene.
+- **Play the computer**: on the chosen scene; the one further step is the opponent (Kid first, then the engine's
+  Beginner, Club, Pro).
+- **Practice**: throw on the chosen scene.
+- **Inspect a set**: the chosen scene's set stands at true size in a volume beside Home, so Home stays pressable.
 - **Throw by holding**: the one accessibility throw, off unless turned on.
+
+A kept match too old for this build is refused once with the one sentence, not every time Home appears (the refused
+file's digest is remembered; the file stays until a new match replaces it).
 
 The player's name is the generated one the iPhone keeps (`PlayerName`); nothing is typed.
 
@@ -64,9 +70,17 @@ the king shot and the winner are all the engine's. The headset adds:
 - **Punishment**: a ring shows where the kubb would go; look and pinch the ground to move it, then **Place kubb**.
 - **The computer's turn** plays by itself at the iPhone's pace, its throws flying toward you at life size. **Skip**
   on the board plays the rest of it at once (the engine's `skipComputer`).
-- **The board** stands a little ahead and to the left, facing the player: the scene, the turn and baton, both teams
-  with their base kubbs standing, and one line saying what happens now. Under it: Replay, Inspect, Tabletop or
-  Life-size, and More (score sheet, resign, throw by holding, home).
+- **The board** stands beside the pitch, just outside the sideline nearer the player and about 3 m up it, facing
+  them, so it never stands over their own half or covers a kubb being raised: the scene, the turn and baton, both
+  teams with their base kubbs standing, and one line saying what happens now. Along its top, always: **Move board
+  here** (life size: it comes in front of where the player looks and stays there until they walk off) and **Home**
+  (the match is kept, as the Digital Crown keeps it). Life size has no window bar, so these are the way out and the
+  way to bring the board back within reach. Under it: Replay, Inspect, Tabletop or Life-size, and More: in a match
+  **New match…** (one confirmation, then Home with the scene choice; the kept match stays until a new one starts),
+  score sheet and resign; in practice **Change scene** (switches in place); throw by holding.
+- **The table** is a volume with the system's window bar and close button; closing it, or Home on its board, comes
+  back to the home window. Home is the app's default scene and opens at launch; the table and set volumes are never
+  restored on their own, so the app is never left with no window.
 - The match is kept after every action and **Resume match** carries it on after a relaunch.
 
 **Changing ends without walking**: at each of the person's own throws the pitch comes to them. If the thrower's spot
@@ -123,7 +137,7 @@ was left out; the iPhone and the web keep online play.
 
 ## Five-minute headset playtest
 
-1. **Home**: choose Play the computer, Park, Club. The pitch appears on the floor with your feet on the near
+1. **Home**: is the Scene choice obvious? Pick Park, then Play the computer, Club. The pitch appears on the floor with your feet on the near
    baseline. Walk onto it, look round, then come back. Is the floor where the pitch is? Is the board readable?
 2. **The throw to go**: the baton waits by your right hand. Look at the king, pinch the baton, swing underhand
    and open your fingers. Then throw a few batons at the far kubbs. Is the wood where your hand expects it? Does a
@@ -134,7 +148,11 @@ was left out; the iPhone and the web keep online play.
    Life-size to come back.
 5. **Replay and inspect**: press Replay, switch to By the targets, pause near a hit, press Inspect, turn on
    Contacts, and walk round the frozen pitch. Pinch a kubb to read its pose; read the surface's numbers.
-6. **Inspect a set** from Home in Techno: pick up the king and bring it close.
+6. **Inspect a set** from Home in Techno: does it open beside Home? Pick up the king and bring it close.
+7. **Moving and leaving**: in a match, look away from the board and press Move board here (or find the board beside
+   the pitch): does it come in front of you at a comfortable reach? Press Home on the board: the home window, with
+   Resume naming the scene. In practice, More, Change scene, Snow: does the pitch change in place? On the table, close
+   the volume with its window bar's close: does Home come back?
 
 Report back: whether the swing felt natural and how far off it threw, where the wood should wait, the board's
 distance and size, any discomfort when the pitch moved, and anything that looked wrong in a scene.
@@ -180,8 +198,9 @@ The UI tests (`ThrowingWoodVisionUITests/VisionTests.swift`) play a whole solo t
 throw; feed the tracked-hand path one synthetic underhand swing (`VISION_FAKE_SWING`, Debug only: a pinch at the
 wood, the backswing at the planned draw, a release a hand's width up; it knocks a kubb down); switch to the table
 and back; open the last throw's replay and inspect it with contacts and the surface readout; relaunch and resume;
-resign a Kid match and play again; practise in every scene and in Techno; show the wood on the table; and open a
-set. `XCUIScreen` returns no picture of a visionOS simulator, so for review pictures run a watcher that answers the
+resign a Kid match and play again; practise in every scene and in Techno; show the wood on the table; open a
+set; pick Camping on Home, start a match on it and see Resume name it after Home on the board; use New match… and,
+in practice, Change scene from More, then Home on the table's board; and open two sets from Home in turn. `XCUIScreen` returns no picture of a visionOS simulator, so for review pictures run a watcher that answers the
 tests' requests with `simctl io screenshot`, and pass its folder:
 
 ```sh

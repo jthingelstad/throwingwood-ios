@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import KubbEngine
 import KubbRenderer
@@ -25,6 +26,12 @@ import simd
     didSet { UserDefaults.standard.set(holdToThrow, forKey: Self.holdKey) }
   }
   static let holdKey = "vision.holdToThrow"
+  /// The scene chosen on Home, kept on the device: Play the computer, Practice and Inspect a
+  /// set act on it.
+  var scene: String {
+    didSet { UserDefaults.standard.set(scene, forKey: Self.sceneKey) }
+  }
+  static let sceneKey = "vision.scene"
   /// The hand the wood waits by.
   var leftHanded: Bool {
     didSet { UserDefaults.standard.set(leftHanded, forKey: "vision.leftHanded") }
@@ -67,6 +74,7 @@ import simd
     if let hold = ProcessInfo.processInfo.environment["VISION_HOLD_TO_THROW"] { defaults.set(hold == "1", forKey: Self.holdKey) }
     #endif
     holdToThrow = defaults.bool(forKey: Self.holdKey)
+    scene = defaults.string(forKey: Self.sceneKey) ?? "day"
     leftHanded = defaults.bool(forKey: "vision.leftHanded")
   }
 
@@ -85,19 +93,30 @@ import simd
 
   /// A kept match that is not over (read at home).
   private(set) var canResume = false
+  /// The kept match's scene name, for Resume.
+  private(set) var resumeScene = ""
+  /// The kept match last refused as too old, by its digest: it is said once, not every time
+  /// Home appears (the file stays until a new match replaces it).
+  private static let refusedKey = "vision.refusedSave"
 
   /// Look at the kept match without entering it.
   func checkSaved() {
     guard kind == nil else { return }
+    var digest = ""
     do {
       let s = try ensureSession()
       guard let text = try save.read(), !text.isEmpty else { canResume = false; return }
+      digest = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
       try s.restore(text, save: save)
       canResume = s.need != nil && s.need?.kind != "over"
+      resumeScene = SceneID.entry(s.spatialLook).name
     } catch is OldMatch {
-      // a match on an engine this build no longer carries: say so, never just hide it
+      // a match on an engine this build no longer carries: say so once, never just hide it
       canResume = false
-      message = VersionWords.oldMatch
+      if UserDefaults.standard.string(forKey: Self.refusedKey) != digest {
+        UserDefaults.standard.set(digest, forKey: Self.refusedKey)
+        message = VersionWords.oldMatch
+      }
     } catch { canResume = false }
   }
 
