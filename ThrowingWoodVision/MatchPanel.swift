@@ -21,6 +21,13 @@ struct MatchPanel: View {
         Button("Back") { game.message = nil }
       } else if let sheet {
         sheetView(sheet)
+      } else if confirmResign {
+        Text("Resign this match? The computer wins.").font(.title2.weight(.semibold))
+        HStack(spacing: 12) {
+          Button("Keep playing") { confirmResign = false }.buttonStyle(.borderedProminent)
+          Button("Resign", role: .destructive) { confirmResign = false; game.resign() }
+            .accessibilityIdentifier("confirm-resign")
+        }
       } else if let i = game.inspection {
         InspectorControls(game: game, inspection: i, turnTable: turnTable)
       } else if let r = game.replay {
@@ -104,10 +111,6 @@ struct MatchPanel: View {
         }
         .accessibilityIdentifier("more")
       }
-    }
-    .confirmationDialog("Resign this match? The computer wins.", isPresented: $confirmResign) {
-      Button("Resign match", role: .destructive) { game.resign() }
-      Button("Keep playing", role: .cancel) {}
     }
   }
 
