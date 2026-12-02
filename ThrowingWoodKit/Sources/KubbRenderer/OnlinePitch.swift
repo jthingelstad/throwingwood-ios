@@ -1088,9 +1088,12 @@ public enum LobbyEntry: Identifiable, Equatable {
     // a job of the pitch's engine ended in this frame (the rebuild of a match from the
     // pitch's log, for one arriving mid-match): what it made goes on the screen now, the
     // match or the out-of-step card, without waiting for another event from the pitch
+    // (a failure there is the pitch's, shown as any refresh's is, never the frame's)
     if rebuilding && !controller.inFlight {
-      try refreshPitch()
-      try seat()
+      do {
+        try refreshPitch()
+        try seat()
+      } catch { fail(error) }
       changed?()
     }
     let drew = try board.tick(dt, budgetMs: board.sliceBudgetMs - spent)
