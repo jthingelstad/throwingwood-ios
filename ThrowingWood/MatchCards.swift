@@ -780,6 +780,14 @@ struct MatchScreen: View {
     wide: CGFloat = 180
   ) -> some View {
     VStack(spacing: 8) {
+      // the king between the stance and a field kubb (engine 1.13.0's aim.kingInLine): in
+      // every cut of the stack, first, so a short room keeps it; no animation in or out
+      if model.kingWarning, n.aims, !model.slow {
+        Text(KingWords.inTheWay).font(bodyFont(14, .bold, relativeTo: .footnote))
+          .multilineTextAlignment(.center)
+          .modifier(Plate(inset: 5))
+          .accessibilityIdentifier("kingWarning")
+      }
       if !top {
       } else if model.slow {
         Text("SLOW MOTION").font(bodyFont(14, .bold, relativeTo: .footnote)).modifier(Plate(inset: 5))

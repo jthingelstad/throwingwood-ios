@@ -44,8 +44,10 @@ extension PitchSession {
   /// match's `computer` option (on an engine before 0.9 it would go on the computer's
   /// player entry). The person's entry carries their throw (engine 1.3: Easy or Hard, the
   /// width of the meter's bars; Standard goes as nothing), `ThrowChoice`.
+  /// `seed`: a test's fixed pitch (nil: a random one, as a player's match always has).
   public func startSolo(
-    name: String, selections chosen: [String: String], throw level: String? = nil, save: MatchSave?
+    name: String, selections chosen: [String: String], throw level: String? = nil, save: MatchSave?,
+    seed: Int? = nil
   ) throws {
     // the set is the scene's (the card has no Kubbs row): never one kept from before
     let selections = options.starting(chosen)
@@ -63,7 +65,7 @@ extension PitchSession {
       cpu["level"] = computer
     }
     setup.merge([
-      "mode": "match", "cpu": "B", "first": "A", "seed": Int.random(in: 0..<2_147_483_648),
+      "mode": "match", "cpu": "B", "first": "A", "seed": seed ?? Int.random(in: 0..<2_147_483_648),
       "teams": [
         "A": ["name": player, "players": [person]],
         "B": ["name": "Computer", "players": [cpu]],

@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SwiftUI
 import KubbEngine
 import KubbPitch
 import KubbRenderer
@@ -55,6 +56,9 @@ import simd
   /// or for a new player how to throw. Empty when there is nothing to say.
   var coachLine: String {
     guard canThrow else { return "" }
+    // the king between the stance and a field kubb (engine 1.13.0): first, with the last
+    // stroke's hint under it when there is one
+    if kingWarning { return hint.isEmpty ? KingWords.inTheWay : KingWords.inTheWay + "\n" + hint }
     if !hint.isEmpty { return hint }
     if handsOff, let line = hands.coachLine { return line }
     guard throwsMade < 3 else { return "" }
@@ -263,7 +267,19 @@ import simd
     } catch { message = String(describing: error) }
   }
 
-  func bump() { revision &+= 1 }
+  func bump() {
+    revision &+= 1
+    let king = canThrow && session?.kingWarning == true
+    if king != kingWarning {
+      kingWarning = king
+      // said once as it comes, not again while it stays
+      if king { AccessibilityNotification.Announcement(KingWords.inTheWay).post() }
+    }
+  }
+
+  /// "The king is in the way" shows by the wood (PitchSession.kingWarning, engine 1.13.0):
+  /// the aim marker's line from the stance meets the king on its way to a field kubb.
+  private(set) var kingWarning = false
 
   @ObservationIgnored private var cachedPieces: (revision: Int, pieces: [SpatialPiece])?
   /// The live pitch's pieces, read again only when the session changed.

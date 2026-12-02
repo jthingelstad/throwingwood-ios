@@ -148,6 +148,11 @@ struct GameView: View {
       guard let r, UIAccessibility.isVoiceOverRunning else { return }
       AccessibilityNotification.Announcement(VerdictWords.spoken(flag: r.headline, words: r.words, rest: r.shownRest)).post()
     }
+    // "The king is in the way": said once as it comes, not again while it stays
+    .onChange(of: model.kingWarning) { _, on in
+      guard on, UIAccessibility.isVoiceOverRunning else { return }
+      AccessibilityNotification.Announcement(KingWords.inTheWay).post()
+    }
     // a watched raise is one line, not a line a kubb (AutoRaise.swift)
     .onChange(of: model.raiseNewsID) { _, _ in
       guard UIAccessibility.isVoiceOverRunning, !model.raiseNews.isEmpty else { return }

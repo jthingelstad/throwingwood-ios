@@ -141,6 +141,10 @@ import UIKit
   var raiseNews = ""
   var playing = false
   var slow = false
+  /// "The king is in the way" shows (PitchSession.kingWarning, engine 1.13.0): read on
+  /// every refresh, so the words come and go with the aim, and VoiceOver says them once
+  /// each time they come (GameView).
+  var kingWarning = false
   var sheetReturn = Screen.match
   var revision = 0
   var sheet: ScoreSheet?
@@ -446,6 +450,7 @@ import UIKit
       raiseNewsID = news.id
     }
     if slow != (pitch.playing && pitch.slow) { slow = pitch.playing && pitch.slow }
+    if kingWarning != pitch.kingWarning { kingWarning = pitch.kingWarning }
     if revision != pitch.revision { revision = pitch.revision }
   }
   func enter(_ link: PitchLink, create: Bool) {
