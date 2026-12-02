@@ -87,6 +87,7 @@ import SwiftUI
       guard !updates.state.blocksOnline else {
         notice = "Update Throwing Wood to play online."
         screen = .start
+        syncIdle()
         return
       }
       do {
@@ -100,6 +101,7 @@ import SwiftUI
       } catch {
         notice = error.localizedDescription
         screen = .start
+        syncIdle()
       }
     }
   }

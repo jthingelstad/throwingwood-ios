@@ -453,7 +453,10 @@ struct TVBroadcast: View {
         .padding(.horizontal, 20).padding(.vertical, 10)
         .background(paint.team(side))
         .overlay(alignment: .bottom) {
-          if s.throwing == side { Rectangle().fill(paint.go).frame(height: 8) }
+          // the throwing side's underline in the side's own word colour: the go colour is
+          // Team A's own in the Park (marigold on marigold) and Team B's in Black & White
+          // (black on black), where it could not be seen
+          if s.throwing == side { Rectangle().fill(paint.onTeam(side)).frame(height: 8) }
         }
       }
     }
