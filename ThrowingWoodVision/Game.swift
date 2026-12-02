@@ -99,11 +99,12 @@ import simd
     } ?? SceneID.shownNames
   }
 
-  /// The computer's levels, Kid first (the engine's row).
+  /// The computer's levels from the engine's row, Kid first as the iPhone offers it.
   var levels: [(id: String, name: String)] {
-    (try? ensureSession())?.options.rows.first { $0.id == "computer" }?.choices.compactMap {
+    let row = (try? ensureSession())?.options.rows.first { $0.id == "computer" }?.choices.compactMap {
       $0.count >= 2 ? ($0[0], $0[1]) : nil
     } ?? []
+    return row.filter { $0.0 == "kid" } + row.filter { $0.0 != "kid" }
   }
 
   /// The last match's scene and opponent, for Play again.

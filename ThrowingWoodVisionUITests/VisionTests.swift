@@ -139,6 +139,26 @@ final class VisionTests: XCTestCase {
     XCTAssertTrue(title.label.hasPrefix("Turn 3"), "resumed at \(title.label)")
   }
 
+  @MainActor func testResigningEndsTheMatchAndPlaysAgain() throws {
+    let app = launch()
+    let play = element(app, "play-computer")
+    XCTAssertTrue(play.waitForExistence(timeout: 30))
+    play.tap()
+    element(app, "scene-snow").tap()
+    element(app, "level-kid").tap()
+    let title = element(app, "board-title")
+    XCTAssertTrue(title.waitForExistence(timeout: 30))
+    element(app, "more").tap()
+    app.buttons["Resign"].tap()
+    element(app, "confirm-resign").tap()
+    let won = NSPredicate(format: "label ENDSWITH %@", " wins")
+    XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: won, object: title)], timeout: 30), .completed,
+                   "board says \(title.label)")
+    app.buttons["Play again"].tap()
+    let fresh = NSPredicate(format: "NOT (label ENDSWITH %@)", " wins")
+    XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: fresh, object: title)], timeout: 30), .completed)
+  }
+
   @MainActor func testInspectASet() throws {
     let app = launch(hold: false)
     let open = element(app, "inspect-set")
