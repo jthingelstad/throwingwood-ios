@@ -13,6 +13,17 @@
 // browser has seen committed, `{ seq: hash }`, for the TV to be held to. With
 // --resign-after N the browser resigns at its first turn after N actions, so the TV's
 // winner card can be seen. Stop it with Ctrl-C.
+//
+// Attract mode's kiosk test (ThrowingWoodTVUITests/KioskTests) adds more phones and the
+// pitch server's life:
+//   POST /join?code=<code>&side=B&slot=2   another browser (slot 2, 3...) joins Team B and
+//                                          plays its side; slot 1 is the one above
+//   POST /leave?slot=<n>                   that browser closes its page (as a phone put away)
+//   POST /restart                          the pitch server stops, and starts again empty on
+//                                          the same port 3 s later (a crash and a restart)
+//   POST /host                             slot 9 makes a pitch of its own on the web and
+//                                          joins Team A; answers { code } (a game to watch)
+// GET /state also answers `slots`, each browser's { code, side, seq, over, error }.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -30,7 +41,7 @@ const { chromium } = createRequire(fromWeb("package.json"))("playwright");
 const { played, sweep, swing } = await import(fromWeb("tests/game/browser.mjs"));
 const { startPitchServer } = await import(fromWeb("tools/pitch-dev.mjs"));
 
-const server = await startPitchServer({ port: Number(worker), pitches: true });
+let server = await startPitchServer({ port: Number(worker), pitches: true });
 const preview = spawn(process.execPath, ["tools/preview.mjs"], {
   cwd: web,
   env: { ...process.env, PORT: site },
@@ -48,32 +59,70 @@ await ctx.routeWebSocket("**/*", (socket) => {
   else socket.close();
 });
 await played(ctx);
-const page = await ctx.newPage();
 
-const state = { port: Number(worker), code: null, seq: 0, history: {}, over: false, resigned: false, error: null };
-let joined = null;
-const http = createServer((req, res) => {
+// slot 1 is the first browser, and its state is the top level's (CrossplayTests reads it)
+const state = { port: Number(worker), code: null, seq: 0, history: {}, over: false, resigned: false, error: null, slots: {}, histories: {} };
+const slots = new Map();
+const CODE = /^[2-9a-hjkmnp-z]{8,24}$/;
+const http = createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
+  const slot = Number(url.searchParams.get("slot") ?? 1);
   if (req.method === "GET" && url.pathname === "/state") {
     res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(state));
-  } else if (req.method === "POST" && url.pathname === "/join" && /^[2-9a-hjkmnp-z]{8,24}$/.test(url.searchParams.get("code") ?? "")) {
-    if (!joined) joined = play(url.searchParams.get("code"));
+  } else if (req.method === "POST" && url.pathname === "/join" && CODE.test(url.searchParams.get("code") ?? "")) {
+    const side = url.searchParams.get("side") === "B" ? "B" : "A";
+    if (!slots.has(slot)) slots.set(slot, play(url.searchParams.get("code"), side, slot));
     res.writeHead(204).end();
+  } else if (req.method === "POST" && url.pathname === "/leave") {
+    const s = slots.get(slot);
+    slots.delete(slot);
+    if (s) await (await s.page).close().catch(() => {});
+    if (state.slots[slot]) state.slots[slot].left = true;
+    console.log(`Browser ${slot} left.`);
+    res.writeHead(204).end();
+  } else if (req.method === "POST" && url.pathname === "/restart") {
+    res.writeHead(204).end();
+    console.log("Pitch server stopping.");
+    await server.close();
+    await new Promise((ok) => setTimeout(ok, 3000));
+    server = await startPitchServer({ port: Number(worker), pitches: true });
+    console.log("Pitch server started again, empty.");
+  } else if (req.method === "POST" && url.pathname === "/host") {
+    const page = await ctx.newPage();
+    await page.goto(`http://127.0.0.1:${site}/p/?${query()}`);
+    await page.waitForURL(/\/p\/[2-9a-hjkmnp-z]{8,24}/, { timeout: 30000 });
+    const code = new URL(page.url()).pathname.split("/")[2];
+    await page.locator("[data-test=join-A]").click();
+    slots.set(9, { page: Promise.resolve(page) });
+    console.log(`Browser 9 made ${code} and is on Team A.`);
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ code }));
   } else res.writeHead(404).end();
 });
+const query = () => `nohowto=1&pitchserver=ws://127.0.0.1:${worker}&api=${encodeURIComponent(server.apiUrl)}`;
 await new Promise((ok, fail) => http.once("error", fail).listen(Number(peer), "127.0.0.1", ok));
 console.log(`Browser ready on ${peer}. Pitch server ws://127.0.0.1:${worker}, site http://127.0.0.1:${site}.`);
 
-async function play(code) {
-  state.code = code;
+// One browser on `code`, on `side`, throwing every throw of its side until its page closes.
+function play(code, side, slot) {
+  const page = ctx.newPage();
+  const mine = { code, side, seq: 0, thrown: 0, over: false, error: null, left: false };
+  state.slots[slot] = mine;
+  if (slot === 1 && !state.code) state.code = code;
+  return { page, done: run(code, side, slot, mine, page) };
+}
+
+async function run(code, side, slot, mine, pageReady) {
+  const page = await pageReady;
+  // only the first browser resigns (--resign-after); its history is the TV's measure
+  const first = slot === 1;
   try {
     // the pitch server's port and its api on the same address (pitch-dev.mjs)
-    const query = `nohowto=1&pitchserver=ws://127.0.0.1:${worker}&api=${encodeURIComponent(server.apiUrl)}`;
-    await page.goto(`http://127.0.0.1:${site}/p/${code}?${query}`);
-    await page.locator("[data-test=join-A]").click();
-    console.log(`Joined ${code} on Team A.`);
+    await page.goto(`http://127.0.0.1:${site}/p/${code}?${query()}`);
+    await page.locator(`[data-test=join-${side}]`).click();
+    console.log(`Browser ${slot} joined ${code} on Team ${side}.`);
     let last = null;
     for (;;) {
+      if (page.isClosed()) return;
       const s = await page.evaluate((resign) => {
         const g = window.__kubb?.game;
         const p = window.__kubb?.pitch?.state?.();
@@ -97,28 +146,39 @@ async function play(code) {
         else if (may && n?.kind === "punish" && g.phase === "punish" && n.cursor)
           g.applyOwn({ type: "punish", x: n.cursor.x, y: n.cursor.y });
         return out;
-      }, state.seq >= resignAfter && !state.resigned);
+      }, first && state.seq >= resignAfter && !state.resigned);
       const seen = s && JSON.stringify({ ...s, plan: !!s.plan, hash: undefined, docHash: undefined });
       if (seen !== last && process.env.TV_CROSSPLAY_LOG) console.log(seen);
       last = seen;
       if (s) {
-        if (s.seq != null && s.seq === s.docSeq && s.hash && s.hash === s.docHash && !(s.seq in state.history)) {
-          state.history[s.seq] = s.hash;
-          state.seq = s.seq;
-          console.log(`Action ${s.seq} committed at ${s.hash}.`);
+        // each pitch's own record of committed actions (a kiosk test plays on several)
+        const kept = (state.histories[code] ??= {});
+        if (s.seq != null && s.seq === s.docSeq && s.hash && s.hash === s.docHash && !(s.seq in kept)) {
+          kept[s.seq] = s.hash;
+          if (code === state.code) {
+            state.history[s.seq] = s.hash;
+            state.seq = s.seq;
+          }
+          console.log(`Action ${s.seq} on ${code} committed at ${s.hash} (browser ${slot}).`);
         }
+        if (s.seq != null && s.seq === s.docSeq) mine.seq = s.seq;
         if (s.resigned) state.resigned = true;
         if (s.over) {
-          state.over = true;
+          mine.over = true;
+          if (first) state.over = true;
         } else if (s.may && s.phase === "aim" && (s.kind === "throw" || s.kind === "togo") && !s.modal && s.plan) {
           const plan = s.plan;
           await swing(page, sweep({ back: (plan.powerLo + plan.powerHi) / 2, stop: plan.release, backDps: 900, flickDps: 3600 }));
+          mine.thrown += 1;
         }
       }
       await page.waitForTimeout(100);
     }
   } catch (error) {
-    state.error = String(error);
+    // a page this harness closed (/leave) ends its loop quietly
+    if (page.isClosed()) return;
+    mine.error = String(error);
+    if (first) state.error = String(error);
     console.error(error);
   }
 }
@@ -129,5 +189,6 @@ await new Promise((ok) => {
 });
 http.close();
 preview.kill();
+for (const s of slots.values()) await (await s.page).close().catch(() => {});
 await browser.close();
 await server.close();
