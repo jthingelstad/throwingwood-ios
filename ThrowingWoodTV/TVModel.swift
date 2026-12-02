@@ -326,6 +326,9 @@ struct Broadcast: Equatable {
   var winnerSide: String?
   var winnerLine: String?
   var look = "day"
+  /// WAIT on the out-of-step card: the match shown on its last good state, and it says so
+  /// for as long as it is shown (TrustWords.status, docs/ONLINE.md).
+  var stale: String?
 
   init() {}
 
@@ -334,6 +337,7 @@ struct Broadcast: Equatable {
     look = SceneID.shown(board.scene.look)
     guard game.stage == .match, let need = board.need else { return }
     stage = "match"
+    if game.outOfStepWaiting { stale = TrustWords.status }
     if let t = need.teams { teams = t }
     standing = need.standing ?? [:]
     throwing = need.side
