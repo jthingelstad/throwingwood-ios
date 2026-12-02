@@ -330,6 +330,12 @@ struct Broadcast: Equatable {
     if let r = board.result, !board.inFlight { flag = r.headline }
     self.handoff = handoff
     self.replay = replay.map { $0.headline ?? "Replay" }
+    // a replay has the screen to itself: the live turn's words come back after it
+    if replay != nil {
+      thrower = nil
+      self.handoff = nil
+      flag = nil
+    }
     slow = board.slow && board.playing
     if let w = need.winner {
       winner = w.winnerName

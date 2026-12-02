@@ -11,6 +11,9 @@
 #   scripts/testflight.sh --visionos --archive-only    signed local headset candidate
 #   scripts/testflight.sh --visionos                   internal visionOS upload
 #
+#   scripts/testflight.sh --tvos --archive-only        signed local Apple TV candidate
+#   scripts/testflight.sh --tvos                       internal tvOS upload
+#
 # See AGENTS.md and docs/DISTRIBUTION.md for distribution ownership.
 #
 # Needs the team in Config/Signing.local.xcconfig and the app made in App
@@ -32,10 +35,11 @@ platform=iOS
 scheme=ThrowingWood
 archive_only=0
 external=0
-usage() { echo "Usage: scripts/testflight.sh [--visionos] [--external | --archive-only]"; }
+usage() { echo "Usage: scripts/testflight.sh [--visionos | --tvos] [--external | --archive-only]"; }
 for arg in "$@"; do
   case $arg in
     --visionos) platform=visionOS; scheme=ThrowingWoodVision ;;
+    --tvos) platform=tvOS; scheme=ThrowingWoodTV ;;
     --external) external=1 ;;
     --archive-only) archive_only=1 ;;
     --help|-h) usage; exit 0 ;;
@@ -78,7 +82,7 @@ if [[ $archive_only == 0 && -f Config/AppStoreConnect.local ]]; then
 fi
 
 build_dir=$root/build/testflight/$version-$build
-if [[ $platform == visionOS ]]; then build_dir=$build_dir/visionOS; fi
+if [[ $platform != iOS ]]; then build_dir=$build_dir/$platform; fi
 mkdir -p "$build_dir"
 out=$(mktemp -d "$build_dir/run.XXXXXX")
 scripts/local-check.sh "$sha" 2>&1 | tee "$out/release-tests.log"
