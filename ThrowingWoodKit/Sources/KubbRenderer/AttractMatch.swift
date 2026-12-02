@@ -19,9 +19,10 @@ public enum AttractTune {
   /// Both sides' computer: Pro, whose throws hit, so a match moves and ends.
   public static let level = "pro"
   /// A match that has not ended by then is ended by the engine's turn limit (the side
-  /// throwing resigns). Pro against Pro rarely needs it; it keeps a stuck-looking match
-  /// from holding the screen for long.
-  public static let maxTurns = 20
+  /// throwing resigns). Pro against Pro is often a long match (eight seeds measured on
+  /// 2026-12-02 without a limit that bit: 1 to 24 minutes, 12 to 232 throws), and a
+  /// screensaver wants each scene for a few minutes, so a match has eight turns at most.
+  public static let maxTurns = 8
   /// s the pitch rests on a finished match before the next one is set out.
   public static let betweenMatches = 4.0
   /// s with nothing moving (no aim, no throw, no watched raise) before the match is
@@ -91,7 +92,14 @@ public enum AttractTune {
     if board.handoff != nil { board.dismissHandoff() }
     var drew = false
     do {
-      drew = try board.tick(dt)
+      // the board takes at most 0.05 s a tick: a slow frame (up to the TV's 0.1) is two,
+      // so the match keeps its pace whatever the frame rate
+      var left = max(0, dt)
+      repeat {
+        let step = min(left, 0.05)
+        if try board.tick(step) { drew = true }
+        left -= step
+      } while left > 0.0001
     } catch {
       givenUp += 1
       next()

@@ -70,12 +70,13 @@ there that you can just come up and start playing a game as you wish."
 1. **Launch.** The start menu over a match of the computer against the computer, full screen
    (`AttractMatch`, KubbRenderer AttractMatch.swift): the engine on the TV, no server, Pro
    against Pro (`AttractTune.level`), raising automatic, no throw to go, ended by the engine's
-   turn limit at 20 turns at the latest. It is a `PitchSession` as a solo match is, watched as
+   turn limit after 8 turns at the latest. It is a `PitchSession` as a solo match is, watched as
    the TV watches a pitch, so it has the same thrower's and end cameras, the instant replay
    of a notable throw (the match waits for the replay) and the scene's own sounds, quiet
    (the mix at 0.35, `TVModel.quietLevel`). A finished match rests 4 s and the next starts on
    the next scene, Park, Beach, Camping, Tournament, Court, Snow, Black & White, Techno, Mars
-   and round again. A Pro match runs about four to five minutes. At the same time the TV
+   and round again. A match runs one to eight minutes, about five (eight seeds measured: without the
+   limit biting, Pro against Pro ran up to 24 minutes, so it is 8 turns). At the same time the TV
    makes the kiosk's pitch (below).
 2. **The screensaver.** After 20 s with no press on the remote (`KioskTune.idle`) the menu
    fades out over 0.8 s, and only the match remains, with in the lower left a small paper card:
