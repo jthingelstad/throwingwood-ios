@@ -274,8 +274,18 @@ import UIKit
             if mode == "stand" {
               // STAND open, a finger held on it toward the right and back: the caption says where
               try pitch.tapPlate(.stand)
-              pitch.stand(fx: 0.8, fy: 0.75, phase: .down)
-              for _ in 0..<3 { try pitch.tick(1.0 / 60) }
+              // REVIEW_STAND "fx,fy;fx,fy...": the press and the moves after it, each sent as
+              // a frame sends it (the king warning's pictures walk onto the king's line and off)
+              let places = (ProcessInfo.processInfo.environment["REVIEW_STAND"] ?? "0.8,0.75")
+                .split(separator: ";").compactMap { p -> (Double, Double)? in
+                  let f = p.split(separator: ",").compactMap { Double($0) }
+                  return f.count == 2 ? (f[0], f[1]) : nil
+                }
+              for (i, (fx, fy)) in places.enumerated() {
+                pitch.stand(fx: fx, fy: fy, phase: i == 0 ? .down : .move)
+                for _ in 0..<3 { try pitch.tick(1.0 / 60) }
+              }
+              model.refresh()
             }
             if mode.hasPrefix("drive") { try prepareDrive(mode) }
             if mode == "cpuwatch" || mode == "cpuraisehand" {
@@ -1138,8 +1148,9 @@ import UIKit
       }
       guard ["aim", "flight", "rest", "timing", "wind", "beside", "marks", "nudge"].contains(mode) else { return }
       let dt = 1.0 / 60
-      // Snap the circle one kubb to the right of its initial target.
-      if let m = pitch.marker(in: bounds.size) {
+      // Snap the circle one kubb to the right of its initial target (REVIEW_DEFAULT_AIM: the
+      // aim the engine offers, swung as it is: the king warning's pictures)
+      if ProcessInfo.processInfo.environment["REVIEW_DEFAULT_AIM"] == nil, let m = pitch.marker(in: bounds.size) {
         try pitch.target(
           CGPoint(x: m.x + bounds.width * 0.22, y: m.y), size: bounds.size, snap: true)
       }
