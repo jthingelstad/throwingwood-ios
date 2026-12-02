@@ -1083,7 +1083,16 @@ public enum LobbyEntry: Identifiable, Equatable {
     released = false
     // one budget a frame for the throws in flight (engine 1.7.0): the pitch's engine first,
     // the board's the rest of it
+    let rebuilding = controller.inFlight
     let spent = controller.pump()
+    // a job of the pitch's engine ended in this frame (the rebuild of a match from the
+    // pitch's log, for one arriving mid-match): what it made goes on the screen now, the
+    // match or the out-of-step card, without waiting for another event from the pitch
+    if rebuilding && !controller.inFlight {
+      try refreshPitch()
+      try seat()
+      changed?()
+    }
     let drew = try board.tick(dt, budgetMs: board.sliceBudgetMs - spent)
     // the queue drains whenever the board is free and the last frame left it busy or
     // actions wait: from the state, not from catching the moment it ended in this
@@ -1105,7 +1114,10 @@ public enum LobbyEntry: Identifiable, Equatable {
         try controller.castAim(aim, now: now)
       }
     }
-    return try showRemoteAim(now: now) || drew
+    // a job in flight asks for the next frame: the board draws nothing new meanwhile, and
+    // with nothing drawn the app's display link pauses, leaving the job one slice per
+    // presence tick (200 ms), a minute and more for a rebuild (QA, 2026-12-02)
+    return try showRemoteAim(now: now) || drew || controller.inFlight
   }
 
   /// Someone else's aim as it stood `AimBuffer.delay` ms ago on the pitch's clock,
