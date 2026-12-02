@@ -157,42 +157,14 @@ import UIKit
   }
 }
 
-/// The scenes' own sounds, made here: Techno's synth knock and the Court's thud on foam.
+/// The kit's scene sounds (SceneSounds: mono samples at its rate) as RealityKit buffers.
 enum Synth {
-  private static let rate = 44_100.0
-
-  private static func buffer(seconds: Double, _ sample: (Double) -> Double) -> AVAudioPCMBuffer? {
-    let n = AVAudioFrameCount(seconds * rate)
-    guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
-          let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n) else { return nil }
-    b.frameLength = n
-    let out = b.floatChannelData![0]
-    for i in 0..<Int(n) { out[i] = Float(sample(Double(i) / rate)) }
-    return b
-  }
-
-  /// A falling square-ish tone with a bright click: wood made of light.
-  @MainActor static func techno() -> AudioBufferResource? {
-    guard let b = buffer(seconds: 0.32, { t in
-      let f = 880 * exp(-t * 7) + 140
-      let phase = 2 * Double.pi * (880 / 7 * (1 - exp(-t * 7)) + 140 * t)
-      let tone = tanh(3 * sin(phase)) * 0.45 + sin(phase * 2.01) * 0.15
-      _ = f
-      let click = t < 0.004 ? (1 - t / 0.004) * 0.6 : 0
-      return (tone * exp(-t * 11) + click) * 0.8
-    }) else { return nil }
-    return try? AudioBufferResource(buffer: b, configuration: .init())
-  }
-
-  /// A low, dull knock: wood on a foam pad.
-  @MainActor static func thud() -> AudioBufferResource? {
-    var seed: UInt64 = 0x9E3779B97F4A7C15
-    guard let b = buffer(seconds: 0.18, { t in
-      seed = seed &* 6364136223846793005 &+ 1442695040888963407
-      let noise = Double(Int64(bitPattern: seed >> 11)) / Double(1 << 52) - 1
-      let body = sin(2 * Double.pi * (95 * t - 60 * t * t)) * exp(-t * 26)
-      return (body * 0.9 + noise * 0.08 * exp(-t * 60)) * 0.9
-    }) else { return nil }
+  @MainActor static func resource(_ samples: [Float]) -> AudioBufferResource? {
+    guard !samples.isEmpty,
+          let format = AVAudioFormat(standardFormatWithSampleRate: SceneSounds.rate, channels: 1),
+          let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return nil }
+    b.frameLength = AVAudioFrameCount(samples.count)
+    samples.withUnsafeBufferPointer { b.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
     return try? AudioBufferResource(buffer: b, configuration: .init())
   }
 }

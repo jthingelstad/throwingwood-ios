@@ -36,7 +36,6 @@ import UIKit
   private var groundKey = ""
   private var overlayKey = ""
   private var knocks: [AudioFileResource] = []
-  private var synth: [String: AudioBufferResource] = [:]
 
   /// Sizes are drawn bigger on the table where a centimetre is a millimetre.
   let tabletop: Bool
@@ -76,31 +75,45 @@ import UIKit
     for url in PitchSession.knockSounds {
       if let r = try? await AudioFileResource(contentsOf: url) { knocks.append(r) }
     }
-    synth["techno"] = Synth.techno()
-    synth["court"] = Synth.thud()
+    // the scene's own sounds, the kit's (SceneSounds), as spatial buffers; calm is Reduce
+    // Motion's Techno without its bends and warble
+    for calm in [false, true] {
+      let key = calm ? "calm" : "full"
+      technoHits[key] = SceneSounds.hitSteps.compactMap { Synth.resource(SceneSounds.technoHit(step: $0, calm: calm)) }
+      technoFloors[key] = SceneSounds.floorSteps.compactMap { Synth.resource(SceneSounds.technoFloor(step: $0, calm: calm)) }
+      technoKing[key] = Synth.resource(SceneSounds.technoKing(calm: calm))
+    }
+    foamThud = Synth.resource(SceneSounds.foamThud())
   }
 
-  /// A knock where it happened: wood on wood, the foam's thud on the Court, a synth on Techno.
+  private var technoHits: [String: [AudioBufferResource]] = [:]
+  private var technoFloors: [String: [AudioBufferResource]] = [:]
+  private var technoKing: [String: AudioBufferResource] = [:]
+  private var foamThud: AudioBufferResource?
+
+  /// A sound where it happened, in the scene's own voice (SceneSounds.kit): Techno's
+  /// synthesized hits, floor tones and king; the Court's foam thud on landing; the recorded
+  /// wood everywhere else.
   func play(_ cue: PitchFeedback, at point: SIMD3<Float>?) {
-    let gainDb: Double
-    switch cue.sound {
-    case .knock(let gain)?: gainDb = 20 * log10(max(0.001, gain))
-    case .kingChord?: gainDb = 0
-    case nil:
-      // the foam answers a landing on the Court; Techno taps on each ring
-      if case .landing(_, let strength)? = cue.haptic, look == "court", let thud = synth["court"] {
-        sound(thud, at: point, gain: 20 * log10(max(0.05, strength)))
+    guard let sound = cue.sound else { return }
+    let techno = SceneSounds.kit(look) == .techno
+    let calm = reduceMotion ? "calm" : "full"
+    switch sound {
+    case .knock(let gain):
+      let take: AudioResource? = techno ? technoHits[calm]?.randomElement() : knocks.randomElement()
+      if let take { self.sound(take, at: point, gain: 20 * log10(max(0.001, gain))) }
+    case .kingChord:
+      let take: AudioResource? = techno ? technoKing[calm] : knocks.randomElement()
+      if let take { self.sound(take, at: point, gain: 0) }
+    case .land(let surface, let gain):
+      let take: AudioResource?
+      switch surface.landingVoice {
+      case .foamThud?: take = foamThud
+      case .gridTone?: take = technoFloors[calm]?.randomElement()
+      case nil: take = nil
       }
-      return
+      if let take { self.sound(take, at: point, gain: 20 * log10(max(0.001, gain))) }
     }
-    if let point { audio.position = point }
-    let take: AudioResource?
-    switch look {
-    case "neon": take = synth["techno"]
-    case "court": take = synth["court"]
-    default: take = knocks.randomElement()
-    }
-    if let take { sound(take, at: point, gain: gainDb) }
   }
 
   private func sound(_ resource: AudioResource, at point: SIMD3<Float>?, gain: Double) {
@@ -131,7 +144,7 @@ import UIKit
               shown: Shown, inspection: Inspection?, dt: Double) {
     let looksChanged = newLook != look
     look = newLook
-    let key = "\(look)|\(surface.rawValue)|\(ObjectIdentifier(terrain ?? PitchStage.flat).hashValue)"
+    let key = "\(look)|\(surface.rawValue)|\(terrain.map { ObjectIdentifier($0).hashValue } ?? 0)"
     if key != groundKey {
       groundKey = key
       buildGround(terrain, surface: surface)
@@ -237,8 +250,6 @@ import UIKit
       snow = nil
     }
   }
-
-  private static let flat = PitchGround.flatStandIn
 
   /// The piece an entity belongs to (its model or one of the model's bands, edges or crown):
   /// the id of the model that hangs from the pieces' container, or nil for anything else.
@@ -568,10 +579,3 @@ func mat(_ rgb: Int, rough: Float = 0.85) -> PhysicallyBasedMaterial {
   return m
 }
 
-extension PitchGround {
-  /// A level pitch's stand-in identity for the stage's cache.
-  static let flatStandIn: PitchGround = {
-    let json = #"{"flat":true,"x0":0,"y0":0,"step":1,"nx":2,"ny":2,"bottom":0,"top":0,"h":[0,0,0,0],"hard":[0,0,0,0],"thick":[0,0,0,0],"slopeX":[0,0,0,0],"slopeY":[0,0,0,0]}"#
-    return try! JSONDecoder().decode(PitchGround.self, from: Data(json.utf8))
-  }()
-}
