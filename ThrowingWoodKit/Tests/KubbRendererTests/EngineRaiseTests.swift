@@ -159,7 +159,7 @@ import simd
   /// with the computer raising for both sides, every watched placement ends on the
   /// pose the next throw's items draw it at (its seat, resting on its lowest corner), so
   /// nothing steps when the board moves on; the tip itself starts plumb.
-  @Test(arguments: [("1.7", "day", 11), (Engine.newest, "day", 11), (Engine.newest, "beach", 7)])
+  @Test(arguments: [(Engine.newest, "day", 11), (Engine.newest, "beach", 7)])
   func anEngineRaiseEndsOnItsSeat(_ fixture: (String, String, Int)) throws {
     let (minor, scene, seed) = fixture
     let app = try PitchSession(appVersion: "test")

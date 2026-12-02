@@ -14,8 +14,6 @@ import Foundation
     weak var pitch: FakePitch?
     let request: URLRequest
     var member: String?
-    /// The revision its `join` spoke (revision 2: keys, the log).
-    var rev = 1
     var closed = false
     /// What the client sent on this socket (parsed; the literal keep-alive as `{t:"ping"}`).
     var sent: [JSONNode] = []
@@ -73,6 +71,14 @@ import Foundation
     }
     /// The network goes: the client's next read fails.
     func drop() { close() }
+    /// The pitch closes this socket with code 4003, reason `update` (PROTOCOL.md section
+    /// 3a): the client's read fails as URLSessionTransport reports it.
+    func closeForUpdate() {
+      guard !closed else { return }
+      closed = true
+      deliver(.failure(PitchError("update")))
+      pitch?.gone(self)
+    }
     func sent(_ t: String) -> [JSONNode] { sent.filter { $0["t"]?.string == t } }
     func got(_ t: String) -> [JSONNode] { got.filter { $0["t"]?.string == t } }
   }
@@ -83,7 +89,7 @@ import Foundation
     var joined: Int
     var since: Int
     var link: Link?
-    /// The key minted on its first revision 2 join (nil: a revision 1 member).
+    /// The key minted on its first join (every member has one: revision 2 only).
     var key: String? = nil
   }
   struct Act {
@@ -135,8 +141,13 @@ import Foundation
   var kicked: Set<String> = []
   /// A full join's log cannot be sent now (`match.log: null`) this many more times.
   var logBusy = 0
-  /// The revision this pitch speaks: 1 is the pitch before 2026-11-28 (no keys, no log).
-  var revision = 2
+  /// The pitch speaks revision 2 only (2026-12-01, PROTOCOL.md section 3a "Revision 1 is
+  /// gone"): a join that does not say `rev: 2` is refused `update`. `refusesUpdate`: every
+  /// join is refused `update`, as a pitch on a revision newer than this build's would.
+  var refusesUpdate = false
+  /// The whole match goes with no log and no hosts: the controller's fallback when it
+  /// holds no log from the match's start (which revision 2 never needs, kept tested).
+  var withholdsLog = false
   /// Every join is refused `bad-key` (a test of the second refusal being final).
   var refuseKeys = false
 
@@ -195,18 +206,18 @@ import Foundation
     if r.over { f.append(("over", .bool(true))) }
     return .object(f)
   }
-  func matchView(n: Int?, seq: Int?, full force: Bool = false, rev: Int = 1) -> JS {
+  func matchView(n: Int?, seq: Int?, full force: Bool = false) -> JS {
     guard let M = match else { return .null }
     var f: [(String, JS)] = [("n", .int(M.n)), ("seq", .int(M.seq)), ("h", .string(M.h)), ("over", .bool(M.over))]
     if !force, n == M.n, let seq, seq >= 0, seq <= M.seq, M.seq - seq <= resumeMax {
       f += [("full", .bool(false)), ("acts", .array(M.acts.filter { $0.seq > seq }.map { relay(M.n, $0) }))]
-      if rev >= 2 { f.append(("hosts", .array(M.hosts.map(JS.string)))) }
+      if !withholdsLog { f.append(("hosts", .array(M.hosts.map(JS.string)))) }
     } else {
       f += [
         ("full", .bool(true)), ("at", .int(M.at)), ("h0", .string(M.h0)), ("meta", .raw(M.meta)),
         ("snap", .string(M.snap)),
       ]
-      if rev >= 2 {
+      if !withholdsLog {
         if logBusy > 0 {
           logBusy -= 1
           f.append(("log", .null))
@@ -236,19 +247,19 @@ import Foundation
       ("t", .string("log")), ("n", .int(M.n)), ("i", .int(0)), ("of", .int(1)), ("start", start), ("acts", .array(acts)),
     ])
   }
-  /// The whole match's frame, and its log after it for a revision 2 socket.
+  /// The whole match's frame, and its log after it.
   func pushWhole(_ link: Link, _ frame: JS) {
     link.push(frame)
     let node = try? JSONNode.parse(frame.ascii)
-    if link.rev >= 2, node?["match"]?["full"]?.bool == true, node?["match"]?["log"]?.int == 1, let page = logPage() {
+    if !withholdsLog, node?["match"]?["full"]?.bool == true, node?["match"]?["log"]?.int == 1, let page = logPage() {
       link.push(page)
     }
   }
-  func stateFrame(rev: Int = 1) -> JS {
+  func stateFrame() -> JS {
     .object([
       ("t", .string("state")), ("s", .int(s)), ("ts", .int(tick())), ("host", host.map(JS.string) ?? .null),
       ("members", membersJS), ("v", .int(v)), ("by", by.map(JS.string) ?? .null), ("doc", .raw(doc)),
-      ("match", matchView(n: nil, seq: nil, full: true, rev: rev)),
+      ("match", matchView(n: nil, seq: nil, full: true)),
     ])
   }
 
@@ -305,7 +316,7 @@ import Foundation
     case "open":
       guard id == host else { return error(link, "not-host", re: "open", id: nil) }
       open = msg["open"]?.raw
-    case "resync": pushWhole(link, stateFrame(rev: link.rev))
+    case "resync": pushWhole(link, stateFrame())
     case "kick":
       // revision 2: the host takes a member off, for the pitch's life
       guard id == host else { return error(link, "not-host", re: "kick", id: nil) }
@@ -369,7 +380,14 @@ import Foundation
   private func join(_ link: Link, _ msg: JSONNode) {
     let role = msg["role"]?.string ?? "player"
     guard let id = msg["member"]?.string else { return error(link, "bad-member", re: "join", id: nil) }
-    let rev = revision >= 2 ? (msg["rev"]?.int ?? 1) : 1
+    // revision 2 only: a join from a build before it (no `rev: 2`) is told to update
+    if refusesUpdate || msg["rev"]?.int != 2 {
+      return link.push(
+        .object([
+          ("t", .string("error")), ("code", .string("update")), ("message", .string("update")),
+          ("re", .string("join")), ("rev", .int(2)),
+        ]))
+    }
     if refuseKeys { return error(link, "bad-key", re: "join", id: nil) }
     if kicked.contains(id) {
       return link.push(.object([("t", .string("error")), ("code", .string("replaced")), ("message", .string("replaced")), ("re", .string("join")), ("why", .string("kicked"))]))
@@ -383,9 +401,8 @@ import Foundation
     if members[id] == nil {
       let last = members.values.map(\.joined).max() ?? 0
       members[id] = Member(role: role, me: [], joined: max(now, last + 1), since: now, link: nil)
-      if rev >= 2 { members[id]!.key = PitchClient.randomID(32) }
+      members[id]!.key = PitchClient.randomID(32)
     }
-    link.rev = rev
     merge(id, msg["me"])
     let old = members[id]!.link
     members[id]!.link = link
@@ -407,8 +424,8 @@ import Foundation
       ("v", .int(v)), ("by", by.map(JS.string) ?? .null),
     ]
     if !(msg["v"]?.int == v && v > 0) { f.append(("doc", .raw(doc))) }
-    f.append(("match", matchView(n: msg["n"]?.int, seq: msg["seq"]?.int, rev: rev)))
-    if rev >= 2 { f += [("rev", .int(2)), ("key", members[id]!.key.map(JS.string) ?? .null)] }
+    f.append(("match", matchView(n: msg["n"]?.int, seq: msg["seq"]?.int)))
+    f += [("rev", .int(2)), ("key", .string(members[id]!.key!))]
     pushWhole(link, .object(f))
   }
 

@@ -99,14 +99,14 @@ import Testing
     #expect(try file("GameView.swift").contains("model.screen = .practiceMenu"))
   }
 
-  /// The practice menu's own options, Scene and (where the scene leaves one) Surface,
-  /// are the game's, from the engine's card: Scene's seven picture tiles (the web's MENU),
-  /// Surface a segmented bar, never a native pop-up (the 1.0 system's controls).
+  /// The practice menu's own option, Scene, is the game's, from the engine's card: its
+  /// picture tiles (the web's MENU), never a native pop-up (the 1.0 system's controls). A
+  /// scene is its surface and set (engine 1.10.0): no Surface row.
   @Test func thePracticeMenusRowsAreSegmentedBars() throws {
     let menu = try body("MatchCards.swift", "PracticeMenu")
     let view = try file("GameView.swift")
     #expect(menu.contains("options.card(model.practiceScene)"))
-    #expect(menu.contains("SceneTiles(") && menu.contains("Segmented("))
+    #expect(menu.contains("SceneTiles(") && !menu.contains("setPracticeSurface"))
     #expect(!menu.contains("Picker("))
     #expect(!view.contains("Picker("))
   }

@@ -150,7 +150,7 @@ import Testing
   /// comes, so the forgery never reaches a restore: the hash that differs is the match out
   /// of step, on the last good state.
   @Test func aResyncToAForgedMatchIsRefused() async throws {
-    for minor in [Engine.newest, "1.4"] {
+    for minor in [Engine.newest] {  // the newest engine only (docs/ENGINES.md)
       let fake = FakePitch()
       let shelf = { try EngineShelf(engine: Engine(minor: minor, appVersion: "0.0-test")) }
       let p = try await player(fake, "Native_Member", engines: shelf())

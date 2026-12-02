@@ -168,17 +168,6 @@ import Testing
     #expect(board.need?.kind == "over")
   }
 
-  @Test(arguments: ["1.7", "1.5"])
-  func minnesotaSharedWithoutReplayEngineUsesItsSnapshot(_ minor: String) throws {
-    let author = try Engine(minor: minor, appVersion: "test")
-    _ = try author.call("new", json: #"{"mode":"match","scene":"minnesota","seed":42}"#)
-    let snap = try author.call("snapshot")
-    let board = try PitchSession(appVersion: "test")
-    try board.restoreFromOutside(snap, replay: nil, engine: nil)
-    #expect(board.engine.minor == minor && board.scene.look == "minnesota")
-    #expect(try board.engine.hash() == author.hash())
-  }
-
   /// A kept match from before generated names (a typed "Ada", seen only by this device's
   /// player) still resumes with the plain restore, and is never shared with its typed
   /// name: the share renames side A, and the engine judges the whole start.

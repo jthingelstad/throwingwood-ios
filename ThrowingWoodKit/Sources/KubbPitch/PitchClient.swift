@@ -21,8 +21,10 @@ import Foundation
   }
   /// The join refusals that end the client (the web's pitch-client.js FINAL). `bad-key`
   /// (revision 2) is final the second time: the first takes a new member id once.
+  /// `update` (2026-12-01, PROTOCOL.md section 12 item 12): the pitch takes a newer
+  /// revision than this build speaks; never joined again ("Update to play online").
   static let final: Set<String> = [
-    "full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message", "bad-key",
+    "full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message", "bad-key", "update",
   ]
   /// The protocol revision this client speaks (PROTOCOL.md section 3a): every `join` says it.
   public static let revision = 2
@@ -72,6 +74,10 @@ import Foundation
   /// The host took this member off the pitch (`error replaced` with `why: "kicked"`, or a
   /// close 4001 `kicked`): the client ends, and never joins again.
   public private(set) var kicked = false
+  /// The pitch takes a newer protocol revision than this build (`error update` on the
+  /// join, or a close 4003 `update`): the client ends, never reconnects, and the screen
+  /// says "Update to play online" (PROTOCOL.md section 12 item 12).
+  public private(set) var needsUpdate = false
   /// The match's start and log as the pitch sent them after the last full `joined` or
   /// `state` (revision 2, PROTOCOL.md section 7a), for the engine's `rebuild`; nil when
   /// none came (a resume, a pitch before revision 2, or one still on its way).
@@ -249,6 +255,13 @@ import Foundation
           self.close(as: .replaced, error: e)
           return
         }
+        // a close 4003 `update`: this build is too old for the pitch, for good
+        if let e = error as? PitchError, e.code == "update" {
+          guard let self, self.generation == gen else { return }
+          self.needsUpdate = true
+          self.close(as: .closed, error: e)
+          return
+        }
         self?.disconnected(gen)
       }
     }
@@ -374,9 +387,15 @@ import Foundation
         joinTimer?.cancel()
         attempt = 0
         limits = msg["limits"]
-        // revision 2: the member's key (null for a member an older build made), kept
-        // for this pitch and shown on every later join; a pitch before it sends none
-        if msg["rev"]?.int ?? 1 >= 2 { key = msg["key"]?.string }
+        // revision 2, the only one the pitch takes (2026-12-01): every `joined` carries
+        // `rev: 2` and the member's key, kept for this pitch and shown on every later join.
+        // One without a string key is not from this pitch server (PROTOCOL.md section 12
+        // item 2): refused for good, as a malformed answer.
+        guard let minted = msg["key"]?.string else {
+          close(as: .closed, error: PitchError("bad-message", "The pitch sent no member key."))
+          return
+        }
+        key = minted
         identities?.save(pitch: code, observing: observing, PitchIdentity(member: you, key: key))
       }
       resyncing = false
@@ -471,6 +490,10 @@ import Foundation
       if error.code == "replaced" {
         if msg["why"]?.string == "kicked" { kicked = true }
         close(as: .replaced, error: error)
+      } else if error.code == "update" {
+        // the pitch takes a newer revision than this build: final, joined or not
+        needsUpdate = true
+        close(as: .closed, error: error)
       } else if !joined && Self.final.contains(error.code) {
         // a join refused for good: no point trying again (the web's FINAL)
         close(as: .closed, error: error)

@@ -37,9 +37,9 @@ public enum SceneID {
     SceneEntry(id: "beach", name: "Beach", surfaces: [.sand], sets: ["classic"], dark: false, ring: false, mono: false),
     SceneEntry(id: "night", name: "Camping", surfaces: [.grass], sets: ["classic"], dark: true, ring: false, mono: false),
     SceneEntry(id: "tournament", name: "Tournament", surfaces: [.grass], sets: ["usa"], dark: false, ring: false, mono: false),
-    SceneEntry(id: "court", name: "Court", surfaces: [.acrylic], sets: ["classic"], dark: false, ring: false, mono: false),
+    SceneEntry(id: "court", name: "Court", surfaces: [.foam], sets: ["classic"], dark: false, ring: false, mono: false),
     SceneEntry(id: "snow", name: "Snow", surfaces: [.snow], sets: ["minnesota"], dark: false, ring: false, mono: false),
-    SceneEntry(id: "bw", name: "Black & White", surfaces: [.grass, .sand, .snow], sets: ["classic"], dark: false, ring: false, mono: true),
+    SceneEntry(id: "bw", name: "Black & White", surfaces: [.grass], sets: ["classic"], dark: false, ring: false, mono: true),
     SceneEntry(id: "neon", name: "Techno", surfaces: [.grid], sets: ["classic"], dark: true, ring: true, mono: false),
     SceneEntry(id: "mars", name: "Mars", surfaces: [.regolith], sets: ["nasa"], dark: false, ring: false, mono: false),
   ]
@@ -178,7 +178,7 @@ enum Night {
   static let clearing = (x0: -6.5, x1: 6.5, y0: -7.0, y1: 10.6)
   static func ground(_ s: Surface) -> SceneGround {
     switch s {
-    case .grass, .grid, .acrylic:
+    case .grass, .grid, .foam:
       SceneGround(
         pitch: 0x284a3b, rough: 0x1a3329, speck: 0x10241b, sky: 0x02040b,
         line: 0xe6f8ff, glow: 0x6fcfff, edge: 0x0b1813, rim: 0x04090a)
@@ -204,7 +204,7 @@ enum Neon {
   ]
   static func ground(_ s: Surface) -> SceneGround {
     switch s {
-    case .grid, .acrylic:
+    case .grid, .foam:
       // the Techno scene's own floor (engine 0.14's `grid`): flat, glossy and electronic,
       // nothing organic: a faint grid a metre apart on a near-black floor that mirrors
       // what stands on it, the pitch a pane a shade lighter, the lines cyan light (the

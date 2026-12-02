@@ -560,7 +560,7 @@ import UIKit
       // would be (its ground and set)
       scene: backdrop
         ? (model.screen == .options
-          ? pitch.scene.scenery.dressed(look, surface: model.selections["surface"].flatMap(Surface.init(rawValue:)))
+          ? pitch.scene.scenery.dressed(look)
           : pitch.scene.scenery)
         : shownScene, look: look,
       effects: backdrop ? nil : pitch.effects, time: pitch.lookTime, reduced: reduced,

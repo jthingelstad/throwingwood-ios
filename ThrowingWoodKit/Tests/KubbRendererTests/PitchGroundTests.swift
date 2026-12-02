@@ -95,33 +95,17 @@ final class PitchGroundTests: XCTestCase {
     }
   }
 
-  func testBeachFineHeightsAndMaterialFromBothEnds() throws {
+  /// The ground is the coarse grid alone from engine 1.10.0 (no fine patches: the pitch
+  /// does not change during a match). A point on it lies where it is drawn and tapped,
+  /// from either end.
+  func testBeachHeightsFromBothEnds() throws {
     struct Beach: Decodable { let ground: PitchGround, scene: PitchScene }
     let url = try XCTUnwrap(Bundle.module.url(forResource: "beach", withExtension: "json", subdirectory: "Fixtures/ground"))
-    let data = try Data(contentsOf: url)
-    let f = try JSONDecoder().decode(Beach.self, from: data)
-    var root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-    var base = try XCTUnwrap(root["ground"] as? [String: Any])
-    base.removeValue(forKey: "detail")
-    root["ground"] = base
-    let coarse = try JSONDecoder().decode(Beach.self, from: JSONSerialization.data(withJSONObject: root)).ground
+    let f = try JSONDecoder().decode(Beach.self, from: Data(contentsOf: url))
     let g = f.ground
-    let patches = try XCTUnwrap(g.detail)
-    XCTAssertEqual(patches.count, 6)
-    let p = patches[4]  // Quarter-cell in x and three quarters in y at the heel.
-    let x = p.x0 + 10.25 * p.step, y = p.y0 + 5.75 * p.step
+    let x = g.x0 + 20.25 * g.step, y = g.y0 + 30.75 * g.step
     let s = g.surface(x: x, y: y)
-    XCTAssertEqual(s.height, 0.0104375, accuracy: 1e-12)
-    XCTAssertEqual(s.slopeX, 245.25, accuracy: 1e-8)
-    XCTAssertEqual(s.slopeY, 128.8125, accuracy: 1e-8)
-    XCTAssertEqual(s.hard, -25.6684, accuracy: 1e-8)
-    XCTAssertEqual(s.thick, -8.3744, accuracy: 1e-8)
-    XCTAssertEqual(coarse.height(x: x, y: y) - s.height, 0.0114889, accuracy: 1e-10)
-    // The half-cell diagonal corner transition weights both axes.
-    let ax = p.x0 - p.step / 2, ay = p.y0 - p.step / 2
-    XCTAssertEqual(g.height(x: ax, y: ay),
-      0.75 * coarse.height(x: ax, y: ay) + 0.25 * Double(p.h[0]) / 1000, accuracy: 1e-12)
-    XCTAssertEqual(g.height(x: p.x0 - p.step, y: p.y0), coarse.height(x: p.x0 - p.step, y: p.y0), accuracy: 1e-12)
+    XCTAssertEqual(s.height, g.height(x: x, y: y), accuracy: 1e-12)
     for side in ["A", "B"] {
       var scene = f.scene
       scene.frameSide = side
@@ -166,11 +150,6 @@ final class PitchGroundTests: XCTestCase {
     }
   }
 
-  func testIncompleteBeachDetailIsRejectedAtDecode() {
-    let data = Data(#"{"x0":0,"y0":0,"step":0.02,"nx":2,"ny":2,"h":[0,0,0,0],"slopeX":[0,0,0],"slopeY":[0,0,0,0]}"#.utf8)
-    XCTAssertThrowsError(try JSONDecoder().decode(PitchGround.Detail.self, from: data))
-  }
-
   func testDefaultPracticePitchCanOmitItsScene() throws {
     let data = Data(#"{"flat":true,"x0":0,"y0":0,"step":1,"nx":2,"ny":2,"bottom":0,"top":0,"h":[0,0,0,0],"hard":[0,0,0,0],"thick":[0,0,0,0],"slopeX":[0,0,0,0],"slopeY":[0,0,0,0]}"#.utf8)
     let ground = try JSONDecoder().decode(PitchGround.self, from: data)
@@ -180,7 +159,7 @@ final class PitchGroundTests: XCTestCase {
 
   func testScenePostcardsUseTheirOwnSurfaceAndSet() throws {
     let scene = try fixture("court").A
-    for (id, surface, set) in [("mars", Surface.regolith, "nasa"), ("court", .acrylic, "classic"), ("snow", .snow, "minnesota")] {
+    for (id, surface, set) in [("mars", Surface.regolith, "nasa"), ("court", .foam, "classic"), ("snow", .snow, "minnesota")] {
       let card = scene.dressed(id)
       XCTAssertEqual(SceneID.shown(id), id)
       XCTAssertEqual(card.surface, surface)
@@ -234,13 +213,10 @@ final class PitchGroundTests: XCTestCase {
     }
   }
 
-  func testPracticeUsesSampledGroundOnlyOnTheNewMinor() throws {
+  func testPracticeUsesSampledGround() throws {
     let current = try Engine(appVersion: "test")
     _ = try current.call("new", json: #"{"mode":"practice"}"#)
     XCTAssertNotNil(try current.pitchGround())
-    let e = try Engine(minor: "1.7", appVersion: "test")
-    _ = try e.call("new", json: #"{"mode":"practice"}"#)
-    XCTAssertNil(try e.pitchGround())
   }
 
   func testRoverTracksOnlyTheRecordedPiecesAndParksUnderReducedMotion() throws {

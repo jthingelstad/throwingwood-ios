@@ -129,7 +129,6 @@ import UIKit
   /// One sentence for the player, shown over the screen until closed: a kept match made
   /// on an engine this build no longer carries (VersionWords.oldMatch).
   var notice: String?
-  var surface = Surface.grass
   var result: ThrowResult?
   /// A watched raise's one line for VoiceOver (PitchSession.raiseNews), numbered.
   var raiseNewsID = 0
@@ -147,8 +146,7 @@ import UIKit
       guard practiceScene != oldValue else { return }
       UserDefaults.standard.set(practiceScene, forKey: "pitch.practiceScene")
       // the engine keeps a practice's scene from its start: a new practice in it, on the
-      // same surface where the scene allows it, else the scene's own
-      practiceSurface = SceneID.entry(practiceScene).resolve(practiceSurface)
+      // scene's own surface (a scene, its surface and its set are one unit)
       perform {
         try offline?.practice(scene: practiceScene, surface: practiceSurface, throw: throwLevel)
       }
@@ -185,24 +183,12 @@ import UIKit
       offline?.cpuSpeed = cpuSpeed
     }
   }
-  /// The practice pitch's surface (its menu's Surface), kept on the device as the
-  /// web keeps `practiceSurface`. Practice only: a match's surface is its own option.
-  var practiceSurface =
-    Surface(rawValue: UserDefaults.standard.string(forKey: "pitch.practiceSurface") ?? "") ?? .grass
-  {
-    didSet { UserDefaults.standard.set(practiceSurface.rawValue, forKey: "pitch.practiceSurface") }
-  }
-  /// The practice menu's Surface: the pitch changes under the practice, and is kept.
-  func setPracticeSurface(_ s: Surface) {
-    perform {
-      try pitch?.surface(s)
-      practiceSurface = s
-    }
-  }
+  /// The practice pitch's surface: its scene's own (engine 1.10.0: "A scene, pitch
+  /// surface, set are a single unit"; no scene leaves a choice).
+  var practiceSurface: Surface { SceneID.entry(practiceScene).surface }
   /// The practice behind the home card in the practice's scene and surface, then shown.
   func openPractice() {
     perform {
-      practiceSurface = SceneID.entry(practiceScene).resolve(practiceSurface)
       if let offline,
         (offline.scene.look ?? "day") != practiceScene || offline.scene.surface != practiceSurface
           || offline.practiceThrow != offline.sentThrowLevel(throwLevel)
@@ -442,7 +428,6 @@ import UIKit
       raiseNews = news.text
       raiseNewsID = news.id
     }
-    if surface != pitch.scene.surface { surface = pitch.scene.surface }
     if slow != (pitch.playing && pitch.slow) { slow = pitch.playing && pitch.slow }
     if revision != pitch.revision { revision = pitch.revision }
   }

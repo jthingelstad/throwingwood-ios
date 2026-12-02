@@ -172,6 +172,7 @@ import Testing
     try app.tick(0.02)
     try #require(app.raiseShowing)
     try app.resign()
+    try app.finishFlight()  // (engine 1.7.0) the computer's turn is computed a slice a frame
     #expect(app.need?.kind == "over" && !app.raiseShowing && !app.playing)
     let reference = try fixtureEngine(try fixture("raise-many"))
     _ = try reference.call("restore", json: try fixture("raise-many"))

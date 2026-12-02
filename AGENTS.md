@@ -72,30 +72,26 @@ agrees. So:
   released engine, its own, 21 matches and 880 actions; v1.4.0 to v1.4.2 keep v1.3.0's, 21
   matches and 886 actions; v1.5.0 its own, 29 matches and 1173 actions; v1.7.0 its own, 29
   matches and 1162 actions (the faithful pieces); v1.8.0 its own, 33 matches and 1334 actions, retained by v1.8.1; v1.9.1 retains v1.9.0’s 34 matches and 1353 actions;
-  arbitrary older corpora are not accepted). Never edit the
+  v1.10.0 its own, 34 matches and 1196 actions; arbitrary older corpora are not accepted). Never edit the
   vendored files; a fix belongs
   in kubb-engine, then here by moving to its next tag. Never write in the
   kubb-engine checkout from here.
-- **Only the engines we decide to support.** An engine is carried only while we
-  decide it is supported, never because it was once released (the owner,
-  2026-11-21: "We should only support engines that we decide are worth supporting
-  not just ones that have published so that we can push players to the new
-  engines."). App 1.4.0 carries 1.8, 1.7, 1.5 and 1.4. The older minors preserve games and
-  shared pitches for apps 1.3.0, 1.2.0 and 1.1.0 respectively. See docs/ENGINES.md
-  for the supported builds and engine 1.0's retirement. The decision is recorded by
-  `TAG` and `OLDER` in `scripts/vendor-engine.sh`. `check` checks the exact folders
-  and the `Package.swift` resource declaration. `sync` writes the older minors as
-  compiled code too, `Supported.swift`, so a stale bundle never adds an engine). A match belongs to
-  the engine it was started on (its `match.engine` major.minor), so a match on an
-  engine this build does not carry is never played, replayed or reopened on another:
-  every place one can be opened says `VersionWords.oldMatch` and breaks nothing
-  around it, and a pitch with a player on an older or newer build says who must
-  update (`VersionWords`, the web's words; docs/ENGINES.md "Looking back at a
-  match", docs/ONLINE.md "Engines in one room"). The per-engine loader stays
-  (`Engine.carried`, `EngineShelf`, `PitchSession.useEngine`), so carrying an older
-  engine again is a decision and three edits (docs/ENGINES.md). `GoldenTests` pins
-  each carried engine to its corpus (`pinnedCorpora`). A new minor: set `TAG`, sync;
-  the old minor goes with it.
+- **The newest engine only** (the owner, 2026-12-01: "No person other than me has played
+  any of these. Just drop backward compatibility and playing saved games as a requirement
+  until we get further along."). App 1.7.0 carries engine 1.10.0 alone, named by `TAG`;
+  `check` fails on any older engine folder, `Supported.swift`, `.copy("Engines")` or stale
+  built bundle. A match belongs to the engine it was started on (its `match.engine`
+  major.minor), so a saved game, replay or pitch from an older engine is never played,
+  replayed or reopened: every place one can be opened says `VersionWords.oldMatch` and
+  breaks nothing around it, and a pitch with a player on an older or newer build says who
+  must update (`VersionWords`, the web's words; docs/ENGINES.md, docs/ONLINE.md "Engines in
+  one room"). The per-engine loader stays, working with an empty older set
+  (`Engine.carried`, `EngineShelf`, `PitchSession.useEngine`); docs/ENGINES.md lists what
+  could go. `GoldenTests` pins the engine to its corpus (`pinnedCorpora`).
+- **The pitch does not change during a match** (engine 1.10.0; kubb-engine docs/CLIENTS.md
+  "1.10.0"): no wear, craters, footprints or ground updates. `Engine.pitchGround()` fetches
+  `ground` once when a match, practice, restore or replay is installed and the renderer
+  draws it until the next; there is no `groundDelta`, `groundRevision` or fine detail grid.
 - **Moving to a new engine release:** set `TAG`, run
   `scripts/vendor-engine.sh sync`, then run focused adoption tests. The TestFlight or App Store
   release runs the full gates described below. Every golden action must match.
@@ -350,10 +346,14 @@ commitment and reveal (`TogoSalt`, `SecRandomCopyBytes`), and a refusal is the m
 of step (`OutOfStep`, `TrustWords`), never a resync. On an older engine's pitch the sender
 is still checked first (`senderRefusal`). Tests make honest throws (`honestThrow`, the
 dial's swing or the computer's own frames), never a scripted launch, wherever another
-member checks them. The pitch server's revision 2 (its PROTOCOL.md section 12): `rev: 2` on
-every join, the member's key kept per pitch in the Keychain (`KeychainPitchIdentities`;
-never log it), a member id of its own on a 12 character code, `bad-key` once then final,
-kicked ends the client, and the match's `log` pages feed `rebuild` on every full join.
+member checks them. The pitch server's revision 2 (its PROTOCOL.md section 12), the only
+one it takes since 2026-12-01: `rev: 2` on every join, every `joined` carries `rev: 2` and
+the member's string key (one without is refused as malformed), kept per pitch in the
+Keychain (`KeychainPitchIdentities`; never log it), a member id of its own on a 12
+character code, `bad-key` once then final, kicked ends the client, `update` (an `error` on
+the join, or a close 4003 `update`) is final with "Update to play online" and UPDATE and
+no reconnect (`PitchClient.needsUpdate`, `OnlinePitch.Stage.update`), and the match's `log`
+pages feed `rebuild` on every full join.
 docs/ONLINE.md "A match you do not have to trust".
 HOLLER (on the wire still `shout`) sends one of a fixed set of phrases and emoji: their one
 copy is `Holler` in KubbPitch, the web's docs/MULTIPLAYER.md "What the iPhone app mirrors",
@@ -531,8 +531,7 @@ match and pitch menus' SETTINGS, the practice menu's Settings); no other screen 
 their controls, but for the name: the device's name row is in Settings and in a set-up
 screen's You row (`PlayerLine`, the solo card and the lobby), as on the web ("Names are
 generated"). The game's are the match options and nowhere else: the solo
-options card, the practice menu (Surface, kept as `pitch.practiceSurface`, and
-Scene) and the lobby, whose options a host's next pitch opens with
+options card, the practice menu (Scene; a scene is its surface and set) and the lobby, whose options a host's next pitch opens with
 (`pitch.hostOptions`, docs/ONLINE.md). Raising part way stays in the match menu
 (Raising) and the raise panel (REST OF GAME). A turn's and a throw's settings are on the
 throw controls and the engine keeps them for their scope. `SettingsScopesTests`
@@ -543,23 +542,29 @@ checks this; keep it passing when a setting is added.
 A scene is the engine's (core/scenes, engine 0.14; Jamie, 2026-11-21: "a Scene should
 have an allowed set of surfaces and pitch types"): it decides a match's surface and kubb
 set, and the app draws the world, the controls' skin and the throw's effects for it. Physics comes from the engine, including terrain, fixtures and local gravity.
-The nine scenes on 1.8 are Park (`day`), Beach, Camping (`night`), Tournament,
-Court, Snow, Black & White (`bw`), Techno (`neon`) and Mars. The older carried
-engines retain Minnesota. The web is the reference: keep its numbers and colours
+The nine scenes on 1.10 are Park (`day`), Beach, Camping (`night`), Tournament,
+Court, Snow, Black & White (`bw`), Techno (`neon`) and Mars. "A scene, pitch surface, set
+are a single unit" (the owner, 2026-12-01): each has one surface and one kubb set, and no
+screen offers a surface or set choice. Court plays on `foam`, a soft EVA mat drawn matte in
+the court's two colours (shown as Foam; `acrylic` is gone); Black & White is grass alone;
+Beach is uniform loose sand; Court, Techno and the Tournament are flat. Every surface the
+engine's catalogue names has a haptic, a sound and a look (`SurfaceFeelTests`), and a
+surface this build does not know decodes as grass (`Surface.init(from:)`), never a crash
+(build 350 crashed on the first landing on a new surface). The web is the reference: keep its numbers and colours
 (`SceneRenderer.swift`, `SceneWorlds.swift`, `SceneEffects.swift`, `Impacts.swift`,
 `SceneSkin.swift`). docs/RENDER.md "Scenes" has each look.
 
 - **The catalogue** is the engine's; `SceneID.catalogue` is the app's copy for the
   renderer, held to the engine's `scenes()` by a test. `SceneID.drawn` lists the scenes
-  this build draws besides the day, including Minnesota for older matches.
+  this build draws besides the day (Minnesota's drawing stays, unreachable on 1.10).
 - Read selectable scenes and their defaults from the engine that owns the match or
   lobby. The renderer also knows scenes played by other carried engines. When a
   menu reopens, validate the stored choice against its current engine's option row.
   At nine scenes, preserve the engine's three rows of three at every regular width.
 - **The options cards are scene first** (the engine's `pitch.optionRows({ scene })`):
   the solo card (`SoloOptions.cardRows`), the practice menu and the lobby (the room's
-  `settings.scene`) show Scene first, Surface only where the scene leaves one (Black &
-  White), no Kubbs row. `scene` goes with every `new` and every lobby `setOptions`;
+  `settings.scene`) show Scene first, no Surface row (no scene leaves one since engine
+  1.10.0) and no Kubbs row. `scene` goes with every `new` and every lobby `setOptions`;
   kept options (`solo.option.*`, `pitch.practiceScene`, `pitch.hostOptions`) go through
   the scene. Never a Scene row in the match menu.
 - **An unknown id** draws as the day and is carried untouched (`SceneID.shown`).
@@ -588,7 +593,8 @@ engines retain Minnesota. The web is the reference: keep its numbers and colours
   is the reference for numbers and behaviour. docs/RENDER.md "The Tournament's neighbours"
   has the rules and the cost; `NeighbourTests`.
 - **Ground impacts** are on (`setImpacts`): Techno rings at each `timeline.impacts`
-  entry (and taps lightly), Beach puffs sand and Snow (Minnesota in older matches) sprays snow.
+  entry (and taps lightly), Beach puffs sand and Snow sprays snow (and its falling snow is
+  only a look).
 - **Black & White is one bit**: every pixel black or white (`Painter.mono`, no
   antialiasing), its skin black and white, the dimming a checker (`SkinDim`).
 - **A spin the frames cannot show** is drawn as one (`Spin.swift`): never touch the
@@ -705,7 +711,7 @@ the colours and nothing else (`SceneSkinTests` 7:1; the day 4.5:1, `DesignTests`
   distance, the meter, the tray, then the minimap (`MatchReaders.swift`). `TrayTests`.
 - **Play the computer**: the name row, Scene as seven picture tiles from the app's own
   renderer (three a row on a phone, four from 600 pt, the last row centred, a row each
-  at the accessibility sizes; the lobby's host and the practice menu have them too), Surface only for Black & White, Computer (Kid first), Opening, Raising and Wind
+  at the accessibility sizes; the lobby's host and the practice menu have them too), Computer (Kid first), Opening, Raising and Wind
   (`SoloOptions.cardRows`, the engine's card for the scene); no Kubbs row, the scene
   decides the set: `startSolo` plays it and `SoloOptions.keep` keeps it, whatever set
   was kept before. The lobby has no Kubbs row either (`OnlinePitch.hiddenRows`, the
@@ -716,7 +722,11 @@ the colours and nothing else (`SceneSkinTests` 7:1; the day 4.5:1, `DesignTests`
 Read [docs/FEEL.md](docs/FEEL.md) for engine events, sample provenance,
 pattern values and the simulator timing probe. Keep input cues on ThrowInput,
 recording cues on the shown-time clock and match cues on the presented need.
-Keep SOUND and HAPTICS independent. Measure warm mixer onset on the simulator
+Keep SOUND and HAPTICS independent. A scene's sounds are part of it, as its set is (the
+owner, 2026-12-01: "Unique sounds, like sets, is part of the plan"; `SceneSounds`): the
+wood everywhere, the hall's reflection on the Court with a dull thud on its foam, and
+Techno's own hits, floor tones and king's fall made in code (no audio files), calm under
+Reduce Motion (docs/FEEL.md "A scene's sounds"). Measure warm mixer onset on the simulator
 after changing the audio graph. Actual haptic feel requires a physical phone. The
 Tournament's other pitches are heard, never felt: the web's cues and levels (the pitch
 beside about 10 dB under the player's knock), from each recording's `hits` and `landing`

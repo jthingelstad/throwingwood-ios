@@ -6,12 +6,22 @@ import simd
 typealias V3 = SIMD3<Double>
 typealias V2 = SIMD2<Double>
 
-/// The ground a pitch is played on (core/world): grass, sand and snow outdoors, and
-/// since engine 0.14 `grid`, the Techno scene's flat electronic floor.
+/// The ground a pitch is played on (core/world): grass, sand and snow outdoors, since
+/// engine 0.14 `grid`, the Techno scene's flat electronic floor, Mars's `regolith`, and
+/// from engine 1.10.0 `foam`, the Court's soft mat (which replaced `acrylic`).
 public enum Surface: String, Codable, CaseIterable, Sendable {
-  case grass, sand, snow, grid, acrylic, regolith
+  case grass, sand, snow, grid, foam, regolith
   /// The words for it (core/scenes' surfaceName).
   public var name: String { rawValue.capitalized }
+
+  /// A surface this build does not know (a newer engine's) reads as grass, so a view, a
+  /// recording or a landing never fails to decode for it and every lookup by surface
+  /// (look, sound, haptic) has an answer (build 350 crashed on the first landing on a new
+  /// surface; `SurfaceFeelTests`).
+  public init(from decoder: Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = Surface(rawValue: raw) ?? .grass
+  }
 }
 
 public struct Camera: Decodable, Sendable {

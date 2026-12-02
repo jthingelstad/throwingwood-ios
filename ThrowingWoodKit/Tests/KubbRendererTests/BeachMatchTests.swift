@@ -6,7 +6,8 @@ import Testing
 
 @testable import KubbRenderer
 
-/// The same settled sand must appear on the next aim, after a cold start and on a rejoined pitch.
+/// The pitch does not change during a match (engine 1.10.0): the same sand on every aim,
+/// after a cold start, in a replay and on a rejoined pitch.
 @MainActor struct BeachMatchTests {
   private let setup = #"{"mode":"match","scene":"beach","seed":77,"first":"A","opening":"six","togo":false,"cpu":"B","wind":"off"}"#
   private let dt = 1.0 / 60
@@ -34,7 +35,7 @@ import Testing
     try #require(!board.playing)
   }
 
-  @Test func anOrdinaryBeachThrowKeepsItsNewGroundInTheSaveAndOnReconnect() throws {
+  @Test func aBeachThrowLeavesTheGroundAsItWasInTheSaveAndOnReconnect() throws {
     let dir = URL.temporaryDirectory.appending(path: "beach-" + UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }
     let save = MatchSave(file: dir.appending(path: "solo-match.json"))
@@ -43,25 +44,14 @@ import Testing
     try board.checkpoint()
     try #require(board.scene.look == "beach")
     let releaseGround = try #require(board.scene.terrain)
-    let releasePatches = try #require(releaseGround.detail?.count)
     try throwBaton(board)
     try finish(board, keeping: releaseGround)
-
-    let settled = try #require(board.scene.terrain)
-    let replacedGround = settled !== releaseGround
-    #expect(replacedGround)
-    let settledPatchCount = settled.detail?.count ?? 0
-    try #require(settledPatchCount > releasePatches)
-    let patch = try #require(settled.detail?.last)
-    let points = (0..<patch.ny).flatMap { row in
-      (0..<patch.nx).map { col in
-        (patch.x0 + Double(col) * patch.step, patch.y0 + Double(row) * patch.step)
-      }
+    // fetched once a match: the same samples after the landing, never fetched again
+    #expect(board.scene.terrain === releaseGround)
+    let points = stride(from: -2.0, through: 2.0, by: 0.5).flatMap { x in
+      stride(from: 0.5, through: 7.5, by: 0.5).map { (x, $0) }
     }
-    let heights = points.map { settled.height(x: $0.0, y: $0.1) }
-    #expect(zip(points, heights).contains { point, height in
-      abs(releaseGround.height(x: point.0, y: point.1) - height) > 0.001
-    })
+    let heights = points.map { releaseGround.height(x: $0.0, y: $0.1) }
     let snapshot = try #require(try save.read())
     let hash = try board.engine.hash()
     let resumed = try PitchSession(appVersion: "test")
@@ -102,7 +92,7 @@ import Testing
     #expect(points.map { rejoinedGround.height(x: $0.0, y: $0.1) } == heights)
   }
 
-  /// Opt-in frame-cost measurement for a worn Beach match. Run by itself in an optimized build.
+  /// Opt-in frame-cost measurement for a Beach match. Run by itself in an optimized build.
   @Test func beachFrameTiming() throws {
     guard ProcessInfo.processInfo.environment["BEACH_FRAME_TIMING"] == "1" else { return }
     let size = CGSize(width: 390, height: 844)
@@ -110,7 +100,7 @@ import Testing
       data: nil, width: 1170, height: 2532, bitsPerComponent: 8, bytesPerRow: 0,
       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
     context.scaleBy(x: 3, y: 3)
-    for minor in Engine.carried where minor == Engine.newest || minor == "1.8" {
+    for minor in Engine.carried {
       let board = try PitchSession(appVersion: "test")
       try board.useEngine(minor: minor)
       try board.openMatch("new", json: setup, save: nil)
@@ -144,18 +134,5 @@ import Testing
         print("Beach \(minor) 3x \(label) \(samples.count) frames p50/p95/p99/max ms \(costs.joined(separator: "/"))")
       }
     }
-  }
-
-  @Test func aKeptBeachMatchUsesItsOriginalFootprintOnlyGround() throws {
-    let old = try Engine(minor: "1.8", appVersion: "test")
-    _ = try old.call("new", json: setup)
-    let board = try PitchSession(appVersion: "test")
-    try board.restore(old.call("snapshot"), save: nil)
-    let ground = try #require(board.scene.terrain)
-    #expect(board.engine.minor == "1.8")
-    #expect(ground.detail?.count == 6)
-    try throwBaton(board)
-    try finish(board)
-    #expect(board.scene.terrain?.detail?.count == 6)
   }
 }

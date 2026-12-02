@@ -83,9 +83,9 @@ import Testing
     let app = try PitchSession(appVersion: "test")
     var chosen = app.options.defaults
     #expect(app.options.cardRows(chosen).map(\.id) == ["scene", "computer", "opening", "togo", "raising", "wind"])
+    // engine 1.10.0: a scene is its surface and set, so Black & White has no Surface row
     chosen = app.options.choosing(scene: "bw", chosen)
-    #expect(app.options.cardRows(chosen).map(\.id) == ["scene", "surface", "computer", "opening", "togo", "raising", "wind"])
-    #expect(app.options.cardRows(chosen)[1].choices.map { $0[0] } == ["grass", "sand", "snow"])
+    #expect(app.options.cardRows(chosen).map(\.id) == ["scene", "computer", "opening", "togo", "raising", "wind"])
     for scene in SceneID.catalogue.map(\.id) {
       #expect(!app.options.cardRows(app.options.choosing(scene: scene, chosen)).contains { $0.id == "set" })
     }
@@ -111,10 +111,10 @@ import Testing
       try app.startSolo(name: "Mighty Maple", selections: chosen, save: nil)
       #expect(app.scene.surface == e.surface && app.scene.set == e.set && app.scene.look == e.id, "\(e.id)")
     }
-    // Black & White keeps the surface it allows
+    // Black & White is grass alone: a kept surface from before is the scene's own
     var bw = app.options.choosing(scene: "bw", app.options.defaults)
     bw["surface"] = "snow"
-    #expect(app.options.starting(bw)["surface"] == "snow")
+    #expect(app.options.starting(bw)["surface"] == "grass")
     // and an unknown scene is Park
     #expect(app.options.starting(["scene": "sunset"])["scene"] == "day")
   }

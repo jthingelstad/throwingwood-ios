@@ -92,7 +92,6 @@ struct AimOutput: Decodable {
   let dial: DialState?, recording: Recording?, event: String?
 }
 struct ViewOutput: Decodable {
-  let groundRevision: Int?
   let need: MatchNeed
   let aim: Aim, camera: Camera, items: [Piece], surface: Surface, set: String, dial: DialState
   /// The match's scene (0.9 on; absent before), carried untouched.
@@ -394,7 +393,7 @@ public final class PitchSession {
         ).utf8))
     scene = PitchScene(surface: v.surface, set: v.set, items: v.items, look: v.scene)
     scene.kubbChamfer = engine.kubbChamfer
-    scene.terrain = try engine.pitchGround(revision: v.groundRevision)
+    scene.terrain = try engine.pitchGround()
     scene.farFrameY = PitchProjection.farFrame(v.camera)
     camera = v.camera
     dial = v.dial
@@ -455,7 +454,9 @@ public final class PitchSession {
     let v: V = try read("view")
     let target: Piece? =
       d >= 7.5
-      ? v.items.first { $0.kind == "kubb" && $0.y > 7.5 && $0.z > 0.07 }
+      // standing: its long axis upright (never its height, which the ground's fall and
+      // relief move)
+      ? v.items.first { $0.kind == "kubb" && $0.y > 7.5 && 1 - 2 * ($0.qx * $0.qx + $0.qy * $0.qy) > 0.8 }
       : (v.need.setup?.targets ?? []).compactMap { id in v.items.first { $0.id == id } }.min { $0.y < $1.y }
     guard let t = target else { return }
     let y = max(0, min(v.aim.forwardY ?? 0, t.y - d))
@@ -687,7 +688,7 @@ public final class PitchSession {
     let wide = scene.wide, far = scene.farFrameY
     scene = PitchScene(surface: v.surface, set: v.set, items: v.items, look: v.scene)
     scene.kubbChamfer = engine.kubbChamfer
-    scene.terrain = try engine.pitchGround(revision: v.groundRevision)
+    scene.terrain = try engine.pitchGround()
     scene.wide = wide
     // a throw's aim camera fits the tall screen by its far baseline until the next throw
     scene.farFrameY =
@@ -1206,7 +1207,7 @@ public final class PitchSession {
     endSlide()
     endStand()
     resetContact()
-    var p = Playback(recording, rings: effects?.rings == true)
+    var p = Playback(recording, rings: effects?.rings == true, floor: scene.surface)
     if let f = landing, f.shows {
       // the throw was drawn while it was computed: its playback goes on from there (a knock
       // or a burst whose moment has already been shown starts now)
@@ -1270,17 +1271,6 @@ public final class PitchSession {
     coachShort = Coach.shortDrive(power: result?.verdicts?.power, drive: playbackDrive)
   }
 
-  // The engine has committed the sand when the recording reaches its verdict.
-  // Keep drawing the release ground, and prepare the next aim's contours during
-  // the pause before it appears. Both the export and mesh are reused by adopt.
-  private func prepareSettledBeach() {
-    guard scene.look == "beach", let previous = scene.terrain,
-      let view: ViewOutput = try? read("view"),
-      let settled = try? engine.pitchGround(revision: view.groundRevision), settled !== previous
-    else { return }
-    GroundMaterial.prepare(settled)
-  }
-
   private func play(_ dt: Double) throws {
     guard var p = playback else { return }
     if !p.finished {
@@ -1316,7 +1306,6 @@ public final class PitchSession {
       }
       if shown.done {
         p.finished = true
-        prepareSettledBeach()
         result = shownResult(p.recording.result)
         resultAge = 0
         noteOwnResult()

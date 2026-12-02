@@ -85,6 +85,9 @@ public enum LobbyEntry: Identifiable, Equatable {
     /// The host took this member off the pitch (revision 2, `kick`): "Taken off this
     /// pitch", and never joined again.
     case kicked
+    /// The pitch takes a newer protocol revision than this build (`error update`, or a
+    /// close 4003 `update`): "Update to play online" with UPDATE, never joined again.
+    case update
     /// An observer at a pitch nobody has used: the pitch refuses it `no-pitch` and keeps
     /// nothing. "No game here".
     case noGame
@@ -338,7 +341,8 @@ public enum LobbyEntry: Identifiable, Equatable {
         switch status {
         case .open: return
         case .replaced: finish(pitch.kicked ? .kicked : .replaced)
-        case .closed: stage = .unreachable
+        case .closed:
+          if pitch.needsUpdate { finish(.update) } else { stage = .unreachable }
         case .reconnecting: stage = .reconnecting
         case .connecting:
           stage = .connecting
@@ -385,6 +389,7 @@ public enum LobbyEntry: Identifiable, Equatable {
             if observing { noGame() } else { gone() }
           case "bad-member", "bad-role", "already-joined": finish(.notFound)
           case "bad-message": stage = .unreachable
+          case "update": finish(.update)
           default: break  // refused for now: the client tries again
           }
         case "cast":

@@ -85,21 +85,22 @@ import Testing
     #expect(refused.diagnostic == "out of step: refused refused=sender why=a throw for the other side seq=3")
   }
 
-  /// A kept match is restored on the engine that made it. A 1.5 snapshot names its engine;
-  /// one that names none (every snapshot before 1.5, which 1.5 refuses) is a 1.4 match as
-  /// app 1.1.0 kept it, and keeps playing on the carried 1.4 engine.
+  /// A kept match is restored on the engine that made it. A snapshot names its engine
+  /// (1.5 on); one that names none was made by 1.4 or older, which this build no longer
+  /// carries: an old match, refused before anything changes (docs/ENGINES.md).
   @Test func aKeptMatchPlaysOnTheEngineThatMadeIt() throws {
     let url = try #require(Bundle.module.url(forResource: "Fixtures/solo/advantage", withExtension: "json"))
-    let old = try String(contentsOf: url, encoding: .utf8)
-    #expect(try JSONNode.parse(old)["engine"] == nil)
+    var object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+    object["engine"] = nil
+    let old = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
     #expect(PitchSession.engineOf(old) == "1.4")
     let app = try PitchSession(appVersion: "test")
-    try app.restore(old, save: nil)
-    #expect(app.engine.minor == "1.4" && app.need != nil)
-    // the newest refuses it, saying which engine to restore it on
+    #expect(throws: OldMatch(engine: "1.4")) { try app.restore(old, save: nil) }
+    #expect(app.need == nil)
+    // the newest refuses it too, saying which engine to restore it on
     let newest = try Engine(appVersion: "test")
     #expect(throws: EngineError.self) { _ = try newest.call("restore", json: old) }
-    // a match started now is on 1.5 and names it
+    // a match started now is on the newest and names it
     try app.startSolo(name: "Mighty Maple", selections: app.options.withoutTogo, save: nil)
     #expect(app.engine.minor == Engine.newest)
     let snap = try app.engine.call("snapshot")

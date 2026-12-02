@@ -416,21 +416,14 @@ struct PracticeMenu: View {
         if let options = model.offline?.options, options.takesScene,
           let rows = options.card(model.practiceScene)?.rows
         {
-          ForEach(rows.filter { $0.id == "scene" || $0.id == "surface" }) { row in
-            if row.id == "scene", let pitch = model.offline {
+          // a scene is its surface and set (engine 1.10.0): Scene alone
+          ForEach(rows.filter { $0.id == "scene" }) { row in
+            if let pitch = model.offline {
               Text(row.label).labelStyle().accessibilityHidden(true)
               SceneTiles(
                 scenery: pitch.scene.scenery, row: row,
                 value: Binding(get: { model.practiceScene }, set: { model.practiceScene = $0 }))
                 .disabled(model.playing)
-            } else if row.id == "surface" {
-              FormRow(row.label) { full in
-                Segmented(
-                  label: row.label,
-                  choices: row.choices.compactMap { c in Surface(rawValue: c[0]).map { ($0, c[1]) } },
-                  value: Binding(get: { model.surface }, set: { model.setPracticeSurface($0) }), full: full)
-              }
-              .disabled(model.playing)
             }
           }
         }

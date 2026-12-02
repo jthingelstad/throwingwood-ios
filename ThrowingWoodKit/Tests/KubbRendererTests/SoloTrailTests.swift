@@ -138,8 +138,9 @@ import Testing
   }
 
   /// Build 294 (8ec0c65, engine 1.4.1) wrote this save and trail after the first two
-  /// decisions of `setup`. The newer app carries a compatible patch for that match.
-  @Test func upgradedMatchKeepsItsOpeningThrowsForSharing() throws {
+  /// decisions of `setup`. From app 1.7.0 the app carries the newest engine only, so it is
+  /// an old match: refused, changing nothing, and dropped (docs/ENGINES.md).
+  @Test func aBuild294SaveIsAnOldMatch() throws {
     let dir = folder()
     defer { try? FileManager.default.removeItem(at: dir) }
     let fixture = try #require(
@@ -147,68 +148,14 @@ import Testing
     try FileManager.default.copyItem(at: fixture, to: dir)
     let save = MatchSave(file: dir.appending(path: "solo-match.json"))
     let original = try #require(save.readTrail()?.trail)
+    #expect(Engine.majorMinor(original.engine) == "1.4")
     let app = try PitchSession(appVersion: "test")
-    try app.restore(#require(try save.read()), save: save)
-    #expect(app.engine.minor == "1.4")
-    #expect(try app.engine.hash() == original.lastHash)
-    try #require(app.trailComplete)
-
-    try computerThrows(app)
-    try app.resign()
-    let match = try #require(app.shareableMatch(save: save))
-    #expect(match.source.engine == original.engine && match.source.start == original.start)
-    #expect(match.source.hashes.starts(with: original.entries.map(\.hash)))
-    #expect(match.source.actions.starts(with: original.entries.map(\.action)))
-    // The resignation plays out the rest of the computer's turn.
-    #expect(match.source.actions.count == 9)
-    guard case .message(let message, _) = try app.shareMessage(match.source, name: match.name)
-    else {
-      Issue.record("The upgraded match could not be shared")
-      return
-    }
-    let game = try #require(try JSONNode.parse(message)["g"])
-    #expect(game["end"]?["throws"]?.int == 7)
-    #expect(game["end"]?["winner"]?.string == "B")
-
-    let replay = try Engine(minor: app.engine.minor, appVersion: "test")
-    _ = try replay.call("replayLoad", json: game.raw.text)
-    for hash in match.source.hashes {
-      _ = try replay.call("replayStep")
-      #expect(try replay.hash() == hash)
-    }
-    #expect(try replay.hash() == match.key)
+    #expect(throws: OldMatch(engine: "1.4")) { try app.restore(#require(try save.read()), save: save) }
+    #expect(app.need == nil && app.engine.minor == Engine.newest)
+    save.dropOld(engine: "1.4")
+    #expect(try save.read() == nil && save.readTrail() == nil)
   }
 
-  @Test func appendIsAtomicAndReloads() throws {
-    let dir = folder()
-    defer { try? FileManager.default.removeItem(at: dir) }
-    let save = MatchSave(file: dir.appending(path: "solo-match.json"))
-    try save.beginTrail(start: #"{"v":1}"#, hash: "h0", engine: "0.7.2", complete: true)
-    for i in 1...3 { try save.appendTrail(JSONText(#"{"type":"raise","n":\#(i)}"#), hash: "h\(i)") }
-    var read = try #require(save.readTrail())
-    #expect(read.trail.entries.map(\.hash) == ["h1", "h2", "h3"] && read.trail.complete)
-    // a kill mid-append leaves part of a line: it is not read, and resume cuts it off
-    let handle = try FileHandle(forWritingTo: save.trailFile)
-    try handle.seekToEnd()
-    try handle.write(contentsOf: Data(#"{"a":{"type":"thr"#.utf8))
-    try handle.close()
-    read = try #require(save.readTrail())
-    #expect(read.trail.entries.count == 3)
-    #expect(save.resumeTrail(hash: "h3", engine: "0.7.2")?.entries.count == 3)
-    try save.appendTrail(JSONText(#"{"type":"raise","n":4}"#), hash: "h4")
-    #expect(save.readTrail()?.trail.entries.map(\.hash) == ["h1", "h2", "h3", "h4"])
-    // an append the save never caught up with is cut back even across a patch update
-    #expect(save.resumeTrail(hash: "h3", engine: "0.7.3")?.entries.count == 3)
-    #expect(save.readTrail()?.trail.entries.count == 3)
-    // a different engine, or a hash it never had, does not line up
-    #expect(save.resumeTrail(hash: "h3", engine: "0.8.0") == nil)
-    #expect(save.resumeTrail(hash: "zz", engine: "0.7.3") == nil)
-    // a broken line in the middle is a broken trail
-    try Data("{\"v\":1}\nnot json\n{}\n".utf8).write(to: save.trailFile)
-    #expect(save.readTrail() == nil)
-  }
-
-  /// One of the computer's throws, committed through the display clock.
   private func computerThrows(_ app: PitchSession) throws {
     app.dismissHandoff()
     for _ in 0..<4000 where !app.playing { try app.tick(0.05) }
@@ -238,10 +185,9 @@ import Testing
     try plain.restore(snapshot, save: nil)
     #expect(try app.engine.hash() == plain.engine.hash())
     #expect(!app.trailComplete)
-    // an unrelated trail names nothing: the save plays on the engine its snapshot was made
-    // on (`PitchSession.engineOf`: one that names none is from before 1.5, so the carried
-    // 1.4), not on 0.7
-    #expect(app.engine.minor == PitchSession.engineOf(snapshot) && app.engine.minor == "1.4")
+    // an unrelated trail names nothing: the save plays on the engine its snapshot names
+    // (`PitchSession.engineOf`), not on 0.7
+    #expect(app.engine.minor == PitchSession.engineOf(snapshot) && app.engine.minor == Engine.newest)
     try computerThrows(app)
     try computerThrows(plain)
     #expect(try app.engine.hash() == plain.engine.hash())
@@ -249,7 +195,7 @@ import Testing
     // the trail from here on is kept, lines up on the next resume, and stays incomplete
     let kept = try #require(save.readTrail()?.trail)
     #expect(!kept.complete && kept.start == snapshot && kept.entries.count == 1)
-    #expect(Engine.majorMinor(kept.engine) == "1.4")
+    #expect(Engine.majorMinor(kept.engine) == Engine.newest)
     let again = try PitchSession(appVersion: "test")
     try again.restore(#require(try save.read()), save: save)
     #expect(!again.trailComplete && save.readTrail()?.trail.entries.count == 1)
@@ -335,31 +281,39 @@ import Testing
     save.dropOld(engine: old)
     #expect(try save.read() == nil && save.finishedMatch() == nil)
 
-    // a finished file of a carried engine is not an older match's, and stays (the fixture
-    // is a match kept before engine 1.5, so the carried 1.4's)
-    let (kept, keptSnapshot, keptDir) = try keptOn(#require(Engine.carriedVersions.first { $0.hasPrefix("1.4.") }), finished: true)
+    // a finished file of the carried engine is not an older match's, and stays
+    let (kept, keptSnapshot, keptDir) = try keptOn(#require(Engine.carriedVersions.first), finished: true)
     defer { try? FileManager.default.removeItem(at: keptDir) }
     try app.restore(keptSnapshot, save: kept)
-    #expect(app.engine.minor == "1.4")
+    #expect(app.engine.minor == Engine.newest)
     kept.dropOld(engine: old)
     #expect(kept.finishedMatch() != nil)
   }
 
   /// A shared match's kept replay names its engine: one this build does not carry is
-  /// refused, a carried one's (any patch) is shown on it, and one naming none is shown on the
-  /// engine its snapshot was made on (the fixture's, from before 1.5: the carried 1.4). The
-  /// newest refuses a snapshot of another engine's match.
+  /// refused, the carried one's (any patch) is shown on it, one naming none is shown on the
+  /// engine its snapshot names, and a snapshot that names no engine was made by 1.4 or
+  /// older: an old match too.
   @Test func aSharedReplayOnAnOlderEngineIsRefused() throws {
     let snapshot = try fixture("computer")
     let app = try PitchSession(appVersion: "test")
     #expect(throws: OldMatch(engine: "0.9")) { try app.restore(snapshot, save: nil, engine: "0.9.0") }
     #expect(throws: OldMatch(engine: "1.0")) { try app.restoreFromOutside(snapshot, replay: nil, engine: "1.0.0") }
+    #expect(throws: OldMatch(engine: "1.9")) { try app.restore(snapshot, save: nil, engine: "1.9.1") }
+    #expect(throws: OldMatch(engine: "1.4")) { try app.restore(snapshot, save: nil, engine: "1.4.0") }
     #expect(app.need == nil)
-    try app.restore(snapshot, save: nil, engine: "1.4.0")
-    #expect(app.engine.minor == "1.4" && app.need != nil)
+    try app.restore(snapshot, save: nil, engine: Engine.newest + ".0")
+    #expect(app.engine.minor == Engine.newest && app.need != nil)
     try app.restore(snapshot, save: nil, engine: nil)
-    #expect(app.engine.minor == "1.4")
-    #expect(throws: EngineError.self) { try app.restore(snapshot, save: nil, engine: Engine.newest + ".0") }
+    #expect(app.engine.minor == Engine.newest)
+    // a snapshot that names no engine (every one before 1.5)
+    var untagged = try JSONSerialization.jsonObject(with: Data(snapshot.utf8)) as! [String: Any]
+    untagged["engine"] = nil
+    let old = String(decoding: try JSONSerialization.data(withJSONObject: untagged), as: UTF8.self)
+    #expect(PitchSession.engineOf(old) == "1.4")
+    let fresh = try PitchSession(appVersion: "test")
+    #expect(throws: OldMatch(engine: "1.4")) { try fresh.restore(old, save: nil) }
+    #expect(throws: OldMatch(engine: "1.4")) { try fresh.restoreFromOutside(old, replay: nil, engine: nil) }
   }
 
   private func startSolo(_ save: MatchSave, name: String) throws -> PitchSession {

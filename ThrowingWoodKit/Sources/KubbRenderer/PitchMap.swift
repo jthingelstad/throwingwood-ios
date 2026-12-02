@@ -161,7 +161,7 @@ struct MapPaint {
     case "night":
       let g: (Int, Int) =
         switch surface {
-        case .grass, .grid, .acrylic: (0x284a3b, 0xe6f8ff)
+        case .grass, .grid, .foam: (0x284a3b, 0xe6f8ff)
         case .sand, .regolith: (0x6e6452, 0xfff3dc)
         case .snow: (0x9fb4d3, 0x1f5fd0)
         }
@@ -171,7 +171,7 @@ struct MapPaint {
     case "neon":
       let g: (Int, Int) =
         switch surface {
-        case .grass, .grid, .acrylic: (0x0a2a33, 0xc8fdff)
+        case .grass, .grid, .foam: (0x0a2a33, 0xc8fdff)
         case .sand, .regolith: (0x30200a, 0xfff0c8)
         case .snow: (0x1c2a48, 0xffffff)
         }
@@ -190,7 +190,7 @@ struct MapPaint {
         drop: (dayInk, 1))
     default:
       let ground: Int = switch surface {
-      case .acrylic, .regolith: GroundColors(surface).pitch
+      case .foam, .regolith: GroundColors(surface).pitch
       case .grass: 0x6bb146
       case .sand: 0xe8cf98
       case .grid, .snow: 0xd3dfec
