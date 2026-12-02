@@ -35,7 +35,9 @@ on 2026-12-02, after 1.7.0 (build 452) was uploaded on it: 1.12 shares no match 
 A match belongs to the engine it was started on (its `match.engine` major.minor). One made
 on an engine this build does not carry is never played, replayed or reopened here: every
 place one can be opened says `VersionWords.oldMatch` ("This match was made on an older
-version of the game and can no longer be replayed.") and breaks nothing around it.
+version of the game and can no longer be replayed.") and breaks nothing around it; the
+device's own kept match still in progress says `VersionWords.oldSave` ("... can no longer be
+continued.", the web's words) instead (`VersionWords.oldKept`).
 
 - **A kept solo match** (a cold launch, PLAY THE COMPUTER) or **a finished one on its
   winner card**: the save's own files name its engine (`MatchSave.engineNamed`), else its
