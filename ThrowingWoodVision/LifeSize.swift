@@ -97,7 +97,9 @@ struct LifeSizeView: View {
       }
     }
     .task {
-      // the head first, then the hands once their permission is answered
+      // the head first, then the hands once their permission is answered; what the swing
+      // can see goes to the coach line and the board
+      rig.tracker.onAccess = { game.hands = $0 }
       await rig.tracker.run { hand in rig.hand(hand, game: game) }
     }
     .onDisappear {
@@ -306,6 +308,13 @@ struct WoodComponent: Component {}
       }
     }
     stepFade(dt)
+    // no hand seen for a long while with the swing's throw waiting: say so (`unseen`)
+    if game.canThrow, !game.holdToThrow, grip == nil, fade == nil {
+      unseenFor += dt
+      if unseenFor > HandAccess.unseenAfter { tracker.seen(false) }
+    } else {
+      unseenFor = 0
+    }
     #if DEBUG
     if ProcessInfo.processInfo.environment["VISION_FAKE_SWING"] == "1", !tracker.available { fakeSwing(game) }
     #endif
@@ -444,6 +453,8 @@ struct WoodComponent: Component {}
   }
 
   private var handNear = false
+  /// Seconds with the swing's throw waiting and no hand seen.
+  private var unseenFor = 0.0
 
   #if DEBUG
   private var faked = 0.0
@@ -486,6 +497,8 @@ struct WoodComponent: Component {}
   /// A hand from the tracker: a pinch at the wood takes it, the swing is the stroke, opening
   /// the fingers lets go.
   func hand(_ h: HandTracker.Hand, game: Game) {
+    unseenFor = 0
+    tracker.seen(true)
     guard game.canThrow, !game.holdToThrow else {
       if grip?.tracked == true { grip = nil; swing.cancel() }
       return

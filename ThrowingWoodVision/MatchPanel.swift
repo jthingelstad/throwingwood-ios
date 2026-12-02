@@ -99,6 +99,17 @@ struct MatchPanel: View {
 
   @ViewBuilder private var actions: some View {
     let b = game.board
+    if game.handsOff, let lines = game.hands.boardLines {
+      // the swing cannot be used: why, how to allow it, and the throw that needs no hands
+      VStack(alignment: .leading, spacing: 8) {
+        ForEach(lines, id: \.self) { Text($0).font(.callout).fixedSize(horizontal: false, vertical: true) }
+        Button(HandAccess.holdButton) { game.holdToThrow = true }
+          .buttonStyle(.borderedProminent)
+          .accessibilityIdentifier("hold-on")
+      }
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("hands-off")
+    }
     if game.holdToThrow && game.canThrow {
       HoldToThrow(game: game)
     }
@@ -187,6 +198,12 @@ struct HoldToThrow: View {
       }
       .accessibilityIdentifier("hold-to-throw")
       .accessibilityAddTraits(.isButton)
+      // VoiceOver's activate is a tap, which cannot hold: it throws at the planned strength
+      // (QA visionos 1)
+      .accessibilityLabel(charging ? "Let go to throw" : "Throw")
+      .accessibilityHint("Throws at the planned strength, the mark on the ring, toward the target.")
+      .accessibilityAction { game.throwAtPlannedStrength() }
+      .accessibilityAction(named: "Throw at the planned strength") { game.throwAtPlannedStrength() }
   }
 }
 

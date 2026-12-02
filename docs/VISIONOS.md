@@ -47,6 +47,14 @@ For a player's first three throws a line by the wood says how ("Pinch the baton,
 fingers"), and a stroke that was not a throw says why there ("Swing through before you let go"). A hand near the
 wood makes it grow a little, to say a pinch will take it (within 30 cm).
 
+**Without hand tracking** (the person tapped Don't Allow, or turned it off later; a device without it, as the
+simulator; a provider that would not start or stopped, which is started again; or no hand seen for 10 s with the
+throw waiting) the swing cannot work. `HandTracker.access` says which (`HandAccess` in the kit), and on every throw
+while it lasts the coach line and the board say that swinging needs hand tracking, where to allow it when it was
+refused ("Settings, Apps, Throwing Wood"), that Throw by holding works without it and, where no tracking runs, that
+the wood can be pinched, pulled back and pushed forward (the system pinch and drag, `SpatialSwing` mode `.pull`).
+The board's **Turn on Throw by holding** turns it on in one press. The game always plays on.
+
 Aim comes from where the person looks: a look and a pinch on the pitch (or a kubb, which highlights under the gaze)
 moves the target ring there, snapped as the engine snaps it. Looking at the target while pinching the wood sets the
 target and takes the wood in one motion. While the wood is drawn back a faint dotted arc shows the flight the stroke
@@ -58,7 +66,12 @@ the same mapping at table scale (`tableTravel`, 0.14 m).
 **Throw by holding** (Home, or More on the board): look at the target, pinch and hold, let go. The charge rises at a
 fixed pace (`SpatialCharge`, full in 2.6 s), a ring at the target fills as it charges and a mark on it shows the
 planned strength. It is the one fallback for people who cannot swing, and it is how the simulator plays: the board's
-**Hold to throw** button is the same pinch and hold.
+**Hold to throw** button is the same pinch and hold. VoiceOver's activate is a tap, which cannot hold, so the button
+(read "Throw") throws at the planned strength, the hold let go on the mark (`SpatialCharge.planned`), as its default
+action and as "Throw at the planned strength".
+
+The app's privacy manifest (`ThrowingWoodVision/PrivacyInfo.xcprivacy`) collects nothing (no network use) and
+declares UserDefaults (`CA92.1`) and system boot time (`35F9.1`, the hold's clock), as the iPhone's does.
 
 ### A match
 

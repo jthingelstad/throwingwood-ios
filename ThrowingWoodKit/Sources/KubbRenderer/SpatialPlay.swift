@@ -383,6 +383,12 @@ public enum SpatialCharge {
     let steps = (1...10).map { DirectStroke.Delivery.Step(time: Double($0) * 0.018, position: Double($0) / 10) }
     return .init(draw: min(fullDraw, draw), speed: 8, finish: 0, lean: 0, bend: 0, forward: steps, course: 0)
   }
+  /// The delivery of a hold let go exactly on the ring's mark: the session's planned draw
+  /// (Vision Pro's VoiceOver throw, which cannot hold). Nil when there is no throw to plan.
+  @MainActor public static func planned(_ session: PitchSession) -> DirectStroke.Delivery? {
+    guard session.canAim else { return nil }
+    return delivery(draw: session.spatialPlannedDraw)
+  }
 }
 
 // MARK: - Placing a life-size pitch
