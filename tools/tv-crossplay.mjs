@@ -48,17 +48,28 @@ const preview = spawn(process.execPath, ["tools/preview.mjs"], {
   stdio: ["ignore", "inherit", "inherit"],
 });
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined });
-// the page's CSP names the default local ports; these are the harness's own
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 768 }, bypassCSP: true });
-await ctx.route("**/*", (route) => {
-  const url = new URL(route.request().url());
-  return url.hostname === "127.0.0.1" ? route.continue() : route.abort();
-});
-await ctx.routeWebSocket("**/*", (socket) => {
-  if (new URL(socket.url()).hostname === "127.0.0.1") socket.connectToServer();
-  else socket.close();
-});
-await played(ctx);
+// the page's CSP names the default local ports; these are the harness's own. Each phone is
+// a browser context of its own: tabs of one browser are one member of a pitch (the web keeps
+// the member in localStorage), so a second phone needs a second context.
+async function newContext() {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 768 }, bypassCSP: true });
+  await c.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    return url.hostname === "127.0.0.1" ? route.continue() : route.abort();
+  });
+  await c.routeWebSocket("**/*", (socket) => {
+    if (new URL(socket.url()).hostname === "127.0.0.1") socket.connectToServer();
+    else socket.close();
+  });
+  await played(c);
+  return c;
+}
+const ctx = await newContext();
+const contexts = new Map([[1, ctx]]);
+const contextFor = async (slot) => {
+  if (!contexts.has(slot)) contexts.set(slot, await newContext());
+  return contexts.get(slot);
+};
 
 // slot 1 is the first browser, and its state is the top level's (CrossplayTests reads it)
 const state = { port: Number(worker), code: null, seq: 0, history: {}, over: false, resigned: false, error: null, slots: {}, histories: {} };
@@ -88,7 +99,7 @@ const http = createServer(async (req, res) => {
     server = await startPitchServer({ port: Number(worker), pitches: true });
     console.log("Pitch server started again, empty.");
   } else if (req.method === "POST" && url.pathname === "/host") {
-    const page = await ctx.newPage();
+    const page = await (await contextFor(9)).newPage();
     await page.goto(`http://127.0.0.1:${site}/p/?${query()}`);
     await page.waitForURL(/\/p\/[2-9a-hjkmnp-z]{8,24}/, { timeout: 30000 });
     const code = new URL(page.url()).pathname.split("/")[2];
@@ -104,7 +115,7 @@ console.log(`Browser ready on ${peer}. Pitch server ws://127.0.0.1:${worker}, si
 
 // One browser on `code`, on `side`, throwing every throw of its side until its page closes.
 function play(code, side, slot) {
-  const page = ctx.newPage();
+  const page = contextFor(slot).then((c) => c.newPage());
   const mine = { code, side, seq: 0, thrown: 0, over: false, error: null, left: false };
   state.slots[slot] = mine;
   if (slot === 1 && !state.code) state.code = code;
@@ -190,5 +201,6 @@ await new Promise((ok) => {
 http.close();
 preview.kill();
 for (const s of slots.values()) await (await s.page).close().catch(() => {});
+for (const c of contexts.values()) await c.close().catch(() => {});
 await browser.close();
 await server.close();

@@ -93,7 +93,16 @@ struct TVStart: View {
     }
     .padding(70)
     .focusScope(namespace)
-    .onChange(of: model.menuShown, initial: true) { _, shown in if shown { hostFocused = true } }
+    // back from the screensaver the focus is on START A PITCH, once the menu takes it again
+    // (it is off for the remote until then, and the cover goes in the same change)
+    .onChange(of: model.menuShown, initial: true) { _, shown in
+      guard shown else { return }
+      hostFocused = true
+      Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(80))
+        if model.menuShown { hostFocused = true }
+      }
+    }
   }
   @Namespace private var namespace
 
