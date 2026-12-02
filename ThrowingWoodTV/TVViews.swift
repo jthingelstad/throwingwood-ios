@@ -64,19 +64,33 @@ extension Color {
   static func onTeam(_ side: String?) -> Color { side == "B" ? Color(SceneSkin.day.onTeamB) : Color(SceneSkin.day.onTeamA) }
 }
 
+/// A scene's skin as the TV's colours: the day's on the start screen and the lobby, the
+/// match's own scene over a match (`SceneSkin`, the iPhone's match-scoped skin).
+struct TVPaint {
+  let ink, paper, go, onGo, muted: Color
+  private let a, onA, b, onB: Color
+  init(_ skin: SceneSkin) {
+    (ink, paper, go, onGo, muted) = (Color(skin.ink), Color(skin.paper), Color(skin.accent), Color(skin.onAccent), Color(skin.muted))
+    (a, onA, b, onB) = (Color(skin.teamA), Color(skin.onTeamA), Color(skin.teamB), Color(skin.onTeamB))
+  }
+  static let day = TVPaint(.day)
+  func team(_ side: String?) -> Color { side == "B" ? b : a }
+  func onTeam(_ side: String?) -> Color { side == "B" ? onB : onA }
+}
+
 func display(_ size: CGFloat) -> Font { .custom("LondrinaSolid-Black", size: size) }
 func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom("Inter", size: size).weight(weight) }
 
 /// A paper card with the system's ink line and hard shadow.
 struct Plate<Content: View>: View {
-  var fill = Color.tvPaper
+  var paint = TVPaint.day
   @ViewBuilder var content: Content
   var body: some View {
     content
       .padding(32)
-      .background(RoundedRectangle(cornerRadius: 14).fill(fill))
-      .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.tvInk, lineWidth: 5))
-      .background(RoundedRectangle(cornerRadius: 14).fill(Color.tvInk).offset(x: 8, y: 8))
+      .background(RoundedRectangle(cornerRadius: 14).fill(paint.paper))
+      .overlay(RoundedRectangle(cornerRadius: 14).stroke(paint.ink, lineWidth: 5))
+      .background(RoundedRectangle(cornerRadius: 14).fill(paint.ink).offset(x: 8, y: 8))
   }
 }
 
@@ -86,26 +100,27 @@ struct TVButton: View {
   let title: String
   var line: String? = nil
   var go = false
+  var paint = TVPaint.day
   let action: () -> Void
   var body: some View {
-    Button(action: action) { Label(title: title, line: line, go: go) }
+    Button(action: action) { Label(title: title, line: line, go: go, paint: paint) }
       .buttonStyle(.plain)
       .accessibilityLabel(title)
   }
   private struct Label: View {
-    let title: String, line: String?, go: Bool
+    let title: String, line: String?, go: Bool, paint: TVPaint
     @Environment(\.isFocused) private var focused
     @Environment(\.isEnabled) private var enabled
     var body: some View {
       VStack(alignment: .leading, spacing: 8) {
-        Text(title).font(display(line == nil ? 40 : 52)).foregroundStyle(go ? Color.tvOnGo : Color.tvInk)
-        if let line { Text(line).font(text(26)).foregroundStyle(Color.tvInk.opacity(0.8)) }
+        Text(title).font(display(line == nil ? 40 : 52)).foregroundStyle(go ? paint.onGo : paint.ink)
+        if let line { Text(line).font(text(26)).foregroundStyle(paint.ink.opacity(0.8)) }
       }
       .frame(maxWidth: line == nil ? nil : .infinity, alignment: .leading)
       .padding(.horizontal, 36).padding(.vertical, line == nil ? 18 : 30)
-      .background(RoundedRectangle(cornerRadius: 10).fill(go ? Color.tvGo : Color.tvPaper))
-      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.tvInk, lineWidth: focused ? 8 : 4))
-      .background(RoundedRectangle(cornerRadius: 10).fill(Color.tvInk).offset(x: focused ? 10 : 5, y: focused ? 10 : 5))
+      .background(RoundedRectangle(cornerRadius: 10).fill(go ? paint.go : paint.paper))
+      .overlay(RoundedRectangle(cornerRadius: 10).stroke(paint.ink, lineWidth: focused ? 8 : 4))
+      .background(RoundedRectangle(cornerRadius: 10).fill(paint.ink).offset(x: focused ? 10 : 5, y: focused ? 10 : 5))
       .scaleEffect(focused ? 1.06 : 1)
       .opacity(enabled ? 1 : 0.45)
       .animation(.easeOut(duration: 0.15), value: focused)
@@ -380,6 +395,8 @@ struct TVBroadcast: View {
   @Bindable var model: TVModel
   let game: OnlinePitch
   @FocusState private var againFocused: Bool
+  /// The match's own scene's colours (Black & White stays one bit).
+  private var paint: TVPaint { TVPaint(SceneSkin.of(model.show.look)) }
   var body: some View {
     let s = model.show
     ZStack {
@@ -389,30 +406,30 @@ struct TVBroadcast: View {
           Spacer()
           if let r = s.replay {
             VStack(alignment: .trailing, spacing: 6) {
-              Text(TVWords.replay).font(display(48)).foregroundStyle(Color.tvOnGo)
+              Text(TVWords.replay).font(display(48)).foregroundStyle(paint.onGo)
                 .padding(.horizontal, 26).padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.tvGo))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.tvInk, lineWidth: 4))
-              Text(r).font(display(36)).foregroundStyle(Color.tvPaper).shadow(color: .black, radius: 0, x: 3, y: 3)
+                .background(RoundedRectangle(cornerRadius: 8).fill(paint.go))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(paint.ink, lineWidth: 4))
+              Text(r).font(display(36)).foregroundStyle(paint.paper).shadow(color: paint.ink, radius: 0, x: 3, y: 3)
             }
             .accessibilityElement(children: .combine).accessibilityLabel("Replay, \(r)")
             .accessibilityIdentifier("replay")
           } else if s.slow {
-            Text(TVWords.slow).font(display(36)).foregroundStyle(Color.tvPaper).shadow(color: .black, radius: 0, x: 3, y: 3)
+            Text(TVWords.slow).font(display(36)).foregroundStyle(paint.paper).shadow(color: paint.ink, radius: 0, x: 3, y: 3)
           }
         }
         Spacer()
         if let flag = s.flag, s.replay == nil, s.winner == nil {
-          Text(flag).font(display(110)).foregroundStyle(Color.tvPaper)
-            .shadow(color: Color.tvInk, radius: 0, x: 6, y: 6)
+          Text(flag).font(display(110)).foregroundStyle(paint.paper)
+            .shadow(color: paint.ink, radius: 0, x: 6, y: 6)
             .accessibilityIdentifier("flag")
         }
         Spacer()
         HStack(alignment: .bottom) {
           lowerThird(s)
           Spacer()
-          Text("throwingwood.com/p/" + game.link.code).font(text(24, .semibold)).foregroundStyle(Color.tvPaper)
-            .shadow(color: .black, radius: 0, x: 2, y: 2)
+          Text("throwingwood.com/p/" + game.link.code).font(text(24, .semibold)).foregroundStyle(paint.paper)
+            .shadow(color: paint.ink, radius: 0, x: 2, y: 2)
         }
       }
       .padding(.horizontal, 80).padding(.vertical, 54)
@@ -427,19 +444,19 @@ struct TVBroadcast: View {
           Text(s.teams[side] ?? "Team \(side)").font(display(34)).lineLimit(1)
           Text(s.standing[side].map(String.init) ?? "–").font(display(44))
             .frame(minWidth: 56).padding(.horizontal, 10)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.tvPaper))
-            .foregroundStyle(Color.tvInk)
+            .background(RoundedRectangle(cornerRadius: 6).fill(paint.paper))
+            .foregroundStyle(paint.ink)
         }
-        .foregroundStyle(Color.onTeam(side))
+        .foregroundStyle(paint.onTeam(side))
         .padding(.horizontal, 20).padding(.vertical, 10)
-        .background(Color.team(side))
+        .background(paint.team(side))
         .overlay(alignment: .bottom) {
-          if s.throwing == side { Rectangle().fill(Color.tvGo).frame(height: 8) }
+          if s.throwing == side { Rectangle().fill(paint.go).frame(height: 8) }
         }
       }
     }
     .clipShape(RoundedRectangle(cornerRadius: 10))
-    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.tvInk, lineWidth: 4))
+    .overlay(RoundedRectangle(cornerRadius: 10).stroke(paint.ink, lineWidth: 4))
     .accessibilityElement(children: .combine)
     .accessibilityLabel(
       "Base kubbs standing: \(s.teams["A"] ?? "Team A") \(s.standing["A"] ?? 0), \(s.teams["B"] ?? "Team B") \(s.standing["B"] ?? 0)")
@@ -447,32 +464,32 @@ struct TVBroadcast: View {
 
   @ViewBuilder private func lowerThird(_ s: Broadcast) -> some View {
     if let handoff = s.handoff {
-      Text(handoff).font(display(40)).foregroundStyle(Color.tvInk)
+      Text(handoff).font(display(40)).foregroundStyle(paint.ink)
         .padding(.horizontal, 30).padding(.vertical, 16)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.tvPaper))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.tvInk, lineWidth: 4))
+        .background(RoundedRectangle(cornerRadius: 10).fill(paint.paper))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(paint.ink, lineWidth: 4))
     } else if let thrower = s.thrower, s.winner == nil {
       VStack(alignment: .leading, spacing: 4) {
-        Text(s.line).font(text(24, .bold)).foregroundStyle(Color.onTeam(s.throwing)).textCase(.uppercase)
-        Text(thrower).font(display(52)).foregroundStyle(Color.onTeam(s.throwing))
+        Text(s.line).font(text(24, .bold)).foregroundStyle(paint.onTeam(s.throwing)).textCase(.uppercase)
+        Text(thrower).font(display(52)).foregroundStyle(paint.onTeam(s.throwing))
       }
       .padding(.horizontal, 30).padding(.vertical, 14)
-      .background(RoundedRectangle(cornerRadius: 10).fill(Color.team(s.throwing)))
-      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.tvInk, lineWidth: 4))
+      .background(RoundedRectangle(cornerRadius: 10).fill(paint.team(s.throwing)))
+      .overlay(RoundedRectangle(cornerRadius: 10).stroke(paint.ink, lineWidth: 4))
       .accessibilityElement(children: .combine)
     }
   }
 
   private func winnerCard(_ s: Broadcast, _ name: String) -> some View {
-    Plate {
+    Plate(paint: paint) {
       VStack(alignment: .leading, spacing: 24) {
-        Text("GAME").font(text(26, .bold)).foregroundStyle(Color.tvMuted)
-        Text("\(name) wins").font(display(96)).foregroundStyle(Color.tvInk)
-        if let line = s.winnerLine { Text(line).font(text(32)).foregroundStyle(Color.tvInk) }
+        Text("GAME").font(text(26, .bold)).foregroundStyle(paint.muted)
+        Text("\(name) wins").font(display(96)).foregroundStyle(paint.ink)
+        if let line = s.winnerLine { Text(line).font(text(32)).foregroundStyle(paint.ink) }
         HStack(spacing: 30) {
-          TVButton(title: TVWords.leave) { model.leave() }
+          TVButton(title: TVWords.leave, paint: paint) { model.leave() }
           if game.isHost && !game.observing {
-            TVButton(title: TVWords.playAgain, go: true) { model.playAgain() }
+            TVButton(title: TVWords.playAgain, go: true, paint: paint) { model.playAgain() }
               .focused($againFocused)
               .onAppear { againFocused = true }
           }

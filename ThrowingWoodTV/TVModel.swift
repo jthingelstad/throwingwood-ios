@@ -337,7 +337,8 @@ struct Broadcast: Equatable {
       flag = nil
     }
     slow = board.slow && board.playing
-    if let w = need.winner {
+    // the winner card waits for the winning throw's replay to end
+    if let w = need.winner, replay == nil {
       winner = w.winnerName
       winnerSide = w.winner
       winnerLine = need.how ?? TVWords.turns(w.turns)
