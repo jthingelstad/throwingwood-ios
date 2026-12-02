@@ -41,7 +41,6 @@ struct TabletopView: View {
       Attachment(id: "place") { PlaceKubbSlot(game: game) }
     }
     .gesture(pinchGesture)
-    .simultaneousGesture(pieceTap)
     .onChange(of: phase, initial: true) {
       rig.active = phase == .active
       // in the background a computed throw lands and is kept, and nothing stays held
@@ -99,6 +98,16 @@ struct TabletopView: View {
         if rig.pinch == nil {
           if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
             rig.pinch = .wood
+          } else if let id = rig.stage.pieceID(of: v.entity) {
+            // a look at a piece: aim at it (or pick it to raise, or select it to inspect),
+            // and with Throw by holding the same pinch held charges the throw at it
+            rig.tapped(piece: id, game: game)
+            if game.holdToThrow, game.canThrow {
+              rig.pinch = .ground
+              game.beginCharge()
+            } else {
+              rig.pinch = .other
+            }
           } else if v.entity === rig.stage.ground {
             rig.pinch = .ground
             game.aim(at: v.convert(v.startLocation3D, from: .local, to: rig.stage.root))
@@ -118,15 +127,6 @@ struct TabletopView: View {
         default: break
         }
         rig.pinch = nil
-      }
-  }
-
-  private var pieceTap: some Gesture {
-    SpatialTapGesture()
-      .targetedToAnyEntity()
-      .onEnded { v in
-        guard let id = rig.stage.pieceID(of: v.entity) else { return }
-        rig.tapped(piece: id, game: game)
       }
   }
 }
