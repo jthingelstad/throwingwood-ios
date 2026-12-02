@@ -140,6 +140,8 @@ import Testing
       try restored.tick(0.05)
     }
     #expect(live.playing && restored.playing)
+    try live.finishFlight()
+    try restored.finishFlight()
     #expect(try live.engine.hash() == restored.engine.hash())
   }
 
