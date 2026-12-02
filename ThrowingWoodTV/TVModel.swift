@@ -223,7 +223,7 @@ import SwiftUI
   private func attachSound(_ board: PitchSession) {
     board.onFeedback = { [weak self, weak board] cue in
       guard let self, active, replay == nil, let s = cue.sound else { return }
-      audio?.play(s, scene: board?.scene.look)
+      audio?.play(s, scene: board?.scene.look, calm: UIAccessibility.isReduceMotionEnabled)
     }
     board.cancelFeedback = { [weak self] in self?.audio?.silence() }
   }
@@ -246,7 +246,7 @@ import SwiftUI
       if !reduced, let r = Self.replayAny ? recorder.takeAny() : recorder.takeReplay() {
         r.onFeedback = { [weak self, weak board] cue in
           guard let self, active, let s = cue.sound else { return }
-          audio?.play(s, scene: board?.scene.look)
+          audio?.play(s, scene: board?.scene.look, calm: UIAccessibility.isReduceMotionEnabled)
         }
         replay = r
       }

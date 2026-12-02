@@ -44,6 +44,8 @@ import SwiftUI
     case .full: "This pitch is full."
     case .replaced: "This TV joined this pitch from somewhere else."
     case .kicked: "Taken off this pitch."
+    // the pitch takes a newer protocol than this build (PROTOCOL.md section 12 item 12)
+    case .update: "\(UpdateWords.onlineTitle). This pitch needs a newer version of Throwing Wood."
     case .sealed: "This link holds a recorded match."
     case .namesRefused: "Cannot show this match."
     case .sceneUnavailable(let scene): "This pitch uses a scene this TV cannot draw (\(scene))."

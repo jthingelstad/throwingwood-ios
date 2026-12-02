@@ -35,7 +35,8 @@ import Foundation
 
   init?(_ shot: ShotRecorder.Shot) {
     guard let first = shot.frames.first else { return nil }
-    playback = Playback(shot.recording)
+    // the floor's own voice (the Court's foam, Techno's grid) in the replay too
+    playback = Playback(shot.recording, rings: SceneID.entry(shot.scene.look).ring, floor: shot.scene.surface)
     frames = shot.frames
     shown = shot.frames.reduce(0) { $0 + $1.dt }
     headline = shot.recording.result.headline
