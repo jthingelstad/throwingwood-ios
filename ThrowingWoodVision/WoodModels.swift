@@ -22,6 +22,8 @@ import UIKit
     case "neon":
       var m = PhysicallyBasedMaterial()
       m.baseColor = .init(tint: color(0x0b1219))
+      m.emissiveColor = .init(color: color(0x0c2a36))
+      m.emissiveIntensity = 0.6
       m.roughness = 0.3
       m.metallic = 0.6
       return m

@@ -43,10 +43,12 @@ struct MatchPanel: View {
       Text(b.title).font(.system(size: 34, weight: .bold, design: .rounded))
         .accessibilityIdentifier("board-title")
       if !b.teamA.isEmpty {
-        HStack(spacing: 22) {
-          team(b.teamA, base: b.baseA, tint: Color(color(SceneSkin.day.teamA)))
-          team(b.teamB, base: b.baseB, tint: Color(color(SceneSkin.day.teamB)))
+        HStack(spacing: 14) {
+          team(b.teamA, base: b.baseA, tint: Color(color(SceneSkin.day.teamA)), ink: Color(color(SceneSkin.day.onTeamA)))
+          team(b.teamB, base: b.baseB, tint: Color(color(SceneSkin.day.teamB)), ink: Color(color(SceneSkin.day.onTeamB)))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(b.countsLabel)
       }
       Text(b.line).font(.title2).lineLimit(2)
         .accessibilityIdentifier("board-line")
@@ -56,14 +58,16 @@ struct MatchPanel: View {
     }
   }
 
-  private func team(_ name: String, base: Int?, tint: Color) -> some View {
-    HStack(spacing: 8) {
-      Circle().fill(tint).frame(width: 14, height: 14)
-      Text(name).font(.headline).lineLimit(1)
+  /// A team and its kubbs standing, the count on the team's colour (the iPhone's header).
+  private func team(_ name: String, base: Int?, tint: Color, ink: Color) -> some View {
+    HStack(spacing: 10) {
       if let base {
-        Text("\(base)").font(.title3.monospacedDigit().weight(.bold))
-          .accessibilityLabel("\(base) base kubbs standing")
+        Text("\(base)").font(.system(size: 26, weight: .heavy, design: .rounded).monospacedDigit())
+          .foregroundStyle(ink)
+          .frame(minWidth: 44, minHeight: 44)
+          .background(tint, in: .rect(cornerRadius: 10))
       }
+      Text(name).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
     }
   }
 

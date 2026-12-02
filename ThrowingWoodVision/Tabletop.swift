@@ -38,8 +38,7 @@ struct TabletopView: View {
       }
       Attachment(id: "place") { PlaceKubbSlot(game: game) }
     }
-    .gesture(groundGesture)
-    .gesture(woodGesture)
+    .gesture(pinchGesture)
     .simultaneousGesture(pieceTap)
     .ornament(attachmentAnchor: .scene(.bottomFront), contentAlignment: .top) {
       MatchPanel(game: game, place: .table, switchPlace: switchPlace, goHome: goHome,
@@ -66,29 +65,35 @@ struct TabletopView: View {
     .accessibilityIdentifier("tabletop")
   }
 
-  private var groundGesture: some Gesture {
+  /// Pinch the wood at the near edge, pull it back, flick it forward and let go; or pinch
+  /// the pitch to aim there (and, with Throw by holding, to charge).
+  private var pinchGesture: some Gesture {
     DragGesture(minimumDistance: 0)
-      .targetedToEntity(rig.stage.ground)
+      .targetedToAnyEntity()
       .onChanged { v in
-        guard !rig.aiming else { return }
-        rig.aiming = true
-        game.aim(at: v.convert(v.startLocation3D, from: .local, to: rig.stage.root))
-        if game.holdToThrow { game.beginCharge() }
+        if rig.pinch == nil {
+          if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
+            rig.pinch = .wood
+          } else if v.entity === rig.stage.ground {
+            rig.pinch = .ground
+            game.aim(at: v.convert(v.startLocation3D, from: .local, to: rig.stage.root))
+            if game.holdToThrow { game.beginCharge() }
+          } else {
+            rig.pinch = .other
+          }
+        }
+        if rig.pinch == .wood {
+          rig.drag(to: v.convert(v.location3D, from: .local, to: rig.base), time: v.time.timeIntervalSinceReferenceDate, game: game)
+        }
       }
       .onEnded { _ in
-        rig.aiming = false
-        if game.charge != nil { game.endCharge() }
+        switch rig.pinch {
+        case .wood?: rig.dragEnded(game: game)
+        case .ground?: if game.charge != nil { game.endCharge() }
+        default: break
+        }
+        rig.pinch = nil
       }
-  }
-
-  /// Pinch the wood at the near edge, pull it back, flick it forward and let go.
-  private var woodGesture: some Gesture {
-    DragGesture(minimumDistance: 0)
-      .targetedToEntity(where: .has(WoodComponent.self))
-      .onChanged { v in
-        rig.drag(to: v.convert(v.location3D, from: .local, to: rig.base), time: v.time.timeIntervalSinceReferenceDate, game: game)
-      }
-      .onEnded { _ in rig.dragEnded(game: game) }
   }
 
   private var pieceTap: some Gesture {
@@ -113,7 +118,7 @@ struct TabletopView: View {
   let wood = Entity()
   var ends: [Entity] = []
   var placeButton: Entity?
-  var aiming = false
+  var pinch: LifeRig.Pinch?
   private var yaw: Float = 0
   private var woodKey = ""
   private var swing = SpatialSwing(mode: .pull, travel: SpatialSwing.tableTravel)
