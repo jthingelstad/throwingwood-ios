@@ -49,7 +49,7 @@ import simd
   init() {
     let defaults = UserDefaults.standard
     #if DEBUG
-    if ProcessInfo.processInfo.environment["VISION_HOLD_TO_THROW"] == "1" { defaults.set(true, forKey: Self.holdKey) }
+    if let hold = ProcessInfo.processInfo.environment["VISION_HOLD_TO_THROW"] { defaults.set(hold == "1", forKey: Self.holdKey) }
     #endif
     holdToThrow = defaults.bool(forKey: Self.holdKey)
     leftHanded = defaults.bool(forKey: "vision.leftHanded")

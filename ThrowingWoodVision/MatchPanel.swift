@@ -108,6 +108,7 @@ struct MatchPanel: View {
           }
           Toggle("Throw by holding", isOn: $game.holdToThrow)
           Button("Home", action: goHome)
+          if let version = game.session?.versionLabel.text { Text(version) }
         }
         .accessibilityIdentifier("more")
       }
