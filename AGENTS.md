@@ -450,8 +450,9 @@ and REMOVE call the engine's `addComputer`, `setComputerLevel`, `moveComputer` a
 nothing. The words and numbers are the web's (its docs/SYSTEM.md "Computer seats"),
 `SeatWords`. `engineFor` is asked with the document as it is (engine 1.0.0 leaves seats out
 itself; the app's `withoutSeats` went with 0.18). A
-match's computer players are the host's device's, as a computer side is. docs/ONLINE.md
-"Computer players".
+match's computer players are the host's device's, as a computer side is. The Apple TV host
+has the same seats with the remote (ADD COMPUTER per team, a seat's card; docs/TVOS.md
+"Computer players"). docs/ONLINE.md "Computer players".
 
 ## Observers and the free camera
 

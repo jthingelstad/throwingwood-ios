@@ -126,6 +126,135 @@ private func quick() -> PitchClient.Timing {
     #expect(online.computerRow == .empty)
   }
 
+  /// The Apple TV's lobby (docs/TVOS.md "Computer players"): a host with no side of its
+  /// own adds computer players to either side, again and again, up to the engine's six a
+  /// team; a seventh is refused; computers alone cannot start (the engine's sentence, shown
+  /// before START); a seat comes off; a phone takes a side beside them.
+  @Test func aSidelessHostAddsComputersToTheEnginesLimit() async throws {
+    let fake = FakePitch()
+    let tv = try phone(fake, "Tv_Host_Member", create: true)
+    defer { tv.close() }
+    tv.connect()
+    try await soon { tv.stage == .lobby && tv.isHost }
+    #expect(tv.teamMax == 6 && tv.lineupRefusal == nil && !tv.canStart)
+    for n in 1...tv.teamMax {
+      try await tv.addComputer("A")
+      #expect(tv.players("A").count == n)
+    }
+    let names = tv.players("A").compactMap(\.seat).map(\.name)
+    #expect(Set(names).count == 6 && names.allSatisfy { tv.controller.names.valid(.player, $0).ok })
+    #expect(tv.players("A").compactMap(\.seat).map(\.id) == (1...6).map { "cpu:\($0)" })
+    // the seventh: the engine refuses it, and the lobby says the side is full
+    try await tv.addComputer("A")
+    #expect(tv.players("A").count == 6 && tv.note == "Team A is full.")
+    // computers alone: the engine's own sentence before START, and START refuses it too
+    #expect(tv.lineupRefusal == "A match needs at least one person.")
+    #expect(
+      TVLobbyWords.startLine(
+        a: .init(seats: 6), b: .init(), refusal: tv.lineupRefusal, emptyLevel: "Club", kid: false)
+        == "A match needs at least one person. Join a team on your phone.")
+    let start = JSONText(#"{"year":2026,"month":12,"day":2,"hour":12,"min":0,"utcOffset":-360}"#)
+    #expect(try await tv.start(seed: 7, at: start) == false)
+    #expect(tv.note == "A match needs at least one person." && tv.stage == .lobby)
+    try await tv.addComputer("B")
+    #expect(tv.players("B").count == 1 && tv.lineupRefusal != nil)
+    // a seat off, and a phone joins Team A beside the five left
+    try await tv.removeSeat(try #require(tv.players("A").last?.seat))
+    #expect(tv.players("A").count == 5)
+    let phone = try phone(fake, "Phone_Member", create: false)
+    defer { phone.close() }
+    phone.connect()
+    try await soon { phone.stage == .lobby }
+    try await phone.team("A")
+    try await soon { tv.players("A").count == 6 && tv.lineupRefusal == nil }
+    #expect(tv.canStart)
+    #expect(tv.players("A").last?.member?.id == "Phone_Member")
+    // the side is full again, people and computers together
+    try await tv.addComputer("A")
+    #expect(tv.players("A").count == 6)
+  }
+
+  /// The words under the TV's START MATCH.
+  @Test func theTVsStartLineSaysWhatWillHappen() {
+    typealias S = TVLobbyWords.Side
+    func line(_ a: S, _ b: S, level: String? = "Club", kid: Bool = false, refusal: String? = nil) -> String {
+      TVLobbyWords.startLine(a: a, b: b, refusal: refusal, emptyLevel: level, kid: kid)
+    }
+    #expect(line(S(), S()) == TVLobbyWords.waiting)
+    #expect(line(S(people: 1), S()) == "The computer plays Team B at Club.")
+    #expect(line(S(), S(people: 1), level: "Pro") == "The computer plays Team A at Pro.")
+    #expect(line(S(people: 1), S(), level: "Kid", kid: true) == "The Kid computer plays Team B.")
+    #expect(line(S(people: 1, seats: 1), S()) == "The computer plays Team B at Club. The TV throws for every computer player.")
+    #expect(line(S(people: 1), S(seats: 2)) == "The TV throws for the computer players. Everyone else throws from their phone.")
+    #expect(
+      line(S(people: 1), S(seats: 1), kid: true)
+        == "The TV throws for the computer players. Everyone else throws from their phone. Kid match: every computer plays as Kid.")
+    #expect(line(S(people: 1), S(people: 2)) == "Everyone throws from their phone.")
+    #expect(line(S(seats: 2), S(seats: 1), refusal: "A match needs at least one person.")
+      == "A match needs at least one person. Join a team on your phone.")
+    #expect(TVLobbyWords.levelChoice("club", current: true) == "Play at Club (now)")
+    #expect(TVLobbyWords.levelChoice("pro", current: false) == "Play at Pro")
+    #expect(TVLobbyWords.moveTo("B") == "Move to Team B")
+  }
+
+  /// A host with no side (the Apple TV) runs computer players on both sides beside one
+  /// person: every computer throw is the host's, the phone throws its own, and the two
+  /// boards agree hash for hash; back in the lobby the seats are still there.
+  @Test func aSidelessHostRunsComputersOnBothSides() async throws {
+    let fake = FakePitch()
+    let host = try await controller(fake, "Tv_Host_Member")
+    defer { host.close() }
+    let mate = try #require(try await host.addComputer(side: "A", level: "beginner"))
+    let b = [
+      try #require(try await host.addComputer(side: "B", level: "pro")),
+      try #require(try await host.addComputer(side: "B")),
+    ]
+    let online = try phone(fake, "Phone_Member", create: false)
+    defer { online.close() }
+    online.connect()
+    try await soon { online.stage == .lobby && online.players("B").count == 2 }
+    try await online.team("A")
+    try await soon { online.players("A").count == 2 }
+    let start = JSONText(#"{"year":2026,"month":12,"day":2,"hour":12,"min":0,"utcOffset":-360}"#)
+    try await soon { host.pitch.members.count == 2 }
+    #expect(try await host.start(seed: 9191, at: start))
+    try await soon { online.stage == .match && online.controller.state == .match }
+    var computerSides = Set<String>()
+    var phoneThrows = 0
+    for _ in 0..<40 {
+      let n = try JSONNode.parse(host.need)
+      if n["cpu"]?.bool == true {
+        if n["kind"]?.string == "throw", let side = n["side"]?.string { computerSides.insert(side) }
+        var released = false
+        for _ in 0..<4000 {
+          if let out = try await host.frame(JSONText(#"{"dt":0.05}"#)), try JSONNode.parse(out)["action"] != nil {
+            released = true
+            break
+          }
+        }
+        try #require(released)
+      } else if online.controller.mayAct, n["kind"]?.string == "throw" {
+        #expect(try await online.controller.take(try #require(try honestThrow(online.controller))))
+        phoneThrows += 1
+      } else {
+        break
+      }
+      try await soon {
+        host.outstanding.isEmpty && online.controller.outstanding.isEmpty
+          && online.controller.sequence == host.sequence
+      }
+      #expect(try online.controller.engine.hash() == host.engine.hash())
+      if computerSides == ["A", "B"] && phoneThrows >= 2 { break }
+    }
+    #expect(computerSides == ["A", "B"] && phoneThrows >= 1)
+    // PLAY AGAIN HERE: the lobby again, the same seats on the same sides
+    let n = try #require(host.matchNumber)
+    _ = try await host.reduce("backToLobby", fields: [("n", .int(n))])
+    try await soon { online.stage == .lobby }
+    #expect(online.players("A").map(\.id) == [mate, "Phone_Member"])
+    #expect(online.players("B").map(\.id) == b)
+  }
+
   /// An iPhone joining a pitch whose document already holds computer seats (a web host's
   /// lobby, made through the same engine reducers): it shows each seat in its place with
   /// its name and level, starts on the host's START, and shows the computer player whose

@@ -16,7 +16,6 @@ import SwiftUI
   /// the phone's: "Join one and pick a side, or watch a match.").
   static let gamesIntro = "These pitches are open to anyone. Pick one to watch it here."
   static let scan = "Scan to join"
-  static let waiting = "Waiting for players. Join a team on your phone."
   static let startMatch = "START MATCH"
   static let playAgain = "PLAY AGAIN HERE"
   static let back = "BACK"
@@ -125,23 +124,25 @@ struct TVButton: View {
   var line: String? = nil
   var go = false
   var paint = TVPaint.day
+  /// A button inside a card (ADD COMPUTER on a team): smaller words, the same focus.
+  var small = false
   let action: () -> Void
   var body: some View {
-    Button(action: action) { Label(title: title, line: line, go: go, paint: paint) }
+    Button(action: action) { Label(title: title, line: line, go: go, paint: paint, small: small) }
       .buttonStyle(.plain)
       .accessibilityLabel(title)
   }
   private struct Label: View {
-    let title: String, line: String?, go: Bool, paint: TVPaint
+    let title: String, line: String?, go: Bool, paint: TVPaint, small: Bool
     @Environment(\.isFocused) private var focused
     @Environment(\.isEnabled) private var enabled
     var body: some View {
       VStack(alignment: .leading, spacing: 8) {
-        Text(title).font(display(line == nil ? 40 : 52)).foregroundStyle(go ? paint.onGo : paint.ink)
+        Text(title).font(display(small ? 30 : line == nil ? 40 : 52)).foregroundStyle(go ? paint.onGo : paint.ink)
         if let line { Text(line).font(text(26)).foregroundStyle(paint.ink.opacity(0.8)) }
       }
       .frame(maxWidth: line == nil ? nil : .infinity, alignment: .leading)
-      .padding(.horizontal, 36).padding(.vertical, line == nil ? 18 : 30)
+      .padding(.horizontal, small ? 24 : 36).padding(.vertical, small ? 10 : line == nil ? 18 : 30)
       .background(RoundedRectangle(cornerRadius: 10).fill(go ? paint.go : paint.paper))
       .overlay(RoundedRectangle(cornerRadius: 10).stroke(paint.ink, lineWidth: focused ? 8 : 4))
       .background(RoundedRectangle(cornerRadius: 10).fill(paint.ink).offset(x: focused ? 10 : 5, y: focused ? 10 : 5))
@@ -349,20 +350,30 @@ struct TVLobby: View {
   @Bindable var model: TVModel
   let game: OnlinePitch
   @FocusState private var startFocused: Bool
+  /// The computer seat the host pressed SELECT on: its card (level, across, remove).
+  @State private var picked: LobbySeat?
+  private var hosting: Bool { game.isHost && !game.observing }
+  /// START MATCH may be pressed: the kit's `canStart`, and a lineup the engine would take
+  /// (not computers alone).
+  private var startable: Bool { game.canStart && game.lineupRefusal == nil }
   var body: some View {
-    HStack(alignment: .top, spacing: 70) {
-      Plate {
-        VStack(alignment: .leading, spacing: 22) {
-          Text(TVWords.scan).font(display(48)).foregroundStyle(Color.tvInk)
-          QRCode(text: game.link.url.absoluteString).frame(width: 440, height: 440)
-            .accessibilityLabel("Join code for pitch \(game.link.code)")
-          Text(TVWords.spaced(game.link.code)).font(.system(size: 54, weight: .heavy, design: .monospaced))
-            .foregroundStyle(Color.tvInk).accessibilityIdentifier("pitch-code").accessibilityLabel(game.link.code)
-          Text("throwingwood.com/p/" + game.link.code).font(text(28, .semibold)).foregroundStyle(Color.tvInk)
+    HStack(alignment: .top, spacing: 60) {
+      VStack(alignment: .leading, spacing: 40) {
+        Plate {
+          VStack(alignment: .leading, spacing: 22) {
+            Text(TVWords.scan).font(display(48)).foregroundStyle(Color.tvInk)
+            QRCode(text: game.link.url.absoluteString).frame(width: 440, height: 440)
+              .accessibilityLabel("Join code for pitch \(game.link.code)")
+            Text(TVWords.spaced(game.link.code)).font(.system(size: 54, weight: .heavy, design: .monospaced))
+              .foregroundStyle(Color.tvInk).accessibilityIdentifier("pitch-code").accessibilityLabel(game.link.code)
+            Text("throwingwood.com/p/" + game.link.code).font(text(28, .semibold)).foregroundStyle(Color.tvInk)
+          }
         }
+        // under the join card, out of the column the teams need
+        TVButton(title: TVWords.leave) { model.leave() }
       }
-      VStack(alignment: .leading, spacing: 30) {
-        Text(game.observing ? TVWords.watching : "The pitch").font(display(72)).foregroundStyle(Color.tvInk)
+      VStack(alignment: .leading, spacing: 24) {
+        Text(game.observing ? TVWords.watching : "The pitch").font(display(60)).foregroundStyle(Color.tvInk)
         HStack(alignment: .top, spacing: 30) {
           team("A")
           team("B")
@@ -373,36 +384,55 @@ struct TVLobby: View {
         let others = game.members.filter { $0.side == nil && !$0.you }
         if !others.isEmpty {
           Text("Also here: " + others.map(\.name).joined(separator: ", ")).font(text(28)).foregroundStyle(Color.tvInk)
+            .lineLimit(2)
         }
-        if game.isHost && !game.observing {
-          HStack(spacing: 30) {
+        if hosting {
+          // room for START's focus halo before the line beside it
+          HStack(spacing: 48) {
             TVButton(title: TVWords.startMatch, go: true) { model.startMatch() }
-              .disabled(!game.canStart)
+              .disabled(!startable)
               .focused($startFocused)
             Text(startLine).font(text(28)).foregroundStyle(Color.tvInk).fixedSize(horizontal: false, vertical: true)
+              .accessibilityIdentifier("start-line")
           }
+          // the whole row's width, so DOWN from either team's ADD COMPUTER lands on START
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .focusSection()
           if let scene = game.optionRows.first(where: { $0.id == "scene" }) {
             sceneRow(scene)
+          }
+          if let row = game.computerRow, let option = game.optionRows.first(where: { $0.id == "computer" }) {
+            computerRow(row, option)
           }
         } else {
           Text(TVWords.hostWaits).font(text(30)).foregroundStyle(Color.tvInk)
         }
         if let line = game.engineLine { Text(line).font(text(28, .bold)).foregroundStyle(Color.tvInk) }
         if !game.note.isEmpty { Text(game.note).font(text(28, .bold)).foregroundStyle(Color.tvInk) }
-        Spacer(minLength: 0)
-        TVButton(title: TVWords.leave) { model.leave() }
       }
     }
-    .padding(70)
+    .padding(.horizontal, 70).padding(.vertical, 56)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     // the remote's focus goes to START MATCH as soon as there is a match to start
-    .onChange(of: game.canStart, initial: true) { _, can in if can { startFocused = true } }
+    .onChange(of: startable, initial: true) { _, can in if can { startFocused = true } }
+    .confirmationDialog(
+      picked.map { SeatWords.line($0.name, $0.shownLevel) } ?? "",
+      isPresented: Binding(get: { picked != nil }, set: { if !$0 { picked = nil } }),
+      titleVisibility: .visible, presenting: picked
+    ) { seat in
+      seatChoices(seat)
+    }
   }
 
   private var startLine: String {
-    let a = game.players("A").isEmpty, b = game.players("B").isEmpty
-    if a && b { return TVWords.waiting }
-    if a || b { return "The computer plays the empty side." }
-    return "Everyone throws from their phone."
+    func side(_ s: String) -> TVLobbyWords.Side {
+      let list = game.players(s)
+      return .init(people: list.filter { $0.member != nil }.count, seats: list.filter { $0.seat != nil }.count)
+    }
+    let computer = game.optionRows.first { $0.id == "computer" }
+    let level = computer?.choices.first { $0[0] == game.options["computer"] }?.last
+    return TVLobbyWords.startLine(
+      a: side("A"), b: side("B"), refusal: game.lineupRefusal, emptyLevel: level, kid: game.kidPitch)
   }
 
   /// A side of five or six takes a smaller line, so both teams and everything under them
@@ -410,45 +440,138 @@ struct TVLobby: View {
   private var crowded: Bool { max(game.players("A").count, game.players("B").count) > 4 }
 
   private func team(_ side: String) -> some View {
-    VStack(alignment: .leading, spacing: crowded ? 6 : 14) {
-      Text(game.teamNames[side] ?? "Team \(side)").font(display(44)).foregroundStyle(Color.onTeam(side))
-      ForEach(game.players(side)) { entry in
-        Group {
-          if let m = entry.member {
-            Text(m.name + (m.host ? " · host" : "") + (m.connected ? "" : " · away"))
-          } else if let s = entry.seat {
-            Text(s.name + " · computer")
+    let players = game.players(side)
+    let full = players.count >= game.teamMax
+    return VStack(alignment: .leading, spacing: crowded ? 4 : 10) {
+      HStack(alignment: .firstTextBaseline) {
+        Text(game.teamNames[side] ?? "Team \(side)").font(display(44)).lineLimit(1).minimumScaleFactor(0.7)
+        Spacer(minLength: 12)
+        Text(SeatWords.count(players.count, of: game.teamMax)).font(text(24, .bold))
+      }
+      ForEach(players) { entry in
+        if let m = entry.member {
+          Text(m.name + (m.host ? " · host" : "") + (m.connected ? "" : " · away"))
+            .font(text(crowded ? 26 : 30, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            .padding(.horizontal, 12)
+        } else if let s = entry.seat {
+          if hosting {
+            // the remote's way to a seat: focus it, SELECT, and its card says what may change
+            Button { picked = s } label: { SeatLine(seat: s, side: side, size: crowded ? 26 : 30) }
+              // its own focus (paper and ink), not the plain style's halo, which covered the
+              // rows round it
+              .buttonStyle(BareButton())
+              .accessibilityLabel(s.spoken)
+              .accessibilityIdentifier("seat-\(s.id)")
+          } else {
+            Text(SeatWords.line(s.name, s.shownLevel))
+              .font(text(crowded ? 26 : 30, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+              .padding(.horizontal, 12)
+              .accessibilityLabel(s.spoken)
           }
         }
-        .font(text(crowded ? 26 : 30, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
       }
-      if game.players(side).isEmpty { Text("Nobody yet").font(text(30)).opacity(0.8) }
+      if players.isEmpty {
+        Text(SeatWords.emptySide(otherHasPlayers: !game.players(side == "A" ? "B" : "A").isEmpty))
+          .font(text(30)).opacity(0.85).padding(.horizontal, 12)
+      }
+      if hosting, !full {
+        // a computer player last in this team's order, at Club, as many times as the side
+        // has room (the engine's six a team, people and computers together)
+        TVButton(title: SeatWords.add, small: true) { model.addComputer(side) }
+          .accessibilityLabel(SeatWords.addLabel(side))
+          .accessibilityIdentifier("add-computer-\(side)")
+          .padding(.top, 6)
+      }
     }
     .foregroundStyle(Color.onTeam(side))
-    .frame(width: 440, alignment: .topLeading)
-    .frame(minHeight: 260, alignment: .topLeading)
-    .padding(28)
+    .frame(width: 500, alignment: .topLeading)
+    .frame(minHeight: 230, alignment: .topLeading)
+    .padding(.horizontal, 20).padding(.vertical, 22)
     .background(RoundedRectangle(cornerRadius: 12).fill(Color.team(side)))
     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.tvInk, lineWidth: 4))
+    // the remote moves within a team before it leaves it
+    .focusSection()
+  }
+
+  /// A computer seat's card: its level (the engine's three), across to the other team
+  /// while that has room, and Remove.
+  @ViewBuilder private func seatChoices(_ seat: LobbySeat) -> some View {
+    if seat.shownLevel != "kid" {
+      ForEach(SeatWords.seatLevels, id: \.self) { level in
+        Button(TVLobbyWords.levelChoice(level, current: level == seat.level)) { model.seatLevel(seat, level) }
+      }
+    }
+    let other = seat.side == "A" ? "B" : "A"
+    if game.players(other).count < game.teamMax {
+      Button(TVLobbyWords.moveTo(other)) { model.moveSeat(seat, to: other) }
+    }
+    Button(TVLobbyWords.remove, role: .destructive) { model.removeSeat(seat) }
+    Button(TVLobbyWords.cancel, role: .cancel) {}
   }
 
   private func sceneRow(_ row: MatchOption) -> some View {
     let value = game.options["scene"] ?? row.choices.first?[0] ?? "day"
-    return ScrollView(.horizontal) {
+    return chips("SCENE", row.choices.map { ($0[0], $0.last ?? $0[0]) }, value) { model.pick("scene", $0) }
+  }
+
+  /// The Computer row beside the seats (the iPhone's ComputerRow, SeatWords.computerRow):
+  /// the level of the computer on an empty side, or with no empty side and a seat on the
+  /// pitch the Kid match switch.
+  @ViewBuilder private func computerRow(_ form: SeatWords.ComputerRow, _ option: MatchOption) -> some View {
+    let value = game.options["computer"] ?? ""
+    if form == .empty {
+      chips(SeatWords.label(form).uppercased(), option.choices.map { ($0[0], $0.last ?? $0[0]) }, value) {
+        model.pick("computer", $0)
+      }
+    } else {
+      chips(SeatWords.label(form).uppercased(), SeatWords.kidSwitch, value == "kid" ? "on" : "off") {
+        model.pick("computer", SeatWords.kidValue(on: $0 == "on"))
+      }
+    }
+  }
+
+  private func chips(_ label: String, _ choices: [(String, String)], _ value: String, pick: @escaping (String) -> Void)
+    -> some View
+  {
+    ScrollView(.horizontal) {
       HStack(spacing: 18) {
-        Text("SCENE").font(text(24, .bold)).foregroundStyle(Color.tvInk).padding(.trailing, 16)
-        ForEach(row.choices, id: \.self) { choice in
-          let picked = choice[0] == value
-          Button { model.pick("scene", choice[0]) } label: {
-            SceneChip(name: choice.last ?? choice[0], picked: picked)
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel((choice.last ?? choice[0]) + (picked ? ", selected" : ""))
+        Text(label).font(text(24, .bold)).foregroundStyle(Color.tvInk).padding(.trailing, 16)
+        ForEach(choices, id: \.0) { choice in
+          let on = choice.0 == value
+          Button { pick(choice.0) } label: { SceneChip(name: choice.1, picked: on) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(choice.1 + (on ? ", selected" : ""))
         }
       }
       .padding(12)
     }
     .scrollClipDisabled()
+    .focusSection()
+  }
+}
+
+/// A button that draws only its label (which draws its own focus): no system lift or halo.
+private struct BareButton: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
+/// A computer seat on its team's card, for the host: "Bold Birch · computer · Club", a
+/// focus target that lifts onto paper under the remote's focus.
+private struct SeatLine: View {
+  let seat: LobbySeat
+  let side: String
+  let size: CGFloat
+  @Environment(\.isFocused) private var focused
+  var body: some View {
+    Text(SeatWords.line(seat.name, seat.shownLevel))
+      .font(text(size, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+      .foregroundStyle(focused ? Color.tvInk : Color.onTeam(side))
+      .padding(.horizontal, 12).padding(.vertical, 2)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(RoundedRectangle(cornerRadius: 8).fill(focused ? Color.tvPaper : Color.clear))
+      .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.tvInk, lineWidth: focused ? 5 : 0))
+      .scaleEffect(focused ? 1.03 : 1)
+      .animation(.easeOut(duration: 0.15), value: focused)
   }
 }
 

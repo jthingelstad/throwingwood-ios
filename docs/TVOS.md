@@ -20,9 +20,11 @@ picture and its scenes, and `PitchAudio` for the knocks. The app adds only its s
 - **Hosting.** The TV makes a fresh pitch (a 12 character code, `PitchLink.fresh`) by
   joining it as a player with `create`, as the other clients make one. It shows the join
   link as a QR code, the code in fours, and `throwingwood.com/p/<code>`, and the lobby
-  filling in: each team with its players' generated names, and who else is on the pitch.
-  START MATCH takes the focus as soon as a match can start. The Scene row is the lobby's,
-  the engine's choices.
+  filling in: each team with its players' generated names and its count ("3 of 6"), and
+  who else is on the pitch. Each team has ADD COMPUTER ("Computer players", below). START
+  MATCH takes the focus as soon as a match can start, and the line beside it says what
+  START will do. LEAVE PITCH is under the join card. The Scene row is the lobby's, the
+  engine's choices, and under it the Computer row when there is one.
 - **The match.** The pitch full screen through the engine's own cameras: the thrower's
   view, which follows each throw from the thrower's end to where it lands, and the end and
   raise cameras between throws (Play/Pause on the remote switches to the engine's wide view
@@ -66,10 +68,54 @@ with no team. That makes it the host, which is what the room needs:
   so the match plays on the TV's engine; every phone must carry the same major.minor, as on
   any pitch.
 - A lineup with one team empty plays the computer on that side (the engine's lineup `cpu`),
-  so one phone is enough for a match. The computer's throws are the host's, as for any
-  computer side: the TV makes them, through the kit's controller, exactly as an iPhone host
-  does. That is the only acting the TV ever does, and it needs no input.
-- PLAY AGAIN HERE is the host's `backToLobby`.
+  so one phone is enough for a match: one person on Team A and nobody on Team B starts a
+  match against the computer, and the TV throws for it. The computer's throws are the
+  host's, as for any computer side: the TV makes them, through the kit's controller,
+  exactly as an iPhone host does. That and the computer players below are the only acting
+  the TV ever does, and they need no input.
+- PLAY AGAIN HERE is the host's `backToLobby`. Computer players stay in their seats.
+
+## Computer players
+
+The owner, 2026-12-02, after hosting on a real Apple TV: "we need the apple tv app to have
+the ability to add computer players to a side so it works even for a person to do 1 player
+versus computer ... Allow it multiple times so you could add multiple computer players to
+either side." The TV host has the iPhone host's computer seats (AGENTS.md "Computer
+players", docs/ONLINE.md), through the same kit calls (`OnlinePitch.addComputer`,
+`seatLevel`, `moveSeat`, `removeSeat`) and so the same lobby writes and engine reducers.
+Nothing in the protocol or the server changes, and the TV decides no rule of its own.
+
+- **ADD COMPUTER** at the foot of each team: a computer player last in that team's order, at
+  Club, with a generated name, shown on the card as everyone sees it ("Patient Pine ·
+  computer · Club"). Press it again for another. A team holds six, people and computers
+  together (the engine's `TEAM_MAX`); a full team has no ADD COMPUTER, and its count reads
+  "6 of 6".
+- **A seat's card.** Move the focus onto a computer player and press SELECT: Play at
+  Beginner, Club or Pro (the engine's seat levels; the one it plays at says "(now)"), Move to
+  Team A or B while that team has room, Remove, Cancel. On a Kid match the levels are not
+  offered, as on the iPhone (every computer plays as Kid).
+- **The Computer row**, under Scene, is the iPhone's: "An empty side plays as" (Kid,
+  Beginner, Club, Pro) while one side has nobody, or "Kid match" Off / On when no side is
+  empty and a computer player is on the pitch.
+- **What START does**, in the line beside it (`TVLobbyWords.startLine`, held by the kit's
+  tests): "The computer plays Team B at Club." for an empty side; "The TV throws for the
+  computer players. Everyone else throws from their phone." with computer players on the
+  teams; "Everyone throws from their phone." with people only. A match needs at least one
+  person (the engine's `startCheck`, "A match needs at least one person."): computers on
+  both sides with only watchers is not a match the engine starts, so START MATCH stays off
+  and the line says so, with "Join a team on your phone." (`OnlinePitch.lineupRefusal`).
+- Phones that join later take a side as on any pitch, beside the computers, while it has
+  room.
+
+The remote: the teams are focus sections, so the focus moves within a team before it leaves
+it, and DOWN from either team's ADD COMPUTER lands on START MATCH (its row is a focus
+section the screen's width). A computer player's row draws its own focus (paper and an ink
+line) instead of the system's halo, which covered the rows round it.
+
+The pitch server's host rule (the hardened server of 2026-12-02: a host who plays no side may
+act only while some side is the computer's or has none of its people connected, a computer
+seat beside people counting) lets the TV throw for a computer player on a side whose people
+are all connected: a match with any computer seat in it is always open to the host.
 
 Notes for the web repository (nothing here needs a change; these are what a sideless host
 makes awkward):
@@ -133,6 +179,16 @@ TEST_RUNNER_TV_BROWSER_PEER=18553 TEST_RUNNER_TV_SITE_PORT=4422 TEST_RUNNER_TV_A
   -only-testing:ThrowingWoodTVUITests/CrossplayTests
 ```
 
+`TEST_RUNNER_TV_COMPUTERS=B,B` (or `A,B,B`) has the TV add those computer players with the
+remote once the browser is on Team A, so the browser plays against (or beside) computers the
+TV runs, every action still at the browser's hash. `LobbyComputersTests` needs only the
+helper's pitch server: it adds a computer to Team A and six to Team B with the remote,
+checks that the sixth takes ADD COMPUTER away and that START stays off with computers alone,
+opens a seat's card, sets Pro and removes it. The kit's `ComputerSeatLobbyTests` hold the
+same rules without a simulator (a sideless host to six a team, the seventh refused, a
+sideless host running computers on both sides beside one phone, hash for hash, and the
+seats kept through `backToLobby`).
+
 `TEST_RUNNER_TV_SHOTS=<dir>` saves screenshots as it goes (start, hosting, the match every
 few seconds, a replay, the winner card); with `--resign-after N` and
 `TEST_RUNNER_TV_UNTIL_OVER=1` the browser resigns after N actions so the winner card shows.
@@ -165,7 +221,8 @@ app (or one phone and a laptop browser).
    no team.
 2. Scan the QR code with the first phone. It opens the pitch in the app; pick Team A. Watch
    the name appear on the TV. Press **Start match** with only one phone in: the computer
-   plays Team B. Throw a few batons and watch each throw follow on the TV, and the score bug
+   plays Team B. (Or first press **Add computer** on Team B once or twice: the TV runs each
+   computer player.) Throw a few batons and watch each throw follow on the TV, and the score bug
    change when a base kubb falls. Is the TV's picture clear across the room?
 3. Leave the match (the phone's menu, Resign) and on the TV choose **Play again here**. Join
    with the second phone on Team B. Start. Hand the phones back and forth between turns:
