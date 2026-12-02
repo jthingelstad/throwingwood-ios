@@ -94,7 +94,22 @@ import simd
       guard let text = try save.read(), !text.isEmpty else { canResume = false; return }
       try s.restore(text, save: save)
       canResume = s.need != nil && s.need?.kind != "over"
+    } catch is OldMatch {
+      // a match on an engine this build no longer carries: say so, never just hide it
+      canResume = false
+      message = VersionWords.oldMatch
     } catch { canResume = false }
+  }
+
+  /// The app left the foreground: a throw still being computed lands and is kept (its
+  /// action is saved when it lands), and nothing held stays held.
+  func background() {
+    chargeStart = nil
+    replay?.playing = false
+    if let s = session, kind != nil {
+      do { try s.finishFlight() } catch { message = String(describing: error) }
+    }
+    bump()
   }
 
   private func ensureSession() throws -> PitchSession {
@@ -204,7 +219,7 @@ import simd
   @ObservationIgnored private var cachedPieces: (revision: Int, pieces: [SpatialPiece])?
   /// The live pitch's pieces, read again only when the session changed.
   func pieces(of s: PitchSession) -> [SpatialPiece] {
-    if !s.playing, let c = cachedPieces, c.revision == s.revision { return c.pieces }
+    if !s.playing, !s.raiseShowing, let c = cachedPieces, c.revision == s.revision { return c.pieces }
     let p = s.spatialPieces
     cachedPieces = (s.revision, p)
     return p
@@ -337,8 +352,10 @@ import simd
   // MARK: Inspecting a position
 
   func inspect() {
-    let pieces = replay?.pieces ?? session?.spatialPieces ?? []
-    inspection = Inspection(pieces: pieces, track: replay?.track ?? lastTrack, at: replay?.time)
+    let pieces = replay?.pieces ?? session.map { self.pieces(of: $0) } ?? []
+    // a live throw frozen mid-flight is held at its own moment, as a replay is
+    let live = session?.hasPlayback == true ? session?.spatialPlaybackTime : nil
+    inspection = Inspection(pieces: pieces, track: replay?.track ?? lastTrack, at: replay?.time ?? live)
     replay?.playing = false
     bump()
   }
