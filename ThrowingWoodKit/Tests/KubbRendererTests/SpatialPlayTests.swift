@@ -184,9 +184,12 @@ import simd
     let king = try PieceSpecs.load().king
     let height = Float(2 * king.hz), width = Float(2 * king.hx)
     typealias Crown = SpatialPalette.Crown
-    #expect(abs(Crown.toothY(height: height) + Crown.toothHeight / 2 - height / 2) < 1e-6)
+    // the teeth's tops a hair over the box's top (never in its plane), the king 30 cm to
+    // the millimetre; their feet inside the box
+    let top = Crown.toothY(height: height) + Crown.toothHeight / 2
+    #expect(top > height / 2 && top - height / 2 < 0.001)
     #expect(Crown.toothY(height: height) - Crown.toothHeight / 2 > 0)
-    // proud of the face by under a millimetre, never wider than the king by more
+    // proud of the faces by under a millimetre, never in their plane
     let outer = Crown.toothX(width: width) + Crown.tooth / 2
     #expect(outer > width / 2 && outer - width / 2 < 0.001)
   }

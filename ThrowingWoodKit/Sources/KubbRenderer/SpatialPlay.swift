@@ -464,14 +464,18 @@ public enum SpatialPalette {
 
   /// The king's crown as drawn: four gold teeth at its top corners, cut into the engine's
   /// height as a real king's crown is cut into its 30 cm (the phone draws it so), never set
-  /// on top of it: the drawn king is exactly as tall as the engine's box. Each tooth stands
-  /// a hair proud of the faces, as a set's painted bands do.
+  /// on top of it: the drawn king is the engine's box to the millimetre. Each tooth stands a
+  /// hair proud of the faces and the top, as a set's painted bands do, so no face of a
+  /// tooth lies in a face of the box (two coplanar faces flicker).
   public enum Crown {
-    /// A tooth across (m): 22 mm, and the 0.75 mm each way that keeps it proud of the face.
-    public static let tooth: Float = 0.0235
+    /// How far a tooth stands proud of the box's faces and top (m).
+    public static let proud: Float = 0.00075
+    /// A tooth across (m): 22 mm, and the 0.75 mm each way that keeps it proud of the faces.
+    public static let tooth: Float = 0.022 + 2 * proud
     public static let toothHeight: Float = 0.03
-    /// A tooth's centre above the king's centre, for a king `height` tall.
-    public static func toothY(height: Float) -> Float { height / 2 - toothHeight / 2 }
+    /// A tooth's centre above the king's centre, for a king `height` tall: its top 0.75 mm
+    /// over the box's.
+    public static func toothY(height: Float) -> Float { height / 2 - toothHeight / 2 + proud }
     /// A tooth's centre across, from the king's axis, for a king `width` wide.
     public static func toothX(width: Float) -> Float { width / 2 - 0.011 }
   }
