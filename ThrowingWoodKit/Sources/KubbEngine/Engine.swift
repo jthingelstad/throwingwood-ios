@@ -90,17 +90,15 @@ public final class Engine {
   }
 
   /// The engines this build carries by major.minor, newest first (kubb-engine
-  /// docs/VERSIONING.md "Carrying several engines"): the newest in the bundle's
-  /// `Engine/`, and each older minor we decide to keep supporting in
-  /// `Engines/<major.minor>/`, laid out the same way. Which ones is decided once, by
-  /// `OLDER` in scripts/vendor-engine.sh (docs/ENGINES.md); today the newest alone, and
-  /// the bundle has no `Engines/`.
+  /// docs/VERSIONING.md "Carrying several engines"): the newest alone, in the bundle's
+  /// `Engine/` (the owner, 2026-12-01: "Just drop backward compatibility and playing saved
+  /// games as a requirement until we get further along"; docs/ENGINES.md). The per-engine
+  /// loader stays, so the list is what every caller reads.
   public static let carried: [String] = {
     var out: [String] = []
     if let dir = try? bundled(), let m = try? manifest(in: dir), let mm = majorMinor(m.version) {
       out.append(mm)
     }
-    out += older.keys.sorted { $0.compare($1, options: .numeric) == .orderedDescending }
     return out
   }()
 
@@ -113,18 +111,6 @@ public final class Engine {
 
   /// The newest engine's major.minor: what solo, practice and a new pitch play on.
   public static var newest: String { carried.first ?? "" }
-
-  /// Every older engine's folder, by major.minor: `Engines/<mm>/` whose engine.json
-  /// names that minor, and only one `supportedOlder` names (Supported.swift, written
-  /// from `OLDER`). A folder the bundle holds beyond that is a stale build's (SwiftPM
-  /// leaves a resource folder Package.swift no longer copies) and is never carried.
-  private static let older: [String: URL] = {
-    var out: [String: URL] = [:]
-    for (name, dir) in bundledOlder where supportedOlder.contains(name) {
-      if let m = try? manifest(in: dir), majorMinor(m.version) == name { out[name] = dir }
-    }
-    return out
-  }()
 
   /// Every engine folder in the bundle's `Engines/`, supported or not (a test checks a
   /// stale build has left none).
@@ -139,9 +125,8 @@ public final class Engine {
 
   /// The folder of the carried engine of major.minor `minor`.
   static func bundled(minor: String) throws -> URL {
-    if minor == newest { return try bundled() }
-    guard let dir = older[minor] else { throw EngineError.notCarried(minor) }
-    return dir
+    guard minor == newest else { throw EngineError.notCarried(minor) }
+    return try bundled()
   }
 
   static func manifest(in directory: URL) throws -> EngineManifest {
@@ -367,36 +352,25 @@ public final class Engine {
     return text
   }
 
-  private var cachedGround: (pitch: PitchGround?, token: Int?)?
+  private var cachedGround: PitchGround??
 
-  private var cachedGroundRevision: Int?
-
-  /// Reuse this session’s samples until a committed view reports a changed pitch.
-  public func pitchGround(revision: Int? = nil) throws -> PitchGround? {
+  /// The match's pitch, fetched once when a match, practice, restore or replay is
+  /// installed (the calls above clear it) and drawn until the next: from engine 1.10.0
+  /// the ground does not change during a match (kubb-engine docs/CLIENTS.md "1.10.0").
+  public func pitchGround() throws -> PitchGround? {
     guard features.contains("ground") else { return nil }
-    if cachedGround == nil || cachedGroundRevision != revision {
-      let useDelta = features.contains("groundDelta")
-      let method = useDelta ? "groundDelta" : "ground"
-      let args = useDelta ? cachedGround?.token.map { #"{"token":\#($0)}"# } ?? "" : ""
-      let reply = try JSONDecoder().decode(GroundReply.self, from: Data(call(method, json: args).utf8))
-      var pitch = reply.pitch
-      if let delta = reply.delta {
-        guard let previous = cachedGround?.pitch else {
-          throw EngineError.call(method: method, message: "missing sample grid for delta")
-        }
-        pitch = try delta.pitch(from: previous)
-      }
-      if reply.on {
-        guard let g = pitch, g.nx >= 2, g.ny >= 2, g.step > 0,
-          g.h.count / g.nx == g.ny, g.h.count % g.nx == 0,
-          g.hard.count == g.h.count, g.thick.count == g.h.count,
-          g.slopeX.count == g.h.count, g.slopeY.count == g.h.count
-        else { throw EngineError.call(method: method, message: "invalid sample grid") }
-      }
-      cachedGround = (reply.on ? pitch : nil, reply.token)
-      cachedGroundRevision = revision
+    if let cachedGround { return cachedGround }
+    let reply = try JSONDecoder().decode(GroundReply.self, from: Data(call("ground").utf8))
+    if reply.on {
+      guard let g = reply.pitch, g.nx >= 2, g.ny >= 2, g.step > 0,
+        g.h.count / g.nx == g.ny, g.h.count % g.nx == 0,
+        g.hard.count == g.h.count, g.thick.count == g.h.count,
+        g.slopeX.count == g.h.count, g.slopeY.count == g.h.count
+      else { throw EngineError.call(method: "ground", message: "invalid sample grid") }
     }
-    return cachedGround?.pitch
+    let pitch = reply.on ? reply.pitch : nil
+    cachedGround = .some(pitch)
+    return pitch
   }
 
   /// The match's hash (FNV-1a 32 of its snapshot, 8 hex digits): equal hashes

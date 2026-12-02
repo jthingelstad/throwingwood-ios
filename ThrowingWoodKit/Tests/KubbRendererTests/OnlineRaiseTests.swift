@@ -87,6 +87,7 @@ import Testing
     try deliver(online, actions)
     #expect(online.board.raiseShowing)
     try online.skipRaise()
+    online.finishFlights()  // (engine 1.7.0) the throw is computed a slice a frame
     #expect(online.displayedSeqForProbe == 3)
     #expect(online.board.playing)
     #expect(online.displayedHash == actions[2].1["hash"]?.string)

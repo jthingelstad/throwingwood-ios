@@ -51,7 +51,9 @@ import UIKit
   }
 
   public func feedback(_ cue: PitchFeedback, scene: PitchScene) {
+    // the spatial pitch knocks in wood only; a floor's own voice (`.land`) is the phone's
     guard let sound = cue.sound, let take = knocks.randomElement() else { return }
+    if case .land = sound { return }
     tournament?.stopSounds()
     if let position = scene.projectileCentre {
       soundSource.position = worldPosition(position, turned: scene.neighboursTurned)

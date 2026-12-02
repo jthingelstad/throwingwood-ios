@@ -148,7 +148,7 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
 
   @Test func aMemberThatWasAwayResumesFromWhereItWasOrTakesTheWholeMatch() async throws {
     let fake = FakePitch()
-    fake.revision = 1  // a pitch before revision 2 sends no log with the whole match
+    fake.withholdsLog = true  // no log with the whole match: the fallback
     let p = try await player(fake, "Native_Member")
     let w = try await player(fake, "Member_W1")
     defer {
@@ -233,32 +233,6 @@ let startAt = JSONText(#"{"year":2026,"month":11,"day":17,"hour":12,"min":0}"#)
     let again = try #require(try honestThrow(p))
     #expect(try await p.take(again))
     try await eventually { fake.match?.seq == 1 && p.outstanding.isEmpty }
-  }
-
-  /// On an engine before 1.5.0 (a pitch on 1.4) a hash that differs is a resync and the
-  /// whole match is taken, as before; on 1.5.0 it is the match out of step, on the last
-  /// good state (TrustTests).
-  @Test func aHashThatDiffersIsAResyncAndTheWholeMatchIsTakenOnAnOlderEngine() async throws {
-    let fake = FakePitch()
-    let shelf = { try EngineShelf(engine: Engine(minor: "1.4", appVersion: "0.0-test")) }
-    let p = try await player(fake, "Native_Member", engines: shelf())
-    let w = try await player(fake, "Member_W1", engines: shelf())
-    defer {
-      p.close()
-      w.close()
-    }
-    try await p.joinTeam("A")
-    try await w.joinTeam("B")
-    try await eventually { p.pitch.version == 2 }
-    #expect(try await p.start(seed: 1001, at: startAt))
-    try await eventually { w.state == .match }
-    #expect(p.engine.minor == "1.4" && !w.checksMatch)
-    let peer = try peerAction(fake, resign, minor: "1.4")
-    fake.store(from: "Native_Member", id: "peer-act-1", seq: 1, a: resign, h: "00000000", snap: peer.snap, over: true, except: fake.links(of: "Native_Member").last)
-    try await eventually { w.corrections == 1 && w.adoptions == 1 }
-    #expect(fake.links(of: "Member_W1").last!.sent("resync").count == 1)
-    #expect(w.state == .match && w.sequence == 1 && w.head?.h == "00000000")
-    #expect(try hash(w) == peer.h)  // the pitch's snapshot
   }
 
   @Test func aMatchOnAnEngineThisBuildLacksIsWatchedNotPlayed() async throws {

@@ -120,6 +120,7 @@ import Testing
     try live.restore(fixture("computer"), save: save)
     for _ in 0..<200 where !live.playing { try live.tick(0.05) }
     try #require(live.playing)
+    try live.finishFlight()  // (engine 1.7.0) the throw is kept once it is computed
     let text = try #require(try save.read())
     #expect(try live.engine.call("snapshot") == text)
     let capture = try live.captureReport(size: CGSize(width: 390, height: 844), scale: 3)
@@ -262,11 +263,12 @@ import Testing
     #expect(
       app.options.rows.map(\.id) == ["scene", "surface", "opening", "raising", "wind", "set", "togo", "computer"])
     var choices = app.options.withoutTogo
-    // a surface stands only where the scene allows it (engine 0.14): Black & White's
+    // a surface stands only where the scene allows it (engine 0.14), and from engine 1.10.0
+    // a scene allows its own alone: Black & White is grass
     choices["scene"] = "bw"
     choices["surface"] = "sand"
     try app.startSolo(name: "You", selections: choices, save: nil)
-    #expect(app.scene.surface == .sand && app.handoff != nil)
+    #expect(app.scene.surface == .grass && app.handoff != nil)
     app.dismissHandoff()
     #expect(app.canAim)
     try app.togglePlan()

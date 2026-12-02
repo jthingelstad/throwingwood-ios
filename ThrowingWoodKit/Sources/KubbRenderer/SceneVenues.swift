@@ -5,7 +5,7 @@ import simd
 // the pitch. All solid obstacles on the field come from the engine.
 extension Painter {
   func venue(_ scene: PitchScene, reduced: Bool) {
-    let court = scene.surface == .acrylic
+    let court = scene.surface == .foam
     let turn = projection.turned ? -1.0 : 1.0
     let sun = V3(-0.55 * turn, 0.75 * turn, 0.32)
     var lighting = PiecePaint.day
@@ -39,9 +39,12 @@ extension Painter {
     if let arc = scene.arc { trajectory(arc, ground: false) }
   }
 
+  /// The Court's floor (engine 1.10.0, surface `foam`): a matte EVA mat in the court's two
+  /// colours, a half each, laid in 1 m tiles. No sheen: foam does not shine (the hard
+  /// acrylic it replaced had two bands of gloss).
   func courtPaint(_ g: GroundColors) {
     fill(quad(-2.5, projection.turned ? 0 : 4, 2.5, projection.turned ? 4 : 8), g.stripe)
-    for y in [3.45, 4.09] { fill(quad(-2.5, y, 2.5, y + 0.46), 0xf7f6d1, alpha: 0.12) }
+    courtTileSeams()
     let circle = CGMutablePath()
     circle.addPath(ring(V3(0, 4, 0), 0.333))
     circle.addPath(ring(V3(0, 4, 0), 0.30))
@@ -71,6 +74,16 @@ extension Painter {
       stencil(0.13, 0, 0.22, 0.58)
       stencil(0.04, 0.48, 0.13, 0.55)
     }
+  }
+
+  /// The mat's tile seams, a metre apart, a shade darker than the foam and never a line
+  /// a player reads as a mark (the court's own lines are drawn over them).
+  private func courtTileSeams() {
+    let seams = CGMutablePath()
+    let w = 0.008
+    for x in stride(from: -1.5, through: 1.5, by: 1.0) { seams.addPath(quad(x - w, 0, x + w, 8)) }
+    for y in stride(from: 1.0, through: 7.0, by: 1.0) where y != 4 { seams.addPath(quad(-2.5, y - w, 2.5, y + w)) }
+    fill(seams, 0x0c2a33, alpha: 0.28)
   }
 
   private func courtHall() {

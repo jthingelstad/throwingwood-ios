@@ -68,9 +68,11 @@ struct FeedbackTests {
     #expect(PitchHaptic.band.pulses == [Pulse(0, 0.18, 0.75)])
     #expect(PitchHaptic.release.pulses == [Pulse(0, 0.78, 0.65)])
     #expect(PitchHaptic.contact(0.5).pulses == [Pulse(0, 0.55, 0.65)])
-    for (s, sharp) in [(Surface.grass, 0.20), (.sand, 0.10), (.snow, 0.04), (.grid, 0.55), (.acrylic, 0.55), (.regolith, 0.10)] {
+    for (s, sharp) in [(Surface.grass, 0.20), (.sand, 0.10), (.snow, 0.04), (.grid, 0.55), (.regolith, 0.10)] {
       #expect(PitchHaptic.landing(s, 0.5).pulses == [Pulse(0, 0.275, sharp)])
     }
+    // the Court's foam mat: soft and dull
+    #expect(PitchHaptic.landing(.foam, 0.5).pulses == [Pulse(0, 0.275 * 0.7, 0.06)])
     #expect(PitchHaptic.king.pulses == [Pulse(0, 0.90, 0.32), Pulse(0.085, 0.66, 0.18)])
     #expect(PitchHaptic.win.pulses == [Pulse(0, 0.40, 0.45), Pulse(0.095, 0.72, 0.70)])
     #expect(PitchHaptic.handoff.pulses == [Pulse(0, 0.32, 0.4)])
@@ -85,7 +87,7 @@ struct FeedbackTests {
     struct Applied: Decodable { let recording: Recording }
     let applied: Applied = try board.read("apply", String(decoding: action, as: UTF8.self))
     let landing = try #require(applied.recording.timeline.batonLanding)
-    #expect(landing.surface == (scene == "court" ? .acrylic : .regolith))
+    #expect(landing.surface == (scene == "court" ? .foam : .regolith))
     var landed = false
     board.onFeedback = { cue in
       if case .landing(let surface, let strength) = cue.haptic {

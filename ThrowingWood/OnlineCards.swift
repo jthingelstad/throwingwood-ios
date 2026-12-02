@@ -114,6 +114,12 @@ struct OnlineCards: View {
     case .kicked:
       Text(TrustWords.kickedTitle).cardTitle()
       Text(TrustWords.kicked)
+    case .update:
+      // the pitch takes a newer protocol than this build (PROTOCOL.md section 12 item 12):
+      // the way to the App Store, and nothing that joins again
+      Text(UpdateWords.onlineTitle).cardTitle()
+      Text(VersionWords.needsNewest).fixedSize(horizontal: false, vertical: true)
+      UpdateButton(model: model, accent: true)
     case .noGame:
       // an observer's join made the pitch: it has left at once (the web's words, but
       // for where the open games are listed here)

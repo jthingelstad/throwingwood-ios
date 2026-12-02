@@ -206,7 +206,7 @@ func fastTiming() -> PitchClient.Timing {
     pitch.observe { if case .document(let v, _, _) = $0 { docs.append(v) } }
     pitch.connect()
     try await eventually { t.sent.count == 1 }
-    t.push(#"{"t":"joined","pitch":"abcdefghjk","you":"Native_Member","role":"player","host":"Native_Member","s":5,"ts":1,"members":[],"v":0,"by":null,"doc":null,"match":null}"#)
+    t.push(#"{"t":"joined","pitch":"abcdefghjk","you":"Native_Member","role":"player","host":"Native_Member","s":5,"ts":1,"members":[],"v":0,"by":null,"doc":null,"match":null,"rev":2,"key":"KeyOfNativeMemberKeyOfNativeMembe"}"#)
     try await pitch.ready()
     t.push(#"{"t":"doc","v":1,"by":"Other_Member","doc":{"a":1},"s":6,"ts":2}"#)
     t.push(#"{"t":"doc","v":3,"by":"Other_Member","doc":{"a":3},"s":8,"ts":3}"#)  // 7 missed
@@ -231,7 +231,7 @@ func fastTiming() -> PitchClient.Timing {
     pitch.connect()
     try await eventually { t.sent.count == 1 }
     t.push(#"{"t":"doc","v":9,"by":"Other_Member","doc":{"x":1},"s":1,"ts":1}"#)
-    t.push(#"{"t":"joined","pitch":"abcdefghjk","you":"Native_Member","role":"player","host":"Native_Member","s":0,"ts":1,"members":[],"v":0,"by":null,"doc":null,"match":null}"#)
+    t.push(#"{"t":"joined","pitch":"abcdefghjk","you":"Native_Member","role":"player","host":"Native_Member","s":0,"ts":1,"members":[],"v":0,"by":null,"doc":null,"match":null,"rev":2,"key":"KeyOfNativeMemberKeyOfNativeMembe"}"#)
     try await pitch.ready()
     #expect(pitch.version == 0 && pitch.s == 0)
   }
@@ -387,7 +387,7 @@ func fastTiming() -> PitchClient.Timing {
     let t = PitchClient.Timing()
     #expect(t.firstRetry == .milliseconds(300) && t.retry == .seconds(1) && t.retryMax == .seconds(10))
     #expect(t.ping == .seconds(20) && t.pong == .seconds(10) && t.answer == .seconds(10))
-    #expect(PitchClient.final == ["full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message", "bad-key"])
+    #expect(PitchClient.final == ["full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message", "bad-key", "update"])
   }
 
   /// A refused action takes every later pending one with it: each follows the refused one.
@@ -401,7 +401,7 @@ func fastTiming() -> PitchClient.Timing {
     defer { pitch.close() }
     pitch.connect()
     try await eventually { sockets.count == 1 && !sockets[0].sent.isEmpty }
-    sockets[0].push(#"{"t":"joined","pitch":"abcdefghjk","you":"Native_Member","role":"player","host":"Native_Member","s":1,"ts":1,"members":[],"limits":{},"v":0,"by":null,"doc":null,"match":null}"#)
+    sockets[0].push(#"{"t":"joined","pitch":"abcdefghjk","you":"Native_Member","role":"player","host":"Native_Member","s":1,"ts":1,"members":[],"limits":{},"v":0,"by":null,"doc":null,"match":null,"rev":2,"key":"KeyOfNativeMemberKeyOfNativeMembe"}"#)
     try await pitch.ready()
     for i in 1...3 {
       pitch.act(id: "act-\(i)", n: 1, seq: i, a: JSONText("{}"), h: "h\(i)", snap: "s", over: false)
@@ -448,7 +448,7 @@ func fastTiming() -> PitchClient.Timing {
     defer { pitch.close() }
     pitch.connect()
     try await eventually { sockets.count == 1 && !sockets[0].sent.isEmpty }
-    let joined = #"{"t":"joined","pitch":"abcdefghjk","you":"Native_Member","role":"player","host":"Native_Member","s":1,"ts":1,"members":[],"limits":{},"v":0,"by":null,"doc":null,"match":null}"#
+    let joined = #"{"t":"joined","pitch":"abcdefghjk","you":"Native_Member","role":"player","host":"Native_Member","s":1,"ts":1,"members":[],"limits":{},"v":0,"by":null,"doc":null,"match":null,"rev":2,"key":"KeyOfNativeMemberKeyOfNativeMembe"}"#
     sockets[0].push(joined)
     try await pitch.ready()
     pitch.retryNow()

@@ -101,6 +101,49 @@ import Testing
     #expect(q.status == .closed && f2.links.count == 1 && f2.links[0].sent("join").count == 2)
   }
 
+  /// `update` on a join (PROTOCOL.md section 12 item 12): the pitch takes a newer revision
+  /// than this build speaks. Final: the client ends, never reconnects, and says so
+  /// (`needsUpdate`, "Update to play online"). A socket closed 4003 `update` is the same.
+  @Test func updateIsFinal() async throws {
+    #expect(PitchClient.final.contains("update"))
+    let fake = FakePitch()
+    fake.refusesUpdate = true
+    let p = try makeClient(fake.factory, store: MemoryID("Member_U1"), identities: ObserverPitchIdentities())
+    defer { p.close() }
+    p.connect()
+    await #expect(throws: PitchError.self) { try await p.ready() }
+    #expect(p.status == .closed && p.needsUpdate)
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(fake.links.count == 1 && fake.links[0].sent("join").count == 1, "never joined again")
+
+    // a joined member whose socket the pitch closes 4003 `update`
+    let f2 = FakePitch()
+    let q = try makeClient(f2.factory, store: MemoryID("Member_U2"), identities: ObserverPitchIdentities())
+    defer { q.close() }
+    q.connect()
+    try await q.ready()
+    #expect(!q.needsUpdate)
+    f2.links.last!.closeForUpdate()
+    try await eventually { q.status == .closed }
+    #expect(q.needsUpdate)
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(f2.links.count == 1, "never reconnected")
+  }
+
+  /// Every `joined` carries `rev: 2` and a string `key`; one without a key is not from
+  /// the pitch server (PROTOCOL.md section 12 item 2) and the join is not kept.
+  @Test func aJoinedWithoutAKeyIsRefused() async throws {
+    let socket = MockTransport()
+    let p = try makeClient({ _ in socket }, store: MemoryID("Member_K1"), identities: ObserverPitchIdentities())
+    defer { p.close() }
+    p.connect()
+    try await eventually { !socket.sent.isEmpty }
+    socket.push(
+      #"{"t":"joined","pitch":"abcdefghjk","you":"Member_K1","role":"player","host":"Member_K1","s":0,"ts":1,"members":[],"v":0,"by":null,"doc":null,"match":null,"rev":2,"key":null}"#)
+    try await eventually { p.status == .closed }
+    #expect(!p.isJoined)
+  }
+
   /// The host takes a member off: it is told `replaced` with `why: "kicked"`, ends, and
   /// never reconnects; a rejoin under that member is refused the same way. The others
   /// get `left`.

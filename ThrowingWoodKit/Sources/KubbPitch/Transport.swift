@@ -33,10 +33,13 @@ import Foundation
     } catch {
       // 4001: this member's place was opened on another connection, or (revision 2,
       // reason `kicked`) the host took it off the pitch: not a drop to reconnect from
+      let reason = socket.closeReason.map { String(decoding: $0, as: UTF8.self) }
       if socket.closeCode.rawValue == 4001 {
-        let reason = socket.closeReason.map { String(decoding: $0, as: UTF8.self) }
         throw PitchError(reason == "kicked" ? "kicked" : "replaced")
       }
+      // 4003 `update`: the pitch takes a newer protocol revision than this build speaks
+      // (PROTOCOL.md section 12 item 12): final, as the `update` refusal is
+      if socket.closeCode.rawValue == 4003 && reason == "update" { throw PitchError("update") }
       throw error
     }
     switch message {

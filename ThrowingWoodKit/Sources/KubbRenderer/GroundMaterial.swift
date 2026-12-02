@@ -6,7 +6,7 @@ import simd
 /// The material contours on the sampled surface. Split a triangle at each tone
 /// it crosses so a change in grit follows the field, without a visible grid.
 final class GroundMaterial {
-  // NSCache synchronizes access to the material for each immutable ground revision.
+  // NSCache synchronizes access to the material for each match's immutable ground.
   nonisolated(unsafe) private static let cache: NSCache<PitchGround, GroundMaterial> = {
     let cache = NSCache<PitchGround, GroundMaterial>()
     cache.countLimit = 4
@@ -18,13 +18,6 @@ final class GroundMaterial {
     let drawing = GroundMaterial(ground)
     cache.setObject(drawing, forKey: ground)
     return drawing
-  }
-
-  /// Build the contours during the verdict beat before the next aim needs them.
-  static func prepare(_ ground: PitchGround) {
-    DispatchQueue.global(qos: .userInitiated).async {
-      _ = drawing(ground)
-    }
   }
 
   struct Face {
@@ -63,7 +56,7 @@ final class GroundMaterial {
   private var lastProjection: (key: ProjectionKey, paths: [CGPath])?
 
   private init(_ g: PitchGround) {
-    levels = g.detail?.isEmpty == false ? 10 : 4
+    levels = 4
     typealias Sample = SIMD4<Double>
     var faces: [Face] = []
     var vertices: [V3] = []
@@ -214,17 +207,8 @@ final class GroundMaterial {
 
 extension Painter {
   func terrainPatches() {
-    guard let ground = projection.terrain, !ground.flat, !mono else {
-      #if os(iOS)
-        TerrainInkWarp.shared.clear()
-      #endif
-      return
-    }
-    let material = GroundMaterial.drawing(ground)
-    #if os(iOS)
-      if TerrainInkWarp.shared.draw(ctx, projection: projection, ground: ground, material: material) { return }
-    #endif
-    paintTerrainContours(material)
+    guard let ground = projection.terrain, !ground.flat, !mono else { return }
+    paintTerrainContours(GroundMaterial.drawing(ground))
   }
 
   func paintTerrainContours(_ material: GroundMaterial) {

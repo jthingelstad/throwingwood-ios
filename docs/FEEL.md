@@ -24,7 +24,8 @@ sounds and pattern tails. A new hand-off or win can still follow the skip.
 | --- | --- | --- |
 | Wood knocks, takes 1–9 | Each piece's first touch, plus each additional wood pair in `timeline.contacts` | Linear gain `0.8 × weight × (0.25 + 0.75s)`, where `s` is the engine's strength. Weight is 1 for the king and 0.9 otherwise. A first touch and its contact share the same knock. |
 | King's chord | Start of a king burst | Triangle waves at 523.25, 783.99 and 1046.5 Hz, starting 0, 70 and 140 ms apart. Each attacks to 0.18 in 12 ms, decays exponentially to 0.001 at 700 ms and ends at 750 ms. |
-| Baton landing | First ground impact on any surface | The web has no ground recordings for any surface. These cues are haptic only. |
+| Baton landing | First ground impact | Silent on the natural ground (grass, sand, snow, regolith), as on the web. On a floor with a voice of its own (`Surface.landingVoice`): the Court's foam thud or Techno's floor tone, gain `0.25 + 0.6s`. |
+| Ring | A ground impact of strength 0.1 or more in a scene that rings (Techno), but within 30 ms of the baton's landing | Techno's floor tone at `0.25 + 0.6 × 0.6s`. |
 
 The nine WAVs match the web originals byte for byte. The chord follows
 the web synthesis. [File-by-file NOTICE](../ThrowingWoodKit/Sources/KubbRenderer/Sounds/NOTICE.md).
@@ -73,6 +74,25 @@ obey SOUND only, never HAPTICS, and stop with the pitch: none in the background,
 paused or under Reduce Motion, where no neighbours run.
 
 
+## A scene's sounds
+
+A scene, its surface, its set and its sounds are one unit (the owner, 2026-12-01: "Unique
+sounds, like sets, is part of the plan"). `SceneSounds.kit` picks the scene's family; the
+sounds it makes are generated in code (`SceneSounds.swift`, pure functions, 48 kHz mono,
+peak 0.5, a 4 ms fade at the end) and put in buffers once by `PitchAudio`, which plays them
+on four voices of their own. No audio files are added.
+
+| Scene | Wood on wood | Wood on the floor | The king falls |
+| --- | --- | --- | --- |
+| Park, Beach, Camping, Tournament, Snow, Black & White, Mars | The recorded knocks | Silent | The web's chord |
+| Court | The knocks with the hall's early reflection (`courtKnock`, 42 ms, 0.17) | The foam thud: a sine falling 120 to 70 Hz over a little dark noise, 120 ms, no ring, duller than the hall's knock | The web's chord |
+| Techno (`neon`) | A hit: a soft square (three odd harmonics) on one of five pentatonic pitches over A5 (0, 3, 5, 7, 10 semitones), doubled 0.7% sharp, a sub an octave down, a 3 ms noise click, dropping into its pitch from 1.5 times it in about 12 ms, 180 ms | A floor tone: a triangle round A2 (three pitches) falling into the floor from twice its pitch, with a 2.64 kHz tick, 240 ms | A de-rez: five soft-square notes stepping down E6, B5, G5, E5, E4, 90 ms apart, each bending into its pitch, the last held with a 7 Hz warble, 950 ms |
+
+Under SOUND only, like every sound. Under Reduce Motion Techno's sounds are calm: the same
+notes with no drop, bend or warble (`calm`). `SurfaceFeelTests` holds every surface of the
+engine's catalogue to a haptic, a voice and a look, and the made sounds to their lengths,
+peaks and fades.
+
 ## Core Haptics transients
 
 Times are milliseconds after the engine event. Each tuple gives time,
@@ -83,7 +103,7 @@ intensity and sharpness. Intensities and sharpness use the Core Haptics 0–1 sc
 | Tick | Own arm enters or exits the power or release band | (0, 0.18, 0.75) per edge |
 | Release | Own input frame releases the throw | (0, 0.78, 0.65) |
 | Contact | A recorded wood pair strikes | (0, 0.15 + 0.80s, 0.65) |
-| Landing | Baton first hits the ground | (0, 0.10 + 0.35s, 0.20 grass / 0.10 sand or regolith / 0.04 snow / 0.55 grid or acrylic) |
+| Landing | Baton first hits the ground | (0, 0.10 + 0.35s, 0.20 grass / 0.10 sand or regolith / 0.04 snow / 0.55 grid); on the Court's foam soft and dull, (0, 0.7 × (0.10 + 0.35s), 0.06). A surface this build does not know decodes as grass. |
 | Ring | A ground impact of strength 0.1 or more in a scene that rings (Techno), but within 30 ms of the baton's landing | (0, 0.08 + 0.3s, 0.9) |
 | King down | King burst on the displayed throw | (0, 0.90, 0.32), (85, 0.66, 0.18) |
 | Win | Newly displayed winner is the solo player's side or the online member's playing side | (0, 0.40, 0.45), (95, 0.72, 0.70) |

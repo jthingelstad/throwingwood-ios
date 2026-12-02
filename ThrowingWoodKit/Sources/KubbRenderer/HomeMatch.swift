@@ -134,7 +134,7 @@ private final class HomeEngine: @unchecked Sendable {
         inMatch = false
         continue
       }
-      let terrain = try e.pitchGround(revision: v.groundRevision)
+      let terrain = try e.pitchGround()
       var aimed: AimOutput?
       var released: AimOutput?
       let step = #"{"dt":\#(HomeTune.thinkStep),"speed":\#(HomeTune.thinkSpeed)}"#

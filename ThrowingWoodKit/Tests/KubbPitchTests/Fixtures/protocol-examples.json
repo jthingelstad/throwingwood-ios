@@ -12,7 +12,7 @@
     "leave": { "t": "leave" }
   },
   "server": [
-    { "t": "joined", "pitch": "abcdefghjk", "you": "Member_A1", "role": "player", "host": "Member_A1", "s": 10, "ts": 1000, "members": [{ "id": "Member_A1", "role": "player", "connected": true, "joined": 1, "since": 1, "me": { "name": "Anna" } }], "limits": { "docBytes": 65536, "resumeMax": 64 }, "v": 3, "by": "Member_A1", "doc": { "teams": {} }, "match": { "n": 2, "seq": 41, "h": "aa", "over": false, "full": false, "acts": [] } },
+    { "t": "joined", "pitch": "abcdefghjk", "you": "Member_A1", "role": "player", "host": "Member_A1", "s": 10, "ts": 1000, "members": [{ "id": "Member_A1", "role": "player", "connected": true, "joined": 1, "since": 1, "me": { "name": "Anna" } }], "limits": { "docBytes": 65536, "resumeMax": 64 }, "v": 3, "by": "Member_A1", "doc": { "teams": {} }, "match": { "n": 2, "seq": 41, "h": "aa", "over": false, "full": false, "acts": [] }, "rev": 2, "key": "KeyOfMemberA1KeyOfMemberA1KeyOfMe" },
     { "t": "member", "member": { "id": "Member_B1", "role": "player", "connected": true, "joined": 2, "since": 2, "me": { "name": "Bo" } }, "host": "Member_A1", "s": 11, "ts": 1001 },
     { "t": "doc", "v": 4, "by": "Member_B1", "doc": { "teams": { "B": ["Member_B1"] } }, "s": 12, "ts": 1002 },
     { "t": "start", "m": "Member_A1", "v": 5, "by": "Member_A1", "doc": { "started": true }, "n": 3, "h": "h0", "snap": "{}", "meta": { "v": 1 }, "s": 13, "ts": 1003 },

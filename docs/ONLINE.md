@@ -350,10 +350,18 @@ connected until the server refuses that. A cheat who throws well inside the dial
 
 ### The pitch server's revision 2
 
-The pitch server speaks revision 2 since 2026-11-28 (the web repository's
-backend/pitch-server/PROTOCOL.md section 12), and the app does too:
+The pitch server speaks revision 2 since 2026-11-28, and only revision 2 since 2026-12-01
+(the web repository's backend/pitch-server/PROTOCOL.md section 12), and the app does too:
 
-- **Keys.** Every `join` says `rev: 2`. The key the pitch mints on a member's first join is
+- **Update.** A join the pitch will not take from this build is refused
+  `{ t: "error", code: "update", rev: 2 }`, and a socket the pitch ends for it is closed
+  with code 4003, reason `update`. Either is final (`PitchClient.final`,
+  `PitchClient.needsUpdate`): the client never reconnects and the screen says "Update to
+  play online" with UPDATE, the App Store page (`OnlinePitch.Stage.update`), and nothing
+  that joins again. `Revision2Tests.updateIsFinal`.
+- **Keys.** Every `join` says `rev: 2`, and every `joined` carries `rev: 2` and the
+  member's string key; one without a key is not from the pitch server and is refused as a
+  malformed answer (`Revision2Tests.aJoinedWithoutAKeyIsRefused`). The key the pitch mints on a member's first join is
   kept with its member id for that pitch (`KeychainPitchIdentities`: one Keychain item per
   pitch, this device only; a watcher's in memory for the app's run) and sent as `key` on
   every later join and reconnect, the app opened again included. A member id of its own on
@@ -379,8 +387,8 @@ backend/pitch-server/PROTOCOL.md section 12), and the app does too:
   pitch resumes and a watcher arriving mid-match all check the match from its start and
   play or watch on; out of step only when the log does not make the head. A resume takes
   the match's `hosts`. A log the pitch cannot send now (`log: null`) is asked for again
-  after 5 s, and nothing is taken meanwhile. Against a pitch before revision 2 (no log)
-  the part-way rules above still hold.
+  after 5 s, and nothing is taken meanwhile. Without a log (`FakePitch.withholdsLog`, which
+  the pitch no longer does) the part-way rules above still hold.
 - An observer refused `no-pitch` at a pitch nobody is playing sees "No game here", as at an
   unused code.
 

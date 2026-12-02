@@ -140,7 +140,7 @@ public enum PitchRenderer {
     // its own look keeps its exact terrain, including practice with an unnamed pitch.
     let scene = shown == SceneID.shown(scene.look) ? scene : scene.dressed(shown)
     let p = Painter(ctx: context, projection: scene.projection(size, camera))
-    if scene.surface == .acrylic || scene.surface == .regolith {
+    if scene.surface == .foam || scene.surface == .regolith {
       p.venue(scene, reduced: reduced)
       if scene.surface == .regolith, effects?.look == "mars" {
         effects?.draw(context, p.projection)
@@ -192,7 +192,7 @@ struct GroundColors {
       (pitch, stripe, rough, speck, sky, haze, line) = (
         0xeef3f8, 0xf7fafd, 0xd3dfec, 0xb4c6da, 0xc9d9ea, 0xdfe8f2, 0x4f86c6
       )
-    case .acrylic:
+    case .foam:
       (pitch, stripe, rough, speck, sky, haze, line) = (
         0x25827f, 0x2d6383, 0x6e9e94, 0x6e9e94, 0xeceddb, 0xe0dfcc, 0xfff8dc
       )
@@ -290,11 +290,11 @@ extension Painter {
     }
     beyond?()
 
-    if scene.surface != .acrylic {
+    if scene.surface != .foam {
       specks(scene.surface, g.speck, inside: specksBetween.map { (-400, 400, $0.lowerBound, $0.upperBound) })
     }
     fill(quad(-2.5, 0, 2.5, 8), g.pitch)
-    if scene.surface == .acrylic {
+    if scene.surface == .foam {
       courtPaint(g)
     } else if scene.look == "tournament" && scene.surface == .grass {
       for x in [-2.5, -0.5, 1.5] { fill(quad(x, 0, x + 1, 8), g.stripe) }
@@ -310,7 +310,7 @@ extension Painter {
     func dashed(_ y: Double, _ on: Double, _ off: Double) {
       for x in stride(from: -2.5, to: 2.5, by: on + off) { stripe(x, y, min(x + on, 2.5), y) }
     }
-    if scene.surface == .acrylic { stripe(-2.5, 4, 2.5, 4) } else { dashed(4, 0.24, 0.16) }
+    if scene.surface == .foam { stripe(-2.5, 4, 2.5, 4) } else { dashed(4, 0.24, 0.16) }
     if let adv = scene.advantageY { dashed(adv, 0.1, 0.1) }
     if let kid = scene.shownKidY { dashed(kid, KidLine.dot, KidLine.gap) }
   }

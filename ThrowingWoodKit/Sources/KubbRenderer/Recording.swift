@@ -139,10 +139,11 @@ struct Playback {
   /// whole of it (engine 1.4.1 turns the end camera toward the projectile as it flies; at
   /// t = 0 it is fitted to the whole throw, so the calm view still shows all of it).
   var heldEnd: Camera?
-  /// `rings`: the scene rings at each ground impact, and taps with it (PitchFeedback).
-  init(_ r: Recording, rings: Bool = false) {
+  /// `rings`: the scene rings at each ground impact, and taps with it (PitchFeedback);
+  /// `floor`: the match's surface, which gives a landing its voice where it has one.
+  init(_ r: Recording, rings: Bool = false, floor: Surface? = nil) {
     recording = r
-    feedback = r.timeline.feedback(projectileID: r.projectile.id, rings: rings)
+    feedback = r.timeline.feedback(projectileID: r.projectile.id, rings: rings, floor: floor)
     var base = r.items
     let known = Set(r.items.map(\.id))
     for b in r.bodies where !known.contains(b.id) && b.frames > 0 && b.poses.count >= 7 {

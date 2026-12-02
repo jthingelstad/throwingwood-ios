@@ -271,7 +271,7 @@ import Testing
   /// match); a watcher watches it.
   @Test func aPlayerJoiningPartWayDoesNotPlayAndAWatcherWatches() async throws {
     let fake = FakePitch()
-    fake.revision = 1  // a pitch before revision 2: no log with the whole match
+    fake.withholdsLog = true  // no log with the whole match: the fallback
     let (a, b) = try await pair(fake)
     defer {
       a.close()
@@ -280,9 +280,12 @@ import Testing
     let action = try #require(try honestThrow(a))
     #expect(try await a.take(action))
     try await eventually { fake.match?.seq == 1 }
-    // the same player on a fresh controller (the app opened again): the whole match
+    // the same player on a fresh controller (the app opened again, its key kept): the
+    // whole match
     b.close()
-    let again = try await player(fake, "Member_B1")
+    let kept = ObserverPitchIdentities()
+    kept.save(pitch: fake.code, observing: false, PitchIdentity(member: "Member_B1", key: fake.members["Member_B1"]?.key))
+    let again = try await player(fake, "Member_B1", identities: kept)
     let o = try await player(fake, "Watcher_01", observing: true)
     defer {
       again.close()
@@ -458,52 +461,5 @@ import Testing
     let made = try (0..<50).map { _ in try TogoSalt.fresh() }
     #expect(Set(made).count == 50)
     #expect(made.allSatisfy { $0.count == 32 && $0.allSatisfy { "0123456789abcdef".contains($0) } })
-  }
-
-  // MARK: an older engine on the pitch (1.4)
-
-  /// On a pitch running engine 1.4 (a member on app 1.1.0) there is no `applyFrom`: the
-  /// sender is still checked before an action is applied, with the engine's own seat calls,
-  /// and a refusal is the match out of step. What 1.4 cannot check (docs/ONLINE.md): a
-  /// throw off the dial and a forged computer throw from the host are taken.
-  @Test func onAnOlderEngineTheSenderIsStillChecked() async throws {
-    let cases: [(String, (PitchController) throws -> JSONText, String)] = [
-      ("Member_B1", { try #require(try scriptedThrow($0)) }, "a throw for the other side"),
-      ("Member_B1", { _ in JSONText(#"{"type":"resign","side":"A"}"#) }, "a resignation for a side the sender is not on"),
-      ("Watcher_01", { try #require(try scriptedThrow($0)) }, "not a player of this match"),
-    ]
-    for (from, make, why) in cases {
-      let fake = FakePitch()
-      let (a, b) = try await pair(fake, minor: "1.4")
-      let o = try await player(fake, "Watcher_01", engines: EngineShelf(engine: Engine(minor: "1.4", appVersion: "0.0-test")), observing: true)
-      defer {
-        a.close()
-        b.close()
-        o.close()
-      }
-      try await eventually { o.state == .match }
-      #expect(a.engine.minor == "1.4" && !a.checksMatch)
-      let before = try hash(a)
-      let forged = try make(a)
-      let peer = try peerAction(fake, forged, minor: "1.4")
-      fake.store(from: from, id: "forged-1", seq: 1, a: forged, h: peer.h, snap: peer.snap, over: false)
-      try await isOutOfStep(a, fake, kind: .refused, why: why, refused: "sender", hash: before)
-    }
-  }
-
-  /// What 1.4 leaves open: the right player's scripted (off-dial) throw is taken.
-  @Test func onAnOlderEngineAnOffDialThrowIsStillTaken() async throws {
-    let fake = FakePitch()
-    let (a, b) = try await pair(fake, minor: "1.4")
-    defer {
-      a.close()
-      b.close()
-    }
-    let forged = try #require(try scriptedThrow(a))
-    let peer = try peerAction(fake, forged, minor: "1.4")
-    fake.store(from: "Member_A1", id: "forged-1", seq: 1, a: forged, h: peer.h, snap: peer.snap, over: false,
-      except: fake.links(of: "Member_A1").last)
-    try await eventually { b.sequence == 1 }
-    #expect(b.state == .match && b.outOfStep == nil)
   }
 }

@@ -193,8 +193,9 @@ import Testing
     Self.keep(Self.draw(app, Self.side), "\(scene)-wide")
   }
 
-  /// Black & White draws every pixel pure black or pure white, on every surface it allows.
-  @Test(arguments: ["grass", "sand", "snow"])
+  /// Black & White draws every pixel pure black or pure white, on the one surface it
+  /// allows (grass alone from engine 1.10.0).
+  @Test(arguments: ["grass"])
   func blackAndWhiteIsOneBit(surface: String) throws {
     let app = try Self.match("bw", surface: surface)
     #expect(app.scene.surface.rawValue == surface)

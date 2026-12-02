@@ -71,11 +71,7 @@ func goldenFolder(_ minor: String) -> String {
 /// The corpus each carried engine is pinned to, and its size: a new engine, or one we
 /// decide to support again (docs/ENGINES.md), changes this on purpose.
 let pinnedCorpora: [String: (corpus: String, matches: Int)] = [
-  "1.9": ("1.9.0", 34),
-  "1.8": ("1.8.0", 33),
-  "1.7": ("1.7.0", 29),
-  "1.5": ("1.5.0", 29),
-  "1.4": ("1.3.0", 21),
+  "1.10": ("1.10.0", 34)
 ]
 
 /// One golden match on one carried engine.
@@ -149,9 +145,10 @@ let appleLibmProof = ProcessInfo.processInfo.environment["KUBB_APPLE_LIBM_PROOF"
     #expect(engine.luaVersion == "Lua 5.4.5")
   }
 
-  /// A separate reference corpus for every supported minor (docs/ENGINES.md).
+  /// The newest engine alone, with its own reference corpus (the owner, 2026-12-01:
+  /// "Just drop backward compatibility"; docs/ENGINES.md).
   @Test func everyCarriedEngineHasItsOwnCorpus() throws {
-    #expect(Engine.carried == ["1.9", "1.8", "1.7", "1.5", "1.4"])
+    #expect(Engine.carried == ["1.10"])
     #expect(Set(pinnedCorpora.keys) == Set(Engine.carried))
     for mm in Engine.carried {
       let engine = try Engine(minor: mm, appVersion: testAppVersion)
@@ -161,19 +158,19 @@ let appleLibmProof = ProcessInfo.processInfo.environment["KUBB_APPLE_LIBM_PROOF"
       #expect(corpus.matches.count == pinnedCorpora[mm]?.matches)
       #expect(corpus.tune == Engine.tune)
     }
-    for gone in ["1.0", "0.18", "0.17", "0.16", "0.9", "0.8", "0.7", "0.6"] {
+    for gone in ["1.9", "1.8", "1.7", "1.5", "1.4", "1.0", "0.18", "0.9"] {
       #expect(throws: EngineError.notCarried(gone)) { try Engine(minor: gone, appVersion: testAppVersion) }
     }
   }
 
-  /// The bundle holds no engine beyond the supported ones (Supported.swift, from
-  /// `OLDER`). SwiftPM leaves a resource folder in a built bundle when Package.swift stops
-  /// copying it, so a cached or earlier build kept 0.9, 0.8 and 0.7 after they were
-  /// dropped (CI, 2026-11-21). They are never carried; this says the build is stale.
+  /// The bundle holds no older engine. SwiftPM leaves a resource folder in a built bundle
+  /// when Package.swift stops copying it, so a cached or earlier build kept 0.9, 0.8 and
+  /// 0.7 after they were dropped (CI, 2026-11-21). They are never carried; this says the
+  /// build is stale.
   @Test func theBundleHoldsOnlyTheSupportedEngines() {
-    let stale = Engine.bundledOlder.keys.filter { !Engine.supportedOlder.contains($0) }.sorted()
+    let stale = Engine.bundledOlder.keys.sorted()
     #expect(stale.isEmpty, "stale build: \(stale) in the bundle; remove the built bundles and build again")
-    #expect(Engine.carried == [Engine.newest] + Engine.supportedOlder)
+    #expect(Engine.carried == [Engine.newest])
   }
 
   /// The arguments where Apple's libm and musl's round the last bit

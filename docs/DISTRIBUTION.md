@@ -245,8 +245,11 @@ level, the view from your own end, the computer's speed and tip-up in any order,
 `1.1.0 (1.4.1)` for build 291, on the patch engine with the baseline and raise cameras,
 `1.2.0 (1.5.0)` for the first on engine 1.5, with matches checked move by move, the square
 arrival and the blind throw to go online, `1.3.0 (1.7.0)` for the first on engine 1.7,
-with the faithful pieces and every throw computed a slice a frame (AGENTS.md "The version a
-player sees").
+with the faithful pieces and every throw computed a slice a frame, `1.7.0 (1.10.0)` for the
+first on engine 1.10 and the first to carry the newest engine only (no older match, save or
+pitch plays; a pitch that does not change during a match, the Court's foam mat, Techno's own
+sounds, and online play on protocol revision 2 alone) (AGENTS.md "The version a player
+sees").
 `scripts/asc.swift` calls the App Store Connect API for the rest (groups,
 What to Test, review submissions).
 
