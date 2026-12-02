@@ -247,4 +247,67 @@ import Testing
     #expect(b.adoptions == 0 && b.outOfStep == nil)
     #expect(try hash(b) == hash(a))
   }
+  /// The host away past its grace (a TV that sleeps): the host passes to the other member,
+  /// who plays on; back, the missed throws are computed a slice at a time and the seat's
+  /// control (the host's no more) changes only once the job is complete, never under it
+  /// (`setControl: a applyFrom is in flight`, Apple TV QA 2026-12-02). Handed the host
+  /// back mid-catch-up (the hardened server's way), the same holds.
+  @Test(arguments: [false, true]) func aHostBackAfterItsGraceCatchesUpInStep(handedBack: Bool) async throws {
+    let fake = FakePitch()
+    let (a, b) = try await pair(fake, sliced: true, keptB: ObserverPitchIdentities())
+    defer {
+      a.close()
+      b.close()
+    }
+    var made = 0
+    func throwOnce(_ ps: [PitchController]) async throws {
+      let actor = try #require(ps.first { $0.mayAct })
+      let action = try #require(try honestThrow(actor))
+      let taken = Seen()
+      let take = Task { @MainActor in taken.landed = try await actor.take(action) }
+      try await pumping(ps) { taken.landed != nil }
+      _ = try await take.value
+      #expect(taken.landed == true)
+      made += 1
+    }
+    for _ in 0..<2 {
+      try await pumping([a, b]) { a.mayAct || b.mayAct }
+      try await throwOnce([a, b])
+      try await pumping([a, b]) { a.sequence == made && b.sequence == made && !a.inFlight && !b.inFlight }
+    }
+    // A, the host, away; the pitch passes the host to B, who plays on for both
+    a.pitch.close()
+    try await eventually { fake.links(of: "Member_A1").allSatisfy(\.closed) }
+    if fake.host != "Member_B1" { fake.passHost(to: "Member_B1") }
+    try await pumping([b]) { b.pitch.host == "Member_B1" && b.mayAct }
+    for _ in 0..<3 where b.mayAct {
+      try await throwOnce([b])
+      try await pumping([b]) { b.outstanding.isEmpty && !b.inFlight }
+      try await pumping([b]) { b.mayAct || b.sequence == made }
+    }
+    try #require(made >= 3, "B threw while A was away")
+    var sawInFlight = false
+    var handed = false
+    a.pitch.connect()
+    try await pumping([a, b], sawInFlight: { p in
+      guard p === a else { return }
+      sawInFlight = true
+      if handedBack, !handed {
+        handed = true
+        fake.passHost(to: "Member_A1")
+      }
+    }) {
+      a.state == .failed || (a.sequence == made && !a.inFlight && a.state == .match && (!handedBack || a.pitch.host == "Member_A1"))
+    }
+    #expect(sawInFlight, "the missed throws were computed a slice at a time")
+    #expect(a.state == .match && a.outOfStep == nil, "\(a.lastError ?? "")")
+    #expect(try hash(a) == hash(b))
+    // the seat as the pitch has it now: the host's control (the computer's and both sides)
+    // only when A is host again
+    let control = try JSONNode.parse(a.control.text)
+    let host = handedBack
+    #expect(control["cpu"]?.bool == host)
+    #expect(control["sides"]?.items.compactMap(\.string) == (host ? ["A", "B"] : ["A"]))
+    if handedBack, !handed { Issue.record("never in flight to hand back during") }
+  }
 }
