@@ -188,6 +188,11 @@ import KubbEngine
   private var ownWaiting: [() -> Void] = []
   /// A job is in flight on the pitch's engine.
   public var inFlight: Bool { job != nil }
+  /// A job ended (complete or failed) and everything that waited for it has run: what it
+  /// made is the owner's to show now (OnlinePitch puts the rebuilt match on the screen).
+  /// Called once a job, whoever ran its last slice: a frame's `pump`, the presence clock's
+  /// (`tick`, which a slow frame leaves to finish it) or `finishFlight`.
+  public var jobEnded: (() -> Void)?
   /// The engine's figures for the last job that completed: its longest slice (ms) and its
   /// slices.
   public private(set) var lastFlight: JSONText?
@@ -246,6 +251,9 @@ import KubbEngine
   private func settle(_ result: Result<JSONNode, Error>) {
     guard let j = job else { return }
     job = nil
+    // after the job's answer, what waited for it and the events held meanwhile (or its
+    // failure): the last piece of what it changes is in place
+    defer { jobEnded?() }
     do {
       switch result {
       case .success(let out):

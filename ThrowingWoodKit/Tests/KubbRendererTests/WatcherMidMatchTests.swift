@@ -40,55 +40,83 @@ private func quick() -> PitchClient.Timing {
 /// stopped, and the rebuild crept on at one slice per 200 ms presence tick: an empty pitch
 /// with no controls for a minute and more (QA, 2026-12-02).
 @Suite @MainActor struct WatcherMidMatchTests {
-  @Test func aWatcherArrivingMidMatchIsShownItOnFramesItAsksFor() async throws {
+  /// A host's match six actions in, and a watcher not yet connected to it, its `changed`
+  /// noting whether the screen was told at a moment the match was on the board.
+  @MainActor private final class MidMatch {
     let fake = FakePitch()
-    let host = try PitchController(
-      pitch: PitchClient(
-        url: URL(string: "ws://127.0.0.1:1")!, pitch: fake.code, appVersion: "0.0-test",
-        store: WatcherID("Host_Member"), timing: quick(), factory: fake.factory),
-      engines: EngineShelf(appVersion: "0.0-test"))
-    host.connect()
-    try await host.pitch.ready()
-    defer { host.close() }
-    #expect(try await host.prepareLobby(options: [:]))
-    try await host.joinTeam("A")
-    _ = try await host.reduce(
-      "setOptions", fields: [("options", .object([("raising", .string("auto")), ("togo", .string("off"))]))])
-    let start = JSONText(#"{"year":2026,"month":12,"day":2,"hour":3,"min":0,"utcOffset":-360}"#)
-    #expect(try await host.start(seed: 1001, at: start))
-    try await soon { host.state == .match }
+    let host: PitchController
     var made = 0
-    for _ in 0..<40 where made < 6 {
-      guard let action = try honestThrow(host) else { break }
-      let cpu = try JSONNode.parse(host.need)["cpu"]?.bool == true
-      #expect(try await host.take(action, computer: cpu))
-      try await soon { host.outstanding.isEmpty }
-      made = host.sequence
-    }
-    try #require(made >= 6)
-
-    let watcher = try OnlinePitch(
-      url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)).observing(true), create: false,
-      name: "Brave Birch", appVersion: "0.0-test", store: WatcherID("Phone_Member"),
-      observerStore: WatcherID("Watch_Member"), timing: quick(),
-      defaults: UserDefaults(suiteName: "watcher-\(UUID().uuidString)")!, factory: fake.factory)
-    defer { watcher.close() }
-    // a frame each time the screen is told something changed (SwiftUI's update wakes the
-    // board), and then on only while the last frame asked for the next
+    let watcher: OnlinePitch
     var woken = false
     var shown = false
-    watcher.changed = {
-      woken = true
-      if watcher.stage == .match && watcher.controller.state == .match && watcher.board.need != nil { shown = true }
+    var showable: Bool {
+      watcher.stage == .match && watcher.controller.state == .match && watcher.board.need != nil
     }
+
+    init() async throws {
+      host = try PitchController(
+        pitch: PitchClient(
+          url: URL(string: "ws://127.0.0.1:1")!, pitch: fake.code, appVersion: "0.0-test",
+          store: WatcherID("Host_Member"), timing: quick(), factory: fake.factory),
+        engines: EngineShelf(appVersion: "0.0-test"))
+      host.connect()
+      watcher = try OnlinePitch(
+        url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)).observing(true),
+        create: false,
+        name: "Brave Birch", appVersion: "0.0-test", store: WatcherID("Phone_Member"),
+        observerStore: WatcherID("Watch_Member"), timing: quick(),
+        defaults: UserDefaults(suiteName: "watcher-\(UUID().uuidString)")!, factory: fake.factory)
+      try await host.pitch.ready()
+      #expect(try await host.prepareLobby(options: [:]))
+      try await host.joinTeam("A")
+      _ = try await host.reduce(
+        "setOptions", fields: [("options", .object([("raising", .string("auto")), ("togo", .string("off"))]))])
+      let start = JSONText(#"{"year":2026,"month":12,"day":2,"hour":3,"min":0,"utcOffset":-360}"#)
+      #expect(try await host.start(seed: 1001, at: start))
+      try await soon { self.host.state == .match }
+      for _ in 0..<40 where made < 6 {
+        guard let action = try honestThrow(host) else { break }
+        let cpu = try JSONNode.parse(host.need)["cpu"]?.bool == true
+        #expect(try await host.take(action, computer: cpu))
+        try await soon { self.host.outstanding.isEmpty }
+        made = host.sequence
+      }
+      try #require(made >= 6)
+      // a frame each time the screen is told something changed (SwiftUI's update wakes the
+      // board), and then on only while the last frame asked for the next
+      watcher.changed = { [unowned self] in
+        woken = true
+        if showable { shown = true }
+      }
+    }
+
+    func close() {
+      watcher.close()
+      host.close()
+    }
+
+    func expectTheMatch(_ how: String) throws {
+      #expect(watcher.stage == .match, "\(how)")
+      #expect(watcher.controller.state == .match, "the rebuild finished (\(how))")
+      #expect(watcher.board.need != nil, "the match is on the board (\(how))")
+      #expect(shown, "the screen was told the match is there (\(how))")
+      #expect(watcher.controller.sequence == made)
+      #expect(try watcher.controller.engine.hash() == host.engine.hash())
+    }
+  }
+
+  @Test func aWatcherArrivingMidMatchIsShownItOnFramesItAsksFor() async throws {
+    let m = try await MidMatch()
+    defer { m.close() }
+    let watcher = m.watcher
     watcher.connect()
     try await soon { watcher.controller.inFlight || watcher.controller.state == .match }
     var frames = 0
     var wantsFrame = true
     for _ in 0..<20_000 {
-      if watcher.stage == .match && watcher.controller.state == .match && watcher.board.need != nil { break }
-      if woken || wantsFrame {
-        woken = false
+      if m.showable { break }
+      if m.woken || wantsFrame {
+        m.woken = false
         wantsFrame = try watcher.tick(1.0 / 60)
         frames += 1
       } else {
@@ -96,11 +124,27 @@ private func quick() -> PitchClient.Timing {
       }
       await Task.yield()
     }
-    #expect(watcher.stage == .match, "frames: \(frames)")
-    #expect(watcher.controller.state == .match, "the rebuild finished (frames: \(frames))")
-    #expect(watcher.board.need != nil, "the match is on the board (frames: \(frames))")
-    #expect(shown, "the screen was told the match is there")
-    #expect(watcher.controller.sequence == made)
-    #expect(try watcher.controller.engine.hash() == host.engine.hash())
+    try m.expectTheMatch("frames: \(frames)")
+  }
+
+  /// The rebuild's last slice run by the presence clock (`PitchController.tick`, every
+  /// 200 ms) and not by a frame: what a slow device catching up on a long match does, and
+  /// what the release gate's loaded run did (2026-12-02). The frame after it saw no job end
+  /// and the screen was never told; the end of the job tells it, whoever ran the slice.
+  @Test func aRebuildTheClockFinishesStillTellsTheScreen() async throws {
+    let m = try await MidMatch()
+    defer { m.close() }
+    let watcher = m.watcher
+    watcher.controller.sliceBudgetMs = 1
+    watcher.connect()
+    try await soon { watcher.controller.inFlight || watcher.controller.state == .match }
+    try #require(watcher.controller.inFlight, "the rebuild did not slice")
+    // no frame at all: only the clock runs the slices
+    var ticks = 0
+    while watcher.controller.inFlight, ticks < 100_000 {
+      watcher.controller.tick()
+      ticks += 1
+    }
+    try m.expectTheMatch("clock ticks: \(ticks)")
   }
 }
