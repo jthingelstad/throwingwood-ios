@@ -134,10 +134,7 @@ struct HomeView: View {
     }
   }
 
-  private func setName(_ id: String) -> String {
-    ["classic": "Classic set", "usa": "USA set", "sweden": "Sweden set", "minnesota": "Minnesota set",
-     "wisconsin": "Wisconsin set", "nasa": "NASA set"][id] ?? id.capitalized
-  }
+  private func setName(_ id: String) -> String { SpatialPalette.setName(id) + " set" }
 }
 
 /// A scene's ground and its kubb's paint, as a small swatch.

@@ -194,6 +194,16 @@ import simd
     #expect(outer > width / 2 && outer - width / 2 < 0.001)
   }
 
+  /// The headset's set names are the engine's own words (QA 2026-12-02: Inspect a set said
+  /// "Usa set" and "Nasa set").
+  @Test func setNamesAreTheEnginesWords() throws {
+    let engine = try Engine(appVersion: "test")
+    struct Catalogue: Decodable { struct Set: Decodable { let id, name: String }; let sets: [Set] }
+    let sets = try JSONDecoder().decode(Catalogue.self, from: Data(engine.call("scenes").utf8)).sets
+    #expect(!sets.isEmpty)
+    for s in sets { #expect(SpatialPalette.setName(s.id) == s.name, "\(s.id)") }
+  }
+
   @Test func theYawTurnsThePitchToTheWayAPersonFaces() {
     #expect(PitchAnchor.yaw(facing: [0, 0, -1]) == 0)
     #expect(abs(PitchAnchor.yaw(facing: [-1, 0, 0]) - .pi / 2) < 1e-6)

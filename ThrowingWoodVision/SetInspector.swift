@@ -73,7 +73,7 @@ struct SetInspectorView: View {
   @ViewBuilder private var details: some View {
     let entry = SceneID.entry(scene)
     VStack(alignment: .leading, spacing: 10) {
-      Text("\(entry.name) · \(entry.set.capitalized) set").font(.title.bold())
+      Text("\(entry.name) · \(SpatialPalette.setName(entry.set)) set").font(.title.bold())
         .accessibilityIdentifier("set-title")
       if let s = specs {
         let k = kind(picked, s)
