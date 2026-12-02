@@ -151,6 +151,7 @@ struct ReportCard: View {
         // the same call online or not: no member id goes with a report
         try await PitchConfiguration.client.report(message)
         sent = true
+        model.count(.feedbackSent)
       } catch {
         let why = (error as? PitchError).flatMap { Self.failures[$0.code] } ?? "Try again in a moment."
         status = "\(kind == .throw ? "The report" : "Your feedback") was not sent. \(why)"

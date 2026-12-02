@@ -68,8 +68,14 @@ import UIKit
       feedback.onPitch = screen.usesFeedback
       syncNeighbours()
       syncHome()
+      countScreen()
     }
   }
+  /// The last screen counted, and the matches counted (Counts.swift): in memory only.
+  @ObservationIgnored var countedScreen: CountedScreen?
+  @ObservationIgnored var countedStart: MatchKey?
+  @ObservationIgnored var countedFinish: MatchKey?
+  @ObservationIgnored var countedSoloOpen = false
   /// The Tournament's live neighbouring pitches (TournamentNeighbours): their own engine,
   /// open while a match, practice or watched match in the Tournament scene is on the
   /// screen or paused under its menu, closed when it is left or the app goes to the
@@ -145,6 +151,7 @@ import UIKit
     didSet {
       guard practiceScene != oldValue else { return }
       UserDefaults.standard.set(practiceScene, forKey: "pitch.practiceScene")
+      if screen == .practiceMenu { count(.scene(practiceScene)) }
       // the engine keeps a practice's scene from its start: a new practice in it, on the
       // scene's own surface (a scene, its surface and its set are one unit)
       perform {
@@ -196,6 +203,8 @@ import UIKit
         try offline.practice(scene: practiceScene, surface: practiceSurface, throw: throwLevel)
       }
       screen = .practice
+      count(.practiceStarted)
+      count(.scene(practiceScene))
     }
   }
   /// The scene the screen shows (the pitch's look and the controls' skin): a
@@ -267,7 +276,10 @@ import UIKit
       self.error = String(describing: error)
       return
     }
-    defer { feedback.onPitch = screen.usesFeedback }
+    defer {
+      feedback.onPitch = screen.usesFeedback
+      countScreen()
+    }
     _ = NetworkPath.shared  // a reel asked for offline knows at once
     guard let pitch = offline else { return }
     pitch.cpuSpeed = cpuSpeed
@@ -396,10 +408,12 @@ import UIKit
       // the device's own match: the plain restore (typed names from before generated
       // names stay, seen only by this device's player; a share checks the whole match)
       try pitch.restore(snapshot, save: save)
+      countedSoloOpen = true
       return true
     } catch let old as OldMatch {
       save.dropOld(engine: old.engine)
       notice = VersionWords.oldKept(snapshot)
+      count(.oldDataRefused)
       return false
     }
   }
@@ -452,6 +466,7 @@ import UIKit
       feedback.attach(pitch.board)
       online = pitch
       screen = .pitch
+      count(create ? .pitchCreated : link.observe ? .pitchWatched : .pitchJoined)
       pitch.changed = { [weak self, weak pitch] in
         guard let self, let pitch, online === pitch else { return }
         if pitch.stage == .sealed {
@@ -466,6 +481,7 @@ import UIKit
             screen = pitch.stage == .match ? .match : .pitch
           }
         } else if pitch.stage == .match {
+          countMatchStarted()
           if screen == .pitch { screen = .match }
           // Settings opened from the lobby stays open when another player starts
           // the match; its BACK then goes to the match, not to a lobby that is gone
@@ -550,6 +566,7 @@ import UIKit
       // the match plays the scene's set (startSolo), and that is what is kept
       guard let pitch else { return }
       try pitch.startSolo(name: name, selections: selections, throw: throwLevel, save: save)
+      countMatchStarted()
       pitch.options.keep(selections, in: .standard)
       selections = pitch.options.starting(selections)
       screen = .match

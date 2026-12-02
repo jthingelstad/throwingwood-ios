@@ -24,7 +24,15 @@ position inspector, no online play; docs/VISIONOS.md).
   Beta and App Review submissions. A physical iPhone
   install requires Jamie’s approval.
 - No third-party Swift packages. No `withTaskGroup` (the optimizer has broken
-  one in a sibling app). No analytics.
+  one in a sibling app).
+- **Counts, not analytics of people** (the owner, 2026-12-02: "I want to adopt app
+  analytics on throwing wood"): the iPhone, iPad, TV and Vision Pro apps send only
+  anonymous counts of screens and actions from the fixed list in
+  [docs/ANALYTICS.md](docs/ANALYTICS.md) (`AppCounter`, KubbPitch AppCounts.swift), never
+  an identifier, a name, a code or anything typed, and never from a Debug build, a
+  simulator or a test. No analytics SDK. A new count is a row there first; a new kind of
+  data is a privacy change (docs/DISTRIBUTION.md "App Privacy worksheet"). The Playdate
+  game still has none.
 - Shut the simulators down when done: `xcrun simctl shutdown all`.
 - **The version a player sees** is `<app version> (<engine version>)`, e.g.
   `0.2 (0.8.1)` or `1.0.0 (1.0.0)`, built in one place, `VersionLabel` (KubbRenderer): `VERSION`
