@@ -25,6 +25,7 @@ struct ThrowingLine<Controls: View>: View {
   @State private var samples: [VisionMatch.HandSample] = []
   @GestureState private var dragging = false
   @State private var ready = false
+  @State private var gamePlacement = Transform()
 
   var body: some View {
     RealityView { content, attachments in
@@ -69,6 +70,7 @@ struct ThrowingLine<Controls: View>: View {
       guard !holding, tap.entity.name == "Pitch" else { return }
       target(tap.convert(tap.location3D, from: .local, to: board.root))
     })
+    .onChange(of: match.replay?.viewpoint) { placePitch() }
     .onChange(of: dragging) { if !dragging && holding { resetGrip() } }
     .onChange(of: mayThrow) { if !mayThrow { match.cancel() } }
     .onChange(of: direct) { match.cancel() }
@@ -102,17 +104,26 @@ struct ThrowingLine<Controls: View>: View {
         board.root.orientation = player.orientation * reverse
         let stance = board.root.orientation.act(game.spatialStance)
         board.root.position = [player.position.x - stance.x, 0, player.position.z - stance.z]
+        gamePlacement = board.root.transform
         try board.update(game.scene, effects: game.effects)
         try await board.prepareSound()
         board.root.isEnabled = true
         match.lineBoard = board
         ready = true
+        placePitch()
+        try match.refresh()
         while !Task.isCancelled { try await Task.sleep(for: .seconds(60)) }
       } catch is CancellationError {
       } catch {
         match.throwHint = "The throwing line could not be placed. Return to tabletop and try again."
       }
     }
+  }
+
+  private func placePitch() {
+    guard ready else { return }
+    let feet = SIMD3<Float>(player.position.x, 0, player.position.z)
+    board.root.transform = match.replay?.placement(at: feet, facing: player.orientation) ?? gamePlacement
   }
 
   private func record(_ drag: EntityTargetValue<DragGesture.Value>) {

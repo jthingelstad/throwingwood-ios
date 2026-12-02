@@ -1,9 +1,50 @@
 #if os(visionOS)
+import Foundation
 import RealityKit
 import Testing
 @testable import KubbRenderer
 
 @MainActor struct SpatialSceneTests {
+  @Test func replayHoldsTheFrameAndBothViewpointsUseTheSameWood() throws {
+    let folder = try #require(Bundle.module.url(forResource: "build-294", withExtension: nil, subdirectory: "Fixtures/solo"))
+    let save = MatchSave(file: folder.appending(path: "solo-match.json"))
+    let trail = try #require(save.readTrail()?.trail)
+    let entry = try #require(trail.entries.first)
+    let shot = try SpatialShotReplay(snapshot: trail.start, action: entry.action.text, appVersion: "test")
+    #expect(shot.endHash == entry.hash)
+
+    let feet = SIMD3<Float>(1, 0, 2)
+    let facing = simd_quatf(angle: 0.3, axis: [0, 1, 0])
+    let line = shot.placement(at: feet, facing: facing)
+    let startingPieces = shot.scene.items.map(\.center)
+    shot.play()
+    shot.advance(0.4) { _ in }
+    shot.pause()
+    let pausedPieces = shot.scene.items.map(\.center)
+    let pausedRotations = shot.scene.items.map { $0.rotation.vector }
+    #expect(startingPieces != pausedPieces)
+    shot.viewpoint = .target
+    let side = shot.placement(at: feet, facing: facing)
+    #expect(line.translation != side.translation && side.scale == SIMD3<Float>(repeating: 1))
+    // This fixture aims straight from (-2, 0) to (-2, 8) in thrower coordinates.
+    let target = SIMD3<Float>(-2, 0, -4)
+    let distance = simd_distance(side.rotation.act(target) + side.translation, feet + facing.act([0, 0, -1.65]))
+    #expect(distance < 0.001)
+    #expect(!shot.advance(60) { _ in Issue.record("Paused playback emitted sound") })
+    #expect(shot.time == 0.1 && shot.scene.items.map(\.center) == pausedPieces)
+    #expect(shot.scene.items.map { $0.rotation.vector } == pausedRotations)
+    shot.play()
+    shot.advance(60) { _ in }
+    let finalPieces = shot.scene.items.map(\.center)
+    #expect(shot.state == .finished && shot.placement(at: feet, facing: facing).matrix == side.matrix)
+    shot.viewpoint = .line
+    #expect(shot.placement(at: feet, facing: facing).matrix == line.matrix)
+    shot.play()
+    #expect(shot.time == 0 && shot.scene.items.map(\.center) == startingPieces)
+    shot.advance(60) { _ in }
+    #expect(shot.state == .finished && shot.scene.items.map(\.center) == finalPieces)
+  }
+
   @Test func campingClearingStaysInPlaceAndLeavesWhenPracticeChanges() throws {
     let session = try PitchSession(appVersion: "test")
     let line = SpatialPitch(fullSize: true), table = SpatialPitch()

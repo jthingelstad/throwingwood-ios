@@ -30,7 +30,7 @@ private struct ParkView: View {
   @State private var pendingLink: PitchLink?
   private var pitch: PitchSession? { match.pitch }
   private var onPitch: Bool { !online.showing || online.connection?.stage == .match || online.finished != nil }
-  private var mayAct: Bool { phase == .active && !match.switching && message == nil && !setup && !choosingPractice && sheet == nil && !confirmingResignation && online.finished == nil && onPitch && (online.connection.map { !$0.observing && $0.board.acceptsInput } ?? true) }
+  private var mayAct: Bool { phase == .active && !match.switching && match.replay == nil && message == nil && !setup && !choosingPractice && sheet == nil && !confirmingResignation && online.finished == nil && onPitch && (online.connection.map { !$0.observing && $0.board.acceptsInput } ?? true) }
   private var board: SpatialPitch { match.tabletop }
   @State private var setup = false
   @State private var choosingPractice = false
@@ -75,6 +75,7 @@ private struct ParkView: View {
       if ownsGame {
         match.cancel()
         if immersive {
+          match.replay = nil
           openWindow(id: "park")
           match.atLine = false
         } else { online.connection?.background() }
@@ -85,6 +86,7 @@ private struct ParkView: View {
       online.active = phase == .active
       guard online.active else {
         match.lineBoard?.closeTournament()
+        if let replay = match.replay { replay.pause(); return }
         pull = nil
         match.cancel()
         change { try $0.cancelInput() }
@@ -115,12 +117,20 @@ private struct ParkView: View {
           let now = clock.now
           let elapsed = (now - last).components
           last = now
+          let dt = Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18
+          if let replay = match.replay {
+            if immersive, let board = match.lineBoard,
+               replay.advance(dt, feedback: { board.feedback($0, scene: replay.scene) }) {
+              try board.update(replay.scene)
+            }
+            try await Task.sleep(for: .milliseconds(16))
+            continue
+          }
           guard let pitch else { return }
           if pitch.reduceMotion != reduceMotion {
             pitch.reduceMotion = reduceMotion
             try match.refresh()
           }
-          let dt = Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18
           let moved: Bool
           if online.finished != nil { moved = false }
           else if let connection = online.connection { moved = try connection.tick(dt) }
@@ -143,7 +153,7 @@ private struct ParkView: View {
     if immersive {
       ThrowingLine(match: match, mayThrow: mayAct && pitch?.canAim == true,
                    direct: direct, target: target, controls: { controls })
-        .preferredSurroundingsEffect(pitch?.scene.look == "night" ? .systemDark : nil)
+        .preferredSurroundingsEffect(match.replay == nil && pitch?.scene.look == "night" ? .systemDark : nil)
     } else {
       RealityView { content in
         content.add(board.root)
@@ -227,6 +237,27 @@ private struct ParkView: View {
       if let message {
         Text(message)
         Button("Return to game") { self.message = nil; online.leave() }
+      } else if let replay = match.replay {
+        if immersive {
+          Text(replay.state == .finished ? replay.result : "Recorded shot · ¼ speed").font(.headline)
+          #if DEBUG && targetEnvironment(simulator)
+          if ProcessInfo.processInfo.environment["VISION_REPLAY_PROBE"] == "1" {
+            Text(replay.endHash).accessibilityIdentifier("replay-hash")
+          }
+          #endif
+          Picker("Viewpoint", selection: Bindable(replay).viewpoint) {
+            ForEach(SpatialShotReplay.Viewpoint.allCases, id: \.self) { view in Text(view.rawValue).tag(view) }
+          }.pickerStyle(.segmented).frame(width: 280)
+          HStack {
+            switch replay.state {
+            case .ready: Button("Play shot") { replay.play() }.disabled(match.lineBoard == nil)
+            case .playing: Button("Pause") { replay.pause() }
+            case .paused: Button("Resume") { replay.play() }
+            case .finished: Button("Replay") { replay.play() }
+            }
+            Button("Back to game") { leaveReplay() }
+          }.disabled(match.switching)
+        } else { ProgressView("Opening replay") }
       } else if let sheet {
         VisionScoreSheet(sheet: sheet) { self.sheet = nil }
       } else if choosingPractice, let solo {
@@ -282,6 +313,9 @@ private struct ParkView: View {
             .accessibilityIdentifier("direct-trial")
         }
         #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["VISION_REPLAY_PROBE"] == "1" {
+          Text((try? pitch.engine.hash()) ?? "").accessibilityIdentifier("game-hash")
+        }
         if ProcessInfo.processInfo.environment["VISION_CONTROL_PROBE"] == "1" {
           Text(pitch.result?.headline ?? "Waiting for result").accessibilityIdentifier("throw-result")
         }
@@ -381,10 +415,18 @@ private struct ParkView: View {
         Button(position.rawValue) { change { try load(position, on: $0) } }
       }
       Button("Watch the shot") {
-        change {
-          try load(.throwLine, on: $0)
-          try $0.showRecordedThrow(try bundled("ParkAction"))
-        }
+        guard !match.switching else { return }
+        do {
+          let replay = try SpatialShotReplay(snapshot: bundled("ParkSnapshot"), action: bundled("ParkAction"),
+                                             appVersion: VisionOnline.version)
+          match.lineBoard?.closeTournament()
+          match.replayFromTabletop = !immersive
+          match.replay = replay
+          if immersive {
+            suspendThrow()
+            try match.refresh()
+          } else { switchPresentation() }
+        } catch { message = error.localizedDescription }
       }
       Button("Practice") {
         suspendThrow()
@@ -412,22 +454,35 @@ private struct ParkView: View {
   }
 
   private var lineButton: some View {
-    Button(immersive ? "Return to tabletop" : "Throwing line") {
-      guard !match.switching else { return }
-      match.switching = true
-      suspendThrow()
-      Task {
-        defer { match.switching = false }
-        if immersive {
-          openWindow(id: "park")
-          match.atLine = false
-          await dismissSpace()
-        } else if await openSpace(id: "tracked-throw") == .opened {
-          match.atLine = true
-          dismissWindow(id: "park")
-        }
+    Button(immersive ? "Return to tabletop" : "Throwing line", action: switchPresentation)
+      .disabled(match.switching)
+  }
+
+  private func leaveReplay() {
+    guard !match.switching else { return }
+    let returnToTabletop = match.replayFromTabletop
+    match.replay = nil
+    do { try match.refresh() } catch { message = error.localizedDescription }
+    if returnToTabletop { switchPresentation() }
+  }
+
+  private func switchPresentation() {
+    guard !match.switching else { return }
+    match.switching = true
+    suspendThrow()
+    Task {
+      defer { match.switching = false }
+      if immersive {
+        openWindow(id: "park")
+        match.atLine = false
+        await dismissSpace()
+      } else if await openSpace(id: "tracked-throw") == .opened {
+        match.atLine = true
+        dismissWindow(id: "park")
+      } else {
+        match.replay = nil
       }
-    }.disabled(match.switching)
+    }
   }
 
   private func suspendThrow() {
@@ -451,6 +506,7 @@ private struct ParkView: View {
     guard let solo else { pendingLink = link; return }
     if let game = online.connection, game.link == link,
        [.connecting, .reconnecting, .lobby, .match].contains(game.stage) { return }
+    match.replay = nil
     suspendThrow()
     change { try $0.cancelInput(); try $0.finishFlight() }
     setup = false

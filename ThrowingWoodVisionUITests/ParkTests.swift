@@ -77,6 +77,13 @@ final class ParkTests: XCTestCase {
     let leave = app.buttons["Return to tabletop"]
     XCTAssertTrue(leave.waitForExistence(timeout: 15))
     XCTAssertTrue(hint.wait(for: \.label, toEqual: "Pinch the wood, draw back, swing forward and open your fingers.", timeout: 5))
+    app.buttons["Play"].tap()
+    app.buttons["Watch the shot"].tap()
+    XCTAssertTrue(app.buttons["Play shot"].waitForExistence(timeout: 10))
+    XCTAssertFalse(trial.exists)
+    XCTAssertFalse(app.buttons["Throw"].exists)
+    app.buttons["Back to game"].tap()
+    XCTAssertTrue(hint.waitForExistence(timeout: 10))
     app.buttons["Throw"].tap()
     let result = app.staticTexts["throw-result"]
     let changed = NSPredicate(format: "exists == true AND label != %@", "Waiting for result")
@@ -102,7 +109,54 @@ final class ParkTests: XCTestCase {
     XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: changed, object: result)], timeout: 25), .completed)
   }
 
-  @MainActor func testParkPositionsAndRecordedThrow() throws {
+  @MainActor func testWatchTheShotFromBothSidesAndReturnToTheSameRaise() throws {
+    let app = XCUIApplication()
+    app.launchEnvironment["VISION_TEST_SAVE"] = UUID().uuidString
+    app.launchEnvironment["VISION_REPLAY_PROBE"] = "1"
+    app.launch()
+    let menu = app.buttons["Play"]
+    XCTAssertTrue(menu.waitForExistence(timeout: 20))
+    menu.tap()
+    app.buttons["Choose a raise"].tap()
+    let raise = app.buttons["Raise end 1"]
+    XCTAssertTrue(raise.waitForExistence(timeout: 10))
+    let hash = app.staticTexts["game-hash"].label
+    XCTAssertFalse(hash.isEmpty)
+    menu.tap()
+    app.buttons["Watch the shot"].tap()
+    let start = app.buttons["Play shot"]
+    XCTAssertTrue(start.waitForExistence(timeout: 15))
+    XCTAssertEqual(app.staticTexts["replay-hash"].label, "dc4e4d41")
+    start.tap()
+    app.buttons["Pause"].tap()
+    let resume = app.buttons["Resume"]
+    XCTAssertTrue(resume.exists)
+    app.buttons["Target side"].tap()
+    XCTAssertTrue(resume.exists)
+    resume.tap()
+    let verdict = app.staticTexts["3 DOWN"]
+    XCTAssertTrue(verdict.waitForExistence(timeout: 25))
+    app.buttons["Throwing line"].tap()
+    app.buttons["Replay"].tap()
+    XCTAssertTrue(verdict.waitForExistence(timeout: 25))
+    app.buttons["Back to game"].tap()
+    XCTAssertTrue(raise.waitForExistence(timeout: 15))
+    XCTAssertTrue(app.buttons["Throwing line"].exists)
+    XCTAssertEqual(app.staticTexts["game-hash"].label, hash)
+
+    app.buttons["Throwing line"].tap()
+    XCTAssertTrue(app.buttons["Return to tabletop"].waitForExistence(timeout: 15))
+    menu.tap()
+    app.buttons["Watch the shot"].tap()
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    app.buttons["Target side"].tap()
+    app.buttons["Back to game"].tap()
+    XCTAssertTrue(raise.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["Return to tabletop"].exists)
+    XCTAssertEqual(app.staticTexts["game-hash"].label, hash)
+  }
+
+  @MainActor func testParkPositions() throws {
     let app = XCUIApplication()
     app.launch()
     let play = app.buttons["Play"]
@@ -113,9 +167,6 @@ final class ParkTests: XCTestCase {
     XCTAssertTrue(firstEnd.waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Raise end 2"].isEnabled)
     firstEnd.tap()
-    play.tap()
-    app.buttons["Watch the shot"].tap()
-    XCTAssertTrue(app.staticTexts["3 DOWN"].waitForExistence(timeout: 15))
     play.tap()
     app.buttons["Drill the group"].tap()
     XCTAssertTrue(app.staticTexts["Pull down and let go"].waitForExistence(timeout: 5))

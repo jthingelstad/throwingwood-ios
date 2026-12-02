@@ -8,6 +8,14 @@ The app opens at a group of field kubbs, or resumes a saved solo match. Look at 
 
 **Play** opens three repeatable positions. **Drill the group** starts a human inkast. **Choose a raise** starts a human raise with two legal ends. **Throw at the group** restores the batting position. **Watch the shot** replays a recorded baton through that group. It takes three kubbs and ends on web-reference hash `dc4e4d41`. These four JSON resources come from engine 1.9, golden driver match 13, seed 1013 with hand raising and a 16-turn limit. Preserve the numeric text when reading or updating the snapshot and action.
 
+### Watch the recorded shot
+
+Choose **Play → Watch the shot** from the tabletop or the throwing line. The full-size pitch opens with the baton at release. Choose **Play shot** to watch at quarter speed. **Pause** at the first knock, switch to **Target side**, and look across the group at the same instant. **Resume** continues from there. At **3 DOWN**, choose **Replay** to see the same throw from either side. You can turn your head or lean around the wood at either viewpoint.
+
+Choose **Back to game** at any point to return to the turn and the place you entered from. To try the replay candidate in Xcode, run the **ThrowingWoodVision** scheme on an Apple Vision Pro simulator.
+
+### Play at full scale
+
 **Throwing line** opens a mixed immersive space with the pitch in metres. It places the chosen stance at the player's feet on entry. The tabletop window closes and the controls move beside the pitch. Look at a spot on the pitch and pinch to aim. Grab the wood in front of you, draw it towards your chest, and release for an assisted throw. For an underhand throw, swing forward past the pickup point before letting go. Both use the engine’s normal release and flight. **Throw** also works seated at the line. **Return to tabletop** brings back the same game.
 
 Choose **Play → Practice** and select a scene. Camping gives the tabletop luminous pieces and stardust from the recorded throw. At the throwing line, a full moon and stands of pines surround the pitch, with a campfire outside the left sideline. The room dims and stays visible through the gaps between the trees. Reduce Motion uses the same quieter throw effects as the other Apple renderer.
