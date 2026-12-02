@@ -374,4 +374,42 @@ final class VisionTests: XCTestCase {
     let tournament = app.staticTexts["Tournament · USA set"]
     XCTAssertTrue(tournament.waitForExistence(timeout: 20))
   }
+
+  /// "The king is in the way" by the wood (engine 1.13.0's aim.kingInLine): a kept match at
+  /// the person's baton where no line to the field kubb clears the king says so from the
+  /// start, at life size and on the table; one whose offered line is clear does not. The
+  /// positions are the kit's Fixtures/king checkpoints, passed as their text
+  /// (TEST_RUNNER_KING_BEHIND and TEST_RUNNER_KING_CLEAR; skipped without them).
+  @MainActor func testTheKingInTheWayByTheWood() throws {
+    let env = ProcessInfo.processInfo.environment
+    guard let behind = env["KING_BEHIND"], let clear = env["KING_CLEAR"] else {
+      throw XCTSkip("needs TEST_RUNNER_KING_BEHIND and TEST_RUNNER_KING_CLEAR")
+    }
+    func open(_ kept: String) -> XCUIApplication {
+      let app = launch(extra: ["VISION_TEST_KEPT": kept])
+      let resume = element(app, "resume")
+      XCTAssertTrue(resume.waitForExistence(timeout: 30))
+      resume.tap()
+      XCTAssertTrue(element(app, "board-title").waitForExistence(timeout: 30))
+      return app
+    }
+    let words = "The king is in the way"
+    var app = open(behind)
+    let coach = element(app, "coach")
+    XCTAssertTrue(coach.waitForExistence(timeout: 20))
+    XCTAssertTrue(coach.label.hasPrefix(words), coach.label)
+    Thread.sleep(forTimeInterval: 1)
+    shot("20-king-in-the-way-life-size")
+    element(app, "switch-place").tap()
+    Thread.sleep(forTimeInterval: 2.5)
+    XCTAssertTrue(element(app, "coach").waitForExistence(timeout: 20))
+    XCTAssertTrue(element(app, "coach").label.hasPrefix(words), element(app, "coach").label)
+    shot("21-king-in-the-way-tabletop")
+    app.terminate()
+    app = open(clear)
+    Thread.sleep(forTimeInterval: 2.5)
+    let line = element(app, "coach")
+    XCTAssertFalse(line.exists && line.label.contains(words), line.label)
+    shot("22-king-clear-life-size")
+  }
 }

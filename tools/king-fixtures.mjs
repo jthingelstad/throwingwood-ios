@@ -13,6 +13,7 @@
 //                stands off the kubb's axis along the line, so the king is out of it
 //   clear.json   one field kubb on the left, 1.2 m out: the aim offered is clear, and a
 //                stance walked to the far right puts the king in the line
+//   kid-behind.json  behind.json in a Kid match (against the Kid computer)
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -28,13 +29,14 @@ const engine = await Engine.create({ sources });
 const output = join(root, "ThrowingWoodKit/Tests/KubbRendererTests/Fixtures/king");
 mkdirSync(output, { recursive: true });
 await engine.lua.doString(`
-  function kingFixture(rx, ry)
+  function kingFixture(rx, ry, level)
     local session, cmatch = tw.web.session, tw.match
     local s = session.new(session.sceneOptions {
       mode = "match", seed = 3, raising = "auto", first = "B", cpu = "B", scene = "day",
       start = { year = 2026, month = 12, day = 2, hour = 10, min = 0 },
       teams = { A = { name = "Mighty Maple", players = { { name = "Mighty Maple" } } },
-        B = { name = "Computer", players = { { name = "Computer", level = "club" } } } } })
+        B = { name = "Computer", players = { { name = "Computer", level = level ~= "kid" and level or nil } } } },
+      computer = level == "kid" and "kid" or nil })
     local function throwIt(toppled, rest)
       local res = { toppled = toppled, kingToppled = false, touched = {}, bodies = {} }
       if rest then
@@ -55,12 +57,13 @@ await engine.lua.doString(`
   end
 `);
 const make = engine.lua.global.get("kingFixture");
-for (const [name, x, y] of [["behind", 0.02, 4.25], ["aside", 0, 5.5], ["clear", -1.2, 5.5]]) {
-  const snap = make(x, y);
+for (const [name, x, y, level] of [["behind", 0.02, 4.25, "club"], ["aside", 0, 5.5, "club"], ["clear", -1.2, 5.5, "club"],
+  ["kid-behind", 0.02, 4.25, "kid"]]) {
+  const snap = make(x, y, level);
   // the snapshot restores, and says what it should
   engine.restore(snap);
   const need = engine.call("need"), aim = engine.call("aim").aim;
-  console.log(name, "setup.kingInLine", need.setup?.kingInLine, "aim.kingInLine", aim.kingInLine,
+  console.log(name, "kid", need.kid, "setup.kingInLine", need.setup?.kingInLine, "aim.kingInLine", aim.kingInLine,
     "stance", aim.thrower.x.toFixed(3), aim.thrower.set, "circle", aim.marker.x.toFixed(3), aim.marker.y.toFixed(3));
   writeFileSync(join(output, name + ".json"), snap);
 }

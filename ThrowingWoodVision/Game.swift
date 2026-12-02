@@ -92,6 +92,10 @@ import simd
     holdToThrow = defaults.bool(forKey: Self.holdKey)
     scene = defaults.string(forKey: Self.sceneKey) ?? "day"
     leftHanded = defaults.bool(forKey: "vision.leftHanded")
+    #if DEBUG
+    // a UI test's kept match (VISION_TEST_KEPT: a snapshot's text), for Resume to open
+    if let kept = ProcessInfo.processInfo.environment["VISION_TEST_KEPT"] { try? save.write(kept) }
+    #endif
   }
 
   // MARK: Saving
