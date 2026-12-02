@@ -489,8 +489,13 @@ struct WoodComponent: Component {}
     defer { grip = nil; swing.cancel() }
     if let d = swing.delivery() {
       game.release(d)
-    } else {
-      game.hint = swing.armed ? "Swing through before you let go." : "Draw the wood back, then swing it through."
+    } else if swing.armed {
+      game.hint = "Swing through before you let go."
+      game.bump()
+    } else if simd_length(swing.last) > 0.05 {
+      // a pinch that went nowhere along the throw; a quick pinch by the hip (a look and a
+      // pinch to aim, the hand hanging by the wood) says nothing
+      game.hint = "Draw the wood back, then swing it through."
       game.bump()
     }
   }
