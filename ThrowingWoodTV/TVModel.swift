@@ -290,7 +290,8 @@ import SwiftUI
     Task {
       do {
         if try await game.start(seed: Int.random(in: 1...0x7fffffff), at: MatchClock.start().json) {
-          AppCounter.shared.count(.action(.tvMatchStarted))
+          // a Kid pitch's match counts its start and finish only (docs/ANALYTICS.md)
+          AppCounter.shared.count(.action(game.kidPitch ? .matchStartedKid : .tvMatchStarted))
           return
         }
       } catch { game.note = "Could not start the match." }
@@ -328,7 +329,7 @@ import SwiftUI
   func playAgain() {
     remote()
     guard let game = online, game.isHost else { return }
-    AppCounter.shared.count(.action(.playAgain))
+    if !game.kidPitch { AppCounter.shared.count(.action(.playAgain)) }
     replay = nil
     recorder.clear()
     Task {
@@ -712,7 +713,7 @@ import SwiftUI
         countedFinish.map({ $0.pitch != ObjectIdentifier(game) || $0.n != n }) ?? true
       {
         countedFinish = (ObjectIdentifier(game), n)
-        AppCounter.shared.count(.action(.tvMatchFinished))
+        AppCounter.shared.count(.action(game.kidPitch ? .matchFinishedKid : .tvMatchFinished))
       }
       show = next
     }
@@ -731,7 +732,11 @@ import SwiftUI
       switch screen {
       case .start: .tvStart
       case .games: nil
-      case .pitch: online?.stage == .match ? .tvMatch : (made && online?.stage == .lobby ? .tvLobby : nil)
+      case .pitch:
+        // nothing from inside a Kid match but its start and finish (docs/ANALYTICS.md)
+        online?.stage == .match
+          ? (online?.kidPitch == true ? nil : .tvMatch)
+          : (made && online?.stage == .lobby ? .tvLobby : nil)
       }
     guard let shown, shown != countedScreen else { return }
     countedScreen = shown

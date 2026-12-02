@@ -83,14 +83,17 @@ menu, a sheet or a card over a match and back is the same screen.
 
 | Kind | Name | When |
 | --- | --- | --- |
-| screen | `/tv/start` | The start screen. |
-| screen | `/tv/lobby` | The lobby of a pitch this TV made. |
+| screen | `/tv/start` | The start screen, its menu or the screensaver behind it. |
+| screen | `/tv/lobby` | The lobby of a pitch this TV made, the screensaver's kiosk pitch included. |
 | screen | `/tv/match` | A match shown on the TV, its own pitch's or one watched. |
 | action | `pitch_hosted` | Start a pitch for this TV. |
-| action | `tv_match_started` | The TV's START. |
+| action | `tv_match_started` | The TV's START, or a kiosk lobby's countdown, once the match has started. |
 | action | `tv_match_finished` | The winner card of a match on the TV's own pitch. |
 | action | `play_again` | PLAY AGAIN HERE. |
 | action | `computer_added` | ADD COMPUTER in the TV's lobby, once it is added. |
+| action | `attract_started` | The start menu fades and the screensaver begins (each time; `KioskEvents`). |
+| action | `match_started_kid`, `match_finished_kid` | In place of `tv_match_started` and `tv_match_finished` when the TV's pitch is a Kid pitch; a Kid match on the TV counts no `/tv/match` and no `play_again`. |
+| action | `kiosk_joined` | Someone scans the screensaver's code and the TV takes them to the pitch's lobby (`KioskEvents`). |
 
 ## Apple Vision Pro (`ThrowingWoodVision`)
 
