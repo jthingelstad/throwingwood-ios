@@ -239,14 +239,6 @@ cannot take it back), and any match under way until its winner card (`TVModel.as
 A status card leaves at once; the start screen and the screensaver never ask. Where this build
 must update, the TV says where: "Update it in the App Store on this Apple TV." (`TVWords`).
 
-The TV's privacy manifest (`ThrowingWoodTV/PrivacyInfo.xcprivacy`) declares what it collects
-online as the iPhone's does, as far as it applies: User ID (its generated name and the member
-id and key of each pitch) and Gameplay Content. Not Device ID: it joins only pitches of a 12
-character code (member ids of their own) or watches (an observer id in memory), so it never
-keeps or sends the device-wide `kubb.member` id. Its required-reason APIs are UserDefaults
-(`CA92.1`, its own settings) and system boot time (`35F9.1`, the kiosk's clock and the sound
-voices, on the device). `PrivacyManifestTests` holds the three manifests to this.
-
 ## Run it
 
 Open `ThrowingWood.xcodeproj`, pick the **ThrowingWoodTV** scheme and the **Apple TV 4K
