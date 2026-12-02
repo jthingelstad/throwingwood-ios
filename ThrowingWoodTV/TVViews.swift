@@ -326,6 +326,9 @@ struct TVLobby: View {
           team("A")
           team("B")
         }
+        // the teams take the height their players need (six a side with a long name each),
+        // never drawn past their boxes onto the lines under them
+        .fixedSize(horizontal: false, vertical: true)
         let others = game.members.filter { $0.side == nil && !$0.you }
         if !others.isEmpty {
           Text("Also here: " + others.map(\.name).joined(separator: ", ")).font(text(28)).foregroundStyle(Color.tvInk)
@@ -361,15 +364,22 @@ struct TVLobby: View {
     return "Everyone throws from their phone."
   }
 
+  /// A side of five or six takes a smaller line, so both teams and everything under them
+  /// fit the screen.
+  private var crowded: Bool { max(game.players("A").count, game.players("B").count) > 4 }
+
   private func team(_ side: String) -> some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: crowded ? 6 : 14) {
       Text(game.teamNames[side] ?? "Team \(side)").font(display(44)).foregroundStyle(Color.onTeam(side))
       ForEach(game.players(side)) { entry in
-        if let m = entry.member {
-          Text(m.name + (m.host ? " · host" : "") + (m.connected ? "" : " · away")).font(text(30, .semibold))
-        } else if let s = entry.seat {
-          Text(s.name + " · computer").font(text(30, .semibold))
+        Group {
+          if let m = entry.member {
+            Text(m.name + (m.host ? " · host" : "") + (m.connected ? "" : " · away"))
+          } else if let s = entry.seat {
+            Text(s.name + " · computer")
+          }
         }
+        .font(text(crowded ? 26 : 30, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
       }
       if game.players(side).isEmpty { Text("Nobody yet").font(text(30)).opacity(0.8) }
     }
