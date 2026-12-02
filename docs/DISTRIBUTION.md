@@ -261,8 +261,10 @@ first on engine 1.11 and the first to carry the newest engine only (no older mat
 pitch plays; every pitch flat; a pitch that does not change during a match, the Court's foam mat, Techno's own
 sounds, and online play on protocol revision 2 alone; build 452 on TestFlight), `1.8.0 (1.12.0)`
 for the first on engine 1.12, with the inkast aimed by the re-measured tables and the
-computer's baton to go thrown with its current hand (no 1.11 match, save or pitch plays)
-(AGENTS.md "The version a player sees").
+computer's baton to go thrown with its current hand (no 1.11 match, save or pitch plays),
+`1.9.0 (1.13.0)` for the first on engine 1.13, with default aims that keep the king out of
+the line and "The king is in the way" while an aim's line meets it (no 1.12 match, save or
+pitch plays) (AGENTS.md "The version a player sees").
 `scripts/asc.swift` calls the App Store Connect API for the rest (groups,
 What to Test, review submissions).
 
