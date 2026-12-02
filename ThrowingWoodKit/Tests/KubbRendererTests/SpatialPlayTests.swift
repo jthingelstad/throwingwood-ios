@@ -178,6 +178,19 @@ import simd
     #expect(!SpatialPalette.mown(look: "tournament", surface: .sand, x: 0))
   }
 
+  /// The drawn king is the engine's height: its crown is cut into the top of the 30 cm box,
+  /// not stood on it (QA 2026-12-02: the teeth stood 3 cm above, a 33 cm king).
+  @Test func theKingsCrownIsInsideItsHeight() throws {
+    let king = try PieceSpecs.load().king
+    let height = Float(2 * king.hz), width = Float(2 * king.hx)
+    typealias Crown = SpatialPalette.Crown
+    #expect(abs(Crown.toothY(height: height) + Crown.toothHeight / 2 - height / 2) < 1e-6)
+    #expect(Crown.toothY(height: height) - Crown.toothHeight / 2 > 0)
+    // proud of the face by under a millimetre, never wider than the king by more
+    let outer = Crown.toothX(width: width) + Crown.tooth / 2
+    #expect(outer > width / 2 && outer - width / 2 < 0.001)
+  }
+
   @Test func theYawTurnsThePitchToTheWayAPersonFaces() {
     #expect(PitchAnchor.yaw(facing: [0, 0, -1]) == 0)
     #expect(abs(PitchAnchor.yaw(facing: [-1, 0, 0]) - .pi / 2) < 1e-6)
