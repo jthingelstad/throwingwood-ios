@@ -8,6 +8,11 @@ import SwiftUI
 /// their frames, so the order is the screen's and nothing drawn is left unread.
 struct MeterReader: View {
   let model: GameModel, pitch: PitchSession, need: MatchNeed, playing: Bool
+  /// The session's revision: SwiftUI compares a view's stored values to decide whether to
+  /// run its body again, and the hand-off going (or a raise show ending) changes nothing
+  /// else here (the same need, the same session), so without it the meter stayed out of
+  /// VoiceOver for the first throw of every turn.
+  let revision: Int
   @Environment(\.screenGeometry) private var screen
 
   var body: some View {
@@ -62,6 +67,8 @@ struct MeterReader: View {
 /// The minimap as one image with a spoken summary (PitchScene.mapSummary), on its frame.
 struct MapReader: View {
   let model: GameModel, pitch: PitchSession, need: MatchNeed
+  /// The session's revision, as MeterReader's: the hand-off going changes nothing else.
+  let revision: Int
   @Environment(\.screenGeometry) private var screen
 
   var body: some View {
