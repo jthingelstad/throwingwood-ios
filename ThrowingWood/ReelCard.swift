@@ -130,6 +130,7 @@ struct ReelCard: View {
           ShareLink(item: tall) { Label(ReelWords.share, systemImage: "square.and.arrow.up") }
             .buttonStyle(WoodButton(accent: true))
             .accessibilityHint("Shares the tall video file")
+            .simultaneousGesture(TapGesture().onEnded { model.count(.reelShared) })
         }
         Button(ReelWords.copyLink) {
           UIPasteboard.general.string = reel.link.absoluteString

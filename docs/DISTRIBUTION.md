@@ -337,6 +337,12 @@ other name it is sent and refuses a document or a start that names one.
 - The pitch handshake sends a versioned user agent. Private report tags identify the
   client and engine version. Sharing a pitch through the system sheet sends its URL to
   the destination the user picks.
+- Anonymous counts of screens and actions (docs/ANALYTICS.md, the one list) go to
+  Tinylytics App analytics from Release builds on devices: names from a fixed list, how
+  many of each, the platform, the marketing version and a random key made each UTC day and
+  held in memory only. No identifier, name, pitch code, score or anything typed; nothing
+  from a Debug build, a simulator or a test; nothing from inside a Kid match but its start
+  and finish. The Apple Vision Pro app sends nothing else.
 - A match against the computer leaves the phone only when the player presses SHARE AND
   MAKE THE REEL on its share card. That sends the finished match (its options, actions
   and result) under the generated name picked on the card to the API, which checks the
@@ -352,8 +358,13 @@ which go privately to the developer and are never shown to anyone else.
 
 ## App Privacy worksheet
 
-Published in App Store Connect on 2026-11-22 as written here.
-Answer **Yes** to data collection and **No** to tracking. There are no ad or analytics SDKs. Practice and solo stay on the phone unless the player sends feedback or shares a finished solo match for its highlight reel. Sound and haptic preferences stay on the phone. Multiplayer retains identifiable gameplay on the first-party service. The developer also uses the private game records to study throws and improve play. Apple's Analytics purpose covers that use of gameplay data.
+Published in App Store Connect on 2026-11-22 as written here, but for **Usage Data —
+Product Interaction**, which the anonymous counts (docs/ANALYTICS.md) add: the label in App
+Store Connect is the owner's to change, before the first build with the counts goes to the
+App Store. Its answers: collected **Yes**; used for **Analytics** only; **not linked** to
+the user; **not** used for tracking.
+Answer **Yes** to data collection and **No** to tracking. There are no ad or analytics SDKs: the counts are the app's own few lines, sent to Tinylytics.
+ Practice and solo stay on the phone unless the player sends feedback or shares a finished solo match for its highlight reel. Sound and haptic preferences stay on the phone. Multiplayer retains identifiable gameplay on the first-party service. The developer also uses the private game records to study throws and improve play. Apple's Analytics purpose covers that use of gameplay data.
 
 | App Store Connect type | Purpose | What travels or is kept |
 | --- | --- | --- |
@@ -362,53 +373,56 @@ Answer **Yes** to data collection and **No** to tracking. There are no ad or ana
 | User Content — Gameplay Content | App Functionality, Analytics | Teams, generated names, actions, board state and scores support play, shared replays and analysis of recorded games. |
 | User Content — Customer Support | App Functionality | A player can send free text privately to the developer: two answers about a throw, or one box of any other feedback. |
 | Diagnostics — Other Diagnostic Data | App Functionality | The report includes build, engine, viewport, time, and game state needed to reproduce the throw. |
+| Usage Data — Product Interaction | Analytics | Counts of screens shown and actions taken, from a fixed list, with the platform, the marketing version and a random key for the UTC day. Not linked to the user. |
 
 **Contact Info — Name** comes off: no name the person types is collected; a generated
 name is made from the game's words and holds nothing about the person. Mark the five
-types **linked to the user**: records connect the installation, the pitch and its
-generated names. Even a report with substituted member IDs can be joined back to the game by pitch and document version. Mark tracking **No** for each type. Ordinary aim and HOLLER's preset phrases and emoji are transient. The app requests no contacts, location, photos, microphone, advertising identifier or payments. Its add-only `NSPhotoLibraryAddUsageDescription` is there for the share sheet's Save Video on a highlight reel; iOS asks then, and the app never reads the library. A reel request sends only the pitch code and the version number of its kept match, and the video is downloaded from the site. Review the public privacy-policy URL and these answers against the submitted build. [Apple's privacy definitions](https://developer.apple.com/app-store/app-privacy-details/)
+types above Product Interaction **linked to the user**: records connect the installation, the pitch and its
+generated names. Mark **Product Interaction not linked**: its requests carry no member,
+device or player id, no name and no code, only fixed names and how many, and the daily key
+is random, made fresh each UTC day and on each launch, and kept nowhere (Apple's own
+example of protection is stripping identifiers before collection; nothing ties the counts
+back to anyone). Even a report with substituted member IDs can be joined back to the game by pitch and document version. Mark tracking **No** for each type. Ordinary aim and HOLLER's preset phrases and emoji are transient. The app requests no contacts, location, photos, microphone, advertising identifier or payments. Its add-only `NSPhotoLibraryAddUsageDescription` is there for the share sheet's Save Video on a highlight reel; iOS asks then, and the app never reads the library. A reel request sends only the pitch code and the version number of its kept match, and the video is downloaded from the site. Review the public privacy-policy URL and these answers against the submitted build. [Apple's privacy definitions](https://developer.apple.com/app-store/app-privacy-details/)
 
-### For 1.8.0: one label for three apps
+### From 1.8.0: one label for three apps
 
 App Privacy is answered once for the app and covers every platform in the record
 ([Apple](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy)),
 so from 1.8.0 the label speaks for the iPhone and iPad, the Apple TV and the Apple Vision
-Pro apps together. Checked against `main` at `3e3a1aa` on 2026-12-02.
+Pro apps together. The anonymous counts (pull request 132, docs/ANALYTICS.md) are on
+`main`, so the answers are the table above: data collected Yes, tracking No; the five types
+linked to the user and none used for tracking (Identifiers User ID and Device ID, App
+Functionality; User Content Gameplay Content, App Functionality and Analytics, and Customer
+Support, App Functionality; Diagnostics Other Diagnostic Data, App Functionality); and
+**Usage Data, Product Interaction**: collected, Analytics only, **not linked**, not used for
+tracking. Contact Info Name stays off. The label in App Store Connect is the owner's to
+change, before a build with the counts goes to the App Store; the web's privacy page
+already says what the counts send (its pull request 225).
 
-**Without pull request 132 (as main is): the answers above stand, unchanged.** Data
-collected: Yes. Tracking: No. The five types, each linked to the user, none used for
-tracking: Identifiers User ID and Device ID (App Functionality); User Content Gameplay
-Content (App Functionality, Analytics) and Customer Support (App Functionality);
-Diagnostics Other Diagnostic Data (App Functionality). Contact Info Name stays off.
+- **Apple TV** adds nothing to the label but the counts. It joins and hosts pitches through
+  the same kit (`OnlinePitch`) as the iPhone: its generated name, a member id (one of its
+  own on a pitch of a 12 character code, which every pitch it makes has; an observer id of
+  its own when it watches), the key the pitch gave it (Keychain), presence, the engine it
+  carries, and the match's actions for the computer players it runs. It reads
+  `/versions.json`. It has no Send feedback, no share and no highlight reel.
+- **Apple Vision Pro** sends only the counts: it has no online play, and the counts are its
+  one network request. Hand tracking and world tracking stay on the device and are never
+  stored or sent, so the label's Body (Hands) and Surroundings types do not apply. Its
+  score sheet's Share is the system share sheet, the player's own choice of destination.
 
-- **Apple TV** adds nothing new to the label. It joins and hosts pitches through the same
-  kit (`OnlinePitch`) as the iPhone: its generated name, a member id (one of its own on a
-  pitch of a 12 character code, which every pitch it makes has; an observer id of its own
-  when it watches), the key the pitch gave it (Keychain), presence, the engine it carries,
-  and the match's actions for the computer players it runs. It reads `/versions.json`. It
-  has no Send feedback, no share and no highlight reel.
-- **Apple Vision Pro** sends nothing: it has no online play and no network code. Hand
-  tracking and world tracking stay on the device and are never stored or sent, so the
-  label's Body (Hands) and Surroundings types do not apply. Its score sheet's Share is the
-  system share sheet, the player's own choice of destination.
+"No ads, no tracking" in the listing stays true.
 
-**With pull request 132 (anonymous counts, Tinylytics), add one type:** Usage Data,
-Product Interaction: collected Yes, purpose Analytics only, **not linked** to the user, not
-used for tracking. The counts are fixed names of screens and actions with the platform and
-app version, under a random key that changes every UTC day and is kept in memory only, sent
-only from Release builds on devices. All three apps send them (Vision Pro's first network
-request), so the label changes for all three at once. Everything else stays as above; "No
-ads, no tracking" in the listing stays true. The web's privacy page changes with it (its
-pull request 225); the two merge together, before a build with the counts is uploaded for
-the App Store.
+**Privacy manifests.** Each app carries its own. `ThrowingWood/PrivacyInfo.xcprivacy`
+(iPhone and iPad) declares the five types above and Product Interaction (not linked,
+Analytics only); it still also declares `NSPrivacyCollectedDataTypeName`, which this
+worksheet takes off, and one of the two should change so they agree
+(docs/store/RELEASE-1.8.0.md, S10). `ThrowingWoodTV/PrivacyInfo.xcprivacy` declares User ID,
+Device ID and Gameplay Content as the iPhone does (the TV plays on the same pitches through
+the same `OnlinePitch`) and Product Interaction; `ThrowingWoodVision/PrivacyInfo.xcprivacy`
+declares Product Interaction alone, the headset's only data that leaves it. The TV and
+Vision Pro manifests came with the counts (RELEASE-1.8.0.md, M3).
 
-**Privacy manifests on main:** `ThrowingWood/PrivacyInfo.xcprivacy` only. The Apple TV
-(`ThrowingWoodTV/`) and Vision Pro (`ThrowingWoodVision/`) targets have none, though both
-use `UserDefaults` and `systemUptime` (docs/store/RELEASE-1.8.0.md, M3). Pull request 132
-adds both. The iPhone's manifest also declares `NSPrivacyCollectedDataTypeName`, which this
-worksheet takes off; one of the two should change so they agree (RELEASE-1.8.0.md, S10).
-
-The bundled `PrivacyInfo.xcprivacy` declares two required-reason categories. `CA92.1` covers the app's own UserDefaults for settings and its random member key in GameModel, GameFeedback and DeviceMemberIDStore. `35F9.1` covers elapsed time within the app. PitchAudio compares systemUptime to each sound voice's busy-until time. That clock stays on device. The report's wall-clock timestamp comes from Date. The core, Lua and musl supply game logic and math. [Apple's required reasons](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)
+Each manifest declares two required-reason categories. `CA92.1` covers the app's own UserDefaults for settings and its random member key in GameModel, GameFeedback and DeviceMemberIDStore. `35F9.1` covers elapsed time within the app. PitchAudio compares systemUptime to each sound voice's busy-until time. That clock stays on device. The report's wall-clock timestamp comes from Date. The core, Lua and musl supply game logic and math. [Apple's required reasons](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)
 
 ## Age-rating worksheet
 

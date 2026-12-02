@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import KubbEngine
+import KubbPitch
 import KubbRenderer
 import Observation
 import simd
@@ -23,7 +24,10 @@ import simd
 
   /// The accessibility throw: look, pinch and hold to charge, let go. Off by default.
   var holdToThrow: Bool {
-    didSet { UserDefaults.standard.set(holdToThrow, forKey: Self.holdKey) }
+    didSet {
+      UserDefaults.standard.set(holdToThrow, forKey: Self.holdKey)
+      if holdToThrow, !oldValue { count(.throwByHoldingOn) }
+    }
   }
   static let holdKey = "vision.holdToThrow"
   /// The scene chosen on Home, kept on the device: Play the computer, Practice and Inspect a
@@ -126,6 +130,7 @@ import simd
         UserDefaults.standard.set(digest, forKey: Self.refusedKey)
         // in progress "can no longer be continued", finished "replayed"
         message = VersionWords.oldKept(kept)
+        count(.oldDataRefused)
       }
     } catch { canResume = false }
   }
@@ -180,6 +185,14 @@ import simd
       try s.startSolo(name: name, selections: picks, throw: ThrowChoice.load(.standard), save: save)
       kind = .match
       resetPresentation()
+      countedOpen = true
+      if level == "kid" || s.kidLineOut != nil {
+        AppCounter.shared.count(.action(.matchStartedKid))
+      } else {
+        count(.matchStartedSolo)
+        count(.scene(scene))
+        count(.opponent(level))
+      }
     }
   }
 
@@ -189,6 +202,7 @@ import simd
       try s.restore(text, save: save)
       kind = .match
       resetPresentation()
+      countedOpen = s.need?.kind != "over"
     }
   }
 
@@ -197,6 +211,8 @@ import simd
       try s.practice(scene: scene, throw: ThrowChoice.load(.standard))
       kind = .practice
       resetPresentation()
+      count(.practiceStarted)
+      count(.scene(scene))
     }
   }
 
@@ -240,6 +256,10 @@ import simd
       } else { handoffAge = 0 }
       if chargeStart != nil { bump() }
       if moved { bump() }
+      if countedOpen, kind == .match, s.need?.kind == "over" {
+        countedOpen = false
+        AppCounter.shared.count(.action(s.kidLineOut != nil ? .matchFinishedKid : .matchFinishedSolo))
+      }
     } catch { message = String(describing: error) }
   }
 
@@ -266,6 +286,7 @@ import simd
     } catch is OldMatch {
       // only Resume opens a kept match here, and Home offers it only for one in progress
       message = VersionWords.oldSave
+      count(.oldDataRefused)
     } catch { message = String(describing: error) }
   }
 
@@ -380,6 +401,7 @@ import simd
     guard let track = lastTrack else { return }
     inspection = nil
     replay = Replay(track: track)
+    count(.replayOpened)
     bump()
   }
 
@@ -396,7 +418,26 @@ import simd
     let live = session?.hasPlayback == true ? session?.spatialPlaybackTime : nil
     inspection = Inspection(pieces: pieces, track: replay?.track ?? lastTrack, at: replay?.time ?? live)
     replay?.playing = false
+    count(.visionPositionInspector)
     bump()
+  }
+
+  // MARK: Counts (docs/ANALYTICS.md)
+
+  /// A match started and not yet counted finished (in memory only).
+  @ObservationIgnored private var countedOpen = false
+  /// A Kid match is the one being played: nothing from inside it is counted but its start
+  /// and finish.
+  private var inKidMatch: Bool { kind == .match && session?.kidLineOut != nil }
+  /// One screen from the fixed list, unless inside a Kid match.
+  func count(_ screen: CountedScreen) {
+    guard !inKidMatch else { return }
+    AppCounter.shared.count(.screen(screen))
+  }
+  /// One action from the fixed list, unless inside a Kid match.
+  private func count(_ action: CountedAction?) {
+    guard let action, !inKidMatch else { return }
+    AppCounter.shared.count(.action(action))
   }
 
   func endInspection() {

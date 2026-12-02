@@ -119,6 +119,7 @@ struct OnlineCards: View {
       // the way to the App Store, and nothing that joins again
       Text(UpdateWords.onlineTitle).cardTitle()
       Text(VersionWords.needsNewest).fixedSize(horizontal: false, vertical: true)
+        .onAppear { AppCounter.shared.count(.action(.updateRequiredShown)) }
       UpdateButton(model: model, accent: true)
     case .noGame:
       // an observer's join made the pitch: it has left at once (the web's words, but

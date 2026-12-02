@@ -357,6 +357,7 @@ struct MatchMenu: View {
     QuietButton(pitch.need?.resignPending == nil ? "RESIGN" : "RESIGNING…") {
       model.perform {
         try pitch.resign()
+        model.count(.matchResigned)
         model.screen = .match
       }
     }.disabled(pitch.need?.resignPending != nil)
@@ -1204,7 +1205,10 @@ struct MatchScreen: View {
         QuietButton("HOME", action: model.home)
       }
     }
-    .onAppear { model.prepareShare() }
+    .onAppear {
+      model.prepareShare()
+      model.countMatchFinished()
+    }
   }
 
   /// REMATCH, the winner card's go: the host's online, a match against the computer's

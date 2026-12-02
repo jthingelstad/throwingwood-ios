@@ -96,6 +96,7 @@ struct UpdateOnlineRows: View {
   var body: some View {
     Text(UpdateWords.onlineTitle).cardTitle()
     Text(UpdateWords.onlineText).fixedSize(horizontal: false, vertical: true)
+      .onAppear { AppCounter.shared.count(.action(.updateRequiredShown)) }
   }
 }
 
@@ -108,6 +109,7 @@ struct UpdateKeepCard: View {
       VStack(alignment: .leading, spacing: 12) {
         Text(UpdateWords.keepTitle).cardTitle()
         Text(UpdateWords.keepText).fixedSize(horizontal: false, vertical: true)
+          .onAppear { AppCounter.shared.count(.action(.updateRequiredShown)) }
       }
     } buttons: {
       ButtonRow {

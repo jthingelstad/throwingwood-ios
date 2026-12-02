@@ -26,8 +26,14 @@ import SwiftUI
   }()
 
   var screen = Screen.start {
-    didSet { if screen != oldValue { screenChanged(from: oldValue) } }
+    didSet {
+      if screen != oldValue { screenChanged(from: oldValue) }
+      countScreen()
+    }
   }
+  /// The last screen counted and the last match counted finished (countScreen): in memory.
+  @ObservationIgnored private var countedScreen: CountedScreen?
+  @ObservationIgnored private var countedFinish: (pitch: ObjectIdentifier, n: Int)?
   private(set) var online: OnlinePitch?
   /// This TV made the pitch (it is the pitch's first player, so its host while it is on).
   private(set) var made = false
@@ -128,6 +134,7 @@ import SwiftUI
   /// joining it as a player (`create`). Either way the TV hosts it by hand: no countdown.
   func host() {
     remote()
+    AppCounter.shared.count(.action(.pitchHosted))
     if !updates.state.blocksOnline, let p = kioskPitch, p.stage == .lobby, p.isHost, Self.people(p) == 0 {
       show(p, kiosk: false)
       return
@@ -282,7 +289,10 @@ import SwiftUI
     countdownLeft = nil
     Task {
       do {
-        if try await game.start(seed: Int.random(in: 1...0x7fffffff), at: MatchClock.start().json) { return }
+        if try await game.start(seed: Int.random(in: 1...0x7fffffff), at: MatchClock.start().json) {
+          AppCounter.shared.count(.action(.tvMatchStarted))
+          return
+        }
       } catch { game.note = "Could not start the match." }
       // not started (the lineup changed under it, a refusal): a kiosk counts down again
       countdown = KioskCountdown()
@@ -298,7 +308,12 @@ import SwiftUI
   /// The host's computer seats (the iPhone host's ADD COMPUTER, level, TO A / TO B and
   /// REMOVE): the same lobby writes, through `OnlinePitch`, the engine's reducers deciding
   /// every rule (six a team, people and computers together).
-  func addComputer(_ side: String) { seat { try await $0.addComputer(side) } }
+  func addComputer(_ side: String) {
+    seat {
+      try await $0.addComputer(side)
+      AppCounter.shared.count(.action(.computerAdded))
+    }
+  }
   func seatLevel(_ seat: LobbySeat, _ level: String) { self.seat { try await $0.seatLevel(seat.id, level) } }
   func moveSeat(_ seat: LobbySeat, to side: String) { self.seat { try await $0.moveSeat(seat, .across(side)) } }
   func removeSeat(_ seat: LobbySeat) { self.seat { try await $0.removeSeat(seat) } }
@@ -313,6 +328,7 @@ import SwiftUI
   func playAgain() {
     remote()
     guard let game = online, game.isHost else { return }
+    AppCounter.shared.count(.action(.playAgain))
     replay = nil
     recorder.clear()
     Task {
@@ -361,6 +377,7 @@ import SwiftUI
   /// back as the same member, the same watcher, on return.
   func phase(_ phase: ScenePhase) {
     active = phase == .active
+    if active { countScreen() }
     if phase == .background {
       online?.background()
       if let p = kioskPitch, !kioskSuspended {
@@ -691,13 +708,34 @@ import SwiftUI
     }
     let next = Broadcast(game: game, replay: replay, made: made, handoff: handoffLine(game))
     if next != show {
+      if made, show.winner == nil, next.winner != nil, let n = game.controller.matchNumber,
+        countedFinish.map({ $0.pitch != ObjectIdentifier(game) || $0.n != n }) ?? true
+      {
+        countedFinish = (ObjectIdentifier(game), n)
+        AppCounter.shared.count(.action(.tvMatchFinished))
+      }
       show = next
     }
+    countScreen()
     if Self.probing {
       let text = "\(game.displayedSeqForProbe) \(game.displayedHash)"
       if text != probe { probe = text }
     }
     return drew
+  }
+
+  /// The screen shown, counted when it is another than the last counted (docs/ANALYTICS.md):
+  /// the start, the lobby of a pitch this TV made, a match watched.
+  private func countScreen() {
+    let shown: CountedScreen? =
+      switch screen {
+      case .start: .tvStart
+      case .games: nil
+      case .pitch: online?.stage == .match ? .tvMatch : (made && online?.stage == .lobby ? .tvLobby : nil)
+      }
+    guard let shown, shown != countedScreen else { return }
+    countedScreen = shown
+    AppCounter.shared.count(.screen(shown))
   }
 
   /// Someone's turn starting (the banner the pitch gives a watcher), held on screen as a

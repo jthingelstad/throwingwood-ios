@@ -1,3 +1,4 @@
+import KubbPitch
 import KubbRenderer
 import SwiftUI
 
@@ -9,6 +10,7 @@ struct ThrowingWoodVisionApp: App {
     WindowGroup(id: "home") {
       Navigator(game: game) { nav in
         HomeView(game: game, enter: nav.enter, inspectSet: nav.inspectSet)
+          .onAppear { AppCounter.shared.count(.screen(.visionHome)) }
       }
     }
     .windowResizability(.contentSize)
@@ -18,6 +20,7 @@ struct ThrowingWoodVisionApp: App {
     WindowGroup(id: "table") {
       Navigator(game: game) { nav in
         TabletopView(game: game, switchPlace: nav.switchPlace, goHome: nav.goHome)
+          .onAppear { game.count(.visionTabletop) }
           .onDisappear { nav.closed(.table) }
       }
     }
@@ -28,6 +31,7 @@ struct ThrowingWoodVisionApp: App {
     ImmersiveSpace(id: "life") {
       Navigator(game: game) { nav in
         LifeSizeView(game: game, switchPlace: nav.switchPlace, goHome: nav.goHome)
+          .onAppear { game.count(.visionLifeSize) }
           .onDisappear { nav.closed(.life) }
       }
     }
@@ -35,6 +39,7 @@ struct ThrowingWoodVisionApp: App {
 
     WindowGroup(id: "set", for: String.self) { $scene in
       SetInspectorView(scene: scene ?? "day")
+        .onAppear { AppCounter.shared.count(.screen(.visionSetInspector)) }
     }
     .windowStyle(.volumetric)
     .defaultSize(width: 0.8, height: 0.5, depth: 0.4, in: .meters)

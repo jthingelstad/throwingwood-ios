@@ -1,0 +1,89 @@
+import KubbPitch
+import KubbRenderer
+
+// The iPhone and iPad app's anonymous counts (docs/ANALYTICS.md, the one list): the screen
+// as it changes, and the fixed actions where they happen. Only names from the kit's lists
+// go (AppCounter); nothing from inside a Kid match but its start and its finish (the owner
+// has not ruled on Kid matches).
+
+extension GameModel {
+  /// A Kid match is the one on the pitch (its Kid line is drawn).
+  var kidMatchShown: Bool { pitch?.kidLineOut != nil }
+
+  /// One action, unless a Kid match is on the screen.
+  func count(_ action: CountedAction?) {
+    guard let action, !kidMatchShown else { return }
+    AppCounter.shared.count(.action(action))
+  }
+
+  /// The screen now shown, counted when it is another than the last one counted (a menu,
+  /// a sheet or a card over a match and back is the same screen).
+  func countScreen() {
+    let shown: CountedScreen? =
+      switch screen {
+      case .home: .home
+      case .practice: .practice
+      case .match: sealed != nil ? .replay : online != nil ? .onlineMatch : .solo
+      case .pitch: .onlineLobby
+      case .settings: .settings
+      default: nil
+      }
+    guard let shown, shown != countedScreen else { return }
+    countedScreen = shown
+    guard !kidMatchShown else { return }
+    AppCounter.shared.count(.screen(shown))
+  }
+
+  /// A match starting on this device: solo from `start`, online when the pitch's match
+  /// begins (once a match number, a reconnect is not a start).
+  func countMatchStarted() {
+    guard let pitch else { return }
+    if let online {
+      guard !online.observing, let n = online.controller.matchNumber else { return }
+      let key = MatchKey(pitch: ObjectIdentifier(online), n: n)
+      guard countedStart != key else { return }
+      countedStart = key
+    } else {
+      countedSoloOpen = true
+    }
+    if kidMatchShown || online?.kidPitch == true {
+      AppCounter.shared.count(.action(.matchStartedKid))
+      return
+    }
+    count(online == nil ? .matchStartedSolo : .matchStartedOnline)
+    count(.scene(pitch.scene.look ?? "day"))
+    if online == nil { count(.opponent(selections["computer"])) }
+    let control: CountedAction =
+      switch meter.kind {
+      case .clock: .throwClock
+      case .linear: .throwLinear
+      case .direct: .throwDirect
+      }
+    count(control)
+  }
+
+  /// The winner card shown: once for each match this device played.
+  func countMatchFinished() {
+    guard sealed == nil, pitch != nil else { return }
+    if let online {
+      guard !online.observing, let n = online.controller.matchNumber else { return }
+      let key = MatchKey(pitch: ObjectIdentifier(online), n: n)
+      guard countedFinish != key else { return }
+      countedFinish = key
+    } else {
+      guard countedSoloOpen else { return }
+      countedSoloOpen = false
+    }
+    if kidMatchShown || online?.kidPitch == true {
+      AppCounter.shared.count(.action(.matchFinishedKid))
+      return
+    }
+    count(online == nil ? .matchFinishedSolo : .matchFinishedOnline)
+  }
+}
+
+/// A match on a pitch, kept in memory only so a reconnect is not counted again.
+struct MatchKey: Equatable {
+  let pitch: ObjectIdentifier
+  let n: Int
+}

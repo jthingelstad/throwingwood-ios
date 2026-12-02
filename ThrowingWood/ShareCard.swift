@@ -52,6 +52,7 @@ extension GameModel {
     share.onShared = { [weak self, weak share] code in
       // an answer for a match that is no longer the winner card's changes nothing
       guard let self, let share, self.share === share else { return }
+      self.count(.shareCardMade)
       self.shared(code)
     }
     self.share = share
@@ -96,6 +97,7 @@ extension GameModel {
     let pitch = SealedPitch(code: link.code)
     sealed = pitch
     screen = .sealed
+    count(.replayOpened)
     loadSealed(pitch)
   }
 
@@ -127,6 +129,7 @@ extension GameModel {
       refresh()
     } catch is OldMatch {
       pitch.phase = .old
+      count(.oldDataRefused)
       screen = .sealed
     } catch let scene as SceneUnavailable {
       pitch.phase = .sceneUnavailable(scene.message)
