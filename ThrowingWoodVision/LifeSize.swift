@@ -45,7 +45,8 @@ struct LifeSizeView: View {
       rig.placeAttachments(game)
     } attachments: {
       Attachment(id: "panel") {
-        MatchPanel(game: game, place: .life, switchPlace: switchPlace, goHome: goHome)
+        MatchPanel(game: game, place: .life, switchPlace: switchPlace, goHome: goHome,
+                   moveBoard: { rig.movePanelHere() })
       }
       ForEach(0..<2, id: \.self) { i in
         Attachment(id: "end-\(i)") { RaiseEndSlot(game: game, index: i) }
@@ -338,9 +339,11 @@ struct WoodComponent: Component {}
       opacity = max(0, 1 - Float(f.t / 0.25))
     } else {
       if anchor != f.to {
+        // a board brought here stays until the person has walked off (the pitch came a way)
+        if let held = panelHeld, simd_distance(held, feet) > 0.5 { panelHeld = nil }
         anchor = f.to
         place.transform = Transform(rotation: anchor.rotation, translation: anchor.translation)
-        placePanel()
+        if panelHeld == nil { placePanel() }
         f.t = max(f.t, 0.25)
       }
       opacity = min(1, Float((f.t - 0.25) / 0.35))
@@ -349,15 +352,45 @@ struct WoodComponent: Component {}
     fade = opacity >= 1 && anchor == f.to ? nil : f
   }
 
-  /// The board stands a little ahead and to the left of the person, facing them.
+  /// The board stands beside the pitch, just outside the sideline nearer the person and
+  /// ahead of their line, facing them: never over their own half, where it would
+  /// cover the kubbs being raised. "Move board here" puts it in front of them instead until
+  /// the pitch next comes to them.
   private func placePanel() {
     guard let panel else { return }
-    let r = simd_quatf(angle: entryYaw ?? 0, axis: [0, 1, 0])
-    let spot = feet + r.act([-0.72, 1.12, -1.45])
+    // the sidelines stand at x ±2.5 m in the pitch frame
+    let side: Float = anchoredSpot.x > 0.8 ? 1 : -1
+    // 3 m up the pitch: about 45 degrees aside, and nothing on the pitch lies behind it
+    let beside = anchor.room([side * (2.5 + 0.6), 0, anchoredSpot.z - 3])
+    face(panel, at: [beside.x, 1.2, beside.z], toward: feet + [0, 1.12, 0])
+    panel.scale = .init(repeating: 1.8)
+  }
+
+  /// The board in front of where the person looks, at a comfortable reach.
+  /// Where the person stood when they brought the board in front of them: the pitch's own
+  /// moves leave it there until they walk off.
+  private var panelHeld: SIMD3<Float>?
+
+  func movePanelHere() {
+    guard let panel else { return }
+    panelHeld = feet
+    let eye: SIMD3<Float>, ahead: SIMD3<Float>
+    if let head = tracker.head() {
+      eye = head.position
+      let flat = SIMD3<Float>(head.forward.x, 0, head.forward.z)
+      ahead = simd_length(flat) > 0.1 ? simd_normalize(flat) : simd_quatf(angle: entryYaw ?? 0, axis: [0, 1, 0]).act([0, 0, -1])
+    } else {
+      eye = feet + [0, 1.5, 0]
+      ahead = simd_quatf(angle: entryYaw ?? 0, axis: [0, 1, 0]).act([0, 0, -1])
+    }
+    face(panel, at: eye + ahead * 1.3 + [0, -0.3, 0], toward: eye)
+    panel.scale = .init(repeating: 1.1)
+  }
+
+  private func face(_ panel: Entity, at spot: SIMD3<Float>, toward: SIMD3<Float>) {
     panel.position = spot
-    let toward = feet + [0, 1.12, 0] - spot
-    panel.orientation = simd_quatf(angle: atan2(toward.x, toward.z), axis: [0, 1, 0])
-    panel.scale = .init(repeating: 1.25)
+    let d = toward - spot
+    panel.orientation = simd_quatf(angle: atan2(d.x, d.z), axis: [0, 1, 0])
   }
 
   func placeAttachments(_ game: Game) {

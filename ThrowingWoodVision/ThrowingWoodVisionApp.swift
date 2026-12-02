@@ -12,6 +12,8 @@ struct ThrowingWoodVisionApp: App {
       }
     }
     .windowResizability(.contentSize)
+    // Home is what opens when nothing else is: a launch never comes back to a lone table or set
+    .defaultLaunchBehavior(.presented)
 
     WindowGroup(id: "table") {
       Navigator(game: game) { nav in
@@ -21,6 +23,7 @@ struct ThrowingWoodVisionApp: App {
     }
     .windowStyle(.volumetric)
     .defaultSize(width: 0.72, height: 0.42, depth: 0.95, in: .meters)
+    .restorationBehavior(.disabled)
 
     ImmersiveSpace(id: "life") {
       Navigator(game: game) { nav in
@@ -35,6 +38,12 @@ struct ThrowingWoodVisionApp: App {
     }
     .windowStyle(.volumetric)
     .defaultSize(width: 0.8, height: 0.5, depth: 0.4, in: .meters)
+    .restorationBehavior(.disabled)
+    // beside Home, never on top of its buttons
+    .defaultWindowPlacement { _, context in
+      if let home = context.windows.first(where: { $0.id == "home" }) { return WindowPlacement(.trailing(home)) }
+      return WindowPlacement()
+    }
   }
 }
 

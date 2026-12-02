@@ -64,8 +64,8 @@ final class VisionTests: XCTestCase {
     let play = element(app, "play-computer")
     XCTAssertTrue(play.waitForExistence(timeout: 30))
     shot("01-home")
-    play.tap()
     element(app, "scene-day").tap()
+    play.tap()
     element(app, "level-club").tap()
     let title = element(app, "board-title")
     XCTAssertTrue(title.waitForExistence(timeout: 30))
@@ -143,8 +143,8 @@ final class VisionTests: XCTestCase {
     let app = launch()
     let play = element(app, "play-computer")
     XCTAssertTrue(play.waitForExistence(timeout: 30))
-    play.tap()
     element(app, "scene-snow").tap()
+    play.tap()
     element(app, "level-kid").tap()
     let title = element(app, "board-title")
     XCTAssertTrue(title.waitForExistence(timeout: 30))
@@ -166,8 +166,8 @@ final class VisionTests: XCTestCase {
     let app = launch(hold: false, extra: ["VISION_FAKE_SWING": "1"])
     let practice = element(app, "practice")
     XCTAssertTrue(practice.waitForExistence(timeout: 30))
-    practice.tap()
     element(app, "scene-day").tap()
+    practice.tap()
     let line = element(app, "board-line")
     XCTAssertTrue(line.waitForExistence(timeout: 30))
     let landed = NSPredicate(format: "label != %@ AND label != %@", "Throw at a kubb", "")
@@ -181,8 +181,8 @@ final class VisionTests: XCTestCase {
     let app = launch(hold: false)
     let practice = element(app, "practice")
     XCTAssertTrue(practice.waitForExistence(timeout: 30))
-    practice.tap()
     element(app, "scene-tournament").tap()
+    practice.tap()
     let switchPlace = element(app, "switch-place")
     XCTAssertTrue(switchPlace.waitForExistence(timeout: 30))
     XCTAssertFalse(element(app, "hold-to-throw").exists)
@@ -196,8 +196,8 @@ final class VisionTests: XCTestCase {
     let app = launch(hold: false)
     let open = element(app, "inspect-set")
     XCTAssertTrue(open.waitForExistence(timeout: 30))
-    open.tap()
     element(app, "scene-neon").tap()
+    open.tap()
     let numbers = element(app, "set-numbers")
     XCTAssertTrue(numbers.waitForExistence(timeout: 20))
     XCTAssertTrue(numbers.label.contains("90") || app.staticTexts["90 × 90 × 300 mm"].exists)
@@ -212,15 +212,14 @@ final class VisionTests: XCTestCase {
     XCTAssertTrue(practice.waitForExistence(timeout: 30))
     for id in ["day", "beach", "night", "tournament", "court", "snow", "bw", "neon", "mars"] {
       XCTAssertTrue(practice.waitForExistence(timeout: 20), id)
-      practice.tap()
       element(app, "scene-\(id)").tap()
+      practice.tap()
       let scene = element(app, "board-scene")
       XCTAssertTrue(element(app, "hold-to-throw").waitForExistence(timeout: 30), id)
       Thread.sleep(forTimeInterval: 1.5)
       shot("07-scene-\(id)")
       XCTAssertFalse(scene.label.isEmpty)
-      element(app, "more").tap()
-      app.buttons["Home"].tap()
+      element(app, "board-home").tap()
     }
   }
 
@@ -228,8 +227,8 @@ final class VisionTests: XCTestCase {
     let app = launch()
     let practice = element(app, "practice")
     XCTAssertTrue(practice.waitForExistence(timeout: 30))
-    practice.tap()
     element(app, "scene-neon").tap()
+    practice.tap()
     let hold = element(app, "hold-to-throw")
     XCTAssertTrue(hold.waitForExistence(timeout: 30))
     hold.press(forDuration: 1.85)
@@ -238,5 +237,108 @@ final class VisionTests: XCTestCase {
     let line = element(app, "board-line")
     let landed = NSPredicate(format: "label != %@ AND label != %@", "Throw at a kubb", "")
     XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landed, object: line)], timeout: 20), .completed)
+  }
+
+  /// The scene is chosen on Home itself: a non-default one is marked, Play the computer
+  /// starts on it, and Resume names it.
+  @MainActor func testHomePicksTheSceneAndResumeNamesIt() throws {
+    let app = launch()
+    let camping = element(app, "scene-night")
+    XCTAssertTrue(camping.waitForExistence(timeout: 30))
+    camping.tap()
+    XCTAssertTrue(camping.isSelected)
+    XCTAssertFalse(element(app, "scene-day").isSelected)
+    Thread.sleep(forTimeInterval: 1)
+    shot("10-home-scene-camping")
+    element(app, "play-computer").tap()
+    XCTAssertEqual(element(app, "level-scene").label, "Camping")
+    element(app, "level-beginner").tap()
+    let scene = element(app, "board-scene")
+    XCTAssertTrue(scene.waitForExistence(timeout: 30))
+    XCTAssertTrue(scene.label.hasPrefix("CAMPING"), scene.label)
+    // Home from life size: the home window again, the match kept and named
+    element(app, "board-home").tap()
+    let resume = element(app, "resume")
+    XCTAssertTrue(resume.waitForExistence(timeout: 30))
+    XCTAssertTrue(resume.label.contains("Camping"), resume.label)
+    XCTAssertTrue(element(app, "scene-night").isSelected)
+    Thread.sleep(forTimeInterval: 1)
+    shot("11-home-resume-camping")
+  }
+
+  /// More, New match… asks once, then returns to Home with the scene choice; the kept match
+  /// stays until a new one starts. In practice, More changes the scene in place.
+  @MainActor func testNewMatchFromTheBoardAndChangeSceneInPractice() throws {
+    let app = launch()
+    let play = element(app, "play-computer")
+    XCTAssertTrue(play.waitForExistence(timeout: 30))
+    element(app, "scene-beach").tap()
+    play.tap()
+    element(app, "level-kid").tap()
+    let title = element(app, "board-title")
+    XCTAssertTrue(title.waitForExistence(timeout: 30))
+    // the board stands beside the pitch; bring it in front (here, the simulator's fixed view)
+    element(app, "move-board").tap()
+    Thread.sleep(forTimeInterval: 1)
+    shot("16-board-moved-here")
+    element(app, "more").tap()
+    let newMatch = app.buttons["New match…"]
+    XCTAssertTrue(newMatch.waitForExistence(timeout: 10))
+    Thread.sleep(forTimeInterval: 1)
+    shot("12-more-menu-match")
+    newMatch.tap()
+    let confirm = element(app, "confirm-new-match")
+    XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+    confirm.tap()
+    XCTAssertTrue(play.waitForExistence(timeout: 30))
+    XCTAssertTrue(element(app, "scene-beach").isSelected)
+    XCTAssertTrue(element(app, "resume").label.contains("Beach"))
+
+    // practice: Change scene switches in place, on the board
+    element(app, "practice").tap()
+    let scene = element(app, "board-scene")
+    XCTAssertTrue(scene.waitForExistence(timeout: 30))
+    XCTAssertTrue(scene.label.hasPrefix("BEACH"), scene.label)
+    element(app, "move-board").tap()
+    element(app, "more").tap()
+    let change = element(app, "change-scene")
+    XCTAssertTrue(change.waitForExistence(timeout: 10))
+    change.tap()
+    // a submenu's items keep their names, not their identifiers
+    let mars = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label == %@ AND identifier != %@", "Mars", "scene-mars")).firstMatch
+    XCTAssertTrue(mars.waitForExistence(timeout: 10))
+    Thread.sleep(forTimeInterval: 1)
+    shot("13-more-menu-change-scene")
+    mars.tap()
+    let onMars = NSPredicate(format: "label BEGINSWITH %@", "MARS")
+    XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: onMars, object: scene)], timeout: 20), .completed, scene.label)
+
+    // the table's board has Home too, and it comes back to the home window
+    element(app, "switch-place").tap()
+    Thread.sleep(forTimeInterval: 2.5)
+    XCTAssertTrue(element(app, "board-home").waitForExistence(timeout: 20))
+    shot("14-tabletop")
+    element(app, "board-home").tap()
+    XCTAssertTrue(play.waitForExistence(timeout: 30))
+    XCTAssertTrue(element(app, "scene-mars").isSelected)
+  }
+
+  /// Inspect a set opens beside Home, so Home's buttons stay pressable for a second set.
+  @MainActor func testTwoSetsFromHome() throws {
+    let app = launch(hold: false)
+    let open = element(app, "inspect-set")
+    XCTAssertTrue(open.waitForExistence(timeout: 30))
+    element(app, "scene-mars").tap()
+    open.tap()
+    XCTAssertTrue(element(app, "set-numbers").waitForExistence(timeout: 20))
+    Thread.sleep(forTimeInterval: 1)
+    shot("15-set-beside-home")
+    XCTAssertTrue(element(app, "scene-tournament").isHittable)
+    element(app, "scene-tournament").tap()
+    XCTAssertTrue(open.isHittable)
+    open.tap()
+    let tournament = app.staticTexts["Tournament · USA set"]
+    XCTAssertTrue(tournament.waitForExistence(timeout: 20))
   }
 }
