@@ -18,6 +18,7 @@ struct LifeSizeView: View {
     RealityView { content, attachments in
       content.add(rig.place)
       rig.place.addChild(rig.stage.root)
+      rig.stage.root.addChild(rig.scenery.root)
       rig.place.components.set(OpacityComponent(opacity: 0))
       content.add(rig.wood)
       rig.panel = attachments.entity(for: "panel")
@@ -59,6 +60,7 @@ struct LifeSizeView: View {
       // in the background a computed throw lands and is kept, and nothing stays held
       if phase != .active {
         rig.dropGrip()
+        rig.scenery.close()
         game.background()
       }
     }
@@ -76,6 +78,7 @@ struct LifeSizeView: View {
     .preferredSurroundingsEffect(rig.dims(game) ? .systemDark : nil)
     .task {
       await rig.stage.prepareSound()
+      await rig.prepareScenery()
       let clock = ContinuousClock()
       var last = clock.now
       while !Task.isCancelled {
@@ -88,6 +91,7 @@ struct LifeSizeView: View {
           game.tick(dt)
         }
         rig.stage.reduceMotion = reduceMotion
+        game.session?.reduceMotion = reduceMotion
         rig.frame(game, dt: dt)
         try? await Task.sleep(for: .milliseconds(11))
       }
@@ -95,7 +99,10 @@ struct LifeSizeView: View {
     .task {
       await rig.tracker.run { hand in rig.hand(hand, game: game) }
     }
-    .onDisappear { rig.tracker.stop() }
+    .onDisappear {
+      rig.tracker.stop()
+      rig.scenery.close()
+    }
   }
 
   /// One pinch-and-hold, by what it starts on: the wood (without hand tracking, a drag that
@@ -148,6 +155,8 @@ struct WoodComponent: Component {}
   let place = Entity()
   let wood = Entity()
   let tracker = HandTracker()
+  /// Camping's pines and the Tournament's live neighbours round the pitch.
+  let scenery = SpatialScenery()
   var panel: Entity?
   var ends: [Entity] = []
   var placeButton: Entity?
@@ -291,8 +300,19 @@ struct WoodComponent: Component {}
     if let s {
       stage.update(look: s.spatialLook, surface: s.spatialSurface, set: s.spatialSet, ground: s.spatialGround,
                    shown: shown, inspection: game.inspection, dt: dt)
+      // the scenery lives with the match, and stands still while a moment is replayed or held
+      if game.kind == nil { scenery.close() }
+      else if game.replay == nil, game.inspection == nil, active { scenery.tick(session: s, dt: dt) }
     }
     placeWood(game)
+  }
+
+  func prepareScenery() async {
+    var takes: [AudioFileResource] = []
+    for url in PitchSession.knockSounds {
+      if let r = try? await AudioFileResource(contentsOf: url) { takes.append(r) }
+    }
+    scenery.use(knocks: takes)
   }
 
   private func stepFade(_ dt: Double) {

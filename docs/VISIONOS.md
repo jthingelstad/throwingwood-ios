@@ -107,7 +107,9 @@ All nine scenes come from the engine's scene catalogue. The ground is drawn from
 which from engine 1.11 is flat on every pitch (the owner's decision of 2026-12-01: a ground shape a player cannot
 learn goes, and Real Pitch is how each surface treats wood); no wear, craters or footprints are drawn. Each uses its own set's
 paint (Classic, USA at the Tournament, Minnesota in Snow, NASA on Mars), and Mars's rocks and the Court's fixtures
-stand where the engine has them. Techno is a set of light: dark pieces with glowing edges in team colours, a pink
+stand where the engine has them. At life size Camping stands in its clearing of pines under the moon, by a campfire, and the Tournament has its
+numbered neighbouring pitches playing their own matches round yours (their own engine on their own queue, quiet and
+far; still under Reduce Motion), from the kit's scenery (`SpatialScenery`). Techno is a set of light: dark pieces with glowing edges in team colours, a pink
 king, a light trail behind the thrown piece and a ring where a piece hits the floor, with a synthesized knock.
 The Court's knock is a duller thud on its foam mat. Every other scene uses the iPhone's wood knocks. Every knock
 is spatial, from where the throw is. Reduce Motion drops the trail and keeps the rings from growing.
