@@ -363,8 +363,7 @@ Product Interaction**, which the anonymous counts (docs/ANALYTICS.md) add: the l
 Store Connect is the owner's to change, before the first build with the counts goes to the
 App Store. Its answers: collected **Yes**; used for **Analytics** only; **not linked** to
 the user; **not** used for tracking.
-Answer **Yes** to data collection and **No** to tracking. There are no ad or analytics SDKs: the counts are the app's own few lines, sent to Tinylytics.
- Practice and solo stay on the phone unless the player sends feedback or shares a finished solo match for its highlight reel. Sound and haptic preferences stay on the phone. Multiplayer retains identifiable gameplay on the first-party service. The developer also uses the private game records to study throws and improve play. Apple's Analytics purpose covers that use of gameplay data.
+Answer **Yes** to data collection and **No** to tracking. There are no ad or analytics SDKs: the counts are the app's own few lines, sent to Tinylytics. Practice and solo stay on the phone unless the player sends feedback or shares a finished solo match for its highlight reel. Sound and haptic preferences stay on the phone. Multiplayer retains identifiable gameplay on the first-party service. The developer also uses the private game records to study throws and improve play. Apple's Analytics purpose covers that use of gameplay data.
 
 | App Store Connect type | Purpose | What travels or is kept |
 | --- | --- | --- |
@@ -422,7 +421,7 @@ the same `OnlinePitch`) and Product Interaction; `ThrowingWoodVision/PrivacyInfo
 declares Product Interaction alone, the headset's only data that leaves it. The TV and
 Vision Pro manifests came with the counts (RELEASE-1.8.0.md, M3).
 
-Each manifest declares two required-reason categories. `CA92.1` covers the app's own UserDefaults for settings and its random member key in GameModel, GameFeedback and DeviceMemberIDStore. `35F9.1` covers elapsed time within the app. PitchAudio compares systemUptime to each sound voice's busy-until time. That clock stays on device. The report's wall-clock timestamp comes from Date. The core, Lua and musl supply game logic and math. [Apple's required reasons](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)
+Each manifest declares two required-reason categories. `CA92.1` covers the app's own UserDefaults for settings and its random member key in GameModel, GameFeedback and DeviceMemberIDStore. `35F9.1` covers elapsed time within the app. PitchAudio compares systemUptime to each sound voice's busy-until time; the TV's kiosk clock (TVModel.now) and the headset's charge of a held throw read it too. That clock stays on device. The report's wall-clock timestamp comes from Date. The core, Lua and musl supply game logic and math. [Apple's required reasons](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)
 
 ## Age-rating worksheet
 

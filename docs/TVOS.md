@@ -137,8 +137,9 @@ and `AttractMatchTests` plays a whole attract match and the next scene's start.
 - **Screensaver sound**, Quiet by default: the attract match's knocks at the quiet level, or
   Off. A pitch's match is at full, as before.
 
-The places for the analytics counter are `KioskEvents.note(.attractStarted)` (each time the
-menu fades) and `.kioskJoined` (each time a scan takes the TV to a lobby); they do nothing yet.
+Attract mode's two counts go through `KioskEvents.note`: `attract_started` (each time the
+menu fades) and `kiosk_joined` (each time a scan takes the TV to a lobby), anonymous counts
+like the rest (docs/ANALYTICS.md).
 
 ### A phone without the app
 

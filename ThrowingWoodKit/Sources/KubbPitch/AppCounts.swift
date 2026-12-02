@@ -109,6 +109,8 @@ public enum CountedAction: String, CaseIterable, Sendable {
   case tvMatchFinished = "tv_match_finished"
   case playAgain = "play_again"
   case computerAdded = "computer_added"
+  case attractStarted = "attract_started"
+  case kioskJoined = "kiosk_joined"
   // Apple Vision Pro
   case throwByHoldingOn = "throw_by_holding_on"
 
