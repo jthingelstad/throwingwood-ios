@@ -176,6 +176,39 @@ final class VisionTests: XCTestCase {
     XCTAssertFalse(line.label.contains("SLOW"), line.label)
   }
 
+  /// The simulator has no hand tracking, as a headset whose player tapped Don't Allow has
+  /// none: at life size the coach line and the board say the swing needs it, the board
+  /// offers Throw by holding in one press, and the throw then works (QA visionos 9, M4).
+  @MainActor func testWithoutHandTrackingTheBoardOffersThrowByHolding() throws {
+    let app = launch(hold: false)
+    let practice = element(app, "practice")
+    XCTAssertTrue(practice.waitForExistence(timeout: 30))
+    element(app, "scene-day").tap()
+    practice.tap()
+    let off = element(app, "hands-off")
+    XCTAssertTrue(off.waitForExistence(timeout: 30), "the board says the swing is off")
+    let coach = element(app, "coach")
+    XCTAssertTrue(coach.waitForExistence(timeout: 20))
+    XCTAssertTrue(coach.label.contains("hand tracking") && coach.label.contains("Throw by holding"), coach.label)
+    XCTAssertFalse(element(app, "hold-to-throw").exists)
+    Thread.sleep(forTimeInterval: 1.5)
+    shot("hands-off-board")
+    let on = element(app, "hold-on")
+    XCTAssertTrue(on.exists)
+    on.tap()
+    let hold = element(app, "hold-to-throw")
+    XCTAssertTrue(hold.waitForExistence(timeout: 10))
+    XCTAssertFalse(off.exists, "the notice goes once Throw by holding is on")
+    XCTAssertEqual(hold.label, "Throw")
+    // and the throw it offers works
+    let line = element(app, "board-line")
+    hold.press(forDuration: 1.85)
+    let landed = NSPredicate(format: "label != %@ AND label != %@", "Throw at a kubb", "")
+    XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landed, object: line)], timeout: 30), .completed)
+    Thread.sleep(forTimeInterval: 1)
+    shot("hands-off-holding-thrown")
+  }
+
   /// Without Throw by holding, the wood waits at the table's near edge for a pinch.
   @MainActor func testTheTableOffersTheWood() throws {
     let app = launch(hold: false)

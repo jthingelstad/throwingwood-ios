@@ -323,6 +323,48 @@ import simd
     #expect(miss < 0.5)
   }
 
+  /// Vision Pro's VoiceOver throw (QA visionos 1): the hold let go on the mark, the planned
+  /// draw, as one action: the same delivery as that hold, a throw that lands at the target,
+  /// and nothing to throw while the session cannot aim.
+  @Test func theVoiceOverThrowIsTheHoldLetGoOnTheMark() throws {
+    let s = try PitchSession(appVersion: "test")
+    try s.practice(scene: "day")
+    let planned = try #require(SpatialCharge.planned(s))
+    #expect(planned == SpatialCharge.delivery(draw: SpatialCharge.draw(after: SpatialCharge.seconds(for: s.spatialPlannedDraw))))
+    let thrown = try Self.throwOnce(s, planned)
+    let rest = try #require(thrown.rest)
+    #expect(simd_distance(SIMD2(rest.x, rest.z), SIMD2(thrown.marker.x, thrown.marker.z)) < 0.5)
+    #expect(!thrown.result.words.map(\.text).contains("SLOW"))
+    // a throw in the air: nothing to throw again until it has landed
+    let busy = try PitchSession(appVersion: "test")
+    try busy.practice(scene: "day")
+    let id = try #require(busy.beginMeterInput())
+    #expect(try busy.applyDirectStroke(planned, contact: id))
+    #expect(!busy.canAim && SpatialCharge.planned(busy) == nil)
+  }
+
+  /// What Vision Pro says when its swing cannot see the hands (QA visionos 9, M4): nothing
+  /// while asking or tracking; otherwise a coach line and board lines that name hand
+  /// tracking and Throw by holding, Settings where allowing it helps, and the pinch, pull
+  /// and push only where no hand tracking runs (it is the fallback then).
+  @Test func theSwingSaysWhenItCannotSeeTheHands() throws {
+    for state in [HandAccess.asking, .tracking] {
+      #expect(!state.swingOff && state.coachLine == nil && state.boardLines == nil)
+    }
+    for state in [HandAccess.denied, .unsupported, .failed, .lost, .unseen] {
+      #expect(state.swingOff)
+      let coach = try #require(state.coachLine)
+      let board = try #require(state.boardLines).joined(separator: " ")
+      #expect(coach.contains("Throw by holding"), "\(state)")
+      #expect(board.contains("hand tracking") && board.contains("Throw by holding works without hand tracking"), "\(state)")
+      #expect(board.contains("Settings, Apps, Throwing Wood") == (state == .denied), "\(state)")
+      #expect(coach.contains("Settings, Apps, Throwing Wood") == (state == .denied), "\(state)")
+      #expect(board.contains("pull it back and push it forward") == (state != .unseen), "\(state)")
+      #expect(!coach.lowercased().contains("swing underhand"))
+    }
+    #expect(HandAccess.holdButton == "Turn on Throw by holding")
+  }
+
   @Test func aSwungDeliveryThrowsAndLands() throws {
     let s = try PitchSession(appVersion: "test")
     try s.practice(scene: "day")

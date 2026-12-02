@@ -40,11 +40,19 @@ import simd
   /// Throws this device has made: the first few get a line of coaching by the wood.
   private(set) var throwsMade = UserDefaults.standard.integer(forKey: "vision.throwsMade")
 
-  /// A few words by the wood: what went wrong with the last stroke, or for a new player how
-  /// to throw. Empty when there is nothing to say.
+  /// Whether the life-size swing can see the hands (the headset's `HandTracker` sets it).
+  var hands = HandAccess.asking
+  /// The swing cannot be used now (hand tracking denied, missing, stopped or not seeing a
+  /// hand) and Throw by holding is off: the coach line and the board say so on every throw,
+  /// and the board offers Throw by holding. Only at life size, where the swing is the throw.
+  var handsOff: Bool { place == .life && kind != nil && !holdToThrow && hands.swingOff }
+
+  /// A few words by the wood: what went wrong with the last stroke, why the swing is off,
+  /// or for a new player how to throw. Empty when there is nothing to say.
   var coachLine: String {
     guard canThrow else { return "" }
     if !hint.isEmpty { return hint }
+    if handsOff, let line = hands.coachLine { return line }
     guard throwsMade < 3 else { return "" }
     if holdToThrow { return "Look at the target, pinch and hold, let go." }
     let wood = throwsKubb ? "kubb" : "baton"
@@ -102,10 +110,11 @@ import simd
   /// Look at the kept match without entering it.
   func checkSaved() {
     guard kind == nil else { return }
-    var digest = ""
+    var digest = "", kept = ""
     do {
       let s = try ensureSession()
       guard let text = try save.read(), !text.isEmpty else { canResume = false; return }
+      kept = text
       digest = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
       try s.restore(text, save: save)
       canResume = s.need != nil && s.need?.kind != "over"
@@ -115,7 +124,8 @@ import simd
       canResume = false
       if UserDefaults.standard.string(forKey: Self.refusedKey) != digest {
         UserDefaults.standard.set(digest, forKey: Self.refusedKey)
-        message = VersionWords.oldMatch
+        // in progress "can no longer be continued", finished "replayed"
+        message = VersionWords.oldKept(kept)
       }
     } catch { canResume = false }
   }
@@ -253,9 +263,9 @@ import simd
       let s = try ensureSession()
       try body(s)
       bump()
-    } catch let old as OldMatch {
-      message = VersionWords.oldMatch
-      _ = old
+    } catch is OldMatch {
+      // only Resume opens a kept match here, and Home offers it only for one in progress
+      message = VersionWords.oldSave
     } catch { message = String(describing: error) }
   }
 
@@ -312,6 +322,16 @@ import simd
       hint = "Hold a little longer before letting go."
       bump()
     }
+  }
+
+  /// The accessibility throw for VoiceOver (whose activate is a tap, which cannot hold): a
+  /// throw at the planned strength, the draw the ring's mark shows, as a hold let go on the
+  /// mark makes it (`SpatialCharge.planned`).
+  @discardableResult func throwAtPlannedStrength() -> Bool {
+    guard canThrow, let s = session else { return false }
+    chargeStart = nil
+    guard let d = SpatialCharge.planned(s) else { return false }
+    return release(d)
   }
 
   func cancelCharge() {
