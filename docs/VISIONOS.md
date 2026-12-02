@@ -153,7 +153,9 @@ The simulator has no hand tracking and no floor, so these are guesses until some
   two fight.
 - **Comfort**: the fade when the pitch comes to you, the board's place (ahead left, about 1.6 m) and size, the
   height of the raise numbers.
-- **Floor placement**: the space's origin is taken as the floor under the person when it opens.
+- **Floor placement**: the space's origin is taken as the floor under the person when it opens. World tracking
+  starts with the space, apart from the hand tracking permission; if no head pose comes in 4 s the origin stands
+  in, and the first real pose places the pitch again.
 - **Spatial audio**: that knocks sound from where they happen, and the Techno and Court sounds.
 
 ## Building and testing

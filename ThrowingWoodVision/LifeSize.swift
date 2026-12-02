@@ -96,6 +96,7 @@ struct LifeSizeView: View {
       }
     }
     .task {
+      // the head first, then the hands once their permission is answered
       await rig.tracker.run { hand in rig.hand(hand, game: game) }
     }
     .onDisappear {
@@ -180,6 +181,9 @@ struct WoodComponent: Component {}
   private var shownPieces: [SpatialPiece] = []
   private var moving: String?
   private var wasReplay = false
+  /// The pitch was placed from the stand-in origin; the first real head pose replaces it.
+  private var standIn = false
+  private var replace = false
 
   // the stroke
   private var swing = SpatialSwing(mode: .swing, travel: SpatialSwing.lifeTravel)
@@ -261,11 +265,20 @@ struct WoodComponent: Component {}
     if let head = tracker.head() {
       feet = [head.position.x, 0, head.position.z]
       hip = max(0.7, min(1.05, head.position.y * 0.56))
-      if entryYaw == nil { entryYaw = PitchAnchor.yaw(facing: head.forward) }
+      if entryYaw == nil || standIn {
+        // the first real pose: the pitch is placed from it, replacing any stand-in
+        entryYaw = PitchAnchor.yaw(facing: head.forward)
+        if standIn { standIn = false; placedFor = ""; replace = true }
+      }
     } else {
       waited += dt
-      // no world tracking (the simulator): the floor's origin, facing -z
-      if entryYaw == nil && waited > 0.4 { entryYaw = 0; feet = .zero }
+      // no head pose: the floor's origin facing -z stands in, at once where there is no world
+      // tracking (the simulator), and only after a long wait where tracking is starting
+      if entryYaw == nil && waited > (HandTracker.noWorldTracking ? 0.4 : 4) {
+        entryYaw = 0
+        feet = .zero
+        standIn = true
+      }
     }
     guard entryYaw != nil else { return }
     // where the person should be: at the line for their throw, or a replay's viewpoint
@@ -282,9 +295,11 @@ struct WoodComponent: Component {}
       } else {
         // the pitch comes to the person for their own throw, never while they watch
         let a = baseAnchor()
-        if opacity == 0 || wasReplay || (s?.canAim == true && (anchor.yaw != a.yaw || anchor.needsMoving(stance: stanceSpot, feet: feet))) {
+        if opacity == 0 || wasReplay || replace
+            || (s?.canAim == true && (anchor.yaw != a.yaw || anchor.needsMoving(stance: stanceSpot, feet: feet))) {
           moveTo(a)
           anchoredSpot = stanceSpot
+          replace = false
         }
         wasReplay = false
       }

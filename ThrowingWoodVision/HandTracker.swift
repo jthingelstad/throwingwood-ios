@@ -14,24 +14,33 @@ import simd
     let time: TimeInterval
   }
 
-  private let session = ARKitSession()
+  /// World tracking runs from the start, apart from the hands, so the head is known while
+  /// the hand tracking permission is still being asked.
+  private let worldSession = ARKitSession()
+  private let handSession = ARKitSession()
   private let hands = HandTrackingProvider()
   private let world = WorldTrackingProvider()
   private(set) var available = false
   private(set) var worldTracking = false
+  /// This device has no world tracking (the simulator may not): the space's origin stands in.
+  static var noWorldTracking: Bool { !WorldTrackingProvider.isSupported }
+
+  /// Starts world tracking at once (head poses for placing the pitch).
+  func startWorld() async {
+    guard WorldTrackingProvider.isSupported, !worldTracking else { return }
+    do {
+      try await worldSession.run([world])
+      worldTracking = true
+    } catch {}
+  }
 
   /// Runs until cancelled, calling `update` for each tracked hand.
   func run(_ update: @escaping @MainActor (Hand) -> Void) async {
-    var providers: [any DataProvider] = []
-    if WorldTrackingProvider.isSupported { providers.append(world) }
-    if HandTrackingProvider.isSupported {
-      let auth = await session.requestAuthorization(for: [.handTracking])
-      if auth[.handTracking] == .allowed { providers.append(hands) }
-    }
-    guard !providers.isEmpty else { return }
-    do { try await session.run(providers) } catch { return }
-    worldTracking = providers.contains { $0 is WorldTrackingProvider }
-    guard providers.contains(where: { $0 is HandTrackingProvider }) else { return }
+    await startWorld()
+    guard HandTrackingProvider.isSupported else { return }
+    let auth = await handSession.requestAuthorization(for: [.handTracking])
+    guard auth[.handTracking] == .allowed else { return }
+    do { try await handSession.run([hands]) } catch { return }
     available = true
     for await event in hands.anchorUpdates {
       let anchor = event.anchor
@@ -54,5 +63,8 @@ import simd
     return (SIMD3<Float>(m.columns.3.x, m.columns.3.y, m.columns.3.z), -SIMD3<Float>(m.columns.2.x, m.columns.2.y, m.columns.2.z))
   }
 
-  func stop() { session.stop() }
+  func stop() {
+    handSession.stop()
+    worldSession.stop()
+  }
 }
