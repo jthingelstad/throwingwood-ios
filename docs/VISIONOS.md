@@ -113,8 +113,9 @@ At life size Camping stands in its clearing of pines under the moon, by a campfi
 numbered neighbouring pitches playing their own matches round yours (their own engine on their own queue, quiet and
 far), both from the kit's scenery (`SpatialScenery`). Snow falls in Snow. Techno is a set of light: dark pieces
 with glowing edges in team colours, a pink king, a light trail behind the thrown piece and a ring where a piece hits
-the floor, with a synthesized knock. The Court's knock is a duller thud on its foam mat. Every other scene uses the
-iPhone's wood knocks, and every knock is spatial, from where the throw is. Reduce Motion drops the trail and the
+the floor. Its sounds are the kit's own (`SceneSounds`): synthesized hits, floor tones and the king's fall, calmer
+under Reduce Motion; on the Court wood lands with the foam mat's thud. Every other scene uses the iPhone's recorded
+wood knocks, and every sound is spatial, from where the throw is. Reduce Motion drops the trail and the
 falling snow, keeps the rings from growing and stands the Tournament's neighbours still.
 
 Online play is not in this build. The prototype's path could not be carried into this app with little effort, so it
