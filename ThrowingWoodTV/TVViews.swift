@@ -161,37 +161,12 @@ struct TVRoot: View {
     ZStack {
       Color(SceneSkin.day.field).ignoresSafeArea()
       switch model.screen {
-      case .start: TVStart(model: model)
+      case .start: TVAttract(model: model)
       case .games: TVGames(model: model)
       case .pitch: TVPitch(model: model)
       }
     }
   }
-}
-
-/// The start screen: two things, big.
-struct TVStart: View {
-  @Bindable var model: TVModel
-  var body: some View {
-    HStack(alignment: .center, spacing: 80) {
-      VStack(alignment: .leading, spacing: 18) {
-        Text("Kubb").font(display(64)).foregroundStyle(Color.tvInk)
-        Text("Throwing Wood").font(display(120)).foregroundStyle(Color.tvInk)
-        Text("Show the match on the TV. Throw with your phone.").font(text(32)).foregroundStyle(Color.tvInk)
-        if !model.notice.isEmpty { Text(model.notice).font(text(28, .bold)).foregroundStyle(Color.tvInk) }
-      }
-      .frame(maxWidth: 760, alignment: .leading)
-      VStack(spacing: 44) {
-        TVButton(title: TVWords.host, line: TVWords.hostLine, go: true) { model.host() }
-          .prefersDefaultFocus(true, in: namespace)
-        TVButton(title: TVWords.watch, line: TVWords.watchLine) { model.openGames() }
-      }
-      .frame(width: 820)
-    }
-    .padding(80)
-    .focusScope(namespace)
-  }
-  @Namespace private var namespace
 }
 
 /// The open games list (the pitch server's `GET /open`), a row each, and a code for a
@@ -374,6 +349,7 @@ struct TVLobby: View {
       }
       VStack(alignment: .leading, spacing: 24) {
         Text(game.observing ? TVWords.watching : "The pitch").font(display(60)).foregroundStyle(Color.tvInk)
+        if model.kiosk { kioskLine }
         HStack(alignment: .top, spacing: 30) {
           team("A")
           team("B")
@@ -421,6 +397,31 @@ struct TVLobby: View {
       titleVisibility: .visible, presenting: picked
     ) { seat in
       seatChoices(seat)
+    }
+  }
+
+  /// A kiosk pitch (someone scanned the screensaver's code): the countdown to the match
+  /// that starts by itself, or what it waits for.
+  @ViewBuilder private var kioskLine: some View {
+    Group {
+      if let n = model.countdownLeft {
+        HStack(alignment: .firstTextBaseline, spacing: 24) {
+          Text(n > 0 ? KioskWords.startsIn(n) : KioskWords.starting).font(display(52)).foregroundStyle(Color.tvOnGo)
+            .padding(.horizontal, 24).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.tvGo))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.tvInk, lineWidth: 4))
+          if n > 0 { Text(KioskWords.startNow).font(text(26)).foregroundStyle(Color.tvInk) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("kiosk-countdown")
+        .accessibilityLabel(n > 0 ? KioskWords.startsIn(n) : KioskWords.starting)
+      } else if let n = model.backIn {
+        Text(KioskWords.backIn(n)).font(text(30, .bold)).foregroundStyle(Color.tvInk)
+          .accessibilityIdentifier("kiosk-back")
+      } else {
+        let away = ["A", "B"].contains { game.players($0).contains { $0.member?.connected == false } }
+        Text(away ? KioskWords.waitAway : KioskWords.pickTeam).font(text(30, .bold)).foregroundStyle(Color.tvInk)
+      }
     }
   }
 
@@ -551,7 +552,7 @@ struct TVLobby: View {
 }
 
 /// A button that draws only its label (which draws its own focus): no system lift or halo.
-private struct BareButton: ButtonStyle {
+struct BareButton: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
@@ -575,7 +576,7 @@ private struct SeatLine: View {
   }
 }
 
-private struct SceneChip: View {
+struct SceneChip: View {
   let name: String
   let picked: Bool
   @Environment(\.isFocused) private var focused
@@ -589,13 +590,16 @@ private struct SceneChip: View {
   }
 }
 
-/// The join link as a QR code, black on white with its quiet zone.
+/// The join link as a QR code, black on white with its quiet zone (the screensaver's on
+/// the paper colour, which a TV left on is kinder to than white).
 struct QRCode: View {
   let text: String
+  var ground = Color.white
   var body: some View {
     if let image = Self.image(text) {
       Image(decorative: image, scale: 1).interpolation(.none).resizable().scaledToFit()
-        .padding(24).background(Color.white)
+        .colorMultiply(ground)
+        .padding(ground == .white ? 24 : 14).background(ground)
     }
   }
   static func image(_ text: String) -> CGImage? {
@@ -637,6 +641,14 @@ struct TVBroadcast: View {
           } else if s.slow {
             Text(TVWords.slow).font(display(36)).onPitch(paint, shadow: 3)
           }
+        }
+        if model.kiosk, s.winner == nil, model.kioskPeople == 0, let n = model.backIn {
+          Text(KioskWords.emptyMatch(n)).font(text(28, .bold)).foregroundStyle(paint.ink)
+            .padding(.horizontal, 24).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 8).fill(paint.paper))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(paint.ink, lineWidth: 3))
+            .padding(.top, 20)
+            .accessibilityIdentifier("kiosk-back")
         }
         if let stale = s.stale {
           Text(stale).font(display(44)).foregroundStyle(paint.onGo)
@@ -715,6 +727,10 @@ struct TVBroadcast: View {
         Text("GAME").font(text(26, .bold)).foregroundStyle(paint.muted)
         Text("\(name) wins").font(display(96)).foregroundStyle(paint.ink)
         if let line = s.winnerLine { Text(line).font(text(32)).foregroundStyle(paint.ink) }
+        if model.kiosk, let n = model.backIn {
+          Text(KioskWords.backIn(n)).font(text(26)).foregroundStyle(paint.muted)
+            .accessibilityIdentifier("kiosk-back")
+        }
         HStack(spacing: 30) {
           TVButton(title: TVWords.leave, paint: paint) { model.leave() }
           if game.isHost && !game.observing {
