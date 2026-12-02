@@ -342,7 +342,15 @@ public enum LobbyEntry: Identifiable, Equatable {
         case .open: return
         case .replaced: finish(pitch.kicked ? .kicked : .replaced)
         case .closed:
-          if pitch.needsUpdate { finish(.update) } else { stage = .unreachable }
+          if pitch.needsUpdate {
+            finish(.update)
+          } else if pitch.finalError != nil {
+            // a second bad-key, bad-message or unreadable frames: final, never reconnected
+            // on a return to the foreground (review finding 10)
+            finish(.unreachable)
+          } else {
+            stage = .unreachable
+          }
         case .reconnecting: stage = .reconnecting
         case .connecting:
           stage = .connecting

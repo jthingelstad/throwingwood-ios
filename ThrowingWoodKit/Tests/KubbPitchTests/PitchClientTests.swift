@@ -224,6 +224,32 @@ func fastTiming() -> PitchClient.Timing {
     #expect(pitch.version == 4 && pitch.s == 10)
   }
 
+  /// A frame the client cannot read (here nested far past any frame's depth) is counted
+  /// and dropped; a few of them end the client for good, "Cannot reach the server", never
+  /// a loop (security review, 2026-12-02).
+  @Test func unreadableFramesAreDroppedThenEndTheClient() async throws {
+    let t = MockTransport()
+    let pitch = try makeClient { _ in t }
+    defer { pitch.close() }
+    pitch.connect()
+    try await eventually { t.sent.count == 1 }
+    t.push(#"{"t":"joined","pitch":"abcdefghjk","you":"Native_Member","role":"player","host":"Native_Member","s":0,"ts":1,"members":[],"v":0,"by":null,"doc":null,"match":null,"rev":2,"key":"KeyOfNativeMemberKeyOfNativeMembe"}"#)
+    try await pitch.ready()
+    let deep = #"{"t":"act","s":1,"ts":2,"a":"# + String(repeating: "[", count: 512) + String(repeating: "]", count: 512) + "}"
+    t.push(deep)
+    t.push(#"{"t":"host","host":"Other_Member","s":1,"ts":3}"#)
+    try await eventually { pitch.host == "Other_Member" }
+    #expect(pitch.unreadable == 1 && pitch.status == .open && pitch.finalError == nil, "one is dropped")
+    // 100 levels: under the parser's own limit, past a frame's
+    t.push(#"{"t":"act","s":2,"ts":4,"a":"# + String(repeating: "[", count: 100) + String(repeating: "]", count: 100) + "}")
+    t.push("not json")
+    try await eventually { pitch.status == .closed }
+    #expect(pitch.unreadable == 3 && pitch.finalError?.code == "unreadable")
+    pitch.connect()
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(pitch.status == .closed && t.sent.filter { $0["t"]?.string == "join" }.count == 1, "never joined again")
+  }
+
   @Test func framesBeforeJoinedAreIgnored() async throws {
     let t = MockTransport()
     let pitch = try makeClient { _ in t }

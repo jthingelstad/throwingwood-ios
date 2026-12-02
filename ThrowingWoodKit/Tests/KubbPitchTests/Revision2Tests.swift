@@ -99,6 +99,11 @@ import Testing
     q.connect()
     await #expect(throws: PitchError.self) { try await q.ready() }
     #expect(q.status == .closed && f2.links.count == 1 && f2.links[0].sent("join").count == 2)
+    // final: no reconnect, even on a return to the foreground (review finding 10)
+    #expect(q.finalError?.code == "bad-key")
+    q.connect()
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(q.status == .closed && f2.links.count == 1)
   }
 
   /// `update` on a join (PROTOCOL.md section 12 item 12): the pitch takes a newer revision

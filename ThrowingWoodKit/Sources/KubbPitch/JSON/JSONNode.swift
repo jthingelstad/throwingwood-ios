@@ -31,8 +31,14 @@ public struct JSONNode: Sendable {
 
   public static func parse(_ text: JSONText) throws -> JSONNode { try parse(text.text) }
 
-  static func parse(_ bytes: [UInt8]) throws -> JSONNode {
-    var p = Parser(source: JSONBytes(bytes))
+  /// A frame from the pitch server: no deeper than `maxDepth` (the server refuses an
+  /// action nested past 32 levels; a frame wraps it in a few more).
+  public static func parseFrame(_ text: String, maxDepth: Int = 64) throws -> JSONNode {
+    try parse(Array(text.utf8), maxDepth: maxDepth)
+  }
+
+  static func parse(_ bytes: [UInt8], maxDepth: Int = 512) throws -> JSONNode {
+    var p = Parser(source: JSONBytes(bytes), maxDepth: maxDepth)
     p.skip()
     let node = try p.value(depth: 0)
     p.skip()
@@ -145,8 +151,12 @@ private struct Parser {
   let source: JSONBytes
   var i = 0
   var b: [UInt8] { source.bytes }
+  let maxDepth: Int
 
-  init(source: JSONBytes) { self.source = source }
+  init(source: JSONBytes, maxDepth: Int = 512) {
+    self.source = source
+    self.maxDepth = maxDepth
+  }
 
   mutating func skip() {
     while i < b.count, b[i] == 0x20 || b[i] == 0x09 || b[i] == 0x0a || b[i] == 0x0d { i += 1 }
@@ -155,7 +165,7 @@ private struct Parser {
   func fail(_ what: String) -> JSONParseError { JSONParseError(offset: i, what: what) }
 
   mutating func value(depth: Int) throws -> JSONNode {
-    guard depth < 512 else { throw fail("too deep") }
+    guard depth < maxDepth else { throw fail("too deep") }
     guard i < b.count else { throw fail("unexpected end") }
     let start = i
     switch b[i] {

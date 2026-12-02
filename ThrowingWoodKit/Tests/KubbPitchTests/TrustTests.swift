@@ -457,6 +457,35 @@ import Testing
     #expect(store.load(pitch: fake.code)?.reveals["B"] == second.reveal, "kept while unanswered")
   }
 
+  /// A baton to go the pitch refused for its sender (`why: "sender"`) is not sent again
+  /// on the resync, which would refuse it again about once a second: it waits until the
+  /// members change, and then goes only if this member may throw it.
+  @Test func aBatonRefusedForItsSenderWaitsForTheMembersToChange() async throws {
+    let fake = FakePitch()
+    let (a, b) = try await pair(fake, togo: true)
+    defer {
+      a.close()
+      b.close()
+    }
+    let e = try reference(a.engine.call("snapshot"), minor: a.engine.minor, control: a.control.text)
+    _ = try swing(e, whole: true)
+    let sealed = try JSONNode.parse(e.call("togoSeal", json: JS.object([("salt", .string(try TogoSalt.fresh()))]).ascii))
+    let commit = try #require(sealed["action"]).raw
+    fake.refuseNext = "sender"
+    #expect(try await a.take(commit, reveal: try #require(sealed["reveal"]).raw))
+    func sentActs() -> Int { fake.links(of: "Member_A1").flatMap { $0.sent("act") }.count }
+    try await eventually { a.outstanding.isEmpty && !a.awaitingState && a.state == .match }
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(sentActs() == 1, "not sent again after a sender refusal")
+    #expect(fake.match?.acts.isEmpty == true)
+    // the members change (a watcher comes): A, a player of side A, throws its baton again
+    let c = try await player(fake, "Member_C1")
+    defer { c.close() }
+    try await eventually { fake.match?.acts.count == 1 && a.outstanding.isEmpty }
+    #expect(fake.match?.acts.first?.m == "Member_A1")
+    #expect(sentActs() == 2)
+  }
+
   @Test func aSaltIsSixteenFreshBytesAsLowercaseHex() throws {
     let made = try (0..<50).map { _ in try TogoSalt.fresh() }
     #expect(Set(made).count == 50)
