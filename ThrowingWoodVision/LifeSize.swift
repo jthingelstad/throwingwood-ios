@@ -240,7 +240,7 @@ struct WoodComponent: Component {}
     if let spot = s?.spatialStanceSpot, s?.canAim == true { stanceSpot = spot }
     let key = [s?.need?.kind ?? "", String(s?.need?.turn ?? 0), String(s?.need?.setup?.n ?? 0), s?.need?.side ?? "",
                String(format: "%.1f", stanceSpot.z), game.replay.map { "r" + $0.viewpoint.rawValue } ?? "",
-               String(game.kind != nil)].joined(separator: "|")
+               String(game.kind != nil), String(s?.canAim == true)].joined(separator: "|")
     if key != placedFor {
       placedFor = key
       if let r = game.replay {
@@ -304,10 +304,11 @@ struct WoodComponent: Component {}
   func placeAttachments(_ game: Game) {
     if panel?.position == .zero { placePanel() }
     let ends = game.session?.spatialRaiseEnds ?? []
+    let points = RaiseButtons.apart(ends.map(\.point), minimum: 0.12)
     for (i, e) in self.ends.enumerated() {
-      if let end = ends.first(where: { $0.index == i }) {
+      if let k = ends.firstIndex(where: { $0.index == i }) {
         e.isEnabled = true
-        e.position = end.point + [0, 0.2, 0]
+        e.position = points[k] + [0, 0.2, 0]
         e.scale = .init(repeating: 1.4)
       } else { e.isEnabled = false }
     }
