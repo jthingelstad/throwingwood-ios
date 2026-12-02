@@ -156,6 +156,20 @@ import SwiftUI
     Task { try? await game.option(key, value) }
   }
 
+  /// The host's computer seats (the iPhone host's ADD COMPUTER, level, TO A / TO B and
+  /// REMOVE): the same lobby writes, through `OnlinePitch`, the engine's reducers deciding
+  /// every rule (six a team, people and computers together).
+  func addComputer(_ side: String) { seat { try await $0.addComputer(side) } }
+  func seatLevel(_ seat: LobbySeat, _ level: String) { self.seat { try await $0.seatLevel(seat.id, level) } }
+  func moveSeat(_ seat: LobbySeat, to side: String) { self.seat { try await $0.moveSeat(seat, .across(side)) } }
+  func removeSeat(_ seat: LobbySeat) { self.seat { try await $0.removeSeat(seat) } }
+  private func seat(_ change: @escaping (OnlinePitch) async throws -> Void) {
+    guard let game = online, game.isHost, !game.observing else { return }
+    Task {
+      do { try await change(game) } catch { game.note = "Could not change the computer players." }
+    }
+  }
+
   /// The winner card's PLAY AGAIN HERE: the pitch back to its lobby with the same people.
   func playAgain() {
     guard let game = online, game.isHost else { return }

@@ -54,6 +54,17 @@ final class CrossplayTests: XCTestCase {
     _ = try await URLSession.shared.data(for: request)
     let start = app.buttons["START MATCH"]
     XCTAssertTrue(start.waitForExistence(timeout: 30))
+    // computer players the TV adds with the remote before START (TV_COMPUTERS, "B,B" or
+    // "A,B,B"), once the browser is on Team A; the TV runs them as the host
+    let computers = (env["TV_COMPUTERS"] ?? "").split(separator: ",").map(String.init)
+    if !computers.isEmpty {
+      XCTAssertTrue(eventually(60) { start.isEnabled }, "the browser on Team A")
+      addComputers(app, computers)
+      try await Task.sleep(for: .seconds(1))
+      shot("2-lobby-computers")
+      // DOWN from a team's ADD COMPUTER reaches START MATCH; never SELECT anything else
+      guard focus(app, on: start) else { return XCTFail("START MATCH takes the focus from the teams") }
+    }
     let enabled = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: start)
     await fulfillment(of: [enabled], timeout: 60)
     // the focus moves to START MATCH once it may be pressed
@@ -114,6 +125,9 @@ final class CrossplayTests: XCTestCase {
       XCUIRemote.shared.press(.select)
       XCTAssertTrue(app.buttons["START MATCH"].waitForExistence(timeout: 30))
       XCTAssertTrue(app.staticTexts["pitch-code"].exists)
+      // the computer players the TV added are still on their teams
+      XCTAssertTrue(eventually { seats(app).count == computers.count }, "the computer players kept")
+      shot("6-lobby-again")
     }
     XCTAssertGreaterThanOrEqual(matched.count, min(actions, 3), "actions shown with the browser's hash: \(matched.sorted())")
     XCTAssertFalse(afterReturn.isEmpty, "actions shown after the app came back from the background")

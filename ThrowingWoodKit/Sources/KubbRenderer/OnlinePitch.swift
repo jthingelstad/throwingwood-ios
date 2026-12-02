@@ -129,6 +129,10 @@ public enum LobbyEntry: Identifiable, Equatable {
   public func players(_ side: String) -> [LobbyEntry] { roster[side] ?? [] }
   public private(set) var isHost = false
   public private(set) var canStart = false
+  /// Why START would be refused for the lineup itself (engine 0.17's `startCheck` `text`:
+  /// "A match needs at least one person." for a pitch of computers only), nil while it
+  /// would not. `canStart` does not wait on it: START says it again when pressed.
+  public private(set) var lineupRefusal: String?
   /// Why the pitch cannot start, in a player's words, when the room has no engine every
   /// player carries (`pitch.engineFor`); nil while it can. Shown in the lobby.
   public private(set) var engineLine: String?
@@ -537,6 +541,18 @@ public enum LobbyEntry: Identifiable, Equatable {
     }
     if let previous, previous != engineLine, note == previous { note = "" }
     canStart = isHost && !observing && !lineup.isNull && engineLine == nil
+    // the lineup START would refuse (no person plays, a team over six), in the engine's
+    // own sentence (`startCheck`'s `text`), before START is pressed
+    lineupRefusal = nil
+    if !lineup.isNull, let players = lineup["players"] {
+      let check = try controller.pitchCall(
+        "startCheck",
+        [
+          ("doc", .raw(pitch.document)), ("players", .raw(players.raw)), ("members", pitch.membersJSON),
+          ("host", .string(pitch.you ?? "")),
+        ])
+      if let why = check["why"]?.string, why != "scene", let text = check["text"]?.string { lineupRefusal = text }
+    }
     // the host rolls a team name for a side that has come to several players, once, so
     // everyone sees what it will play as (the web's rollTeamNames)
     if isHost, !observing { Task { [weak self] in _ = try? await self?.controller.rollTeamNames() } }

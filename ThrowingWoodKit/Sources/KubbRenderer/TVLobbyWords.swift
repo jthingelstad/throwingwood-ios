@@ -1,0 +1,51 @@
+import Foundation
+
+/// The Apple TV lobby's line under START MATCH (docs/TVOS.md "Computer players"): what
+/// pressing it will do, in plain words, from the lobby as the engine has it. Here, not in
+/// the TV target, so the kit's tests hold it.
+public enum TVLobbyWords {
+  public static let waiting = "Waiting for players. Join a team on your phone, or add a computer."
+
+  /// One side of the lobby: how many people and how many computer seats it holds.
+  public struct Side: Equatable, Sendable {
+    public var people = 0, seats = 0
+    public init(people: Int = 0, seats: Int = 0) { (self.people, self.seats) = (people, seats) }
+    public var empty: Bool { people == 0 && seats == 0 }
+  }
+
+  /// - `refusal`: the engine's sentence for a lineup START would refuse (`lineupRefusal`).
+  /// - `emptyLevel`: the Computer setting's label (Kid, Beginner, Club, Pro), for the
+  ///   computer that plays an empty side.
+  /// - `kid`: a Kid match, where every computer plays as Kid.
+  public static func startLine(a: Side, b: Side, refusal: String?, emptyLevel: String?, kid: Bool) -> String {
+    if a.empty && b.empty { return waiting }
+    if let refusal { return refusal + " Join a team on your phone." }
+    let seats = a.seats + b.seats
+    var line: String
+    if a.empty || b.empty {
+      let side = a.empty ? "A" : "B"
+      if kid {
+        line = "The Kid computer plays Team \(side)."
+      } else if let level = emptyLevel, !level.isEmpty {
+        line = "The computer plays Team \(side) at \(level)."
+      } else {
+        line = "The computer plays Team \(side)."
+      }
+      if seats > 0 { line += " The TV throws for every computer player." }
+    } else if seats > 0 {
+      line = "The TV throws for the computer players. Everyone else throws from their phone."
+      if kid { line += " " + SeatWords.kidNote }
+    } else {
+      line = "Everyone throws from their phone."
+    }
+    return line
+  }
+
+  /// The remote's seat card: what SELECT on a computer seat offers.
+  public static func levelChoice(_ level: String, current: Bool) -> String {
+    "Play at \(SeatWords.level(level))" + (current ? " (now)" : "")
+  }
+  public static func moveTo(_ side: String) -> String { "Move to Team \(side)" }
+  public static let remove = "Remove"
+  public static let cancel = "Cancel"
+}
