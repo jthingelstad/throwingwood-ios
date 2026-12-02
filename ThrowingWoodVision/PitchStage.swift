@@ -28,6 +28,9 @@ import UIKit
   private var trail: [SIMD3<Float>] = []
   private var trailDots: [ModelEntity] = []
   private var rings: [(entity: ModelEntity, age: Double)] = []
+  private let crossRoot = Entity()
+  private var crossKey = ""
+  private var snow: Entity?
   private var ringsDone: Int = 0
   private var ringClock: Double?
   private var groundKey = ""
@@ -45,7 +48,7 @@ import UIKit
     ground.name = "ground"
     ground.components.set(InputTargetComponent())
     ground.components.set(CollisionComponent(shapes: [ShapeResource.generateBox(size: [7.4, 0.06, 11.4]).offsetBy(translation: [0, -0.02, 0])]))
-    for e in [ground, lines, fixtures, piecesRoot, marker, chargeRing, chargeMark, stancePlate, cursor, arcRoot, effectsRoot, overlays, audio] as [Entity] {
+    for e in [ground, lines, crossRoot, fixtures, piecesRoot, marker, chargeRing, chargeMark, stancePlate, cursor, arcRoot, effectsRoot, overlays, audio] as [Entity] {
       root.addChild(e)
     }
     audio.components.set(SpatialAudioComponent(gain: 0))
@@ -120,6 +123,8 @@ import UIKit
     var track: SpatialTrack?
     var trackTime: Double?
     var movingId: String?
+    /// Dashed lines across the pitch at these z: the advantage line, the Kid line.
+    var crossLines: [Float] = []
   }
 
   func update(look newLook: String, surface: Surface, set: String, ground terrain: PitchGround?,
@@ -135,7 +140,7 @@ import UIKit
       buildFixtures(terrain)
     }
     if looksChanged { for (id, e) in pieces { e.removeFromParent(); pieces[id] = nil } }
-    drawPieces(shown.pieces, set: set, inspecting: inspection != nil)
+    drawPieces(Self.lifted(shown.pieces, terrain, exaggerate), set: set, inspecting: inspection != nil)
     let skin = SceneSkin.of(look)
     let accent = color(skin.mono ? skin.ink : skin.accent)
 
@@ -192,11 +197,61 @@ import UIKit
       cursor.model = ModelComponent(mesh: Self.annulus(inner: 0.09, outer: 0.13), materials: [UnlitMaterial(color: tint)])
       cursor.position = p.point + [0, 0.012, 0]
     }
+    drawCrossLines(inspection == nil ? shown.crossLines : [], terrain: terrain, accent: accent)
+    drawSnow()
     drawEffects(shown, dt: dt)
     drawOverlays(inspection, terrain: terrain, exaggerate: exaggerate)
   }
 
+  /// The advantage line (and a Kid match's line): dashes across the pitch on the ground.
+  private func drawCrossLines(_ zs: [Float], terrain: PitchGround?, accent: UIColor) {
+    let key = zs.map { String(format: "%.3f", $0) }.joined(separator: ",") + look
+    guard key != crossKey else { return }
+    crossKey = key
+    crossRoot.children.removeAll()
+    let dash = MeshResource.generateBox(size: [0.18, 0.006, tabletop ? 0.06 : 0.035])
+    for z in zs {
+      for x in stride(from: Float(-2.4), through: 2.4, by: 0.3) {
+        let (px, py) = SpatialFrame.pitch([x, 0, z])
+        let h = Float(terrain?.height(x: px, y: py) ?? 0)
+        let d = ModelEntity(mesh: dash, materials: [UnlitMaterial(color: accent)])
+        d.position = [x, h + 0.008, z]
+        crossRoot.addChild(d)
+      }
+    }
+  }
+
+  /// Snow falls in the Snow scene (a look only: it never touches the ground), not under Reduce Motion.
+  private func drawSnow() {
+    let wanted = look == "snow" && !reduceMotion
+    if wanted, snow == nil {
+      var p = ParticleEmitterComponent.Presets.snow
+      p.emitterShape = .box
+      p.emitterShapeSize = [7, 0.1, 10]
+      p.mainEmitter.birthRate = tabletop ? 150 : 400
+      let e = Entity()
+      e.components.set(p)
+      e.position = [0, tabletop ? 4 : 3.2, 0]
+      root.addChild(e)
+      snow = e
+    } else if !wanted, let s = snow {
+      s.removeFromParent()
+      snow = nil
+    }
+  }
+
   private static let flat = PitchGround.flatStandIn
+
+  /// With the height field exaggerated, each piece rides up with the ground under it.
+  static func lifted(_ pieces: [SpatialPiece], _ terrain: PitchGround?, _ exaggerate: Float) -> [SpatialPiece] {
+    guard exaggerate != 1, let terrain else { return pieces }
+    return pieces.map { p in
+      let (x, y) = SpatialFrame.pitch(p.position)
+      let lift = Float(terrain.height(x: x, y: y)) * (exaggerate - 1)
+      return SpatialPiece(id: p.id, kind: p.kind, team: p.team, position: p.position + [0, lift, 0],
+                          rotation: p.rotation, engine: p.engine)
+    }
+  }
 
   private func drawPieces(_ shown: [SpatialPiece], set: String, inspecting: Bool) {
     let ids = Set(shown.map(\.id))
@@ -281,8 +336,9 @@ import UIKit
     overlayKey = key
     overlays.children.removeAll()
     let specs = try? PieceSpecs.load()
+    let pieces = Self.lifted(i.pieces, terrain, exaggerate)
     if i.shapes, let specs {
-      for p in i.pieces {
+      for p in pieces {
         let shape = Wood.collisionShape(p.kind, specs: specs)
         shape.position = p.position
         shape.orientation = p.rotation
@@ -292,7 +348,7 @@ import UIKit
     }
     if i.contacts {
       // what each upright piece stands on: its foot against the ground under it
-      for p in i.pieces where p.kind != "stake" {
+      for p in pieces where p.kind != "stake" {
         let up = p.rotation.act([0, 1, 0])
         let half: Float = p.kind == "king" ? 0.15 : p.kind == "baton" ? 0.022 : 0.075
         let foot = p.upright ? p.position - up * (up.y > 0 ? half : -half) : p.position - [0, half * 0.47, 0]
@@ -355,7 +411,7 @@ import UIKit
     for r in 0..<(ys.count - 1) {
       for c in 0..<(cols - 1) {
         let a = UInt32(r * cols + c), b = a + UInt32(cols)
-        indices += [a, b, a + 1, a + 1, b, b + 1]
+        indices += [a, a + 1, b, a + 1, b + 1, b]
         let x = xs[c] + step / 2, y = ys[r] + step / 2
         let inside = abs(x) < 2.5 && y > 0 && y < 8
         var m: UInt32

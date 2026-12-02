@@ -25,6 +25,9 @@ extension Game {
         shown.charge = (d, s.spatialPlannedDraw)
       }
     }
+    if aiming || s.need?.kind == "throw" {
+      shown.crossLines = [s.spatialAdvantageZ, s.spatialKidZ].compactMap { $0 }
+    }
     shown.ends = s.spatialRaiseEnds
     if let p = s.spatialPunishment { shown.punish = (p.point, p.ok) }
     if s.hasPlayback, let track = lastTrack {

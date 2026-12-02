@@ -46,6 +46,10 @@ public struct SpatialPiece: Equatable, Sendable {
   /// Standing on an end (its long axis within 30 degrees of up).
   public var upright: Bool { abs(rotation.act([0, 1, 0]).y) > 0.866 }
   public let engine: EnginePose
+
+  public init(id: String, kind: String, team: String?, position: SIMD3<Float>, rotation: simd_quatf, engine: EnginePose) {
+    (self.id, self.kind, self.team, self.position, self.rotation, self.engine) = (id, kind, team, position, rotation, engine)
+  }
 }
 
 /// One of the two ends a lying kubb may be raised on, where it is on the pitch.
