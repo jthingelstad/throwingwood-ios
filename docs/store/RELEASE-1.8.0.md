@@ -1,9 +1,18 @@
-# Release readiness: Kubb: Throwing Wood 1.8.0
+# Release readiness: Kubb: Throwing Wood 1.8.0, and the candidate 1.9.0
+
+**The App Store candidate is now 1.9.0** (the owner's plan of 2026-12-02): 1.8.0, build 463
+on engine 1.12, stays in TestFlight, and 1.9.0 on Kubb Engine 1.13 is the version submitted,
+with M2 (the king out of the offered line, and "the king is in the way"), M4 (the Vision Pro
+message with hand tracking denied), S4 (a leave confirmation on the Apple TV) and corrected
+wording. Where this report says "1.8.0" of the App Store submission, read 1.9.0; the
+findings below were made on 1.8.0 and are kept as they were found. App Store Connect was
+prepared for 1.9.0 the same day: "App Store Connect state, 2026-12-02" at the end.
 
 Written on 2026-12-02 for the owner's App Store submission of 1.8.0: the iPhone and iPad
 app, and the first App Store versions of the Apple TV and Apple Vision Pro apps, all in one
-App Store record (app id 6836326990, `com.throwingwood.app`). Nothing here was uploaded,
-submitted or changed in App Store Connect; uploads, groups and submissions are the owner's.
+App Store record (app id 6836326990, `com.throwingwood.app`). When it was written nothing was
+uploaded, submitted or changed in App Store Connect; uploads, groups and submissions are the
+owner's. The version records, words and review notes were set later that day (the last section).
 
 Read against `main` at `3e3a1aa` (app 1.8.0, Kubb Engine 1.12.0), the live site and
 `/versions.json` (web 1.23.0 on engine 1.12.0; `appStore` 1.4.0, `onlinePlay` 1.8.0,
@@ -113,10 +122,10 @@ unreadable frames (130), and the engine's helicopter baton to go and inkast aim 
 
 From Apple's pages, read on 2026-12-02, and what `scripts/asc.swift` shows is there.
 
-| | iOS 1.8.0 | tvOS | visionOS |
+| | iOS 1.9.0 | tvOS 1.9.0 | visionOS 1.9.0 |
 | --- | --- | --- | --- |
-| Version record | make 1.8.0 | rename "1.0" to 1.8.0 | rename "1.0" to 1.8.0 |
-| Build | a 1.8.0 build after M1 (and M2 to M4 if taken) | the same commit's tvOS build | the same commit's visionOS build |
+| Version record | 1.9.0, made 2026-12-02 | renamed "1.0" to 1.9.0 on 2026-12-02 | renamed "1.0" to 1.9.0 on 2026-12-02 |
+| Build | a 1.9.0 build (engine 1.13; M1 is in since build 463), uploaded with `--external` | the same commit's tvOS build, uploaded with `--tvos --external` (every tvOS build so far is internal only) | the same commit's visionOS build, uploaded with `--visionos --external` (likewise) |
 | Description, keywords, promotional text | per platform ([platform version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/)); LISTING.md | the same | the same |
 | What's New | required from the second version ([same page](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/)) | not offered on a first version; whether that applies here is unverified | as tvOS |
 | Screenshots, required | iPhone and iPad 13-inch, 1 to 10 each (below) | 1920 x 1080 or 3840 x 2160, 1 to 10, "Required for Apple TV apps" | 3840 x 2160 only, 1 to 10, "Required for Apple Vision Pro" ([screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)) |
@@ -185,7 +194,7 @@ of their own (for example `9 court flight --scene court` and `10 mars flight --s
 the shots to use are the owner's choice). The script says "each of the seven scenes": it is
 nine. It boots two simulators in turn (iPhone 17 Pro Max, iPad Pro 13-inch (M5)); run it
 when no more than one other is booted. Upload with
-`ASC_LOCALIZATION=<1.8.0's en-US localization id> python3 tools/asc-upload-media.py shots
+`ASC_LOCALIZATION=<1.9.0's en-US localization id> python3 tools/asc-upload-media.py shots
 APP_IPHONE_67 docs/store/iphone-17-pro-max-*.png` and `... shots APP_IPAD_PRO_3GEN_129
 docs/store/ipad-pro-13-*.png`, the owner's step (it changes App Store Connect).
 
@@ -235,27 +244,35 @@ the device (Reality Composer Pro or the device's own recording) is the sure way.
 showing: the pitch at life size from the line, the computer's baton in flight, Tabletop,
 Inspect with its overlays, Inspect a set, Camping or Techno.
 
-## The owner's steps in App Store Connect, in order
+## What remains before submission, in order
 
-1. **Builds and version records.** After M1 (and whichever of M2 to M4 you take) is on
-   main, upload 1.8.0 for all three platforms (`scripts/testflight.sh --external`,
-   `--tvos`, `--visionos`). Make the iOS 1.8.0 version, rename the tvOS and visionOS "1.0"
-   versions to 1.8.0, and choose each platform's build.
-2. **Words and pictures.** Paste LISTING.md (description, promotional text, keywords,
-   What's New) and REVIEW-NOTES.md (review notes) into each platform's version; upload the
-   retaken iPhone and iPad screenshots and the new Apple TV and Vision Pro ones; set
-   visionOS's app motion information; check App Privacy against the worksheet (with or
-   without pull request 132).
-3. **Submit and release.** Submit the three versions for review together, release on
-   approval as before, and the day 1.8.0 is on the App Store set `appStore` to 1.8.0 in
-   the web repository's `src/site/versions.mjs`, so 1.2.0 to 1.7.x are told to update.
-   1.0.0 and 1.1.0 never read it.
+The version records, listing words, review notes and contacts are done (the last section).
+What is left:
+
+1. **The 1.9.0 builds.** Engine 1.13.0 tagged and synced, the 1.9.0 fixes merged, then
+   upload all three from one commit: `scripts/testflight.sh --external`, `--tvos --external`
+   and `--visionos --external`. The `--external` matters for the TV and the headset: every
+   tvOS and visionOS build so far (437 to 463) is `INTERNAL_ONLY` and can never be chosen
+   for the App Store.
+2. **Attach each build** to its 1.9.0 version once it is `VALID` (the call is in the last
+   section), and check the three sentences REVIEW-NOTES.md names against the build.
+3. **Screenshots**, retaken from the 1.9.0 build: iPhone and iPad 13-inch replace the ten
+   each that 1.9.0 inherited from 1.4.0 (stale; the sets are full, so take the old ones out
+   first), and the first Apple TV and Vision Pro sets ("Screenshots" above; the display
+   types and calls in the last section). Decide whether 1.4.0's previews stay.
+4. **On the website only:** visionOS app motion information; App Privacy checked against
+   the worksheet, with Product Interaction added only if pull request 132 is in the build.
+5. **What to Test** for the 1.9.0 builds, if they go to TestFlight testers first.
+6. **The owner submits** the three versions for review together. Release is now manual
+   after approval on all three: the owner releases on the day he picks, and that day sets
+   `appStore` to 1.9.0 in the web repository's `src/site/versions.mjs` (with `onlinePlay`
+   on the web's own 1.13 release), so 1.2.0 to 1.8.x are told to update. 1.0.0 and 1.1.0
+   never read it.
 
 ## Not verified
 
 - Whether App Store Connect requires a build's version to match its version record's
   string (Apple's pages read do not say).
-- Whether the tvOS and visionOS versions count as first versions (no What's New).
 - Where Apple enforces a missing required-reason declaration, when upload processing passed
   builds 452 without one (M3).
 - Whether simulator captures are acceptable as Vision Pro screenshots.
@@ -264,3 +281,66 @@ Inspect with its overlays, Inspect a set, Camping or Techno.
   says only 11).
 - Anything on real hardware: the Vision Pro swing, sound and haptics on every device, the
   TV's text from a couch.
+
+## App Store Connect state, 2026-12-02
+
+Set through the App Store Connect API (`scripts/asc.swift`) on 2026-12-02, at the owner's
+word to do as much of the App Store Connect work as possible. Nothing was submitted,
+released, assigned to a tester group or uploaded; price, availability, categories, age
+rating, app name, subtitle and privacy policy URL were read and left as they were. Read back
+afterwards: no version changed state, the Internal and Beta groups hold the same builds,
+and there is no new review or Beta App Review submission.
+
+| | iOS | tvOS | visionOS |
+| --- | --- | --- | --- |
+| Version 1.9.0 | made (`f1566962-fdd4-4d00-bffe-ebbd0b8aab8e`); 1.4.0 stays on sale | renamed from "1.0" (`6660ca84-810f-4a9f-9428-e1076f772193`) | renamed from "1.0" (`b9f1570e-cb2e-4212-8f25-b44fe14bd2a3`) |
+| State | Prepare for Submission | Prepare for Submission | Prepare for Submission |
+| Release | manual after approval (made so) | manual (was after approval, automatic) | manual (was after approval, automatic) |
+| Build | none yet | none yet | none yet |
+| Description, keywords, promotional text | LISTING.md (1,472, 94, 150 characters) | LISTING.md (1,150, 95, 138) | LISTING.md (1,334, 92, 120) |
+| What's New | LISTING.md (1,219) | refused: first version (HTTP 409, "Attribute 'whatsNew' cannot be edited at this time") | refused, the same |
+| Support, marketing URLs | throwingwood.com/support/, throwingwood.com/ (kept) | the same | the same |
+| Review notes | REVIEW-NOTES.md (2,039) | REVIEW-NOTES.md (2,535) | REVIEW-NOTES.md (1,981) |
+| Contact, demo account | unchanged; not required | already the same as iOS; not required | already the same as iOS; not required |
+| Screenshots | 10 iPhone and 10 iPad inherited from 1.4.0 (stale), and 1.4.0's previews | none | none |
+
+en-US is the only localization on every record. TestFlight What to Test is set on build 463
+for all three platforms (REVIEW-NOTES.md).
+
+**Attaching a build** once it is `VALID` (find it with
+`GET /v1/builds?filter[app]=6836326990&filter[version]=<build>&filter[preReleaseVersion.platform]=<IOS|TV_OS|VISION_OS>`):
+`scripts/asc.swift PATCH /v1/appStoreVersions/<version id>/relationships/build body.json`,
+the body `{"data":{"type":"builds","id":"<build id>"}}`. Only an `APP_STORE_ELIGIBLE` build
+can be chosen.
+
+**Screenshot display types** (the API's `ScreenshotDisplayType`, read 2026-12-02) and what
+Apple's specification page requires:
+
+| Platform | Display type | Sizes | Required |
+| --- | --- | --- | --- |
+| iPhone | `APP_IPHONE_67` (large Dynamic Island) | 1320 x 2868, 1290 x 2796, 1260 x 2736 | what 1.0.0 to 1.4.0 shipped with |
+| iPhone | `APP_IPHONE_61` (medium Dynamic Island; the enum has no descriptions, so this match is by size) | 1206 x 2622, 1179 x 2556 | the page names this class "required"; add it (iPhone 17) if App Store Connect asks |
+| iPad | `APP_IPAD_PRO_3GEN_129` (13-inch) | 2064 x 2752, 2048 x 2732 | required if the app runs on iPad |
+| Apple TV | `APP_APPLE_TV` | 1920 x 1080 or 3840 x 2160 | required |
+| Apple Vision Pro | `APP_APPLE_VISION_PRO` | 3840 x 2160 | required |
+
+One to ten a set, PNG or JPEG, no alpha. The calls, as `tools/asc-upload-media.py shots`
+makes them with `ASC_LOCALIZATION` set to the 1.9.0 localization (iOS
+`5c416e66-896f-47b2-bb0b-21113a551e6a`, tvOS `1cb0a617-dcef-4202-82a8-ee9e68c8454c`,
+visionOS `bbd485fc-0547-40f3-b4b9-120d129df6d7`):
+
+1. Find or make the set: `GET /v1/appStoreVersionLocalizations/<loc>/appScreenshotSets`,
+   else `POST /v1/appScreenshotSets` with `screenshotDisplayType` and the localization.
+2. On iOS, take out the inherited pictures first (the sets hold ten, the most a set takes):
+   `DELETE /v1/appScreenshots/<id>` for each in 1.9.0's two sets; 1.4.0's own stay.
+3. Reserve: `POST /v1/appScreenshots` with `fileName`, `fileSize` and the set.
+4. Upload: `PUT` each of the answer's `uploadOperations` (its `url`, `offset`, `length`,
+   `requestHeaders`).
+5. Commit: `PATCH /v1/appScreenshots/<id>` with `uploaded: true` and `sourceFileChecksum`
+   (the file's MD5).
+6. Order: `PATCH /v1/appScreenshotSets/<set>/relationships/appScreenshots` with every id in
+   order.
+
+App Privacy has no public API: the answers to enter on the website, with and without pull
+request 132, are DISTRIBUTION.md's worksheet; the workstream keeps a checklist of them
+beside the before and after records of these calls (private).
