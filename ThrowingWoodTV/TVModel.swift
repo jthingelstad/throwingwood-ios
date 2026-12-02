@@ -128,7 +128,7 @@ import SwiftUI
   /// joining it as a player (`create`). Either way the TV hosts it by hand: no countdown.
   func host() {
     remote()
-    if let p = kioskPitch, p.stage == .lobby, p.isHost, Self.people(p) == 0 {
+    if !updates.state.blocksOnline, let p = kioskPitch, p.stage == .lobby, p.isHost, Self.people(p) == 0 {
       show(p, kiosk: false)
       return
     }
@@ -465,7 +465,10 @@ import SwiftUI
   /// The screensaver's pitch: made, kept, joined again and made anew (KioskPitchKeeper),
   /// and someone on it takes the TV to its lobby.
   private func keepKioskPitch(_ now: Double) {
+    // a build the site says must update plays nothing online: no kiosk pitch at all (Codex
+    // on PR #135), as START A PITCH would refuse one
     guard !updates.state.blocksOnline else {
+      if kioskPitch != nil { dropKioskPitch() }
       kioskCode = nil
       return
     }
