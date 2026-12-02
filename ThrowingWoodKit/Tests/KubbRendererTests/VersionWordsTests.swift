@@ -51,7 +51,7 @@ struct VersionWordsTests {
 
   @Test func noLineNamesAVersionOrAFault() {
     let all = [
-      VersionWords.oldMatch, VersionWords.needsNewest, VersionWords.older(["Bo"], host: true),
+      VersionWords.oldMatch, VersionWords.oldSave, VersionWords.needsNewest, VersionWords.older(["Bo"], host: true),
       VersionWords.older(["Bo"], host: false), VersionWords.newer(["Bo"]), VersionWords.another(["Bo"]),
       VersionWords.cardText(newer: true), VersionWords.cardText(newer: false),
       UpdateWords.available, UpdateWords.onlineTitle, UpdateWords.onlineText, UpdateWords.keepTitle,
@@ -67,6 +67,9 @@ struct VersionWordsTests {
     #expect(
       VersionWords.oldMatch
         == "This match was made on an older version of the game and can no longer be replayed.")
+    #expect(
+      VersionWords.oldSave
+        == "This match was made on an older version of the game and can no longer be continued.")
     #expect(
       VersionWords.cardText(newer: false)
         == "This match is on an older version of Throwing Wood, which this app no longer plays. You can watch it, and play the next one once everyone has updated.")

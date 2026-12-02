@@ -267,6 +267,26 @@ import Testing
     #expect(Engine.majorMinor(save.readTrail()?.trail.engine) == Engine.newest)
   }
 
+  /// The sentence for a kept match refused as old (QA ios 4): one still in progress "can no
+  /// longer be continued", one that was over (reopened on its winner card) "can no longer
+  /// be replayed", read from the snapshot's text with no engine; unreadable text counts as
+  /// in progress.
+  @Test func aRefusedKeptMatchIsContinuedOrReplayedByItsState() throws {
+    #expect(VersionWords.oldKept(try fixture("computer")) == VersionWords.oldSave)
+    #expect(VersionWords.oldKept("not json") == VersionWords.oldSave)
+    #expect(VersionWords.oldKept("{}") == VersionWords.oldSave)
+    let dir = folder()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let save = MatchSave(file: dir.appending(path: "solo-match.json"))
+    let app = try startSolo(save, name: "Mighty Maple")
+    #expect(VersionWords.oldKept(try #require(try save.read())) == VersionWords.oldSave)
+    try computerOrResign(app)
+    #expect(app.need?.kind == "over")
+    #expect(VersionWords.oldKept(try #require(try save.read())) == VersionWords.oldMatch)
+    #expect(VersionWords.oldSave.hasSuffix("can no longer be continued."))
+    #expect(VersionWords.oldMatch.hasSuffix("can no longer be replayed."))
+  }
+
   /// A match finished on an older engine and reopened on its winner card: its
   /// finished-match file names the engine, so it is refused the same way, and the file
   /// goes with the save. A finished file of the newest engine stays.
