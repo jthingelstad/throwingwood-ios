@@ -159,6 +159,23 @@ final class VisionTests: XCTestCase {
     XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: fresh, object: title)], timeout: 30), .completed)
   }
 
+  /// The tracked-hand path at life size, fed one natural underhand swing (the simulator has
+  /// no hands: VISION_FAKE_SWING): the pinch at the wood takes it, the swing is the stroke,
+  /// opening the fingers throws, and the throw lands with a verdict.
+  @MainActor func testATrackedSwingThrows() throws {
+    let app = launch(hold: false, extra: ["VISION_FAKE_SWING": "1"])
+    let practice = element(app, "practice")
+    XCTAssertTrue(practice.waitForExistence(timeout: 30))
+    practice.tap()
+    element(app, "scene-day").tap()
+    let line = element(app, "board-line")
+    XCTAssertTrue(line.waitForExistence(timeout: 30))
+    let landed = NSPredicate(format: "label != %@ AND label != %@", "Throw at a kubb", "")
+    XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landed, object: line)], timeout: 30), .completed)
+    print("tracked swing verdict: \(line.label)")
+    XCTAssertFalse(line.label.contains("SLOW"), line.label)
+  }
+
   /// Without Throw by holding, the wood waits at the table's near edge for a pinch.
   @MainActor func testTheTableOffersTheWood() throws {
     let app = launch(hold: false)

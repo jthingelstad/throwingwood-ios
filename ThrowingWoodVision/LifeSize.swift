@@ -257,6 +257,9 @@ struct WoodComponent: Component {}
       }
     }
     stepFade(dt)
+    #if DEBUG
+    if ProcessInfo.processInfo.environment["VISION_FAKE_SWING"] == "1", !tracker.available { fakeSwing(game) }
+    #endif
     // the pitch
     let shown = game.shown(swing: grip == nil ? nil : swing)
     shownPieces = shown.pieces
@@ -348,6 +351,38 @@ struct WoodComponent: Component {}
   }
 
   private var handNear = false
+
+  #if DEBUG
+  private var faked = 0.0
+  /// The simulator has no hands: with VISION_FAKE_SWING=1 a test feeds the tracked-hand path
+  /// (`hand`) one natural underhand swing at the planned draw, 90 samples a second: a pinch
+  /// at the wood, the backswing, the return through and the fingers opening.
+  private func fakeSwing(_ game: Game) {
+    guard game.canThrow, !game.holdToThrow, grip == nil, fade == nil, opacity >= 1,
+          let planned = game.session?.spatialPlannedDraw else { faked = 0; return }
+    faked += 1
+    guard faked > 30 else { return }
+    faked = -600
+    let back = Float(planned * SpatialSwing.lifeTravel)
+    let turn = simd_quatf(angle: -aimYaw(game), axis: [0, 1, 0])
+    var t = ProcessInfo.processInfo.systemUptime
+    func at(_ offset: SIMD3<Float>, gap: Float) -> HandTracker.Hand {
+      t += 1.0 / 90
+      return .init(left: game.leftHanded, pinch: restPoint + anchor.rotation.act(turn.act(offset)), gap: gap, time: t)
+    }
+    var hands = [at(.zero, gap: 0.01)]
+    for i in 1...40 {
+      let f = Float(i) / 40, ease = (1 - cos(.pi * f)) / 2
+      hands.append(at([0, 0.04 * f, back * ease], gap: 0.01))
+    }
+    for i in 1...16 {
+      let f = Float(i) / 16
+      hands.append(at([0, 0.04 + Float(SpatialSwing.neutralRise - 0.04) * f, back + (-0.25 - back) * f], gap: 0.01))
+    }
+    hands.append(at([0, Float(SpatialSwing.neutralRise), -0.26], gap: 0.06))
+    for h in hands { hand(h, game: game) }
+  }
+  #endif
 
   private func aimYaw(_ game: Game) -> Float {
     guard let s = game.session, let m = s.spatialMarker, let t = s.spatialStanceSpot else { return 0 }

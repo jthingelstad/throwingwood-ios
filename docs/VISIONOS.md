@@ -168,7 +168,9 @@ xcodebuild test -project ThrowingWood.xcodeproj -scheme ThrowingWoodVision \
 xcrun simctl shutdown "Apple Vision Pro"
 ```
 
-The UI tests play a whole solo turn at life size through Hold to throw, switch to the table and back, open the last
+The UI tests play a whole solo turn at life size through Hold to throw, feed the tracked-hand path one synthetic
+underhand swing (`VISION_FAKE_SWING`, Debug only: a pinch at the wood, the backswing at the planned draw, a release
+a hand's width up; it knocks a kubb down), switch to the table and back, open the last
 throw's replay and inspect it with contacts and the surface readout, relaunch and resume, practise in every scene
 and in Techno, and open a set. `XCUIScreen` returns no
 picture of a visionOS simulator, so for review pictures run a watcher that answers the tests' requests with
