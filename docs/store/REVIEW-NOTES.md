@@ -13,7 +13,9 @@ already held the same name, email and phone, so nothing was copied or changed.
 
 The notes describe 1.9.0 on Kubb Engine 1.13 as planned (LISTING.md says what it adds and
 how it was checked): the aim offered keeps the king out of the line, with "the king is in
-the way" when it is not; the remote's Back asks before leaving a pitch on the Apple TV; and
+the way" when it is not; on the Apple TV the remote's Back asks before leaving a pitch the
+TV hosts and during any match until its winner card (status cards, the start screen and the
+screensaver leave at once); and
 the Vision Pro board says how to throw when hand tracking is not allowed. Check those three
 sentences against the 1.9.0 builds before submitting. A reviewer's phone with the App
 Store's 1.4.0 of the iPhone app cannot join a 1.9.0 pitch (the pitch asks it to update),
@@ -44,8 +46,9 @@ hence the lines about Safari below.
 >
 > Version 1.9.0: on the home screen, tap PLAY THE COMPUTER and pick any of the nine
 > scenes; each scene is its own ground and kubb set, so there is no surface or set to
-> choose. The aim the game offers keeps the king out of the line; drag the target so the
-> line passes the king and the game says the king is in the way. Settings (the gear on the
+> choose. The aim the game offers keeps the king out of the line; if you move where you
+> stand (STAND) so that the line to a field kubb passes the king, the game says the king
+> is in the way. Settings (the gear on the
 > home screen) has the Direct throw control beside Clock and Linear. A match saved by an
 > earlier version is not continued: the app says so once and starts fresh.
 >
@@ -87,7 +90,8 @@ hence the lines about Safari below.
 > 4. Throw from the phone as its screen shows (aim, then swing the meter). Each throw
 >    plays on the TV, and a throw that fells two kubbs or the king is played again,
 >    slower. Play/Pause on the remote switches to a view of the whole pitch. The remote's
->    Back button asks before leaving the pitch.
+>    Back button asks before leaving a pitch the TV hosts, and during any match until its
+>    winner card; status cards, the start screen and the screensaver leave at once.
 >
 > The lobby's Add computer puts computer players on either team (Beginner, Club or Pro); a
 > match needs at least one person on a phone.
