@@ -23,6 +23,13 @@ import Testing
     #expect(!ShotReplay.notable(try Self.result(#"{"flag":"HELICOPTER"}"#)))
     // a Kid match's king stood back up is never shown again
     #expect(!ShotReplay.notable(try Self.result(#"{"flag":"MISS","ruling":{"short":"KING BACK UP","code":"kingUp"}}"#)))
+    // nor a king shot that missed: the engine's short words for it name the king
+    #expect(!ShotReplay.notable(try Self.result(#"{"flag":"MISS","ruling":{"short":"KING STANDS","code":"kingMiss"}}"#)))
+    #expect(!ShotReplay.notable(try Self.result(#"{"flag":"MISS","ruling":{"short":"KING STANDS"}}"#)))
+    #expect(!ShotReplay.notable(try Self.result(#"{"flag":"1 DOWN","ruling":{"short":"TOO NEAR THE KING"}}"#)))
+    // the king's codes alone are enough
+    #expect(ShotReplay.notable(try Self.result(#"{"flag":"1 DOWN","ruling":{"code":"kingWin"}}"#)))
+    #expect(ShotReplay.notable(try Self.result(#"{"flag":"1 DOWN","ruling":{"parts":[{"code":"kingEarly"}]}}"#)))
     // nor a throw to go, whatever it toppled
     #expect(!ShotReplay.notable(try Self.result(#"{"flag":"2 DOWN","togo":true}"#)))
   }

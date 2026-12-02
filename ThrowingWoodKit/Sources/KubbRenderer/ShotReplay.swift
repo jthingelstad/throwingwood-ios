@@ -93,12 +93,17 @@ import Foundation
 
   /// A throw worth seeing again: two kubbs or more down at once, or the king knocked over
   /// (a king shot that wins, or one too early). Never a throw to go, a miss, a single kubb,
-  /// or a Kid match's king stood back up.
+  /// a king shot that missed ("KING STANDS", `kingMiss`), or a Kid match's king stood back
+  /// up.
   public static func notable(_ r: ThrowResult) -> Bool {
     if r.togo == true { return false }
+    let codes = r.ruling?.codes ?? []
+    if !codes.contains("kingUp"), codes.contains("kingWin") || codes.contains("kingEarly") { return true }
     let words = [r.flag, r.shownFlag, r.ruling?.short].compactMap { $0 }
     for w in words {
-      if w.contains("KING"), !w.contains("BACK UP") { return true }
+      // the king felled: "KING DOWN" (a win) or "KING TOO EARLY: GAME OVER", never "KING
+      // STANDS" (session.short's word for a king shot that missed) or "KING BACK UP"
+      if w.hasPrefix("KING DOWN") || w.hasPrefix("KING TOO EARLY") { return true }
       let parts = w.split(separator: " ")
       if parts.count == 2, parts[1] == "DOWN", let n = Int(parts[0]), n >= 2 { return true }
     }
