@@ -5,7 +5,11 @@ wooden batons at wooden blocks. Throwing Wood began on the Playdate and plays
 in a browser at [throwingwood.com](https://throwingwood.com); this is the
 iPhone version, which plays on an iPad too: the same game on a bigger screen.
 
-The native visionOS prototype shares this package and has its own Xcode scheme. [Play the Park turn on Vision Pro](docs/VISIONOS.md).
+Two more apps share this package, each with its own Xcode scheme: the Apple Vision Pro
+app (`ThrowingWoodVision`), a full solo game against the computer with practice and a set
+and position inspector, and no online play ([Throwing Wood on Apple Vision Pro](docs/VISIONOS.md));
+and the Apple TV app (`ThrowingWoodTV`), which watches a pitch while the players throw on
+their phones ([Throwing Wood on Apple TV](docs/TVOS.md)).
 
 ## What's here
 

@@ -160,8 +160,8 @@ public final class Engine {
   // MARK: - Sliced throws (engine 1.7.0, kubb-engine docs/SESSION.md "Sliced throws")
 
   /// The engine computes a throw a slice at a time when a call asks (`slice`), and
-  /// `advance` and `finish` run the rest (feature `slices`). An engine without it (a
-  /// carried 1.4 or 1.0) computes every throw whole, as before.
+  /// `advance` and `finish` run the rest (feature `slices`). An engine without it (one
+  /// before 1.7.0, none of which this build carries) computes every throw whole.
   public var slices: Bool { features.contains("slices") }
 
   /// The engine's milliseconds a frame for a throw in flight: one budget for the whole

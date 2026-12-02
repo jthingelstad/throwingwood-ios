@@ -199,9 +199,10 @@ public struct MatchNeed: Decodable {
       let others: [Other]?
       let king: Pose?
       /// The orientation it stands at in the next throw's world, in the same frame (engine
-      /// 1.0.0, up to 3 degrees off plumb on legacy turf; 1.8.1 includes the terrain).
+      /// 1.0.0, up to 3 degrees off plumb in its seat in the turf).
       let seat: Seat?
-      /// Absolute centre height of the prepared standing piece on seeded terrain (1.8.1).
+      /// Absolute centre height of the prepared standing piece (1.8.1; every pitch is flat
+      /// from 1.11.0).
       let restZ: Double?
     }
     struct Seat: Decodable {

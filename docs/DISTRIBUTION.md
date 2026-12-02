@@ -1,6 +1,7 @@
 # Distribution
 
-Throwing Wood is in the App Store (1.1.0, in place of 1.0.0 of 2026-11-24) and in TestFlight: build 20 (0.1) went to the Internal group on
+Throwing Wood is in the App Store (1.4.0, the web repository's src/site/versions.mjs
+`appStore`; 1.1.0 and 1.0.0 of 2026-11-24 before it) and in TestFlight: build 20 (0.1) went to the Internal group on
 2026-11-18, and the Beta group takes external builds once Apple's Beta App
 Review passes them. Follow the upload authority in `AGENTS.md`. Jamie manages
 tester groups and submits builds for Beta App Review and App Review.
@@ -158,8 +159,9 @@ to verify each uses its own engine.
 
 ## The App Store submission
 
-**1.1.0 is in the App Store** (build 294, approved and ready for sale as read on
-2026-11-28, above), in place of 1.0.0. **1.0.0 was in the App Store** from 2026-11-24:
+**1.4.0 is in the App Store** (build 359, submitted on 2026-11-29, above). **1.1.0 was
+in the App Store** (build 294, approved and ready for sale as read on 2026-11-28, above),
+in place of 1.0.0. **1.0.0 was in the App Store** from 2026-11-24:
 Apple approved it and it went live that day at
 <https://apps.apple.com/us/app/kubb-throwing-wood/id6836326990> (app id
 6836326990). throwingwood.com shows Apple's badge on `/` and `/ios/`, and keeps the public
@@ -187,7 +189,9 @@ Review"), to release as soon as it is approved. What the record holds:
 for the version, then `submitted`), `tools/asc-upload-media.py` the pictures and
 previews; App Privacy and App Compliance are on the web only. The App Store row in the
 web repository's docs/ENGINES.md was changed on 2026-11-24, the day it went live, and again
-on 2026-11-28 for 1.1.0; change it again the day any later version does.
+on 2026-11-28 for 1.1.0. That table is suspended ("The web plays the newest engine
+only"); the day a version is released, set `appStore` in the web repository's
+src/site/versions.mjs.
 
 ## Once, before the first upload (done 2026-11-18)
 
@@ -199,19 +203,19 @@ on 2026-11-28 for 1.1.0; change it again the day any later version does.
 - **Signing.** `Config/Signing.local.xcconfig` holds the team and
   `Config/AppStoreConnect.local` the API key's ids (both ignored by git; see
   `scripts/testflight.sh`).
-- **App icon.** The final icon is Jamie's call. His direction (2026-11-22): the top third of a king in profile, the crown framed, with an alternate per scene. It is built (the Park king as the primary with dark and tinted looks, the other six scenes as alternates picked in Settings, drawn by the game's renderer: docs/RENDER.md "The app icon"). It shipped in build 260, and Jamie approved it on 2026-11-22: "260 is great. icon is lovely. even alternative icons are amazing".
+- **App icon.** The final icon is Jamie's call. His direction (2026-11-22): the top third of a king in profile, the crown framed, with an alternate per scene. It is built (the Park king as the primary with dark and tinted looks, every other scene as an alternate picked in Settings, drawn by the game's renderer: docs/RENDER.md "The app icon"). It shipped in build 260, and Jamie approved it on 2026-11-22: "260 is great. icon is lovely. even alternative icons are amazing".
 
-## The web plays with the builds people have
+## The web plays the newest engine only
 
-The web carries the engines of the current App Store release and the current TestFlight
-Dev (internal) and Beta builds, and its own, and no others (the owner, 2026-11-22: "Web
-will support the CURRENT App Store release and the CURRENT Test Flight Dev and Beta
-releases. At most the web will support those three versions and whatever version it is
-running natively."). It cannot see App Store Connect, so its record is a table in the web
-repository's docs/ENGINES.md, "The iPhone builds people have". After every upload to a
-tester group and every App Store release, change that group's row there (app version,
-engine, date) in a pull request the same day: the web drops an engine only when no row
-names it.
+The web carries one engine, the newest, and no other (the web repository's
+docs/ENGINES.md, "The rule: the newest engine only"; the owner, 2026-12-01: "Just drop
+backward compatibility and playing saved games as a requirement until we get further
+along."). That suspends the rule of 2026-11-22, under which the web also carried the
+engines of the current App Store, TestFlight Dev and Beta builds, and its table of "the
+iPhone builds people have" is no longer kept: there is no row to change after an upload or
+a release. An iPhone build on another minor cannot share a pitch with the web; the web's
+`onlinePlay` in src/site/versions.mjs names the first iPhone version on its engine. When
+the owner puts the old rule back, the table comes back with it.
 
 ## Internal testers
 

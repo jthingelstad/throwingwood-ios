@@ -5,6 +5,10 @@ Kubb: Throwing Wood for iPhone. The game itself is
 physics and session that the Playdate and the web version
 (kubb.thingelstad.xyz, https://throwingwood.com) run too.
 `README.md` is the overview for people; this file is the working rules.
+The same project builds two more apps on this package: the Apple TV app (`ThrowingWoodTV`,
+watch-only: the TV shows a pitch and the players throw on their phones; docs/TVOS.md) and
+the Apple Vision Pro app (`ThrowingWoodVision`, a solo game with practice and a set and
+position inspector, no online play; docs/VISIONOS.md).
 
 `CLAUDE.md` is a symlink to this file. Do not fork them.
 
@@ -546,13 +550,13 @@ checks this; keep it passing when a setting is added.
 
 A scene is the engine's (core/scenes, engine 0.14; Jamie, 2026-11-21: "a Scene should
 have an allowed set of surfaces and pitch types"): it decides a match's surface and kubb
-set, and the app draws the world, the controls' skin and the throw's effects for it. Physics comes from the engine, including terrain, fixtures and local gravity.
+set, and the app draws the world, the controls' skin and the throw's effects for it. Physics comes from the engine, including each surface's treatment of wood, fixtures and local gravity.
 The nine scenes on 1.11 are Park (`day`), Beach, Camping (`night`), Tournament,
 Court, Snow, Black & White (`bw`), Techno (`neon`) and Mars. "A scene, pitch surface, set
 are a single unit" (the owner, 2026-12-01): each has one surface and one kubb set, and no
 screen offers a surface or set choice. Court plays on `foam`, a soft EVA mat drawn matte in
 the court's two colours (shown as Foam; `acrylic` is gone); Black & White is grass alone;
-Beach is uniform loose sand; Court, Techno and the Tournament are flat. Every surface the
+Beach is uniform loose sand; every pitch is flat (engine 1.11.0). Every surface the
 engine's catalogue names has a haptic, a sound and a look (`SurfaceFeelTests`), and a
 surface this build does not know decodes as grass (`Surface.init(from:)`), never a crash
 (build 350 crashed on the first landing on a new surface). The web is the reference: keep its numbers and colours
@@ -563,7 +567,7 @@ surface this build does not know decodes as grass (`Surface.init(from:)`), never
   renderer, held to the engine's `scenes()` by a test. `SceneID.drawn` lists the scenes
   this build draws besides the day (Minnesota's drawing stays, unreachable on 1.11).
 - Read selectable scenes and their defaults from the engine that owns the match or
-  lobby. The renderer also knows scenes played by other carried engines. When a
+  lobby. The app carries no other engine, so no other engine's scenes are played. When a
   menu reopens, validate the stored choice against its current engine's option row.
   At nine scenes, preserve the engine's three rows of three at every regular width.
 - **The options cards are scene first** (the engine's `pitch.optionRows({ scene })`):
@@ -610,7 +614,7 @@ surface this build does not know decodes as grass (`Surface.init(from:)`), never
   (`<phone>-<scene>-<shot>.png`; the `scenes`, `scenes-side`, `scenes-ipad` and
   `tournament` groups of `tools/review-set.sh`). docs/RENDER.md "Scenes".
 - **The app icon** is each scene's own king, drawn by the renderer (`AppIconArt`, the
-  owner's direction of 2026-11-22): Park the primary with dark and tinted looks, the other six
+  owner's direction of 2026-11-22): Park the primary with dark and tinted looks, the other eight
   scenes alternates picked in Settings' App icon row (three a row), each on its scene's own ground and kubb set. Never edit the PNGs: change
   `AppIconArt` and run `scripts/make-app-icons.sh`. A new scene's icon is one line in
   `AppIconArt.icons` (`AppIconTests`). docs/RENDER.md "The app icon".
@@ -714,7 +718,7 @@ the colours and nothing else (`SceneSkinTests` 7:1; the day 4.5:1, `DesignTests`
   its speed (1X, 2X, 4X) and the skip glyph. The coach is one
   inverted chip naming the marks by shape. VoiceOver reads the header, the prompt and
   distance, the meter, the tray, then the minimap (`MatchReaders.swift`). `TrayTests`.
-- **Play the computer**: the name row, Scene as seven picture tiles from the app's own
+- **Play the computer**: the name row, Scene as nine picture tiles from the app's own
   renderer (three a row on a phone, four from 600 pt, the last row centred, a row each
   at the accessibility sizes; the lobby's host and the practice menu have them too), Computer (Kid first), Opening, Raising and Wind
   (`SoloOptions.cardRows`, the engine's card for the scene); no Kubbs row, the scene

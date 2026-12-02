@@ -43,7 +43,7 @@ public enum SceneID {
     SceneEntry(id: "neon", name: "Techno", surfaces: [.grid], sets: ["classic"], dark: true, ring: true, mono: false),
     SceneEntry(id: "mars", name: "Mars", surfaces: [.regolith], sets: ["nasa"], dark: false, ring: false, mono: false),
   ]
-  // Older carried engines still offer this scene on their own option rows.
+  // No engine this build carries offers this scene; its drawing stays (docs/ENGINES.md).
   private static let minnesota =
     SceneEntry(id: "minnesota", name: "Minnesota", surfaces: [.snow], sets: ["minnesota"], dark: false, ring: false, mono: false)
   public static let drawn = Set(catalogue.dropFirst().map(\.id)).union([minnesota.id])
