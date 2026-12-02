@@ -1,0 +1,480 @@
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import KubbPitch
+import KubbRenderer
+import SwiftUI
+
+// The Apple TV's screens (docs/TVOS.md), read from a couch: the 1.0 system's ink, paper
+// and marigold at television sizes, every control a big focus target for the remote.
+
+@MainActor enum TVWords {
+  static let host = "Start a pitch for this TV"
+  static let hostLine = "Everyone joins on their phone and throws from there. The TV shows the match."
+  static let watch = "Watch an open game"
+  static let watchLine = "Pick a game that is on now and watch it here."
+  static let scan = "Scan to join"
+  static let waiting = "Waiting for players. Join a team on your phone."
+  static let startMatch = "START MATCH"
+  static let playAgain = "PLAY AGAIN HERE"
+  static let back = "BACK"
+  static let leave = "LEAVE PITCH"
+  static let watching = "Watching"
+  static let replay = "REPLAY"
+  static let slow = "SLOW MOTION"
+  static let hostWaits = "Waiting for the host to start the next match."
+
+  /// "Lucky Larch’s turn · They throw 6 batons."
+  static func handoff(_ c: MatchNeed.Handoff) -> String {
+    HandoffWords.title(c, own: false) + " · " + HandoffWords.throwLine(c, watcher: true)
+  }
+  static func turns(_ n: Int) -> String { "Won in \(n) \(n == 1 ? "turn" : "turns")." }
+  /// A code in fours, so a room can read it out: "k7mp q2rs twxy".
+  static func spaced(_ code: String) -> String {
+    stride(from: 0, to: code.count, by: 4).map { i in
+      let a = code.index(code.startIndex, offsetBy: i)
+      return String(code[a..<code.index(a, offsetBy: min(4, code.count - i))])
+    }.joined(separator: " ")
+  }
+  static func status(_ game: OnlinePitch) -> String {
+    switch game.stage {
+    case .connecting: "Connecting to the pitch…"
+    case .reconnecting: "Reconnecting…"
+    case .unreachable: "Cannot reach the pitch. Reconnecting…"
+    case .notFound, .noGame: "No game here. Nobody is playing on this pitch now."
+    case .full: "This pitch is full."
+    case .replaced: "This TV joined this pitch from somewhere else."
+    case .kicked: "Taken off this pitch."
+    case .sealed: "This link holds a recorded match."
+    case .namesRefused: "Cannot show this match."
+    case .sceneUnavailable(let scene): "This pitch uses a scene this TV cannot draw (\(scene))."
+    case .outOfStep: game.outOfStepLine
+    case .lobby, .match: ""
+    }
+  }
+}
+
+extension Color {
+  init(_ p: SkinPaint) { self.init(.sRGB, red: p.r, green: p.g, blue: p.b, opacity: p.a) }
+  static let tvInk = Color(SceneSkin.day.ink)
+  static let tvPaper = Color(SceneSkin.day.paper)
+  static let tvGo = Color(SceneSkin.day.accent)
+  static let tvOnGo = Color(SceneSkin.day.onAccent)
+  static let tvMuted = Color(SceneSkin.day.muted)
+  static func team(_ side: String?) -> Color { side == "B" ? Color(SceneSkin.day.teamB) : Color(SceneSkin.day.teamA) }
+  static func onTeam(_ side: String?) -> Color { side == "B" ? Color(SceneSkin.day.onTeamB) : Color(SceneSkin.day.onTeamA) }
+}
+
+func display(_ size: CGFloat) -> Font { .custom("LondrinaSolid-Black", size: size) }
+func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom("Inter", size: size).weight(weight) }
+
+/// A paper card with the system's ink line and hard shadow.
+struct Plate<Content: View>: View {
+  var fill = Color.tvPaper
+  @ViewBuilder var content: Content
+  var body: some View {
+    content
+      .padding(32)
+      .background(RoundedRectangle(cornerRadius: 14).fill(fill))
+      .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.tvInk, lineWidth: 5))
+      .background(RoundedRectangle(cornerRadius: 14).fill(Color.tvInk).offset(x: 8, y: 8))
+  }
+}
+
+/// A big focusable button: paper, or marigold for the one go button on a screen; it
+/// lifts and takes a thicker line under focus.
+struct TVButton: View {
+  let title: String
+  var line: String? = nil
+  var go = false
+  let action: () -> Void
+  var body: some View {
+    Button(action: action) { Label(title: title, line: line, go: go) }
+      .buttonStyle(.plain)
+      .accessibilityLabel(title)
+  }
+  private struct Label: View {
+    let title: String, line: String?, go: Bool
+    @Environment(\.isFocused) private var focused
+    @Environment(\.isEnabled) private var enabled
+    var body: some View {
+      VStack(alignment: .leading, spacing: 8) {
+        Text(title).font(display(line == nil ? 40 : 52)).foregroundStyle(go ? Color.tvOnGo : Color.tvInk)
+        if let line { Text(line).font(text(26)).foregroundStyle(Color.tvInk.opacity(0.8)) }
+      }
+      .frame(maxWidth: line == nil ? nil : .infinity, alignment: .leading)
+      .padding(.horizontal, 36).padding(.vertical, line == nil ? 18 : 30)
+      .background(RoundedRectangle(cornerRadius: 10).fill(go ? Color.tvGo : Color.tvPaper))
+      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.tvInk, lineWidth: focused ? 8 : 4))
+      .background(RoundedRectangle(cornerRadius: 10).fill(Color.tvInk).offset(x: focused ? 10 : 5, y: focused ? 10 : 5))
+      .scaleEffect(focused ? 1.06 : 1)
+      .opacity(enabled ? 1 : 0.45)
+      .animation(.easeOut(duration: 0.15), value: focused)
+    }
+  }
+}
+
+// MARK: - The app
+
+struct TVRoot: View {
+  @Bindable var model: TVModel
+  var body: some View {
+    ZStack {
+      Color(SceneSkin.day.field).ignoresSafeArea()
+      switch model.screen {
+      case .start: TVStart(model: model)
+      case .games: TVGames(model: model)
+      case .pitch: TVPitch(model: model)
+      }
+    }
+  }
+}
+
+/// The start screen: two things, big.
+struct TVStart: View {
+  @Bindable var model: TVModel
+  var body: some View {
+    HStack(alignment: .center, spacing: 80) {
+      VStack(alignment: .leading, spacing: 18) {
+        Text("Kubb").font(display(64)).foregroundStyle(Color.tvInk)
+        Text("Throwing Wood").font(display(120)).foregroundStyle(Color.tvInk)
+        Text("Show the match on the TV. Throw with your phone.").font(text(32)).foregroundStyle(Color.tvInk)
+        if !model.notice.isEmpty { Text(model.notice).font(text(28, .bold)).foregroundStyle(Color.tvInk) }
+      }
+      .frame(maxWidth: 760, alignment: .leading)
+      VStack(spacing: 44) {
+        TVButton(title: TVWords.host, line: TVWords.hostLine, go: true) { model.host() }
+          .prefersDefaultFocus(true, in: namespace)
+        TVButton(title: TVWords.watch, line: TVWords.watchLine) { model.openGames() }
+      }
+      .frame(width: 820)
+    }
+    .padding(80)
+    .focusScope(namespace)
+  }
+  @Namespace private var namespace
+}
+
+/// The open games list (the pitch server's `GET /open`), a row each, and a code for a
+/// pitch that is not listed.
+struct TVGames: View {
+  @Bindable var model: TVModel
+  @State private var code = ""
+  var body: some View {
+    VStack(alignment: .leading, spacing: 28) {
+      Text(OpenGames.title).font(display(80)).foregroundStyle(Color.tvInk)
+      Text(OpenGames.intro).font(text(30)).foregroundStyle(Color.tvInk)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 24) {
+          switch model.gamesState {
+          case .looking: Text(OpenGames.looking).font(text(30))
+          case .failed where model.games.isEmpty: Text(OpenGames.failed).font(text(30))
+          default:
+            if model.games.isEmpty { Text(OpenGames.empty).font(text(30)) }
+          }
+          ForEach(model.games) { g in
+            TVButton(title: "WATCH · " + TVWords.spaced(g.pitch), line: OpenGames.line(g, now: model.gamesNow)) {
+              model.watch(g.pitch)
+            }
+          }
+        }
+        .padding(24)
+      }
+      HStack(spacing: 30) {
+        TextField("Pitch code or link", text: $code).font(text(30)).frame(width: 600)
+          .onSubmit { model.watch(code) }
+        TVButton(title: "WATCH THIS CODE") { model.watch(code) }.disabled(code.isEmpty)
+        Spacer()
+        TVButton(title: TVWords.back) { model.backToStart() }
+      }
+      if !model.notice.isEmpty { Text(model.notice).font(text(28, .bold)) }
+    }
+    .foregroundStyle(Color.tvInk)
+    .padding(80)
+    .onExitCommand { model.backToStart() }
+  }
+}
+
+/// A pitch: its lobby (the room's join card when this TV made it), the match, or what
+/// stands in their way.
+struct TVPitch: View {
+  @Bindable var model: TVModel
+  var body: some View {
+    ZStack {
+      if let game = model.online {
+        switch game.stage {
+        case .lobby: TVLobby(model: model, game: game)
+        case .match:
+          TVBoard(model: model).ignoresSafeArea()
+          TVBroadcast(model: model, game: game)
+        default: TVStatus(model: model, text: TVWords.status(game), ends: ends(game))
+        }
+      } else {
+        TVStatus(model: model, text: model.notice.isEmpty ? "Making the pitch…" : model.notice, ends: !model.notice.isEmpty)
+      }
+      if TVModel.probing {
+        Text(model.probe).font(text(14)).opacity(0.01).accessibilityIdentifier("pitch-probe").accessibilityLabel(model.probe)
+      }
+    }
+    .onPlayPauseCommand { model.wide.toggle() }
+    .onExitCommand { model.leave() }
+  }
+  private func ends(_ game: OnlinePitch) -> Bool {
+    switch game.stage {
+    case .connecting, .reconnecting, .unreachable, .lobby, .match: false
+    default: true
+    }
+  }
+}
+
+struct TVStatus: View {
+  let model: TVModel
+  let text: String
+  let ends: Bool
+  var body: some View {
+    Plate {
+      VStack(alignment: .leading, spacing: 30) {
+        Text(text).font(display(56)).foregroundStyle(Color.tvInk).fixedSize(horizontal: false, vertical: true)
+        if ends { TVButton(title: TVWords.back, go: true) { model.leave() } }
+      }
+      .frame(width: 900, alignment: .leading)
+    }
+  }
+}
+
+// MARK: - The lobby
+
+struct TVLobby: View {
+  @Bindable var model: TVModel
+  let game: OnlinePitch
+  @Namespace private var namespace
+  var body: some View {
+    HStack(alignment: .top, spacing: 70) {
+      Plate {
+        VStack(alignment: .leading, spacing: 22) {
+          Text(TVWords.scan).font(display(48)).foregroundStyle(Color.tvInk)
+          QRCode(text: game.link.url.absoluteString).frame(width: 440, height: 440)
+            .accessibilityLabel("Join code for pitch \(game.link.code)")
+          Text(TVWords.spaced(game.link.code)).font(.system(size: 54, weight: .heavy, design: .monospaced))
+            .foregroundStyle(Color.tvInk).accessibilityIdentifier("pitch-code").accessibilityLabel(game.link.code)
+          Text("throwingwood.com/p/" + game.link.code).font(text(28, .semibold)).foregroundStyle(Color.tvInk)
+        }
+      }
+      VStack(alignment: .leading, spacing: 30) {
+        Text(game.observing ? TVWords.watching : "The pitch").font(display(72)).foregroundStyle(Color.tvInk)
+        HStack(alignment: .top, spacing: 30) {
+          team("A")
+          team("B")
+        }
+        let others = game.members.filter { $0.side == nil && !$0.you }
+        if !others.isEmpty {
+          Text("Also here: " + others.map(\.name).joined(separator: ", ")).font(text(28)).foregroundStyle(Color.tvInk)
+        }
+        if game.isHost && !game.observing {
+          if let scene = game.optionRows.first(where: { $0.id == "scene" }) {
+            sceneRow(scene)
+          }
+          HStack(spacing: 30) {
+            TVButton(title: TVWords.startMatch, go: true) { model.startMatch() }
+              .disabled(!game.canStart)
+              .prefersDefaultFocus(true, in: namespace)
+            Text(startLine).font(text(28)).foregroundStyle(Color.tvInk).fixedSize(horizontal: false, vertical: true)
+          }
+        } else {
+          Text(TVWords.hostWaits).font(text(30)).foregroundStyle(Color.tvInk)
+        }
+        if let line = game.engineLine { Text(line).font(text(28, .bold)).foregroundStyle(Color.tvInk) }
+        if !game.note.isEmpty { Text(game.note).font(text(28, .bold)).foregroundStyle(Color.tvInk) }
+        Spacer(minLength: 0)
+        TVButton(title: TVWords.leave) { model.leave() }
+      }
+    }
+    .padding(70)
+    .focusScope(namespace)
+  }
+
+  private var startLine: String {
+    let a = game.players("A").isEmpty, b = game.players("B").isEmpty
+    if a && b { return TVWords.waiting }
+    if a || b { return "The computer plays the empty side." }
+    return "Everyone throws from their phone."
+  }
+
+  private func team(_ side: String) -> some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text(game.teamNames[side] ?? "Team \(side)").font(display(44)).foregroundStyle(Color.onTeam(side))
+      ForEach(game.players(side)) { entry in
+        if let m = entry.member {
+          Text(m.name + (m.host ? " · host" : "") + (m.connected ? "" : " · away")).font(text(30, .semibold))
+        } else if let s = entry.seat {
+          Text(s.name + " · computer").font(text(30, .semibold))
+        }
+      }
+      if game.players(side).isEmpty { Text("Nobody yet").font(text(30)).opacity(0.8) }
+    }
+    .foregroundStyle(Color.onTeam(side))
+    .frame(width: 440, alignment: .topLeading)
+    .frame(minHeight: 260, alignment: .topLeading)
+    .padding(28)
+    .background(RoundedRectangle(cornerRadius: 12).fill(Color.team(side)))
+    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.tvInk, lineWidth: 4))
+  }
+
+  private func sceneRow(_ row: MatchOption) -> some View {
+    let value = game.options["scene"] ?? row.choices.first?[0] ?? "day"
+    return ScrollView(.horizontal) {
+      HStack(spacing: 18) {
+        Text("SCENE").font(text(24, .bold)).foregroundStyle(Color.tvInk)
+        ForEach(row.choices, id: \.self) { choice in
+          let picked = choice[0] == value
+          Button { model.pick("scene", choice[0]) } label: {
+            SceneChip(name: choice.last ?? choice[0], picked: picked)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel((choice.last ?? choice[0]) + (picked ? ", selected" : ""))
+        }
+      }
+      .padding(12)
+    }
+    .scrollClipDisabled()
+  }
+}
+
+private struct SceneChip: View {
+  let name: String
+  let picked: Bool
+  @Environment(\.isFocused) private var focused
+  var body: some View {
+    Text(name.uppercased()).font(display(28))
+      .foregroundStyle(picked ? Color.tvOnGo : Color.tvInk)
+      .padding(.horizontal, 20).padding(.vertical, 10)
+      .background(RoundedRectangle(cornerRadius: 8).fill(picked ? Color.tvGo : Color.tvPaper))
+      .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.tvInk, lineWidth: focused ? 6 : 3))
+      .scaleEffect(focused ? 1.08 : 1)
+  }
+}
+
+/// The join link as a QR code, black on white with its quiet zone.
+struct QRCode: View {
+  let text: String
+  var body: some View {
+    if let image = Self.image(text) {
+      Image(decorative: image, scale: 1).interpolation(.none).resizable().scaledToFit()
+        .padding(24).background(Color.white)
+    }
+  }
+  static func image(_ text: String) -> CGImage? {
+    let filter = CIFilter.qrCodeGenerator()
+    filter.message = Data(text.utf8)
+    filter.correctionLevel = "M"
+    guard let out = filter.outputImage else { return nil }
+    return CIContext().createCGImage(out, from: out.extent)
+  }
+}
+
+// MARK: - The match
+
+/// The broadcast over the pitch: the score bug, the thrower's lower third, the flag a throw
+/// ends on, the replay's chip and the winner card. Nothing here takes a throw.
+struct TVBroadcast: View {
+  @Bindable var model: TVModel
+  let game: OnlinePitch
+  var body: some View {
+    let s = model.show
+    ZStack {
+      VStack {
+        HStack(alignment: .top) {
+          scoreBug(s)
+          Spacer()
+          if let r = s.replay {
+            VStack(alignment: .trailing, spacing: 6) {
+              Text(TVWords.replay).font(display(48)).foregroundStyle(Color.tvOnGo)
+                .padding(.horizontal, 26).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.tvGo))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.tvInk, lineWidth: 4))
+              Text(r).font(display(36)).foregroundStyle(Color.tvPaper).shadow(color: .black, radius: 0, x: 3, y: 3)
+            }
+            .accessibilityElement(children: .combine).accessibilityLabel("Replay, \(r)")
+          } else if s.slow {
+            Text(TVWords.slow).font(display(36)).foregroundStyle(Color.tvPaper).shadow(color: .black, radius: 0, x: 3, y: 3)
+          }
+        }
+        Spacer()
+        if let flag = s.flag, s.replay == nil, s.winner == nil {
+          Text(flag).font(display(110)).foregroundStyle(Color.tvPaper)
+            .shadow(color: Color.tvInk, radius: 0, x: 6, y: 6)
+            .accessibilityIdentifier("flag")
+        }
+        Spacer()
+        HStack(alignment: .bottom) {
+          lowerThird(s)
+          Spacer()
+          Text("throwingwood.com/p/" + game.link.code).font(text(24, .semibold)).foregroundStyle(Color.tvPaper)
+            .shadow(color: .black, radius: 0, x: 2, y: 2)
+        }
+      }
+      .padding(.horizontal, 80).padding(.vertical, 54)
+      if let w = s.winner { winnerCard(s, w) }
+    }
+  }
+
+  private func scoreBug(_ s: Broadcast) -> some View {
+    HStack(spacing: 0) {
+      ForEach(["A", "B"], id: \.self) { side in
+        HStack(spacing: 16) {
+          Text(s.teams[side] ?? "Team \(side)").font(display(34)).lineLimit(1)
+          Text(s.standing[side].map(String.init) ?? "–").font(display(44))
+            .frame(minWidth: 56).padding(.horizontal, 10)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.tvPaper))
+            .foregroundStyle(Color.tvInk)
+        }
+        .foregroundStyle(Color.onTeam(side))
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .background(Color.team(side))
+        .overlay(alignment: .bottom) {
+          if s.throwing == side { Rectangle().fill(Color.tvGo).frame(height: 8) }
+        }
+      }
+    }
+    .clipShape(RoundedRectangle(cornerRadius: 10))
+    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.tvInk, lineWidth: 4))
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel(
+      "Base kubbs standing: \(s.teams["A"] ?? "Team A") \(s.standing["A"] ?? 0), \(s.teams["B"] ?? "Team B") \(s.standing["B"] ?? 0)")
+  }
+
+  @ViewBuilder private func lowerThird(_ s: Broadcast) -> some View {
+    if let handoff = s.handoff {
+      Text(handoff).font(display(40)).foregroundStyle(Color.tvInk)
+        .padding(.horizontal, 30).padding(.vertical, 16)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.tvPaper))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.tvInk, lineWidth: 4))
+    } else if let thrower = s.thrower, s.winner == nil {
+      VStack(alignment: .leading, spacing: 4) {
+        Text(s.line).font(text(24, .bold)).foregroundStyle(Color.onTeam(s.throwing)).textCase(.uppercase)
+        Text(thrower).font(display(52)).foregroundStyle(Color.onTeam(s.throwing))
+      }
+      .padding(.horizontal, 30).padding(.vertical, 14)
+      .background(RoundedRectangle(cornerRadius: 10).fill(Color.team(s.throwing)))
+      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.tvInk, lineWidth: 4))
+      .accessibilityElement(children: .combine)
+    }
+  }
+
+  private func winnerCard(_ s: Broadcast, _ name: String) -> some View {
+    Plate {
+      VStack(alignment: .leading, spacing: 24) {
+        Text("GAME").font(text(26, .bold)).foregroundStyle(Color.tvMuted)
+        Text("\(name) wins").font(display(96)).foregroundStyle(Color.tvInk)
+        if let line = s.winnerLine { Text(line).font(text(32)).foregroundStyle(Color.tvInk) }
+        HStack(spacing: 30) {
+          TVButton(title: TVWords.leave) { model.leave() }
+          if game.isHost && !game.observing {
+            TVButton(title: TVWords.playAgain, go: true) { model.playAgain() }
+          }
+        }
+      }
+      .frame(width: 900, alignment: .leading)
+    }
+    .accessibilityIdentifier("winner")
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "Front@1x.png",
+      "idiom" : "tv",
+      "scale" : "1x"
+    }
+  ],
+  "info" : {
+    "author" : "make-app-icons",
+    "version" : 1
+  }
+}
