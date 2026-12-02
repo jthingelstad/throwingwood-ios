@@ -316,13 +316,10 @@ Regenerate the layered icon and the Top Shelf picture with
 `scripts/testflight.sh --tvos` (DISTRIBUTION.md "The Apple TV build"). Uploads, tester
 groups and review submissions are the owner's.
 
-For the review notes (the repository keeps no draft; these are words for App Store Connect):
-"The Apple TV app is a screen for a shared game, not a game played with the remote. Left on
-its start screen it shows a match of the computer against the computer and, after 20 seconds,
-a QR code. Playing needs a second device: scan the code with an iPhone (the iPhone app, or
-Safari for the web version) and pick a team; the match starts on the TV by itself 20 seconds
-later. Without a second device the remote can still watch the computer play and open the
-list of open games. No sign-in."
+The review notes and What to Test for 1.8.0 are [store/REVIEW-NOTES.md](store/REVIEW-NOTES.md):
+how a reviewer plays with only their own phone and the TV (the address typed into Safari,
+so an older iPhone app on the phone does not take the link), the computer on the empty
+side, and why the start screen stays awake.
 
 The team has no Apple TV registered, so there is no tvOS development profile: the TV
 archive is built unsigned and signed for the App Store at export, which needs no device,
@@ -338,8 +335,8 @@ About fifteen minutes. One Apple TV with the TestFlight build, two iPhones with 
 app (or one phone and a laptop browser).
 
 1. On the TV, choose **Start a pitch for this TV**. Check from the couch that the QR code,
-   the code and the address are readable, and that the lobby shows the TV's own name with
-   no team.
+   the code and the address are readable. (The TV's lobby does not list the TV itself; the
+   phones' lobbies show it as a member with no team.)
 2. Scan the QR code with the first phone. It opens the pitch in the app; pick Team A. Watch
    the name appear on the TV. Press **Start match** with only one phone in: the computer
    plays Team B. (Or first press **Add computer** on Team B once or twice: the TV runs each

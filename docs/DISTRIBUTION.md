@@ -159,6 +159,13 @@ to verify each uses its own engine.
 
 ## The App Store submission
 
+**1.8.0 is next**, the first release of all three platforms of the record: the iPhone and
+iPad, and the first App Store versions of the Apple TV and Apple Vision Pro apps. What is
+ready, what must be fixed first and what the owner does in App Store Connect are in
+[store/RELEASE-1.8.0.md](store/RELEASE-1.8.0.md); the listing's words are
+[store/LISTING.md](store/LISTING.md), and the review notes and What to Test
+[store/REVIEW-NOTES.md](store/REVIEW-NOTES.md).
+
 **1.4.0 is in the App Store** (build 359, submitted on 2026-11-29, above). **1.1.0 was
 in the App Store** (build 294, approved and ready for sale as read on 2026-11-28, above),
 in place of 1.0.0. **1.0.0 was in the App Store** from 2026-11-24:
@@ -361,6 +368,46 @@ name is made from the game's words and holds nothing about the person. Mark the 
 types **linked to the user**: records connect the installation, the pitch and its
 generated names. Even a report with substituted member IDs can be joined back to the game by pitch and document version. Mark tracking **No** for each type. Ordinary aim and HOLLER's preset phrases and emoji are transient. The app requests no contacts, location, photos, microphone, advertising identifier or payments. Its add-only `NSPhotoLibraryAddUsageDescription` is there for the share sheet's Save Video on a highlight reel; iOS asks then, and the app never reads the library. A reel request sends only the pitch code and the version number of its kept match, and the video is downloaded from the site. Review the public privacy-policy URL and these answers against the submitted build. [Apple's privacy definitions](https://developer.apple.com/app-store/app-privacy-details/)
 
+### For 1.8.0: one label for three apps
+
+App Privacy is answered once for the app and covers every platform in the record
+([Apple](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy)),
+so from 1.8.0 the label speaks for the iPhone and iPad, the Apple TV and the Apple Vision
+Pro apps together. Checked against `main` at `3e3a1aa` on 2026-12-02.
+
+**Without pull request 132 (as main is): the answers above stand, unchanged.** Data
+collected: Yes. Tracking: No. The five types, each linked to the user, none used for
+tracking: Identifiers User ID and Device ID (App Functionality); User Content Gameplay
+Content (App Functionality, Analytics) and Customer Support (App Functionality);
+Diagnostics Other Diagnostic Data (App Functionality). Contact Info Name stays off.
+
+- **Apple TV** adds nothing new to the label. It joins and hosts pitches through the same
+  kit (`OnlinePitch`) as the iPhone: its generated name, a member id (one of its own on a
+  pitch of a 12 character code, which every pitch it makes has; an observer id of its own
+  when it watches), the key the pitch gave it (Keychain), presence, the engine it carries,
+  and the match's actions for the computer players it runs. It reads `/versions.json`. It
+  has no Send feedback, no share and no highlight reel.
+- **Apple Vision Pro** sends nothing: it has no online play and no network code. Hand
+  tracking and world tracking stay on the device and are never stored or sent, so the
+  label's Body (Hands) and Surroundings types do not apply. Its score sheet's Share is the
+  system share sheet, the player's own choice of destination.
+
+**With pull request 132 (anonymous counts, Tinylytics), add one type:** Usage Data,
+Product Interaction: collected Yes, purpose Analytics only, **not linked** to the user, not
+used for tracking. The counts are fixed names of screens and actions with the platform and
+app version, under a random key that changes every UTC day and is kept in memory only, sent
+only from Release builds on devices. All three apps send them (Vision Pro's first network
+request), so the label changes for all three at once. Everything else stays as above; "No
+ads, no tracking" in the listing stays true. The web's privacy page changes with it (its
+pull request 225); the two merge together, before a build with the counts is uploaded for
+the App Store.
+
+**Privacy manifests on main:** `ThrowingWood/PrivacyInfo.xcprivacy` only. The Apple TV
+(`ThrowingWoodTV/`) and Vision Pro (`ThrowingWoodVision/`) targets have none, though both
+use `UserDefaults` and `systemUptime` (docs/store/RELEASE-1.8.0.md, M3). Pull request 132
+adds both. The iPhone's manifest also declares `NSPrivacyCollectedDataTypeName`, which this
+worksheet takes off; one of the two should change so they agree (RELEASE-1.8.0.md, S10).
+
 The bundled `PrivacyInfo.xcprivacy` declares two required-reason categories. `CA92.1` covers the app's own UserDefaults for settings and its random member key in GameModel, GameFeedback and DeviceMemberIDStore. `35F9.1` covers elapsed time within the app. PitchAudio compares systemUptime to each sound voice's busy-until time. That clock stays on device. The report's wall-clock timestamp comes from Date. The core, Lua and musl supply game logic and math. [Apple's required reasons](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)
 
 ## Age-rating worksheet
@@ -384,6 +431,10 @@ Enter the answers for the release build and review the age rating Apple computes
 Answer **No** to use of non-exempt encryption. For the encryption-algorithm question, select none of the listed algorithms implemented by the app. The live socket uses Apple's URLSessionWebSocketTask with system TLS. The app ships no custom or third-party cryptography. Game state hashes check that two plays agree. Config/Info.plist already sets ITSAppUsesNonExemptEncryption to false. [Apple's encryption documentation](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/)
 
 ## Draft store listing
+
+The listing for 1.8.0, for all three platforms, is [store/LISTING.md](store/LISTING.md).
+The draft and the 1.0 listing below are kept as history; neither is true of 1.8.0 (no
+surface to choose, and Snow in place of "a Minnesota snowfall").
 
 **Kubb: Throwing Wood**
 
@@ -423,6 +474,10 @@ nothing to moderate. No ads, no tracking.
 kubb,lawn game,baton,king,viking chess,backyard,throw,toss,scenes,kids,multiplayer,score sheet
 
 ## Screenshots
+
+For 1.8.0 every picture below is stale, and the Apple TV and Vision Pro need sets of their
+own: [store/RELEASE-1.8.0.md](store/RELEASE-1.8.0.md) "Screenshots" lists each, the sizes
+and the commands.
 
 The app is universal, so the store takes an iPhone set and an iPad set. Apple's
 specification (read 2026-11-22,
