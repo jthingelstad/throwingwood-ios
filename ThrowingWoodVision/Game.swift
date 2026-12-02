@@ -30,6 +30,21 @@ import simd
     didSet { UserDefaults.standard.set(leftHanded, forKey: "vision.leftHanded") }
   }
 
+  /// Throws this device has made: the first few get a line of coaching by the wood.
+  private(set) var throwsMade = UserDefaults.standard.integer(forKey: "vision.throwsMade")
+
+  /// A few words by the wood: what went wrong with the last stroke, or for a new player how
+  /// to throw. Empty when there is nothing to say.
+  var coachLine: String {
+    guard canThrow else { return "" }
+    if !hint.isEmpty { return hint }
+    guard throwsMade < 3 else { return "" }
+    if holdToThrow { return "Look at the target, pinch and hold, let go." }
+    let wood = throwsKubb ? "kubb" : "baton"
+    return place == .life ? "Pinch the \(wood), swing underhand, open your fingers."
+      : "Pinch the \(wood), pull it back, flick it forward and let go."
+  }
+
   /// The last throw played, kept whole.
   private(set) var lastTrack: SpatialTrack?
   var replay: Replay?
@@ -227,6 +242,10 @@ import simd
     do {
       let thrown = try s.applyDirectStroke(delivery, contact: id)
       hint = thrown ? "" : "Swing through, then open your fingers."
+      if thrown {
+        throwsMade += 1
+        UserDefaults.standard.set(throwsMade, forKey: "vision.throwsMade")
+      }
       bump()
       return thrown
     } catch {

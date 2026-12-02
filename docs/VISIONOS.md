@@ -37,6 +37,10 @@ touch (`SpatialSwing` in `KubbRenderer/SpatialPlay.swift`):
   (`neutralRise`);
 - the swing's sideways drift steers up to ten degrees, as on the phone.
 
+For a player's first three throws a line by the wood says how ("Pinch the baton, swing underhand, open your
+fingers"), and a stroke that was not a throw says why there ("Swing through before you let go"). A hand near the
+wood makes it grow a little, to say a pinch will take it (within 30 cm).
+
 Aim comes from where the person looks: a look and a pinch on the pitch (or a kubb, which highlights under the gaze)
 moves the target ring there, snapped as the engine snaps it. Looking at the target while pinching the wood sets the
 target and takes the wood in one motion. While the wood is drawn back a faint dotted arc shows the flight the stroke
@@ -137,7 +141,8 @@ The simulator has no hand tracking and no floor, so these are guesses until some
   release 10 cm above the pick-up). Both are single constants in `SpatialPlay.swift`.
 - **Pinch thresholds**: closed under 2 cm between thumb and index tips, open over 4.5 cm. Fast releases may open
   late or early.
-- **Where the wood waits**: 24 cm to the throwing side, 8 cm ahead of the spot, at hip height (56% of eye height).
+- **Where the wood waits**: 24 cm to the throwing side, 8 cm ahead of the spot, at hip height (56% of eye height),
+  taken by a pinch within 30 cm of it.
 - **Gaze plus pinch**: whether looking at the target while pinching the wood both aims and takes it reliably, or the
   two fight.
 - **Comfort**: the fade when the pitch comes to you, the board's place (ahead left, about 1.6 m) and size, the

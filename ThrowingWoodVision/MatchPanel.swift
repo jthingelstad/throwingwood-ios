@@ -59,9 +59,6 @@ struct MatchPanel: View {
       }
       Text(b.line).font(.title2).lineLimit(2)
         .accessibilityIdentifier("board-line")
-      if !game.hint.isEmpty {
-        Text(game.hint).font(.headline).foregroundStyle(.secondary)
-      }
     }
   }
 
@@ -318,5 +315,22 @@ struct SurfaceReadout: View {
 
   private func f(_ v: Double?, _ digits: Int = 2) -> String {
     v.map { String(format: "%.\(digits)f", $0) } ?? "–"
+  }
+}
+
+/// The coach's line by the wood (Game.coachLine), while there is one.
+struct CoachChip: View {
+  let game: Game
+  var body: some View {
+    let _ = game.revision
+    let line = game.coachLine
+    if !line.isEmpty {
+      Text(line)
+        .font(.title3.weight(.semibold))
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .glassBackgroundEffect()
+        .accessibilityIdentifier("coach")
+    }
   }
 }
