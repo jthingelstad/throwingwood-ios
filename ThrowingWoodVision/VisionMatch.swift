@@ -12,6 +12,8 @@ import SwiftUI
   let tableGuide = DirectFlightGuide()
   let lineGuide = DirectFlightGuide()
   var lineBoard: SpatialPitch?
+  var replay: SpatialShotReplay?
+  var replayFromTabletop = false
   var atLine = false
   var switching = false
   var revision = 0
@@ -107,6 +109,10 @@ import SwiftUI
   }
 
   func refresh() throws {
+    if let replay {
+      try lineBoard?.update(replay.scene)
+      return
+    }
     guard let pitch else { return }
     pitch.useLook(pitch.scene.look == "night" ? "night" : "day", reduced: pitch.reduceMotion)
     if atLine { try lineBoard?.update(pitch.scene, effects: pitch.effects) }
