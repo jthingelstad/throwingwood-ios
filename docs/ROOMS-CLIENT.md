@@ -164,7 +164,8 @@ exposes joinTeam, setOptions, setAccess, pruneTeams and backToLobby; host reduce
 host ownership again inside the compare-and-set reducer.
 
 `PitchController` takes an `EngineShelf`: the engines this build carries, one Lua state
-per major.minor, the newest made at once and any other the first time a match needs it.
+per major.minor, the newest made at once and any other the first time a match needs it
+(app 1.7.0 carries the newest alone; docs/ENGINES.md).
 `engine` is the one the pitch runs on now (the match's own, else the newest), and `pitch.*`
 calls go to it; `engineFor`, `carried`, `announce`, `speakAs` and `compareEngines` go to
 the newest. `announce()` runs after every presence, host and document event and sends

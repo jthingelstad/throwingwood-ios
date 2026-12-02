@@ -3,7 +3,9 @@
 Home → Play online → Start a pitch makes a random code. The lobby displays the
 canonical HTTPS link, Copy and the system share sheet. Join a pitch accepts
 the same link or its code. Both paths pass a PitchLink to the same entry point.
-A shared link currently opens the website in a browser.
+A pitch link (`https://throwingwood.com/p/<code>`) opens the app where it is installed
+(`applinks:throwingwood.com`, `onOpenURL`; docs/UNIVERSAL-LINKS.md), and the website
+in a browser where it is not.
 
 ## From lobby to match
 
@@ -23,7 +25,7 @@ design's scene decides the set); the room's stored set is left as it is, Classic
 older client chose another, and the match plays it. So on 0.9 the host sets Computer (the computer's level,
 Beginner, Club or Pro) for the match; once a tester on 0.8 takes a seat, the row goes,
 since a 0.8 match would not take it, and a 0.8 client's own writes keep the host's
-setting. Scene (the engine's seven, first, from the lobby engine's `pitch.optionRows({ scene })`) is the host's too, written to
+setting. Scene (the engine's nine, first, from the lobby engine's `pitch.optionRows({ scene })`) is the host's too, written to
 the document's `settings.scene` through the same `option` call the web makes; every
 seat sees the lobby and the match in it, and the match's start carries it. It is
 offered only while the next match's engine takes a scene, like Computer: on 0.8 or
@@ -45,13 +47,12 @@ on `GET /open` while the host is there.
 
 A match belongs to the engine major.minor it started on, for its whole life
 (kubb-engine docs/PITCH.md "Engines in one match"), and the app negotiates the newest engine the host and every seated player carry.
-App 1.4.0 carries 1.8, 1.7, 1.5 and 1.4 (docs/ENGINES.md). A pitch with app 1.3.0
-can play Minnesota on 1.7. A pitch with App Store build 294 plays on 1.4 and uses
-that minor's sender checks. A player who carries only 1.0 is asked to update.
+App 1.7.0 carries 1.11 alone (docs/ENGINES.md), so it shares a pitch only with a build
+or a web tab on 1.11; a player on any other minor is asked to update (below).
 
 - Presence is `pitch.announce`: `engines`, every major.minor this build carries, and
   the legacy `engine` written as the room's engine with the `+engines` mark
-  (`"1.8+engines"`). The room's engine is `pitch.engineFor` counting this member;
+  (`"1.11+engines"`). The room's engine is `pitch.engineFor` counting this member;
   before the room is known it is the newest. It is announced again whenever the
   answer changes.
 - The lobby asks `engineFor` (the host and the lineup; watchers do not count) and
@@ -394,8 +395,10 @@ The pitch server speaks revision 2 since 2026-11-28, and only revision 2 since 2
 
 ### On a pitch running an older engine
 
-A pitch with a player on app 1.1.0 (1.4) or the App Store's 1.0.0 (1.0) plays on that
-engine, which has none of 1.5's calls. `PitchController.senderRefusal` still refuses, before
+App 1.7.0 carries engine 1.11 alone, so it plays no pitch on an older engine: such a
+match is refused ("Engines in one room"). The check below stays in the code for an engine
+without `applyFrom` and is not reached while only the newest engine is carried. On such an
+engine `PitchController.senderRefusal` refuses, before
 anything is applied, an action whose sender may not send it, by 1.5's rule made from the
 older engine's own calls (`pitch.teamIds` of the match's players, the host as last heard):
 a throw, raise, punishment kubb or baton to go only from a person of that side or a host,

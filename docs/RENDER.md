@@ -4,7 +4,7 @@ Practice opens on grass, in Park; the practice menu picks a scene, which brings 
 
 ## Picture and clock
 
-`KubbRenderer.PitchRenderer.draw(in:size:camera:scene:)` takes a top-left-origin Core Graphics context. Size is in points. The renderer saves and restores the caller's graphics state. The model retains the seeded ground texture, the default stakes and the committed terrain mesh between frames. A render never calls Lua.
+`KubbRenderer.PitchRenderer.draw(in:size:camera:scene:)` takes a top-left-origin Core Graphics context. Size is in points. The renderer saves and restores the caller's graphics state. The model retains the seeded ground texture, the default stakes and the committed ground mesh between frames. A render never calls Lua.
 
 - The camera is the engine's eye, orthonormal basis, focal length and principal point. In eye space, depth clips at 0.05 m. Projection divides right and up by depth, inverts screen y and applies the principal point. Landscape centres the 400 × 240 reference frame at `min(width/400, height/240)`. The portrait fit is described below. Sky and ground extend to every edge. The same transform casts drag points back onto z = 0.
 - The scene accepts surface, set, posed items, advantage line, target, arc, thrower, raise footprints and punishment keep-out circles. The local z axis runs along each piece. Kubb, king, baton and stake extents, six stake positions, paint and team bands, light direction, hard shadows and near-plane clipping follow the web renderer. Nearby overlapping boxes use separating planes to correct depth order. The arc stops 0.45 m short of its target so the kubb stays visible.
@@ -59,7 +59,7 @@ Jamie: "Please take a moment to consider if now would be an okay time for us to 
 
 ## Scenes
 
-A scene (`PitchScene.look`) is one of the engine's catalogue (core/scenes, engine 0.14; `SceneID.catalogue`, held to the vendored engine's `scenes()` by `SceneTests.theCatalogueIsTheEnginesOwn`): Park (`day`), Beach, Camping (`night`), Techno (`neon`), Minnesota, Tournament and Black & White (`bw`). The engine decides a match's surface and set through it (Beach sand, Snow snow and the Minnesota set, the Tournament the USA set, Court foam, Techno the grid, Mars regolith and the NASA set, Black & White grass alone: from engine 1.10.0 a scene, its surface and its set are one unit); the app draws what the view says. Five fixed snapshots cover Park, the practice surfaces and their camera views. `SceneRenderer.swift` draws Camping and Techno in the order of the web's `drawWorld` (sky, ground, lines, pieces, effects) with the web's numbers and colours, `SceneWorlds.swift` the daylight scenes and Black & White, and `SceneID.shown` turns any id it does not know into the day (`SceneID.drawn` lists the scenes drawn).
+A scene (`PitchScene.look`) is one of the engine's catalogue (core/scenes, engine 0.14; `SceneID.catalogue`, held to the vendored engine's `scenes()` by `SceneTests.theCatalogueIsTheEnginesOwn`): Park (`day`), Beach, Camping (`night`), Tournament, Court, Snow, Black & White (`bw`), Techno (`neon`) and Mars. The engine decides a match's surface and set through it (Beach sand, Snow snow and the Minnesota set, the Tournament the USA set, Court foam, Techno the grid, Mars regolith and the NASA set, Black & White grass alone: from engine 1.10.0 a scene, its surface and its set are one unit); the app draws what the view says. Five fixed snapshots cover Park, the practice surfaces and their camera views. `SceneRenderer.swift` draws Camping and Techno in the order of the web's `drawWorld` (sky, ground, lines, pieces, effects) with the web's numbers and colours, `SceneWorlds.swift` the daylight scenes and Black & White, and `SceneID.shown` turns any id it does not know into the day (`SceneID.drawn` lists the scenes drawn).
 
 The scenery stands off the pitch (outside |x| 3.5 m, or past y 10.5 m) and is drawn before the pieces, so it never hides a piece or where a throw lands. Like the rough's texture and the light, it is fixed in the frame drawn, the thrower's: the sea is always ahead of whoever throws, as Camping's moon always is.
 
@@ -146,7 +146,7 @@ The owner (2026-11-27): "Instead of a static image, I'd like to have the Kubb En
 
 ## The app icon
 
-The owner's direction (2026-11-22): "I want the icon to be a zoomed in profile of a Kubb King and where you just see the top 1/3rd of the king with the crown framed in the icon. Then we make alternative icons with every scene and its king image as well." Built, awaiting his look.
+The owner's direction (2026-11-22): "I want the icon to be a zoomed in profile of a Kubb King and where you just see the top 1/3rd of the king with the crown framed in the icon. Then we make alternative icons with every scene and its king image as well." Built, and approved by him on 2026-11-22 (docs/DISTRIBUTION.md).
 
 - **Drawn by the game.** `AppIconArt` (KubbRenderer) stands the renderer's own king (`Wood.swift`, the same faces, crown cuts, band, line and ink) upright on the pitch's middle and draws it with `PitchRenderer.draw` in the icon's scene, so its ground, sky, light and the king's paint are that scene's. Nothing is drawn by hand for the icon.
 - **The crop.** The camera stands 0.53 m off, level with the crown's notches (0.26 m up, 0.4 cm above), turned 30 degrees so the king's shaded side shows beside his face: the profile. A long lens (f 1200) keeps it flat. The frame holds the crown, his band and the line under it, about the king's top 0.13 m of 0.30, with the crown's tips about a quarter of the way down against the sky and the horizon behind the notches. His diamond is just out of frame.
@@ -464,8 +464,9 @@ Release took 12.07 ms in the full suite. The Kit's slowest frame crossed the 8.3
 
 For the solo snapshots, build the simulator app with `xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build` (the review set is a Release build; the review hooks are the simulator's, in either configuration). `tools/review-set.sh <group>` takes a group ("Retaking the review set" above). Run by hand, `python3 tools/solo-snapshots.py build/dd/Build/Products/Release-iphonesimulator/ThrowingWood.app` waits for each scene, captures to `build/solo-snapshots/` and checks every 24-point tile against the corresponding review PNG (mean RGB error below 4/255). The comparison masks the simulator-composited home indicator and Pro Max camera cutout. Use `--capture-only` to inspect a proposed new set before copying it, `--only` and `--skip` to pick shots, `--scene`, `--landscape`, `--ipad`, `--text-size accessibility-extra-extra-extra-large` (the `ax3` pictures) and `--player <name>` (the store's: a generated name for the fixtures' "You"). See [the session contract](MATCH.md) for checkpoint provenance.
 
-With engine 1.8 the scene card lays out the engine's nine choices in three rows. Court
-previews show acrylic and Mars previews use regolith and the NASA set. Snow keeps the
-Minnesota-painted set. Engines that still offer Minnesota keep its winter renderer.
+The scene card lays out the engine's nine scenes in three rows. Court previews show the
+foam mat and Mars previews use regolith and the NASA set. Snow keeps the
+Minnesota-painted set. No engine this build carries offers a Minnesota scene; its winter
+drawing stays, unreachable (docs/ENGINES.md).
 The default practice session can supply a ground grid without an explicit scene id.
 The renderer accepts that grid on the first launch before a scene has been selected.
