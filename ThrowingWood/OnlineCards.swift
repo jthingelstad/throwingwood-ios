@@ -61,7 +61,11 @@ struct OnlineCards: View {
             .accessibilityHint(DisplayWords.offer)
           Text(DisplayWords.offer).fixedSize(horizontal: false, vertical: true)
         }
+        // Your online games (YourGamesCard.swift), kept on this device
+        Button(OnlineGameWords.button) { model.screen = .onlineGames }.buttonStyle(WoodButton())
         OpenGamesSection(model: model)
+      case .onlineGames:
+        YourGamesSection(model: model)
       case .join:
         Text("Join a pitch").cardTitle()
         TextField("Pitch link or code", text: $model.joinInput)
@@ -87,7 +91,9 @@ struct OnlineCards: View {
       ButtonRow {
         QuietButton("HOME", action: model.home)
       } trailing: {
-        if model.screen == .onlineEntry, model.update.blocksOnline {
+        if model.screen == .onlineGames {
+          Button("BACK") { model.screen = .onlineEntry }.buttonStyle(WoodButton())
+        } else if model.screen == .onlineEntry, model.update.blocksOnline {
           UpdateButton(model: model, accent: true)
         } else if model.screen == .pitch, let online = model.online, online.stage == .lobby,
           VersionWords.asksToUpdate(online.engineLine)

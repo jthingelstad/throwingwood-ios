@@ -7,7 +7,7 @@ import UIKit
 @MainActor @Observable final class GameModel {
   enum Screen {
     case home, options, practice, match, menu, sheet, onlineEntry, join, pitch, report, invalidLink,
-      reel, share, sealed, settings, howTo, practiceMenu, display
+      reel, share, sealed, settings, howTo, practiceMenu, display, onlineGames
 
     var usesFeedback: Bool {
       switch self {
@@ -218,14 +218,14 @@ import UIKit
   /// pitch. An unknown id is the day (SceneID.shown).
   var shownScene: String {
     switch screen {
-    case .home, .onlineEntry, .join, .invalidLink, .display: return "day"
+    case .home, .onlineEntry, .join, .invalidLink, .display, .onlineGames: return "day"
     case .settings: return settingsReturn == .settings ? "day" : scene(on: settingsReturn)
     default: return scene(on: screen)
     }
   }
   private func scene(on screen: Screen) -> String {
     switch screen {
-    case .home, .onlineEntry, .join, .invalidLink, .settings: return "day"
+    case .home, .onlineEntry, .join, .invalidLink, .settings, .onlineGames: return "day"
     case .options:
       return pitch?.options.takesScene == true ? SceneID.shown(selections["scene"]) : "day"
     case .pitch:

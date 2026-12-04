@@ -831,6 +831,26 @@ Review modes: `observe`, `observemoved` (the view turned, lower and closer),
 Pictures in docs/review/observer: the 16e upright and on its side, the iPad Pro 13
 after a move, Night, the card, No game here and the list.
 
+## Your online games
+
+The owner, 2026-12-04: a player can find the games they played online and each one's
+link, kept on each device and never sent (the web's 1.37.0, docs/CLIENT.md "A pitch's
+games and Your online games"). Every game on a pitch has its own replay and link,
+`https://play.throwingwood.com/p/<code>#<n>` (`PitchLink.gameURL`; the web plays game
+n's replay on that link; the api's `GET replay?pitch=&n=`).
+
+- **Kept** (`OnlineGames`, `OnlineGamesKeep.swift`): when a match this device plays a
+  side in starts (`countMatchStarted`, once a match on a connection) its line goes in,
+  and the winner card gives it its result (`endOnlineGame`). A line is the web's: the
+  code, the game number, when it started and ended, the side played, both sides' names
+  as the match showed them, a series' length and place, the winner. UserDefaults
+  `pitch.onlineGames`, at most 200, newest first. Observers keep nothing. Nothing new is
+  sent, so the App Privacy answers do not change.
+- **Shown**: PLAY ONLINE, YOUR ONLINE GAMES (`YourGamesSection`): each game with its
+  sides (this device's first; a kept name is judged again by the engine's
+  `teamPasses`, else the side's default), when, the series and the result, and SHARE
+  with its link. BACK returns to PLAY ONLINE.
+
 ## An iPad as the pitch display
 
 The owner, 2026-12-04: "I do also want to bring the kiosk option to iPad so friends could

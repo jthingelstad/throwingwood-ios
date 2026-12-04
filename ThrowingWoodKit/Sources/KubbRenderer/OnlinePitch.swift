@@ -873,6 +873,8 @@ public enum LobbyEntry: Identifiable, Equatable {
     if m?["cpu"]?.string == side { return "Computer" }
     return controller.teamNameOf(side)
   }
+  /// A side's name as the match shows it, for Your online games (`OnlineGames`).
+  public func sideName(_ side: String) -> String { matchSideName(side) }
   /// The lobby's line between a series' games (the web's `lobbySeries`).
   private func lobbySeriesLine() -> String? {
     guard let sr = series(), sr.played > 0, sr.winner == nil else { return nil }
