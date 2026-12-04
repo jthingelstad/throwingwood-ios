@@ -7,25 +7,33 @@ import Foundation
 /// meter's geometry (`LinearMeter`, its arm-to-y scale), so the pull, the sweep and the
 /// tap read as the bar's, but drawn as light marks over the pitch: a thin rail, the power
 /// band as a few light stripes, the release band as one marigold mark, a small knob and a
-/// home tick. It appears where the pull starts (`summon`), stays through the swing, holds
-/// the tap's arm `hold` s and fades out by `fadeEnd` s.
+/// home tick. It appears beside where the pull starts (`summon`, `offset` toward the
+/// screen's middle so the finger never hides it), stays through the swing, holds the tap's
+/// arm `hold` s and fades out by `fadeEnd` s.
 ///
 /// Pure Core Graphics, so the Vision Pro and TV apps may use it too. The words beside the
-/// knob are the app's to draw (fonts live there), at `wordsPlace`. Black & White (`mono`):
+/// knob are the app's to draw (fonts live there), laid out by `wordsLayout`. Black & White (`mono`):
 /// every mark black or white, nothing see-through.
 public enum ThrowHud {
-  /// The web's hudTune (2026-12-04, commit 47cfde0), in points.
+  /// The web's hudTune (2026-12-04, web PR 240 at bd93041), its px as points.
   public struct Tune: Sendable {
-    public var rail: CGFloat = 4  // the rail's width
-    public var band: CGFloat = 16  // the bands' width, centred on the rail
-    public var knob: CGFloat = 10  // the knob's radius
+    public var rail: CGFloat = 6  // the rail's width
+    public var band: CGFloat = 28  // the bands' width, centred on the rail
+    public var knob: CGFloat = 14  // the knob's radius
+    /// From the finger to the rail, toward the screen's middle (the owner, 2026-12-04:
+    /// "It's good but it appears right under your finger. I imagine it being wider so
+    /// your finger doesn't hide it.").
+    public var offset: CGFloat = 64
     public var railAlpha: CGFloat = 0.45
     public var stripeAlpha: CGFloat = 0.7
     public var shadowAlpha: CGFloat = 0.35  // the soft shadow under every mark
     public var shadowBlur: CGFloat = 4
     public var release: UInt32 = 0xffd23f  // the solid mark: the game's go colour, marigold
-    public var text: CGFloat = 17  // the words' size
+    public var text: CGFloat = 19  // the words' size
+    public var textMin: CGFloat = 13  // two lines are never smaller than this
     public var textGap: CGFloat = 10  // from the band's edge to the words
+    public var textEdge: CGFloat = 8  // the words keep this far from the screen's edge
+    public var lineHeight: CGFloat = 1.15  // of the words' size, for two lines
     public var pad: CGFloat = 8  // the summoned bar's box keeps this far inside the safe area
     /// s the tap's arm is held, the end of the fade, and how long the last words stay
     /// (the web's drawTimedMeter: 1200 ms, 1600 ms, 3000 ms).
@@ -56,15 +64,16 @@ public enum ThrowHud {
     LinearMeter(box: baseBox(size: size, safe: safe, side: side), side: side)
   }
 
-  /// The bar summoned by a pull from `p` (the web's summonBar): the linear meter's box
-  /// for this screen (or, where it has no room, one as tall as the safe height allows),
-  /// at the press's side of the screen, moved so its home is under the press, kept on the
-  /// screen.
+  /// The bar summoned by a pull from `p` (the web's summonBar and barAt): the linear
+  /// meter's box for this screen (or, where it has no room, one as tall as the safe height
+  /// allows), at the press's side of the screen, moved so its home is level with the press
+  /// and `offset` beside it toward the middle (a press on the right half: the bar to the
+  /// finger's left), kept on the screen.
   public static func summon(at p: CGPoint, size: CGSize, safe: ScreenInsets, tune t: Tune = tune) -> LinearMeter {
     let side: MeterSide = p.x > size.width / 2 ? .right : .left
     let box = baseBox(size: size, safe: safe, side: side)
     let g = LinearMeter(box: box, side: side)
-    var dx = p.x - g.knobX
+    var dx = p.x + beside(side, tune: t) - g.knobX
     var dy = p.y - g.yHome
     dx = max(safe.left + t.pad - box.minX, min(size.width - safe.right - t.pad - box.maxX, dx))
     dy = max(safe.top + t.pad - box.minY, min(size.height - safe.bottom - t.pad - box.maxY, dy))
@@ -94,14 +103,61 @@ public enum ThrowHud {
     return (top, bottom)
   }
 
-  /// Where the words go: beside the knob, toward the screen's middle, kept along the rail.
-  /// `right`: the words end at the point (the bar at the screen's right).
-  public static func wordsPlace(_ g: LinearMeter, _ d: DialState, tune t: Tune = tune) -> (point: CGPoint, right: Bool) {
+  /// From the finger to the rail for a bar summoned at `side`: toward the middle.
+  public static func beside(_ side: MeterSide, tune t: Tune = tune) -> CGFloat {
+    side == .right ? -t.offset : t.offset
+  }
+
+  /// The words beside the knob, laid out (the web's drawThrowHud): one line toward the
+  /// screen's middle, away from the finger; where that side has no room, the other side;
+  /// where neither has, two lines (the prompt over the distance) on the roomier side,
+  /// smaller if they must be (never under `textMin`). `measure(text, size)` is the width
+  /// of the words at a size, in the app's font. Each row's point is where it ends
+  /// (`right`) or starts, at its middle height.
+  public struct Words: Equatable, Sendable {
+    public var rows: [String]
+    public var points: [CGPoint]
+    public var size: CGFloat
+    public var right: Bool
+  }
+
+  public static func wordsLayout(
+    _ g: LinearMeter, _ d: DialState, lines: [String], width: CGFloat, tune t: Tune = tune,
+    measure: (String, CGFloat) -> CGFloat
+  ) -> Words? {
+    let lines = lines.filter { !$0.isEmpty }
+    guard !lines.isEmpty else { return nil }
+    let x = g.knobX
+    let gap = t.band + t.textGap
+    let roomL = x - gap - t.textEdge
+    let roomR = width - t.textEdge - (x + gap)
+    var size = t.text
+    let joined = lines.joined(separator: " · ")
+    let one = measure(joined, size)
+    let wantLeft = g.tabDirection < 0
+    var left: Bool
+    var rows: [String]
+    if (wantLeft ? roomL : roomR) >= one {
+      left = wantLeft
+      rows = [joined]
+    } else if max(roomL, roomR) >= one {
+      left = roomL >= one
+      rows = [joined]
+    } else {
+      left = roomL > roomR
+      rows = lines
+      let widest = rows.map { measure($0, size) }.max() ?? 0
+      let room = max(roomL, roomR)
+      if widest > room { size = max(t.textMin, (size * room / widest).rounded(.down)) }
+    }
     let ends = railEnds(g, d)
-    let right = g.tabDirection < 0
-    let x = right ? g.knobX - t.band - t.textGap : g.knobX + t.band + t.textGap
-    let y = max(ends.top + 10, min(ends.bottom - 10, g.y(arm: d.arm)))
-    return (CGPoint(x: x, y: y), right)
+    let mid = max(ends.top + 10, min(ends.bottom - 10, g.y(arm: d.arm)))
+    let tx = left ? x - gap : x + gap
+    let lh = size * t.lineHeight
+    let points = rows.indices.map { i in
+      CGPoint(x: tx, y: mid + (CGFloat(i) - CGFloat(rows.count - 1) / 2) * lh)
+    }
+    return Words(rows: rows, points: points, size: size, right: left)
   }
 
   /// The display's alpha `since` s after the tap (or the let-down): whole while the arm is

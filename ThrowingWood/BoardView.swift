@@ -412,10 +412,13 @@ import UIKit
   private var nudgeAimWanted: Bool {
     (model.screen == .practice || model.screen == .match) && pitch.canAim && pitch.handoff == nil
   }
-  /// Never, since the timed throw: the ghost showed the clock's and the bar's stroke, and
-  /// the heads-up display's own words teach the pull (the web's game.js since PR 240:
-  /// nudgeFor is not asked with the timed release). The trigger still counts the throws.
-  private var nudgeEligible: Bool { false }
+  /// The idle hint's trigger (NudgeTrigger: a new device after 8 s, any after 30 s idle,
+  /// or two fumbles) shows the ghost of the one throw (ThrowGhost.swift, the web's
+  /// drawGhostOn since PR 240 at bd93041) while the player's throw waits untouched.
+  private var nudgeEligible: Bool {
+    pull == nil && swing == nil && nudgeAimWanted && !pitch.showsSide && tracking == nil
+      && pitch.held == nil && !pitch.standHeld && pitch.dial.phase == "idle"
+  }
   /// Time passing for the nudge, on the wall clock (the display link sleeps).
   private func stepNudge() {
     let now = CACurrentMediaTime()
@@ -666,9 +669,9 @@ import UIKit
     {
       // One display for every throw (the web's 1.26.0): the player's own on the heads-up
       // display, the computer's or another player's swing on the same marks at the bar's
-      // home, faded, with WATCH in the thrower's team colour and no distance. The
-      // timed throw teaches on its own words, so no coach line and no nudge ghost (the
-      // king-in-the-line lead is MatchCards'); the web's game.js since PR 240.
+      // home, faded, with WATCH in the thrower's team colour and no distance. No coach
+      // line (the king-in-the-line lead is MatchCards'); the idle hint is a ghost of the
+      // one throw, beside the summon spot; the web's game.js since PR 240 at bd93041.
       let timed = timedDial(linear: true)
       let watching = model.screen == .match && pitch.need?.aims == true && !pitch.canAim
       let distance = watching ? nil : MeterWords.distance(pitch.distance)
@@ -677,18 +680,29 @@ import UIKit
         let bar = ThrowHud.home(size: bounds.size, safe: insets)
         let d = pitch.dial
         ThrowHud.draw(ctx, bar, d, alpha: ThrowHud.tune.watchAlpha, mono: skin.mono)
-        let place = ThrowHud.wordsPlace(bar, d)
         hud.hudWords(
-          ThrowHud.watchWords, at: place.point, right: place.right, alpha: ThrowHud.tune.watchAlpha,
+          bar, d, lines: [ThrowHud.watchWords], width: bounds.width, alpha: ThrowHud.tune.watchAlpha,
           fill: skin.mono ? .white : UIColor(team ? skin.teamB : skin.teamA))
       } else if let bar = hudShown() {
         // the throw as a heads-up display, summoned where the pull started (ThrowHud.swift)
         let d = timed.dial
         ThrowHud.draw(ctx, bar.g, d, alpha: bar.alpha, mono: skin.mono)
-        let text = [timed.prompt, distance].compactMap { $0 }.joined(separator: " · ")
-        let place = ThrowHud.wordsPlace(bar.g, d)
-        hud.hudWords(text, at: place.point, right: place.right, alpha: bar.alpha)
+        hud.hudWords(
+          bar.g, d, lines: [timed.prompt, distance].compactMap { $0 }, width: bounds.width, alpha: bar.alpha)
       } else {
+        if let t = ghostTime {
+          // the idle hint: a ghost of the one throw beside the summon spot, gone at the next
+          // press (ThrowGhost.swift; under Reduce Motion one still picture)
+          let d = pitch.dial
+          let spot = CGPoint(x: bounds.width * 0.72, y: bounds.height * 0.55)
+          let bar = ThrowHud.summon(at: spot, size: bounds.size, safe: insets)
+          let f = ThrowHud.ghostAt(t, d, reduced: ghostReduced)
+          let alpha = reviewGhost ? 1 : CGFloat(nudgeShow.alpha)
+          ThrowHud.drawGhost(ctx, bar, d, f, alpha: alpha, mono: skin.mono)
+          hud.hudWords(
+            bar, ThrowHud.ghostDial(d, f), lines: [f.step.words].compactMap { $0 }, width: bounds.width,
+            alpha: alpha * CGFloat(f.alpha) * ThrowHud.ghostTune.alpha)
+        }
         // aiming with nothing held: light words at the foot (the web's drawSummonHint)
         let since = timedLast.map { CACurrentMediaTime() - $0.at } ?? .infinity
         let words =
@@ -917,6 +931,26 @@ import UIKit
     }
     meterChanged = true
     wake()
+  }
+
+  /// Where the ghost is in its loop while the idle hint shows (or a review freezes it).
+  private var ghostTime: Double? {
+    if reviewGhost { return reviewNudgeAt }
+    return nudgeShow.show && nudgeShow.alpha > 0 ? nudgeShow.t : nil
+  }
+  private var ghostReduced: Bool {
+    #if targetEnvironment(simulator)
+      if reviewGhost, ProcessInfo.processInfo.environment["NUDGE_STILL"] != nil { return true }
+    #endif
+    return UIAccessibility.isReduceMotionEnabled
+  }
+  private var reviewGhost: Bool { reviewNudgeAt != nil }
+  private var reviewNudgeAt: Double? {
+    #if targetEnvironment(simulator)
+      return reviewNudge
+    #else
+      return nil
+    #endif
   }
 
   /// The heads-up display's bar and its alpha: while the pull or swing is live (or a review
