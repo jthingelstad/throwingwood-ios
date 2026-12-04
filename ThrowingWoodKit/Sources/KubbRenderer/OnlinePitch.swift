@@ -1100,6 +1100,11 @@ public enum LobbyEntry: Identifiable, Equatable {
     return try withReleaseAim { try board.applyStroke(phase, offset: offset, time: time, contact: contact) }
   }
 
+  @discardableResult public func applyTimedThrow(back: Double, stop: Double, contact: UInt64) throws -> Bool {
+    guard board.isMeterContact(contact) else { return false }
+    return try withReleaseAim { try board.applyTimedThrow(back: back, stop: stop, contact: contact) }
+  }
+
   @discardableResult public func applyDirectStroke(_ stroke: DirectStroke.Delivery, contact: UInt64) throws -> Bool {
     guard board.isMeterContact(contact) else { return false }
     return try withReleaseAim { try board.applyDirectStroke(stroke, contact: contact) }

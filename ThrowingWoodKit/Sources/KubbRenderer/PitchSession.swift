@@ -897,6 +897,15 @@ public final class PitchSession {
     return event == "release"
   }
 
+  /// The timed throw's tap (TimedThrow.swift): the throw as the touch samples of a clean
+  /// flick from `back` to `stop`, in one frame. True means the engine released it.
+  @discardableResult public func applyTimedThrow(back: Double, stop: Double, contact: UInt64) throws -> Bool {
+    guard isMeterContact(contact), back.isFinite, stop.isFinite else { return false }
+    if meterNeedsDisarm { try disarmInput() }
+    defer { meterContact = nil }
+    return try applyAimFrame(TimedThrow.frame(back: back, stop: stop), inputFrame: true) == "release"
+  }
+
   /// The displayed aim frame before a Direct contact can move the auto stance.
   public struct DirectView {
     public let camera: Camera
