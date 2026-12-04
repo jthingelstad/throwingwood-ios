@@ -247,7 +247,7 @@ public enum WideLayout {
     c.minY > rail(size: size, safe: safe, meter: meter).minY
   }
 
-  /// The coach line under the linear meter's tab on a wide screen (CoachHUD:
+  /// The coach line under the linear meter's tab on a wide screen (the old coach chip's room:
   /// 8 pt under it, at most 76 pt deep, in the meter's half `planClear` short
   /// of the centre line).
   public static func coachBand(_ m: LinearMeter, size: CGSize) -> CGRect {
