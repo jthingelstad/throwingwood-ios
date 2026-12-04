@@ -214,9 +214,9 @@ struct TabletopView: View {
     // the heads-up display stands up from the table's near edge, beside the wood, leaning
     // back toward a seated player's eyes
     if let hud {
-      hud.position = rest + [-0.2, 0.1, -0.06]
+      hud.position = rest + [-0.24, 0.14, -0.06]
       hud.orientation = simd_quatf(angle: 0.35, axis: [-1, 0, 0])
-      hud.scale = .init(repeating: 0.32)
+      hud.scale = .init(repeating: 0.44)
       hud.isEnabled = game.hud(at: Game.now) != nil
     }
   }

@@ -454,14 +454,15 @@ struct WoodComponent: Component {}
     // a hand near the wood: it grows a little, to say a pinch will take it
     let near = handNear && grip == nil
     wood.scale = .init(repeating: near ? 1.12 : 1)
-    // the coach's line floats a little above and ahead of the wood
-    coach?.position = anchor.room(anchoredSpot + [side * 0.1, 0, -0.55]) + [0, hip + 0.35, 0]
+    // the coach's line floats ahead of the person, under the heads-up display's words
+    coach?.position = anchor.room(anchoredSpot + [side * 0.05, 0, -0.55]) + [0, hip + 0.35, 0]
     coach?.isEnabled = fade == nil && opacity >= 1
-    // the heads-up display stands ahead of the wood and toward the person's middle, at
+    // the heads-up display stands ahead and to the off-hand side, clear of the wood at rest
+    // and of its swing down the middle, at
     // chest height, where a glance down from the target finds it; turned to the eyes and
     // leaning back a little, so it reads square whether standing or seated
     if let hud {
-      let at = anchor.room(anchoredSpot + [side * 0.12, 0, -0.62]) + [0, hip + 0.32, 0]
+      let at = anchor.room(anchoredSpot + [side * -0.21, 0, -0.62]) + [0, hip + 0.36, 0]
       let eye = tracker.head()?.position ?? (feet + [0, hip / 0.56, 0])
       let d = eye - at
       hud.position = at
