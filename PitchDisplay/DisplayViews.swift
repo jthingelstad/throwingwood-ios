@@ -457,7 +457,9 @@ struct DisplayLobby: View {
               .accessibilityLabel("Join code for pitch \(game.link.code)")
             Text(DisplayWords.spaced(game.link.code)).font(.system(size: 54, weight: .heavy, design: .monospaced))
               .foregroundStyle(Color.displayInk).accessibilityIdentifier("pitch-code").accessibilityLabel(game.link.code)
+            // one line in the join plate's room (about 546 pt): the play. address is wider
             Text("play.throwingwood.com/p/" + game.link.code).font(bigText(28, .semibold)).foregroundStyle(Color.displayInk)
+              .lineLimit(1).minimumScaleFactor(0.8)
           }
         }
         // under the join card, out of the column the teams need
