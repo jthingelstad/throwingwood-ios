@@ -195,8 +195,19 @@ struct TVPlayBoard: UIViewRepresentable {
     let now = link.timestamp
     let dt = min(0.1, previous.map { now - $0 } ?? 1.0 / 60)
     previous = now
-    if play.frame(dt, size: bounds.size) { setNeedsDisplay() }
+    if play.frame(dt, size: bounds.size) {
+      setNeedsDisplay()
+      drawnAt = now
+    } else if !UIAccessibility.isReduceMotionEnabled, now - (drawnAt ?? 0) >= Self.calm {
+      // the scene lives between throws (its scenery, the night's stars, the fire's
+      // flicker): drawn on at the calm rate, as the iPhone's board, unless Reduce Motion
+      setNeedsDisplay()
+      drawnAt = now
+    }
   }
+  private var drawnAt: CFTimeInterval?
+  /// Between throws, a frame this often, s (the iPhone board's calm 30 a second).
+  static let calm = 1.0 / 30
 
   override func layoutSubviews() {
     super.layoutSubviews()
