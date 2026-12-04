@@ -65,7 +65,7 @@ struct LifeSizeView: View {
       rig.active = phase == .active
       // in the background a computed throw lands and is kept, and nothing stays held
       if phase != .active {
-        rig.dropGrip(tracked: true)
+        rig.dropGrip(tracked: true, game: game)
         rig.scenery.close()
         game.background()
       }
@@ -77,7 +77,7 @@ struct LifeSizeView: View {
       DispatchQueue.main.async {
         guard let was = rig.pinch else { return }
         rig.pinch = nil
-        if was == .wood { rig.dropGrip(tracked: false) }
+        if was == .wood { rig.dropGrip(tracked: false, game: game) }
         if was == .ground, game.charge != nil { game.cancelCharge() }
       }
     }
@@ -576,10 +576,13 @@ struct WoodComponent: Component {}
 
   /// The wood let go without a throw: a pinch the system took away drops only its own drag
   /// (`tracked` false); leaving the scene drops a tracked hand's too.
-  func dropGrip(tracked: Bool) {
+  /// The grip let go with nothing thrown: a pull still held is dropped too, or the next
+  /// pinch would find the old stroke and take nothing (Codex on PR 147).
+  func dropGrip(tracked: Bool, game: Game) {
     guard let g = grip, tracked || !g.tracked else { return }
     grip = nil
     swingFrom = nil
+    if game.timed?.phase == .pull { game.cancelTimed() }
   }
 
   /// The system's drag let go at `time`: the swing starts.
