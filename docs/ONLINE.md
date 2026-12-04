@@ -851,7 +851,8 @@ n's replay on that link; the api's `GET replay?pitch=&n=`).
   `teamPasses`, else the side's default), when, the series and the result, WATCH and
   SHARE (its link). BACK returns to PLAY ONLINE.
 - **WATCH** (the owner, 2026-12-04: the web's replay in the app until the app has a
-  replay viewer): the game's replay alone, the web's embed `/e/<code>#<n>`
+  replay viewer): the game's replay alone, the web's embed `/e/<code>#<n>` on
+  `PitchEndpoints.game` (play.throwingwood.com; this machine's preview on a simulator)
   (`PitchLink.replayURL`), in an SFSafariViewController sheet (`WebReplaySheet`). The
   embed never joins the pitch.
 - **A game's link opened on the phone** (`/p/<code>#<n>`, from Messages or a universal
