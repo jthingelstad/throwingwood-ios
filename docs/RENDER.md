@@ -131,6 +131,34 @@ From engine 0.15.1 the pitches round the player's play computer-against-computer
 - **Cost** (simulator, iOS 26.2, which renders at 60 Hz; release build, 600-frame windows): the field adds 0.8 to 1.0 ms a frame to the drawing upright (16e 0.82 to 0.90 mean, p95 1.01; 17 Pro Max 0.97 to 1.04, p95 1.21; a debug build 1.2 to 1.8), 0.7 to 0.9 on its side with the grid (16e 0.70 to 0.74, p95 0.96; 17 Pro Max 0.79 to 0.86, p95 1.04), and 1.75 to 1.9 on the iPad Pro 13-inch upright (p95 2.35 to 2.7, the largest canvas, where the simulator's own frame is about 6 ms); `advance` takes 0.09 to 0.11 ms on average on its queue (p99 1.9, the budget), with no frame left out. At 120 Hz that is about 0.1 to 0.12 s of drawing a second while the field moves on the screen, at the calm 30 Hz about 0.03. `MATCH_REVIEW=neighbourstiming` prints these (`NeighbourTiming`, FrameTiming.swift).
 - Review pictures (and for the watched raise and the verdict: `--only raisetip` with `SIMCTL_CHILD_RAISE_AT=<s>`, an automatic raise frozen that far in, and `--only verdictaim`, the verdict still up over the next aim): `--scene tournament --only neighbours,neighbourswide,neighboursflight` (a neighbour's throw half way and in view in the thrower's view, the watcher's wide view, and the player's own flight); `NeighbourLooksTests` keeps pictures under `SCENE_LOOKS_OUT` and prints the drawing's cost.
 
+## Park, Techno and Camping's scenery
+
+The web's fuller scenes (its web 1.36.0, src/render/park.js, arena.js and woods.js; the
+owner, 2026-12-04: "Park is too empty. Techno really needs more scenery to go with the
+look."), number for number in `FullerScenes.swift`, their variety from `woodHash` (the
+web's `hash`; `sceneryHash` truncates a fraction as JavaScript does):
+
+- **Park** (the day): a summer sky over the horizon with seven flat clouds drifting 0.35
+  degrees a second, a kite, a few birds every 46 s; a tree line of round-canopy trees 65 to
+  140 m off (drawn in four fills, `oaks`), four big shade trees nearer, and outside the
+  sidelines two benches, a bin, a lamp post, a picnic blanket with a cooler and an open kubb
+  box, and a worn path across the far left corner. No people.
+- **Techno**: a wireframe ridge on a ring 260 m out (before the floor), a wall of light
+  0.42 m high round the floor, red along Team A's half and blue along Team B's (turned with
+  `neighboursTurned`), a pylon of light at each corner, light trails on the far grid; all
+  light is two strokes added (`plusLighter`), no shadow blur.
+- **Camping**: three rows of pine silhouettes past the clearing's rim on a dark floor, the
+  nearest row lit warm on the fire's side within 8 m of it; a pine taller than 200 frame
+  units on the screen is left out, so a low camera by the rim sees the wood, not a trunk.
+
+Scenery nearer the camera than the pitch's middle is left out (`middleDepth`; the wall
+only within 3 m), so the TV director's low angles and the flight camera never look
+through it. Reduce Motion holds the clouds, kite and pylons still and drops the birds
+and trails. It is drawn only where `PitchRenderer.draw` is asked for it (`scenery: true`:
+the board, the options backdrop, the scene tiles, home, the iPad and Apple TV displays);
+with it off the day is the bare picture the snapshot tests and the app icons pin.
+`FullerScenesTests` holds the tables to the web's and draws each with and without.
+
 ## Home
 
 The owner (2026-11-27): "Instead of a static image, I'd like to have the Kubb Engine playing a game in the background. Pick the standard 'Park' scene so it looks 'normal'. If we can have the game minimize idle time it would be good." Behind home a real match plays: the computer against the computer (`cpu: "both"`, the web's watch mode's `newMatch`), Pro on both sides, raising automatic, no wind, the Park scene, a random seed, the first side alternating, at most 40 turns. When it ends the next starts with no card.

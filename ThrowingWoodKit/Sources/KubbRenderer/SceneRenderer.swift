@@ -151,7 +151,12 @@ extension Painter {
   /// Points per metre at eye depth `z`.
   func unit(_ z: Double) -> Double { projection.c.f * projection.k / z }
 
-  func scenic(_ scene: PitchScene, look: String, effects: SceneEffects?, time: Double) {
+  /// `scenery`: Camping's woods and Techno's arena round the pitch (FullerScenes.swift);
+  /// `still`: Reduce Motion (no trails).
+  func scenic(
+    _ scene: PitchScene, look: String, effects: SceneEffects?, time: Double, scenery: Bool = false,
+    still: Bool = false
+  ) {
     let night = look == "night"
     let g = night ? Night.ground(scene.surface) : Neon.ground(scene.surface)
     let bounds = CGRect(origin: .zero, size: projection.size)
@@ -162,6 +167,7 @@ extension Painter {
       clearing(g)
       specks(scene.surface, g.speck, inside: Night.clearing)
     } else {
+      if scenery { arenaRidge() }
       neonFloor(g)
     }
     fill(quad(-2.5, 0, 2.5, 8), g.pitch, alpha: g.pitchAlpha)
@@ -198,6 +204,9 @@ extension Painter {
       ctx.setBlendMode(.plusLighter)
       paintLines(segs, g.line, 0.018, 1.1)
       ctx.restoreGState()
+    }
+    if scenery {
+      if night { woods(time: time) } else { arena(scene, time: time, still: still) }
     }
     marks(scene, track: night ? (0xc8e1ff, 0.2) : (0x5ff0ff, 0.22))
     kidCones(scene, KidLine.cone(look))

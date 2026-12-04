@@ -430,7 +430,7 @@ private struct HomeNeed: Decodable {
   /// Draws the match as it is now on the day's pitch (nothing before the first throw).
   public func draw(in context: CGContext, size: CGSize) {
     guard let scene, let camera else { return }
-    PitchRenderer.draw(in: context, size: size, camera: camera, scene: scene, look: "day")
+    PitchRenderer.draw(in: context, size: size, camera: camera, scene: scene, look: "day", scenery: true)
   }
 
   /// Plays on at `step` s a frame, waiting for the queue whenever the next throw is

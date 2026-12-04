@@ -125,10 +125,13 @@ public enum PitchRenderer {
   /// is the day. `effects`: its stardust or sparks; `time` (s) moves the night's
   /// twinkling stars, still under Reduce Motion (`reduced`). `neighbours`: the
   /// Tournament's live field (TournamentNeighbours), never drawn under Reduce Motion or in
-  /// another scene; nil draws its fixed pitches.
+  /// another scene; nil draws its fixed pitches. `scenery`: Park's, Techno's and Camping's
+  /// scenery round the pitch (FullerScenes.swift, the web's 1.36.0); off, the bare picture
+  /// the snapshot tests and the app icons pin (the web's drawWorld with no look).
   public static func draw(
     in context: CGContext, size: CGSize, camera: Camera, scene: PitchScene, look: String? = nil,
-    effects: SceneEffects? = nil, time: Double = 0, reduced: Bool = false, neighbours: LiveNeighbours? = nil
+    effects: SceneEffects? = nil, time: Double = 0, reduced: Bool = false, neighbours: LiveNeighbours? = nil,
+    scenery: Bool = false
   ) {
     guard size.width > 0, size.height > 0 else { return }
     context.saveGState()
@@ -160,10 +163,18 @@ public enum PitchRenderer {
       return
     }
     if shown != "day" {
-      p.scenic(scene, look: shown, effects: effects?.look == shown ? effects : nil, time: reduced ? 0 : time)
+      p.scenic(
+        scene, look: shown, effects: effects?.look == shown ? effects : nil, time: reduced ? 0 : time,
+        scenery: scenery, still: reduced)
       return
     }
-    p.ground(scene)
+    if scenery {
+      let t = reduced ? 0 : time
+      p.ground(scene, sky: { l, r in p.parkSky(l, r, time: t, still: reduced) })
+      p.parkThings()
+    } else {
+      p.ground(scene)
+    }
     p.marks(scene)
     p.kidCones(scene)
     p.pieces(scene)

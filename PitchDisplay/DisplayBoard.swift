@@ -66,11 +66,13 @@ struct DisplayBoard: UIViewRepresentable {
     if layer.magnificationFilter != filter { layer.magnificationFilter = filter }
     board.useLook(look, reduced: reduced)
     if let replay = model.replay {
-      PitchRenderer.draw(in: ctx, size: bounds.size, camera: replay.camera, scene: replay.scene, look: look, reduced: reduced)
+      PitchRenderer.draw(
+        in: ctx, size: bounds.size, camera: replay.camera, scene: replay.scene, look: look, reduced: reduced,
+        scenery: true)
     } else {
       PitchRenderer.draw(
         in: ctx, size: bounds.size, camera: board.shownCamera, scene: board.scene, look: look,
-        effects: board.effects, time: board.lookTime, reduced: reduced)
+        effects: board.effects, time: board.lookTime, reduced: reduced, scenery: true)
     }
   }
 }

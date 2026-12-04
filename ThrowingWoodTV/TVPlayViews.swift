@@ -213,7 +213,7 @@ struct TVPlayBoard: UIViewRepresentable {
     board.useLook(look, reduced: reduced)
     PitchRenderer.draw(
       in: ctx, size: bounds.size, camera: board.shownCamera, scene: board.scene, look: look,
-      effects: board.effects, time: board.lookTime, reduced: reduced)
+      effects: board.effects, time: board.lookTime, reduced: reduced, scenery: true)
   }
 }
 
