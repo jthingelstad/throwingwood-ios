@@ -81,7 +81,7 @@ sync_engine() {
 }
 
 check_engine() {
-  local version count name want f corpus expected
+  local version count name want f corpus expected named
   corpus=none
   [[ -f $engine/engine.json ]] || { fail "no ${engine#"$root"/}/engine.json; run sync"; return; }
   version=$(json_version "$engine/engine.json")
@@ -96,11 +96,15 @@ check_engine() {
     fi
   done < <(manifest_files "$engine")
   [[ $count -gt 0 ]] || fail "engine.json names no files"
-  # Nothing beside what engine.json names, but its own LICENSE and itself.
+  # Nothing beside what engine.json names, but its own LICENSE and itself. The
+  # list is read once: `manifest_files | grep -q` under pipefail fails whenever
+  # grep exits before sed has written everything (SIGPIPE), which on Linux
+  # reported most files as extra.
+  named=$'\n'$(manifest_files "$engine")
   while IFS= read -r f; do
     name=${f#"$engine"/}
     case $name in engine.json | LICENSE) continue ;; esac
-    manifest_files "$engine" | grep -q "^$name " || fail "extra: $name (not in engine.json)"
+    [[ $named == *$'\n'"$name "* ]] || fail "extra: $name (not in engine.json)"
   done < <(find "$engine" -type f | LC_ALL=C sort)
   [[ -s $engine/LICENSE ]] || fail "missing: LICENSE"
   for f in "${golden_files[@]}"; do [[ -s $golden/$f ]] || fail "missing: golden/$f"; done
