@@ -5,33 +5,36 @@ import UIKit
 /// The pitch, full screen: the board (or a replay) drawn by the kit's renderer, the same
 /// Core Graphics picture the iPhone draws, at 1080p. A display link moves the match on;
 /// the picture is drawn again only when something changed.
-struct TVBoard: UIViewRepresentable {
-  let model: TVModel
-  func makeUIView(context: Context) -> TVBoardView { TVBoardView(model: model) }
-  func updateUIView(_ view: TVBoardView, context: Context) { view.setNeedsDisplay() }
+struct DisplayBoard: UIViewRepresentable {
+  let model: DisplayModel
+  func makeUIView(context: Context) -> DisplayBoardView { DisplayBoardView(model: model) }
+  func updateUIView(_ view: DisplayBoardView, context: Context) { view.setNeedsDisplay() }
 }
 
-@MainActor final class TVBoardView: UIView {
-  private let model: TVModel
+@MainActor final class DisplayBoardView: UIView {
+  private let model: DisplayModel
   private var link: CADisplayLink?
   private var previous: CFTimeInterval?
-  /// The ink-and-paper scenes draw sharp at 1x; a 4K TV scales the 1080p picture up.
-  private static let scale: CGFloat = 1
+  /// The ink-and-paper scenes draw sharp at 1x on a TV, which scales the 1080p picture up;
+  /// an iPad draws at its screen's scale, at most 2, as the iPhone app's board does.
+  static func scale(_ window: UIWindow?) -> CGFloat {
+    DisplayDevice.isTV ? 1 : min(window?.traitCollection.displayScale ?? 2, 2)
+  }
 
-  init(model: TVModel) {
+  init(model: DisplayModel) {
     self.model = model
     super.init(frame: .zero)
     isOpaque = true
     backgroundColor = .black
     contentMode = .redraw
-    contentScaleFactor = Self.scale
+    contentScaleFactor = Self.scale(nil)
     isUserInteractionEnabled = false
   }
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
-    contentScaleFactor = Self.scale
+    contentScaleFactor = Self.scale(window)
     link?.invalidate()
     link = nil
     previous = nil

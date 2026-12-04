@@ -11,7 +11,7 @@ import UIKit
   static let playNow = "Play now"
   static let name = "Kubb: Throwing Wood"
   static let stayOn = "STAY ON AS A KIOSK"
-  static let stayOnLine = "On: the TV never sleeps on this screen, and anyone can scan its code and play."
+  static let stayOnLine = "On: the \(DisplayDevice.word) never sleeps on this screen, and anyone can scan its code and play."
   static let sound = "SCREENSAVER SOUND"
   static let on = "ON", off = "OFF", quiet = "QUIET"
   static let pickTeam = "Pick a team on your phone. The match starts by itself."
@@ -27,25 +27,27 @@ import UIKit
 
 /// The start screen: the attract match full screen, the menu over it until it fades, then
 /// the screensaver's few words and its cover, which takes the remote's first press.
-struct TVAttract: View {
-  @Bindable var model: TVModel
+struct DisplayAttract: View {
+  @Bindable var model: DisplayModel
   @Environment(\.accessibilityReduceMotion) private var reduced
   var body: some View {
     ZStack {
-      TVAttractBoard(model: model).ignoresSafeArea()
+      DisplayAttractBoard(model: model).ignoresSafeArea()
       // the menu's dim: the pitch stays the picture, the menu reads over it
       Color(SceneSkin.day.ink).opacity(model.menuShown ? 0.28 : 0).ignoresSafeArea()
         .allowsHitTesting(false)
-      TVScreensaver(model: model)
+      DisplayScreensaver(model: model)
+        .displayScaled()
         .opacity(model.menuShown ? 0 : 1)
         .accessibilityHidden(model.menuShown)
-      TVStart(model: model)
+      DisplayStart(model: model)
+        .displayScaled()
         .opacity(model.menuShown ? 1 : 0)
         .disabled(!model.menuShown)
         .accessibilityHidden(!model.menuShown)
-      if !model.menuShown { TVWakeCover(model: model) }
-      if TVModel.probing {
-        Text(model.attractProbe).font(text(14)).opacity(0.01)
+      if !model.menuShown { DisplayWakeCover(model: model) }
+      if DisplayModel.probing {
+        Text(model.attractProbe).font(bigText(14)).opacity(0.01)
           .accessibilityIdentifier("attract-probe").accessibilityLabel(model.attractProbe)
       }
     }
@@ -56,32 +58,37 @@ struct TVAttract: View {
 }
 
 /// The start menu over the attract match: two things, big, and the kiosk's two settings.
-struct TVStart: View {
-  @Bindable var model: TVModel
+struct DisplayStart: View {
+  @Bindable var model: DisplayModel
   @FocusState private var hostFocused: Bool
   var body: some View {
     HStack(alignment: .center, spacing: 70) {
-      Plate {
+      DisplayPlate {
         VStack(alignment: .leading, spacing: 18) {
-          Text("Kubb").font(display(56)).foregroundStyle(Color.tvInk)
-          Text("Throwing Wood").font(display(104)).foregroundStyle(Color.tvInk)
+          Text("Kubb").font(bigDisplay(56)).foregroundStyle(Color.displayInk)
+          Text("Throwing Wood").font(bigDisplay(104)).foregroundStyle(Color.displayInk)
             .lineLimit(1).minimumScaleFactor(0.8)
-          Text("Show the match on the TV. Throw with your phone.").font(text(30)).foregroundStyle(Color.tvInk)
-          if !model.notice.isEmpty { Text(model.notice).font(text(28, .bold)).foregroundStyle(Color.tvInk) }
+          Text("Show the match on the \(DisplayDevice.word). Throw with your phone.").font(bigText(30)).foregroundStyle(Color.displayInk)
+          if !model.notice.isEmpty { Text(model.notice).font(bigText(28, .bold)).foregroundStyle(Color.displayInk) }
         }
         .frame(width: 680, alignment: .leading)
       }
       VStack(alignment: .leading, spacing: 36) {
-        TVButton(title: TVWords.host, line: TVWords.hostLine, go: true) { model.host() }
+        DisplayButton(title: DisplayWords.host, line: DisplayWords.hostLine, go: true) { model.host() }
           .focused($hostFocused)
-          .prefersDefaultFocus(true, in: namespace)
-        TVButton(title: TVWords.watch, line: TVWords.watchLine) { model.openGames() }
-        Plate {
+          .remoteDefaultFocus(in: namespace)
+        DisplayButton(title: DisplayWords.watch, line: DisplayWords.watchLine) { model.openGames() }
+        if !DisplayDevice.isTV {
+          // the iPad's way back to the game (a TV's display is the whole app)
+          DisplayButton(title: DisplayWords.home) { model.home() }
+            .accessibilityIdentifier("display-home")
+        }
+        DisplayPlate {
           VStack(alignment: .leading, spacing: 14) {
             setting(KioskWords.stayOn, [("on", KioskWords.on), ("off", KioskWords.off)], model.kioskOn ? "on" : "off") {
               model.kioskOn = $0 == "on"
             }
-            Text(KioskWords.stayOnLine).font(text(22)).foregroundStyle(Color.tvInk)
+            Text(KioskWords.stayOnLine).font(bigText(22)).foregroundStyle(Color.displayInk)
               .fixedSize(horizontal: false, vertical: true)
             setting(KioskWords.sound, [("quiet", KioskWords.quiet), ("off", KioskWords.off)], model.attractSound ? "quiet" : "off") {
               model.attractSound = $0 == "quiet"
@@ -92,7 +99,7 @@ struct TVStart: View {
       .frame(width: 820)
     }
     .padding(70)
-    .focusScope(namespace)
+    .remoteFocusScope(namespace)
     // back from the screensaver the focus is on START A PITCH, once the menu takes it again
     // (it is off for the remote until then, and the cover goes in the same change)
     .onChange(of: model.menuShown, initial: true) { _, shown in
@@ -110,7 +117,7 @@ struct TVStart: View {
     _ label: String, _ choices: [(String, String)], _ value: String, pick: @escaping (String) -> Void
   ) -> some View {
     HStack(spacing: 16) {
-      Text(label).font(text(22, .bold)).foregroundStyle(Color.tvInk)
+      Text(label).font(bigText(22, .bold)).foregroundStyle(Color.displayInk)
         .frame(width: 330, alignment: .leading)
       ForEach(choices, id: \.0) { choice in
         let on = choice.0 == value
@@ -123,7 +130,7 @@ struct TVStart: View {
           .accessibilityIdentifier("setting-\(label == KioskWords.stayOn ? "kiosk" : "sound")-\(choice.0)")
       }
     }
-    .focusSection()
+    .remoteSection()
   }
 }
 
@@ -131,19 +138,19 @@ struct TVStart: View {
 /// and the link under it, the game's name small in a corner, and nothing else. A replay
 /// says so in the corner. The words move a few points every few minutes, on paper rather
 /// than white, so a TV left on is spared.
-struct TVScreensaver: View {
-  let model: TVModel
+struct DisplayScreensaver: View {
+  let model: DisplayModel
   var body: some View {
     let look = model.attractLook
-    let paint = TVPaint(SceneSkin.of(look), look: look)
+    let paint = DisplayPaint(SceneSkin.of(look), look: look)
     ZStack {
       VStack {
         HStack(alignment: .top) {
           if model.attractReplay != nil {
-            Text(TVWords.replay).font(display(30)).onPitch(paint, shadow: 2).opacity(0.85)
+            Text(DisplayWords.replay).font(bigDisplay(30)).onPitch(paint, shadow: 2).opacity(0.85)
           }
           Spacer()
-          Text(KioskWords.name).font(display(32)).onPitch(paint, shadow: 2).opacity(0.8)
+          Text(KioskWords.name).font(bigDisplay(32)).onPitch(paint, shadow: 2).opacity(0.8)
             .accessibilityIdentifier("screensaver-name")
         }
         Spacer()
@@ -159,17 +166,17 @@ struct TVScreensaver: View {
 
   private func playNow(_ code: String) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(KioskWords.playNow).font(display(48)).foregroundStyle(Color.tvInk)
-      QRCode(text: PitchLink(code)?.url.absoluteString ?? "https://throwingwood.com/p/" + code, ground: Color.tvPaper)
+      Text(KioskWords.playNow).font(bigDisplay(48)).foregroundStyle(Color.displayInk)
+      QRCode(text: PitchLink(code)?.url.absoluteString ?? "https://throwingwood.com/p/" + code, ground: Color.displayPaper)
         .frame(width: 210, height: 210)
         .accessibilityLabel("Join code for pitch \(code)")
         .accessibilityIdentifier("attract-qr")
-      Text("throwingwood.com/p/" + code).font(text(22, .semibold)).foregroundStyle(Color.tvInk)
+      Text("throwingwood.com/p/" + code).font(bigText(22, .semibold)).foregroundStyle(Color.displayInk)
         .accessibilityIdentifier("attract-code").accessibilityLabel(code)
     }
     .padding(18)
-    .background(RoundedRectangle(cornerRadius: 12).fill(Color.tvPaper))
-    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.tvInk, lineWidth: 4))
+    .background(RoundedRectangle(cornerRadius: 12).fill(Color.displayPaper))
+    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.displayInk, lineWidth: 4))
     .opacity(0.94)
   }
 }
@@ -177,8 +184,8 @@ struct TVScreensaver: View {
 /// The screensaver's cover: the one thing with the focus while the menu is away, so the
 /// remote's first press (SELECT, a direction, Play/Pause or Menu) only brings the menu
 /// back, and never presses a menu button nobody can see.
-struct TVWakeCover: View {
-  let model: TVModel
+struct DisplayWakeCover: View {
+  let model: DisplayModel
   @FocusState private var focused: Bool
   var body: some View {
     Button { model.wake() } label: {
@@ -187,9 +194,9 @@ struct TVWakeCover: View {
     .buttonStyle(BareButton())
     .focused($focused)
     .onAppear { focused = true }
-    .onMoveCommand { _ in model.wake() }
-    .onPlayPauseCommand { model.wake() }
-    .onExitCommand { model.wake() }
+    .onRemoteMove { model.wake() }
+    .onRemotePlayPause { model.wake() }
+    .onRemoteExit { model.wake() }
     .ignoresSafeArea()
     .accessibilityLabel("Show the menu")
     .accessibilityIdentifier("screensaver")
@@ -197,32 +204,32 @@ struct TVWakeCover: View {
 }
 
 /// The attract match, full screen, drawn by the kit's renderer as a pitch's match is
-/// (TVBoardView): a display link moves it on while the start screen shows.
-struct TVAttractBoard: UIViewRepresentable {
-  let model: TVModel
-  func makeUIView(context: Context) -> TVAttractView { TVAttractView(model: model) }
-  func updateUIView(_ view: TVAttractView, context: Context) { view.setNeedsDisplay() }
+/// (DisplayBoardView): a display link moves it on while the start screen shows.
+struct DisplayAttractBoard: UIViewRepresentable {
+  let model: DisplayModel
+  func makeUIView(context: Context) -> DisplayAttractView { DisplayAttractView(model: model) }
+  func updateUIView(_ view: DisplayAttractView, context: Context) { view.setNeedsDisplay() }
 }
 
-@MainActor final class TVAttractView: UIView {
-  private let model: TVModel
+@MainActor final class DisplayAttractView: UIView {
+  private let model: DisplayModel
   private var link: CADisplayLink?
   private var previous: CFTimeInterval?
 
-  init(model: TVModel) {
+  init(model: DisplayModel) {
     self.model = model
     super.init(frame: .zero)
     isOpaque = true
     backgroundColor = UIColor(Color(SceneSkin.day.field))
     contentMode = .redraw
-    contentScaleFactor = 1
+    contentScaleFactor = DisplayBoardView.scale(nil)
     isUserInteractionEnabled = false
   }
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
-    contentScaleFactor = 1
+    contentScaleFactor = DisplayBoardView.scale(window)
     link?.invalidate()
     link = nil
     previous = nil
@@ -268,13 +275,13 @@ struct TVAttractBoard: UIViewRepresentable {
 /// never recognizes: it notes the press and fails at once, so the press goes on to the
 /// focused control exactly as before.
 struct RemoteActivity: UIViewRepresentable {
-  let model: TVModel
+  let model: DisplayModel
   func makeUIView(context: Context) -> Host { Host(model: model) }
   func updateUIView(_ view: Host, context: Context) {}
 
   final class Host: UIView {
-    let model: TVModel
-    init(model: TVModel) {
+    let model: DisplayModel
+    init(model: DisplayModel) {
       self.model = model
       super.init(frame: .zero)
       isUserInteractionEnabled = false
@@ -282,7 +289,12 @@ struct RemoteActivity: UIViewRepresentable {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     override func didMoveToWindow() {
       super.didMoveToWindow()
-      guard let window, !(window.gestureRecognizers ?? []).contains(where: { $0 is Recognizer }) else { return }
+      guard let window else { return }
+      // the iPad's window outlives a pitch display: one recognizer, told the newest model
+      if let r = window.gestureRecognizers?.lazy.compactMap({ $0 as? Recognizer }).first {
+        r.model = model
+        return
+      }
       let r = Recognizer(target: nil, action: nil)
       r.model = model
       window.addGestureRecognizer(r)
@@ -290,7 +302,7 @@ struct RemoteActivity: UIViewRepresentable {
   }
 
   final class Recognizer: UIGestureRecognizer, UIGestureRecognizerDelegate {
-    weak var model: TVModel?
+    weak var model: DisplayModel?
     override init(target: Any?, action: Selector?) {
       super.init(target: target, action: action)
       cancelsTouchesInView = false

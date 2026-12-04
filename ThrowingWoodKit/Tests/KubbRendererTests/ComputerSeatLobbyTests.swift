@@ -190,6 +190,10 @@ private func quick() -> PitchClient.Timing {
       line(S(people: 1), S(seats: 1), kid: true)
         == "The TV throws for the computer players. Everyone else throws from their phone. Kid match: every computer plays as Kid.")
     #expect(line(S(people: 1), S(people: 2)) == "Everyone throws from their phone.")
+    // an iPad as the pitch display says so
+    #expect(
+      TVLobbyWords.startLine(a: S(people: 1), b: S(seats: 2), refusal: nil, emptyLevel: "Club", kid: false, screen: "iPad")
+        == "The iPad throws for the computer players. Everyone else throws from their phone.")
     #expect(line(S(seats: 2), S(seats: 1), refusal: "A match needs at least one person.")
       == "A match needs at least one person. Join a team on your phone.")
     #expect(TVLobbyWords.levelChoice("club", current: true) == "Play at Club (now)")

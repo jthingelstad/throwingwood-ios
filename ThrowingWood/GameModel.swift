@@ -7,7 +7,7 @@ import UIKit
 @MainActor @Observable final class GameModel {
   enum Screen {
     case home, options, practice, match, menu, sheet, onlineEntry, join, pitch, report, invalidLink,
-      reel, share, sealed, settings, howTo, practiceMenu
+      reel, share, sealed, settings, howTo, practiceMenu, display
 
     var usesFeedback: Bool {
       switch self {
@@ -218,7 +218,7 @@ import UIKit
   /// pitch. An unknown id is the day (SceneID.shown).
   var shownScene: String {
     switch screen {
-    case .home, .onlineEntry, .join, .invalidLink: return "day"
+    case .home, .onlineEntry, .join, .invalidLink, .display: return "day"
     case .settings: return settingsReturn == .settings ? "day" : scene(on: settingsReturn)
     default: return scene(on: screen)
     }
@@ -505,6 +505,8 @@ import UIKit
     }
   }
   func join(_ text: String) {
+    // a link opened on an iPad showing the pitch display: the game again, then the link
+    if display != nil { closeDisplay() }
     guard let link = PitchLink(text) else {
       screen = .invalidLink
       return
@@ -535,6 +537,36 @@ import UIKit
     reel = nil
     Task { await online.leave() }
   }
+  // MARK: - An iPad as the pitch display
+
+  /// The Apple TV's screens on this iPad (PitchDisplay/, docs/ONLINE.md "An iPad as the
+  /// pitch display"), over the game while open: the iPad hosts pitches that the players join and
+  /// throw on from their phones, with the TV's attract match, screensaver and kiosk.
+  private(set) var display: DisplayModel?
+  /// Play online offers it on an iPad only (the owner, 2026-12-04: "bring the kiosk option
+  /// to iPad so friends could use a spare iPad as the pitch display while they are playing").
+  var offersDisplay: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+  func openDisplay() {
+    guard display == nil, offersDisplay else { return }
+    feedback.silence()
+    if online != nil { leaveOnline() }
+    let d = DisplayModel()
+    d.onClose = { [weak self] in self?.closeDisplay() }
+    display = d
+    screen = .display
+    AppCounter.shared.count(.action(.displayOpened))
+  }
+
+  /// HOME on the display's start screen: back to Play online.
+  func closeDisplay() {
+    guard let d = display else { return }
+    display = nil
+    d.close()
+    screen = .onlineEntry
+    refresh()
+  }
+
   func home() {
     feedback.silence()
     if sealed != nil {

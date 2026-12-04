@@ -95,6 +95,22 @@ menu, a sheet or a card over a match and back is the same screen.
 | action | `match_started_kid`, `match_finished_kid` | In place of `tv_match_started` and `tv_match_finished` when the TV's pitch is a Kid pitch; a Kid match on the TV counts no `/tv/match` and no `play_again`. |
 | action | `kiosk_joined` | Someone scans the screensaver's code and the TV takes them to the pitch's lobby (`KioskEvents`). |
 
+## An iPad as the pitch display (`PitchDisplay`, in `ThrowingWood`)
+
+The Apple TV's screens on an iPad (docs/ONLINE.md "An iPad as the pitch display"), sent as
+`iPadOS`. Its own screens and match counts, and the TV's other actions under the TV's
+names (`pitch_hosted`, `play_again`, `computer_added`, `attract_started`, `kiosk_joined`,
+`match_started_kid`, `match_finished_kid`), with the same meanings on the iPad.
+
+| Kind | Name | When |
+| --- | --- | --- |
+| action | `display_opened` | PITCH DISPLAY on Play online. |
+| screen | `/display/start` | The display's start screen, its menu or the screensaver behind it. |
+| screen | `/display/lobby` | The lobby of a pitch this iPad made, the screensaver's kiosk pitch included. |
+| screen | `/display/match` | A match shown on the display, its own pitch's or one watched. |
+| action | `display_match_started` | The display's START, or a kiosk lobby's countdown, once the match has started. |
+| action | `display_match_finished` | The winner card of a match on the display's own pitch. |
+
 ## Apple Vision Pro (`ThrowingWoodVision`)
 
 The headset had no network use before these counts; they are its only request.

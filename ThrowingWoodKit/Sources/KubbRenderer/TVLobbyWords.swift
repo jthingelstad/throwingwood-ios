@@ -1,8 +1,9 @@
 import Foundation
 
-/// The Apple TV lobby's line under START MATCH (docs/TVOS.md "Computer players"): what
-/// pressing it will do, in plain words, from the lobby as the engine has it. Here, not in
-/// the TV target, so the kit's tests hold it.
+/// The pitch display's lobby line under START MATCH (docs/TVOS.md "Computer players"; the
+/// iPad's pitch display, docs/ONLINE.md "An iPad as the pitch display"): what pressing it
+/// will do, in plain words, from the lobby as the engine has it. Here, not in the apps, so
+/// the kit's tests hold it.
 public enum TVLobbyWords {
   public static let waiting = "Waiting for players. Join a team on your phone, or add a computer."
 
@@ -17,7 +18,10 @@ public enum TVLobbyWords {
   /// - `emptyLevel`: the Computer setting's label (Kid, Beginner, Club, Pro), for the
   ///   computer that plays an empty side.
   /// - `kid`: a Kid match, where every computer plays as Kid.
-  public static func startLine(a: Side, b: Side, refusal: String?, emptyLevel: String?, kid: Bool) -> String {
+  /// - `screen`: what the display is called, "TV" or "iPad".
+  public static func startLine(
+    a: Side, b: Side, refusal: String?, emptyLevel: String?, kid: Bool, screen: String = "TV"
+  ) -> String {
     if a.empty && b.empty { return waiting }
     if let refusal { return refusal + " Join a team on your phone." }
     let seats = a.seats + b.seats
@@ -31,9 +35,9 @@ public enum TVLobbyWords {
       } else {
         line = "The computer plays Team \(side)."
       }
-      if seats > 0 { line += " The TV throws for every computer player." }
+      if seats > 0 { line += " The \(screen) throws for every computer player." }
     } else if seats > 0 {
-      line = "The TV throws for the computer players. Everyone else throws from their phone."
+      line = "The \(screen) throws for the computer players. Everyone else throws from their phone."
       if kid { line += " " + SeatWords.kidNote }
     } else {
       line = "Everyone throws from their phone."
@@ -41,7 +45,7 @@ public enum TVLobbyWords {
     return line
   }
 
-  /// The remote's seat card: what SELECT on a computer seat offers.
+  /// A computer seat's card (the remote's SELECT, or a tap on the iPad): what SELECT on a computer seat offers.
   public static func levelChoice(_ level: String, current: Bool) -> String {
     "Play at \(SeatWords.level(level))" + (current ? " (now)" : "")
   }

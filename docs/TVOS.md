@@ -12,6 +12,10 @@ bundle id `com.throwingwood.app` like the iPhone and visionOS apps (one App Stor
 Everything about the pitch is the kit's: `OnlinePitch` (KubbRenderer) with its controller,
 client, engine and board, the same Lua engine as every other client, the renderer's
 picture and its scenes, and `PitchAudio` for the knocks. The app adds only its screens.
+Those screens and their model live in `PitchDisplay/`, which the iPhone and iPad app also
+builds: an iPad opens the same pitch display from Play online (docs/ONLINE.md "An iPad as
+the pitch display"). A change to them is a change on both; `DisplayPlatform.swift` holds
+what differs (the device's name in the words, the remote's commands, the iPad's scale).
 
 ## The screens
 

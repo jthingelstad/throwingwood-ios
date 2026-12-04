@@ -4,12 +4,13 @@ import KubbRenderer
 import Observation
 import SwiftUI
 
-/// The Apple TV app's state (docs/TVOS.md): a watch-only client of one shared pitch. The
-/// TV never throws. It either makes a pitch for the room (a player of the pitch with no
+/// The pitch display's state: the Apple TV app's (docs/TVOS.md), and an iPad's opened from
+/// Play online (docs/ONLINE.md "An iPad as the pitch display"). A watch-only client of one
+/// shared pitch: the display never throws for a person. It either makes a pitch for the room (a player of the pitch with no
 /// side, so the pitch makes it host and the people on their phones play), or watches an
 /// open game as an observer. Everything about the pitch is the kit's `OnlinePitch`, as on
 /// the iPhone and the headset.
-@MainActor @Observable final class TVModel {
+@MainActor @Observable final class DisplayModel {
   enum Screen: Equatable { case start, games, pitch }
   enum GamesState: Equatable { case looking, shown, failed }
 
@@ -104,7 +105,7 @@ import SwiftUI
   static let quietLevel: Float = 0.35
   /// What the UI test reads of the attract match: "<scene> <begun> <finished> <given up>".
   private(set) var attractProbe = ""
-  @ObservationIgnored private var idle = KioskIdle(now: TVModel.now())
+  @ObservationIgnored private var idle = KioskIdle(now: DisplayModel.now())
   @ObservationIgnored private var keeper = KioskPitchKeeper()
   @ObservationIgnored private var countdown = KioskCountdown()
   @ObservationIgnored private var watcher = KioskWatch()
@@ -184,7 +185,7 @@ import SwiftUI
       guard !Task.isCancelled else { return }
       defer { connecting = false }
       guard !updates.state.blocksOnline else {
-        notice = TVWords.updateOnline
+        notice = DisplayWords.updateOnline
         screen = .start
         syncIdle()
         return
@@ -291,7 +292,7 @@ import SwiftUI
       do {
         if try await game.start(seed: Int.random(in: 1...0x7fffffff), at: MatchClock.start().json) {
           // a Kid pitch's match counts its start and finish only (docs/ANALYTICS.md)
-          AppCounter.shared.count(.action(Self.kid(game) ? .matchStartedKid : .tvMatchStarted))
+          AppCounter.shared.count(.action(Self.kid(game) ? .matchStartedKid : DisplayDevice.matchStarted))
           return
         }
       } catch { game.note = "Could not start the match." }
@@ -374,9 +375,39 @@ import SwiftUI
 
   // MARK: - The app and the TV
 
+  /// The iPad's HOME on the start screen: the pitch display closes and the app is the
+  /// game again. Off every pitch (a pitch this iPad hosted passes to a phone), the kiosk
+  /// pitch left, the attract match and the kiosk's clock stopped, and the screen free to
+  /// sleep. The model is done with: the app makes a new one next time. A TV's pitch
+  /// display is the whole app and never closes.
+  func close() {
+    guard !closed else { return }
+    off(toScreensaver: false)
+    closed = true
+    active = false
+    kioskLoop?.cancel()
+    kioskLoop = nil
+    dropKioskPitch()
+    stopGames()
+    attract = nil
+    attractReplay = nil
+    attractRecorder.clear()
+    audio?.silence()
+    audio?.suspend()
+    audio = nil
+    UIApplication.shared.isIdleTimerDisabled = false
+  }
+  /// The iPad app's way back to the game (HOME on the start screen): it closes this model.
+  @ObservationIgnored var onClose: (() -> Void)?
+  func home() { onClose?() }
+
+  /// `close()` was called: nothing starts again.
+  @ObservationIgnored private(set) var closed = false
+
   /// The scene phase: the pitch goes with the background (the Apple TV sleeps) and comes
   /// back as the same member, the same watcher, on return.
   func phase(_ phase: ScenePhase) {
+    guard !closed else { return }
     active = phase == .active
     if active { countScreen() }
     if phase == .background {
@@ -399,6 +430,7 @@ import SwiftUI
   /// The screen never dims or sleeps while a pitch is shown (a match is watched, not
   /// touched), nor on the start screen while the TV stays on as a kiosk.
   private func syncIdle() {
+    guard !closed else { return }
     UIApplication.shared.isIdleTimerDisabled = active && (screen == .pitch || (screen == .start && kioskOn))
   }
 
@@ -713,7 +745,7 @@ import SwiftUI
         countedFinish.map({ $0.pitch != ObjectIdentifier(game) || $0.n != n }) ?? true
       {
         countedFinish = (ObjectIdentifier(game), n)
-        AppCounter.shared.count(.action(Self.kid(game) ? .matchFinishedKid : .tvMatchFinished))
+        AppCounter.shared.count(.action(Self.kid(game) ? .matchFinishedKid : DisplayDevice.matchFinished))
       }
       show = next
     }
@@ -734,13 +766,13 @@ import SwiftUI
   private func countScreen() {
     let shown: CountedScreen? =
       switch screen {
-      case .start: .tvStart
+      case .start: DisplayDevice.startScreen
       case .games: nil
       case .pitch:
         // nothing from inside a Kid match but its start and finish (docs/ANALYTICS.md)
         online?.stage == .match
-          ? (online.map(Self.kid) == true ? nil : .tvMatch)
-          : (made && online?.stage == .lobby ? .tvLobby : nil)
+          ? (online.map(Self.kid) == true ? nil : DisplayDevice.matchScreen)
+          : (made && online?.stage == .lobby ? DisplayDevice.lobbyScreen : nil)
       }
     guard let shown, shown != countedScreen else { return }
     countedScreen = shown
@@ -752,10 +784,10 @@ import SwiftUI
   private func handoffLine(_ game: OnlinePitch) -> String? {
     let now = Date().timeIntervalSince1970
     if let banner = game.watchHandoff {
-      handoffShown = (TVWords.handoff(banner.handoff), now + Double(HandoffBanner.ms) / 1000)
+      handoffShown = (DisplayWords.handoff(banner.handoff), now + Double(HandoffBanner.ms) / 1000)
     } else if let card = game.board.handoff {
       // a card the seat did not turn into a banner: shown and put away, never waited on
-      handoffShown = (TVWords.handoff(card), now + Double(HandoffBanner.ms) / 1000)
+      handoffShown = (DisplayWords.handoff(card), now + Double(HandoffBanner.ms) / 1000)
       game.board.dismissHandoff()
     }
     guard let shown = handoffShown, now < shown.until else {
@@ -826,7 +858,7 @@ struct Broadcast: Equatable {
     if let w = need.winner, replay == nil {
       winner = w.winnerName
       winnerSide = w.winner
-      winnerLine = need.how ?? TVWords.turns(w.turns)
+      winnerLine = need.how ?? DisplayWords.turns(w.turns)
       flag = nil
       self.handoff = nil
     }
