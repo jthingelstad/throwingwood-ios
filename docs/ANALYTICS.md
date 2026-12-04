@@ -68,7 +68,7 @@ menu, a sheet or a card over a match and back is the same screen.
 | action | `match_resigned` | RESIGN. |
 | action | `scene_day`, `scene_beach`, `scene_night`, `scene_tournament`, `scene_court`, `scene_snow`, `scene_bw`, `scene_neon`, `scene_mars` | The scene a match starts in, a practice opens in, or the practice menu picks (one name per scene id of the engine's catalogue; any other id is not counted). |
 | action | `opponent_beginner`, `opponent_club`, `opponent_pro` | The computer's level when a solo match starts (Kid is `match_started_kid`). |
-| action | `throw_clock`, `throw_linear`, `throw_direct` | The throw control in Settings when a match starts. |
+| action | `throw_timed` | A match starts with the timed throw (pull, let go, tap), the one throw control since 2026-12-03; `throw_clock`, `throw_linear` and `throw_direct` went with the Settings choice. |
 | action | `pitch_created` | START A PITCH. |
 | action | `pitch_joined` | Joining a pitch to play. |
 | action | `pitch_watched` | Joining a pitch to watch. |

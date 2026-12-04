@@ -89,10 +89,9 @@ public enum CountedAction: String, CaseIterable, Sendable {
   case opponentBeginner = "opponent_beginner"
   case opponentClub = "opponent_club"
   case opponentPro = "opponent_pro"
-  // the throw control in use when a match starts
-  case throwClock = "throw_clock"
-  case throwLinear = "throw_linear"
-  case throwDirect = "throw_direct"
+  // a match started with the timed throw, the one throw control since 2026-12-03 (the
+  // clock, linear and direct counts went with their Settings choice)
+  case throwTimed = "throw_timed"
   // online and sharing (iPhone and iPad)
   case pitchCreated = "pitch_created"
   case pitchJoined = "pitch_joined"

@@ -25,8 +25,7 @@ struct MeterReader: View {
           safe: UIEdgeInsets(top: screen.safe.top, left: screen.safe.left, bottom: screen.safe.bottom, right: screen.safe.right))
         let watching = !pitch.canAim
         let linear = meter.linear != nil
-        let direct = model.meter.kind == .direct && !watching
-        let prompt: String? = watching ? MeterWords.watch : direct ? "PULL BACK" : (linear ? linearWords(pitch.dial.prompt) : pitch.dial.prompt)
+        let prompt: String? = watching ? MeterWords.watch : timedWords(pitch.dial.prompt, linear: linear)
         let frames = Self.frames(meter)
         if let words = MeterWords.spokenPrompt(prompt, metres: watching ? nil : pitch.distance) {
           element(frames.prompt)
@@ -34,7 +33,7 @@ struct MeterReader: View {
             .accessibilitySortPriority(2)
         }
         element(frames.meter)
-          .accessibilityLabel(direct ? DirectHUD.instructions : MeterWords.spokenMeter(linear: linear, watching: watching))
+          .accessibilityLabel(MeterWords.spokenMeter(linear: linear, watching: watching))
           .accessibilitySortPriority(1)
       }
     }

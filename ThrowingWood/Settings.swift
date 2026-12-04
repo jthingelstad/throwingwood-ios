@@ -118,11 +118,12 @@ struct PlayerLine: View {
 }
 
 /// Settings: the device's own choices in one place (the owner's scopes: name,
-/// sound, haptics, meter and its side; and the app's icon), reached from home, a set-up
+/// sound, haptics; and the app's icon), reached from home, a set-up
 /// screen's line, the match and pitch menus and the practice menu. Nothing about one game is here: those
 /// are the game's options (the solo options, the practice menu, the lobby). The 1.0
-/// design: the name with SHUFFLE and two word steppers, Sound, Haptics, Meter, Meter
-/// side, one muted line, the version at the foot and DONE, go, at the bottom right.
+/// design: the name with SHUFFLE and two word steppers, Sound, Haptics, one muted line,
+/// the version at the foot and DONE, go, at the bottom right. The Meter and Meter side
+/// rows went with the timed throw, the one throw (the owner, 2026-12-03).
 /// App icon follows them: the home screen's icon, a tile per scene's king (the owner's
 /// direction, 2026-11-22).
 struct SettingsCard: View {
@@ -144,8 +145,6 @@ struct SettingsCard: View {
         }
         Rule().padding(.top, 4)
         FeedbackSettings(feedback: model.feedback)
-        Rule()
-        MeterSettings(meter: model.meter)
         if icon.available {
           Rule()
           AppIconSettings(choice: icon)
@@ -174,6 +173,6 @@ struct SettingsButton: View {
     Button(action: model.openSettings) {
       Text("SETTINGS").frame(maxWidth: .infinity)
     }
-    .accessibilityHint("Your name, sound, haptics, meter and app icon")
+    .accessibilityHint("Your name, sound, haptics and app icon")
   }
 }
