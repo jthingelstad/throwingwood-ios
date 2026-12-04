@@ -255,11 +255,16 @@ web's src/game/timed.js number for number; `BoardView` judges on `UITouch.timest
 is drawn as a light heads-up display (`ThrowHud`, the web's render/throw-hud.js; the
 owner, 2026-12-04: "something that's kind of transparent and light that appears when you
 start pulling down"): any press on the pitch off the target's ring and the thrower's mark
-waits, and a drag mostly downward summons a thin rail on the linear meter's geometry under
-the press (light stripes for the power, one marigold release mark, a small knob), held
-1.2 s after the tap and gone at 1.6 s; a tap or another drag aims. While aiming only light
-words sit at the foot. Another's throw shows on the same marks at the bar's home, faded,
-WATCH in the thrower's colour. No coach line and no nudge ghost with it. STAND has no
+waits, and a drag mostly downward summons a rail on the linear meter's geometry, its home
+level with the press and 64 pt beside it toward the screen's middle so the finger never
+hides it (the owner, 2026-12-04; light stripes for the power, one marigold release mark, a
+knob; rail 6, bands 28, knob 14, words 19 on the side away from the finger, else the other
+side, else two lines no smaller than 13), held 1.2 s after the tap and gone at 1.6 s; a
+tap or another drag aims. While aiming only light words sit at the foot. Another's throw
+shows on the same marks at the bar's home, faded, WATCH in the thrower's colour. No coach
+line. The idle hint (the nudge's trigger and timings) is a ghost of the one throw beside
+the summon spot (`ThrowGhost.swift`, the web's ghostAt: pull, LET GO, the real swing, a
+tap ring on the solid mark; at 0.6; a still picture under Reduce Motion). STAND has no
 plate: two fingers walk the stance (across for the line, up and down for forward and
 back), and VoiceOver keeps an adjustable Stand element. The Meter (Clock, Linear, Direct)
 and Meter side settings are gone, and with them the iPhone's direct stroke and the clock

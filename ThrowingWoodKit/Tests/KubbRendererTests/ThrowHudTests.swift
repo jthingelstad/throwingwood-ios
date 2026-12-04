@@ -9,17 +9,61 @@ import Testing
   let wide = CGSize(width: 844, height: 390)
   let wideSafe = ScreenInsets(top: 0, left: 47, bottom: 21, right: 47)
 
-  @Test func theBarIsSummonedWithItsHomeUnderThePress() {
+  @Test func theBarIsSummonedBesideThePressTowardTheMiddle() {
+    let o = ThrowHud.tune.offset
+    #expect(o == 64)
     let p = CGPoint(x: 300, y: 500)
     let g = ThrowHud.summon(at: p, size: phone, safe: safe)
-    #expect(abs(g.knobX - p.x) < 0.5)
+    // a press on the right half: the bar to the finger's left, its home level with it
+    #expect(abs(g.knobX - (p.x - o)) < 0.5)
     #expect(abs(g.yHome - p.y) < 0.5)
     #expect(g.side == .right)
-    // a press at the left half: the words go toward the middle, to the right
+    // a press at the left half: the bar to its right
     let l = ThrowHud.summon(at: CGPoint(x: 80, y: 500), size: phone, safe: safe)
     #expect(l.side == .left)
-    #expect(!ThrowHud.wordsPlace(l, dial()).right)
-    #expect(ThrowHud.wordsPlace(g, dial()).right)
+    #expect(abs(l.knobX - (80 + o)) < 0.5)
+  }
+
+  @Test func theHudIsTheWebsSize() {
+    let t = ThrowHud.tune
+    #expect([t.rail, t.band, t.knob, t.text, t.textMin] == [6, 28, 14, 19, 13])
+  }
+
+  /// Ten points a character: easy sums.
+  let measure: (String, CGFloat) -> CGFloat = { s, size in CGFloat(s.count) * size / 2 }
+
+  @Test func theWordsGoAwayFromTheFinger() {
+    let g = ThrowHud.summon(at: CGPoint(x: 300, y: 500), size: phone, safe: safe)
+    let w = ThrowHud.wordsLayout(g, dial(), lines: ["LET GO", "6 m"], width: phone.width, measure: measure)!
+    #expect(w.rows == ["LET GO · 6 m"])
+    #expect(w.right)  // they end left of the bar
+    #expect(abs(w.points[0].x - (g.knobX - 38)) < 0.5)
+    #expect(w.size == 19)
+    let l = ThrowHud.summon(at: CGPoint(x: 80, y: 500), size: phone, safe: safe)
+    let lw = ThrowHud.wordsLayout(l, dial(), lines: ["LET GO", "6 m"], width: phone.width, measure: measure)!
+    #expect(!lw.right)
+    #expect(abs(lw.points[0].x - (l.knobX + 38)) < 0.5)
+    #expect(ThrowHud.wordsLayout(g, dial(), lines: ["", ""], width: phone.width, measure: measure) == nil)
+  }
+
+  @Test func theWordsMoveOverOrBreakWhenThereIsNoRoom() {
+    // the bar near the left edge, though the press was on the right: the words move right
+    let g = LinearMeter(box: CGRect(x: 10, y: 200, width: 60, height: 400), side: .right)
+    let w = ThrowHud.wordsLayout(g, dial(), lines: ["LET GO", "6 m"], width: phone.width, measure: measure)!
+    #expect(!w.right)
+    #expect(w.rows.count == 1)
+    // neither side fits one line: two lines on the roomier side, smaller but never under 13
+    let long = ["TAP ON THE SOLID MARK!", "12 m"]
+    let mid = LinearMeter(box: CGRect(x: 165, y: 200, width: 60, height: 400), side: .right)
+    let two = ThrowHud.wordsLayout(mid, dial(), lines: long, width: phone.width, measure: measure)!
+    #expect(two.rows == long)
+    #expect(two.size >= 13 && two.size < 19)
+    #expect(abs((two.points[1].y - two.points[0].y) - two.size * 1.15) < 0.01)
+    // a tight screen: no smaller than 13, even when they still run long
+    let tight = LinearMeter(box: CGRect(x: 60, y: 200, width: 60, height: 400), side: .right)
+    let narrow = ThrowHud.wordsLayout(tight, dial(), lines: long, width: 200, measure: measure)!
+    #expect(narrow.rows == long)
+    #expect(narrow.size == 13)
   }
 
   @Test func theBarStaysOnTheScreen() {
