@@ -36,8 +36,12 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
   filling in: each team with its players' generated names and its count ("3 of 6"), and
   who else is on the pitch. Each team has ADD COMPUTER ("Computer players", below). START
   MATCH takes the focus as soon as a match can start, and the line beside it says what
-  START will do. LEAVE PITCH is under the join card. The Scene row is the lobby's, the
-  engine's choices, and under it the Computer row when there is one.
+  START will do. LEAVE PITCH is under the join card. SCENE is one button with the scene's
+  picture and name; SELECT opens every scene as a picture, three by three, the one in play
+  marked. SELECT on a picture picks it and closes; Menu closes with nothing changed. The
+  picker is drawn over the lobby in the same view (a full-screen cover sent Menu on to the
+  pitch's leave). The nine names used to be one scrolling row, which ran off its column and
+  over the join card. Under it, GAMES and the Computer row when there is one.
 - **The match.** The pitch full screen through the engine's own cameras: the thrower's
   view, which follows each throw from the thrower's end to where it lands, and the end and
   raise cameras between throws (Play/Pause on the remote switches to the engine's wide view
@@ -284,7 +288,11 @@ Nothing in the protocol or the server changes, and the TV decides no rule of its
 The remote: the teams are focus sections, so the focus moves within a team before it leaves
 it, and DOWN from either team's ADD COMPUTER lands on START MATCH (its row is a focus
 section the screen's width). A computer player's row draws its own focus (paper and an ink
-line) instead of the system's halo, which covered the rows round it.
+line) instead of the system's halo, which covered the rows round it. So does every other
+button on the TV: none uses `.buttonStyle(.plain)`, whose focus is the system's glass lift,
+which looked foreign over the game's own drawing (the owner, 2026-12-04). They take
+`BareButton`, and each draws its focus in the game's style (a thicker ink line, the hard
+shadow, a small lift).
 
 The pitch server's host rule (the hardened server of 2026-12-02: a host who plays no side may
 act only while some side is the computer's or has none of its people connected, a computer
