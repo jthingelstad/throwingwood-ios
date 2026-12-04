@@ -4,11 +4,11 @@ import SwiftUI
 /// the match and the players throw on their own phones (docs/TVOS.md).
 @main
 struct ThrowingWoodTVApp: App {
-  @State private var model = TVModel()
+  @State private var model = DisplayModel()
   @Environment(\.scenePhase) private var phase
   var body: some Scene {
     WindowGroup {
-      TVRoot(model: model)
+      DisplayRoot(model: model)
         .onChange(of: phase, initial: true) { _, phase in model.phase(phase) }
     }
   }

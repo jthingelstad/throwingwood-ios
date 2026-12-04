@@ -129,6 +129,9 @@ struct GameView: View {
               if let sheet = model.sheet {
                 SheetCard(sheet: sheet) { model.screen = model.sheetReturn }
               }
+            case .display:
+              // the pitch display covers it all (DisplayHost, below)
+              EmptyView()
             }
           }
         }
@@ -136,6 +139,10 @@ struct GameView: View {
       .environment(\.reportViewport, geometry.size)
       .environment(\.meterRoom, meterRoom(geometry))
       .environment(\.screenGeometry, screen(geometry))
+    }
+    // an iPad as the pitch display: the Apple TV's screens over the game while it is open
+    .overlay {
+      if let display = model.display { DisplayHost(model: display) }
     }
     // clear of an iPad window's controls (WindowControls.swift)
     .background(WindowControlsRoom().ignoresSafeArea())

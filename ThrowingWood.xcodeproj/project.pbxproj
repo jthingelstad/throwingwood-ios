@@ -77,6 +77,11 @@
 			path = ThrowingWoodTVUITests;
 			sourceTree = "<group>";
 		};
+		7B6E00000000000000000002 /* PitchDisplay */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PitchDisplay;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -115,6 +120,7 @@
 				7B3E00000000000000000002 /* ThrowingWoodVisionUITests */,
 				7B4E00000000000000000002 /* ThrowingWoodTV */,
 				7B5E00000000000000000002 /* ThrowingWoodTVUITests */,
+				7B6E00000000000000000002 /* PitchDisplay */,
 				7B1E00000000000000000040 /* Signing.xcconfig */,
 				7B1E00000000000000000004 /* Products */,
 			);
@@ -150,6 +156,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				7B1E00000000000000000002 /* ThrowingWood */,
+				7B6E00000000000000000002 /* PitchDisplay */,
 			);
 			name = ThrowingWood;
 			packageProductDependencies = (
@@ -220,6 +227,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				7B4E00000000000000000002 /* ThrowingWoodTV */,
+				7B6E00000000000000000002 /* PitchDisplay */,
 			);
 			name = ThrowingWoodTV;
 			packageProductDependencies = (

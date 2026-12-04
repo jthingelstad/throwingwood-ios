@@ -56,6 +56,10 @@ public enum CountedScreen: String, CaseIterable, Sendable {
   case tvStart = "/tv/start"
   case tvLobby = "/tv/lobby"
   case tvMatch = "/tv/match"
+  // an iPad as the pitch display (the Apple TV's screens on the iPad)
+  case displayStart = "/display/start"
+  case displayLobby = "/display/lobby"
+  case displayMatch = "/display/match"
   // Apple Vision Pro
   case visionHome = "/vision/home"
   case visionLifeSize = "/vision/life-size"
@@ -110,6 +114,10 @@ public enum CountedAction: String, CaseIterable, Sendable {
   case computerAdded = "computer_added"
   case attractStarted = "attract_started"
   case kioskJoined = "kiosk_joined"
+  // an iPad as the pitch display (with the Apple TV's actions above, told apart by platform)
+  case displayOpened = "display_opened"
+  case displayMatchStarted = "display_match_started"
+  case displayMatchFinished = "display_match_finished"
   // Apple Vision Pro
   case throwByHoldingOn = "throw_by_holding_on"
 

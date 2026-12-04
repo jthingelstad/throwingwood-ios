@@ -357,6 +357,10 @@ Controls keep their phone sizes. Cards keep the web's widths and stay centred
 (the sheet 640, the tall panel 520, Send feedback 560, on an iPad).
 `WindowControls.swift` keeps the rail clear of a window's close, minimise and
 full screen controls; full screen and every iPhone add nothing.
+An iPad can also be the pitch display (the owner, 2026-12-04: "bring the kiosk option to
+iPad so friends could use a spare iPad as the pitch display while they are playing"): Play
+online's PITCH DISPLAY opens the Apple TV's screens, the very code in `PitchDisplay/`, which
+both apps build; never fork them per app (docs/ONLINE.md "An iPad as the pitch display").
 `WideLayoutTests` check both review iPads and sweep window sizes. The review
 tools take `--ipad` (the iPad mini and iPad Pro 13-inch, `ipad-*.png`); an iPad
 turns as a device through `tools/review_turn.py` (a UI-test bundle in

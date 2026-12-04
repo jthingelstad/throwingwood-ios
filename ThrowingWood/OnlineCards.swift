@@ -55,6 +55,12 @@ struct OnlineCards: View {
           model.joinInput = ""
           model.screen = .join
         }.buttonStyle(WoodButton())
+        if model.offersDisplay {
+          // the Apple TV's pitch display on a spare iPad (docs/ONLINE.md "An iPad as the pitch display")
+          Button("PITCH DISPLAY") { model.openDisplay() }.buttonStyle(WoodButton())
+            .accessibilityHint(DisplayWords.offer)
+          Text(DisplayWords.offer).fixedSize(horizontal: false, vertical: true)
+        }
         OpenGamesSection(model: model)
       case .join:
         Text("Join a pitch").cardTitle()

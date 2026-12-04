@@ -798,6 +798,46 @@ Review modes: `observe`, `observemoved` (the view turned, lower and closer),
 Pictures in docs/review/observer: the 16e upright and on its side, the iPad Pro 13
 after a move, Night, the card, No game here and the list.
 
+## An iPad as the pitch display
+
+The owner, 2026-12-04: "I do also want to bring the kiosk option to iPad so friends could
+use a spare iPad as the pitch display while they are playing." An iPad shows a pitch the way
+the Apple TV does (docs/TVOS.md): the iPad hosts it, the players join with their phones and
+throw there, and the iPad shows the match broadcast-style. It is the TV's own code, not a
+copy: the TV app's screens and model are in `PitchDisplay/` at the top of the repository,
+a folder built into both the TV app and the iPhone and iPad app (`DisplayModel`, the views,
+the attract match's board), and `DisplayPlatform.swift` holds what differs.
+
+- **Where it is.** Play online, on an iPad only, has PITCH DISPLAY under JOIN A PITCH, with
+  one line on what it does (`DisplayWords.offer`). It leaves any pitch the iPad is on and
+  covers the game with the display (`GameModel.openDisplay`, `DisplayHost` over
+  `GameView`). HOME on the display's start screen closes it (`DisplayModel.close`: every
+  pitch and the kiosk pitch left, the attract match let go) and Play online is back. A
+  pitch link opened while it shows closes it first.
+- **What it shows.** Everything the TV's does, in the TV's words with "iPad" for "TV": the
+  start menu over the computer's attract match, START A PITCH FOR THIS IPAD and WATCH AN
+  OPEN GAME, the screensaver after 20 s with the kiosk pitch's QR code, the kiosk's
+  countdown that starts a match by itself once a phone takes a side, ADD COMPUTER and the
+  seats, the broadcast, the instant replay and the winner card, and its two settings,
+  Stay on as a kiosk (the iPad never sleeps on the start screen) and Screensaver sound.
+- **A finger for the remote.** Every button is pressed where it is. A tap on the
+  screensaver brings the menu back and presses nothing. A tap on the match shows two
+  controls at the top for 5 s: WIDE VIEW (or THROWER’S VIEW), the TV's Play/Pause, and
+  LEAVE PITCH, the TV's Menu, asking first where the TV asks. With VoiceOver on they stay.
+  The remote's focus sections and commands are nothing on the iPad (`remoteSection`,
+  `onRemoteExit` and the rest).
+- **The size.** The TV's screens are drawn for 1920 by 1080 points; the iPad lays them out
+  at that size and its window's shape and scales them whole (`DisplayScale`): about 0.71
+  on a 13-inch iPad on its side and 0.59 on an iPad mini, so the TV's 30 pt words read at
+  18 to 21 pt. Upright the scale is the width's and the screens have room under them; on
+  its side is the way to stand it. The pitch itself is drawn at the screen's scale, at most
+  2, as the game's board is.
+- **Counts** (docs/ANALYTICS.md): `display_opened`, its own three screens and match start
+  and finish, and the TV's other actions, told apart by the platform.
+
+Lock a patio iPad to the display with Guided Access (Settings, Accessibility): the app
+has no lock of its own. Keep it on power: Stay on as a kiosk keeps the screen lit.
+
 ## Leaving and reconnecting
 
 A dropped socket retries with the same device member ID: the first time at a random
