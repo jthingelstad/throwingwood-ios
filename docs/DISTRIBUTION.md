@@ -73,6 +73,18 @@ every version from 1.2.0 on keeps this check. The day a version is released in t
 Store, set `appStore` in the web repository's src/site/versions.mjs to it (its
 docs/VERSIONS.md "What the owner edits").
 
+Version 1.11.0, build 526, was uploaded from `eeaef26` on 2026-12-04 for the Internal
+group only, so it cannot join the Beta group. Jamie asked the same day for the newest
+iPhone and iPad build to reach the Beta group so he could play online with a tester there
+(the Beta group was still on build 359, engine 1.8, which no longer plays with the web on
+1.13). The next commit on main is uploaded with `scripts/testflight.sh --external`, added
+to the Beta group and submitted for Beta App Review, iOS only. Its What to Test:
+
+> The timed throw: swing and let go at the right moment. Online, after a match, everyone
+> can tap PLAY AGAIN, and the host can pick best of 3, 5 or 7 in the lobby. Your online
+> games now show in a list. Try the nine scenes. To play together online, both players
+> need this build or the web game at play.throwingwood.com.
+
 Version 1.4.0, build 350, was uploaded to TestFlight on 2026-11-29 at 6:41 PM
 Central from `29fdfb1` with `scripts/testflight.sh --external`. Its newest engine
 is 1.8.1. It also plays matches on 1.7.0, 1.5.0 and 1.4.2. All 539 package tests
