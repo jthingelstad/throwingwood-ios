@@ -1102,9 +1102,11 @@ struct MatchScreen: View {
     }
     .frame(maxWidth: 380, alignment: .leading)
     .modifier(Plate(inset: 12))
-    .padding(.horizontal, TW.cardSide)
-    .padding(.top, screen.wide ? 64 : 78)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    // where the verdict stands (WideLayout.verdictBand upright, captionRoom on its side):
+    // under the header, clear of the minimap, the tray and the meter
+    .frame(width: cueRoom.width, alignment: .topLeading)
+    .offset(x: cueRoom.minX, y: cueRoom.minY)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .allowsHitTesting(false)
     .transition(.opacity)
     .accessibilityElement(children: .combine)
@@ -1112,6 +1114,20 @@ struct MatchScreen: View {
       guard UIAccessibility.isVoiceOverRunning else { return }
       AccessibilityNotification.Announcement("\(title). \(line)").post()
     }
+  }
+
+  /// The hand-off cue's room: the verdict's band (the web's verdictBox).
+  private var cueRoom: CGRect {
+    let size = screen.size, safe = screen.safe
+    if !screen.wide {
+      return WideLayout.verdictBand(
+        size: size, safe: safe, headerBottom: model.headerBottom ?? (safe.top + 66), aimTop: nil)
+    }
+    let meter = model.meter.layout(
+      bounds: CGRect(origin: .zero, size: size),
+      safe: UIEdgeInsets(top: safe.top, left: safe.left, bottom: safe.bottom, right: safe.right))
+    let tray: CGFloat = model.holler == nil ? 0 : WideLayout.trayWidth
+    return WideLayout.captionRoom(size: size, safe: safe, trayWidth: tray, meter: meter, side: model.meter.side)
   }
 
   /// Someone else's turn, while this device watches (`OnlinePitch.watchHandoff`): the
