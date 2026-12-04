@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// The set-up tray (the 1.0 design's aim layout, "One tray, three equal plates"): ARC,
-/// TILT and STAND are three plates of one size, 86 by 60 on a phone and 104 by 70 on a
+/// The set-up tray (the 1.0 design's aim layout, "One tray, three equal plates"): ARC and
+/// TILT are plates of one size (STAND had the third until the timed throw, `TrayPlate.column`), 86 by 60 on a phone and 104 by 70 on a
 /// wide screen, stacked in a column 8 pt apart, each showing a small picture of its own
 /// setting. A tap opens that one control large; the other two stay as plates, and a tap
 /// outside closes it. SIDE VIEW is no longer a button: it is what ARC open shows.
@@ -16,6 +16,12 @@ import Foundation
 /// Pure: the app places its views on these frames, and the tests check them.
 public enum TrayPlate: String, CaseIterable, Sendable {
   case arc, tilt, stand
+
+  /// The plates the column shows, foot last. STAND has no plate since the timed throw
+  /// (the owner, 2026-12-04: "stand, we're going to make a 2-finger scroll"): two fingers
+  /// swiped across the pitch walk the stance, and VoiceOver has its own STAND element.
+  /// The case stays for the plate's picture and steps, and for the review stills.
+  public static let column: [TrayPlate] = [.arc, .tilt]
 }
 
 public enum Tray {
@@ -51,10 +57,11 @@ public enum Tray {
 
   public static func plate(wide: Bool) -> CGSize { wide ? widePlate : phonePlate }
 
-  /// The column of three closed plates.
+  /// The column of closed plates (`TrayPlate.column`).
   public static func column(wide: Bool) -> CGSize {
     let p = plate(wide: wide)
-    return CGSize(width: p.width, height: p.height * 3 + gap * 2)
+    let n = CGFloat(TrayPlate.column.count)
+    return CGSize(width: p.width, height: p.height * n + gap * (n - 1))
   }
 
   /// Upright, the edge the column is at: the left, unless the meter is at the left
@@ -111,13 +118,13 @@ public enum Tray {
     uprightFrames(size: size, safe: safe, meter: meter, side: side, headerBottom: headerBottom).plates(open: open)
   }
 
-  /// The three plates' frames in a column whose foot is at `foot` and left edge at `x`,
+  /// The plates' frames in a column whose foot is at `foot` and left edge at `x`,
   /// all closed.
   public static func stack(x: CGFloat, foot: CGFloat, wide: Bool) -> [TrayPlate: CGRect] {
     let p = plate(wide: wide)
     var y = foot
     var frames: [TrayPlate: CGRect] = [:]
-    for plate in TrayPlate.allCases.reversed() {
+    for plate in TrayPlate.column.reversed() {
       y -= p.height
       frames[plate] = CGRect(x: x, y: y, width: p.width, height: p.height)
       y -= gap
@@ -154,7 +161,7 @@ public struct TrayFrames: Equatable, Sendable {
   public func open(_ p: TrayPlate) -> (size: CGSize, cover: Bool) {
     let want = Tray.openHeight(p, wide: wide)
     let room = column.maxY - ceiling
-    let rest = 2 * (plate.height + Tray.gap)
+    let rest = CGFloat(TrayPlate.column.count - 1) * (plate.height + Tray.gap)
     let pushed = min(want, room - rest)
     let width = p == .arc ? plate.width : sideWidth
     if pushed >= min(want, Tray.openMin) { return (CGSize(width: width, height: pushed), false) }
@@ -173,7 +180,7 @@ public struct TrayFrames: Equatable, Sendable {
     }
     var y = column.maxY
     var frames: [TrayPlate: CGRect] = [:]
-    for q in TrayPlate.allCases.reversed() {
+    for q in TrayPlate.column.reversed() {
       let s = q == p ? o.size : plate
       y -= s.height
       frames[q] = CGRect(x: x(s.width), y: y, width: s.width, height: s.height)
@@ -186,7 +193,7 @@ public struct TrayFrames: Equatable, Sendable {
   public func stack() -> [TrayPlate: CGRect] {
     var y = column.maxY
     var frames: [TrayPlate: CGRect] = [:]
-    for q in TrayPlate.allCases.reversed() {
+    for q in TrayPlate.column.reversed() {
       y -= plate.height
       frames[q] = CGRect(x: column.minX, y: y, width: plate.width, height: plate.height)
       y -= Tray.gap
@@ -196,6 +203,6 @@ public struct TrayFrames: Equatable, Sendable {
 
   /// All a plate may take, closed or open: what the captions keep out of.
   public var reach: CGRect {
-    TrayPlate.allCases.reduce(column) { r, p in plates(open: p).values.reduce(r) { $0.union($1) } }
+    TrayPlate.column.reduce(column) { r, p in plates(open: p).values.reduce(r) { $0.union($1) } }
   }
 }

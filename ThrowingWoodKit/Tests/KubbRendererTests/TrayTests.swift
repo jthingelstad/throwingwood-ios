@@ -33,8 +33,8 @@ import Testing
 
   /// Upright the column is at the left edge beside the clock, mirrored when the meter
   /// is at the left (the clock's Meter side Left, or the linear meter there): the other
-  /// side of the meter, where the throwing thumb lands, stays empty. Three 86 by 60
-  /// plates 8 apart, 10 in from the safe edge, the foot 8 over the safe bottom.
+  /// side of the meter, where the throwing thumb lands, stays empty. Two 86 by 60
+  /// plates 8 apart (STAND has no plate since the timed throw), 10 in from the safe edge, the foot 8 over the safe bottom.
   @Test func uprightTheColumnIsBesideTheClockAwayFromTheThumb() {
     for p in Self.upright {
       for kind in TestMeter.allCases {
@@ -42,15 +42,15 @@ import Testing
           let m = meter(kind, side, p.size, p.safe)
           let what = "\(p.name) \(kind) \(side)"
           let c = Tray.upright(size: p.size, safe: p.safe, meter: m, side: side)
-          #expect(c.size == CGSize(width: 86, height: 196), "\(what)")
+          #expect(c.size == CGSize(width: 86, height: 128), "\(what)")
           #expect(c.maxY == p.size.height - p.safe.bottom - 8, "\(what)")
           let atLeft = m.linear.map { $0.side == .right } ?? (side == .right)
           #expect(atLeft ? c.minX == 10 : c.maxX == p.size.width - 10, "\(what): \(c)")
           let plates = Tray.uprightPlates(size: p.size, safe: p.safe, meter: m, side: side)
-          #expect(plates.count == 3)
-          let arc = plates[.arc]!, tilt = plates[.tilt]!, stand = plates[.stand]!
-          #expect(arc.maxY + 8 == tilt.minY && tilt.maxY + 8 == stand.minY && stand.maxY == c.maxY, "\(what)")
-          #expect([arc, tilt, stand].allSatisfy { $0.size == Tray.phonePlate })
+          #expect(plates.count == 2)
+          let arc = plates[.arc]!, tilt = plates[.tilt]!
+          #expect(arc.maxY + 8 == tilt.minY && tilt.maxY == c.maxY, "\(what)")
+          #expect([arc, tilt].allSatisfy { $0.size == Tray.phonePlate })
           // clear of the meter: the clock's face and rim, the linear meter and its tabs
           switch m {
           case .clock(let k):
@@ -78,13 +78,13 @@ import Testing
           let m = meter(kind, side, p.size, p.safe)
           let tray = Tray.uprightFrames(size: p.size, safe: p.safe, meter: m, side: side)
           let closed = tray.plates(open: nil)
-          for open in TrayPlate.allCases {
+          for open in TrayPlate.column {
             let f = tray.plates(open: open)
             let what = "\(p.name) \(kind) \(side) \(open)"
             #expect(f[open]!.height == Tray.openHeight(open, wide: false), "\(what)")
-            #expect(f.count == 3, "\(what): room for all three")
-            #expect(f[.stand]!.maxY == closed[.stand]!.maxY, "the foot stays")
-            for other in TrayPlate.allCases where other != open { #expect(f[other]!.size == Tray.phonePlate) }
+            #expect(f.count == 2, "\(what): room for both")
+            #expect(f[.tilt]!.maxY == closed[.tilt]!.maxY, "the foot stays")
+            for other in TrayPlate.column where other != open { #expect(f[other]!.size == Tray.phonePlate) }
             #expect(f.values.allSatisfy { $0.minY >= tray.ceiling }, "\(what)")
             // never over the meter: the clock's face and shadow, the linear meter and its tabs
             switch m {
@@ -116,11 +116,11 @@ import Testing
         let stack = plan.tray.plates(open: nil)
         #expect(stack.values.allSatisfy { $0.size == Tray.widePlate && plan.block.contains($0) })
         let arc = plan.tray.plates(open: .arc)
-        #expect(arc.count == 3 && arc[.stand]!.maxY == plan.block.maxY && arc[.arc]!.minY == plan.tray.ceiling)
+        #expect(arc.count == 2 && arc[.tilt]!.maxY == plan.block.maxY && arc[.arc]!.minY >= plan.tray.ceiling)
         #expect(arc[.arc]!.height >= Tray.openMin, "\(p.name) \(side)")
-        for open in [TrayPlate.tilt, .stand] {
+        for open in [TrayPlate.tilt] {
           let f = plan.tray.plates(open: open)
-          #expect(f.count == 3 && f[open]!.width > Tray.widePlate.width, "\(p.name) \(side) \(open)")
+          #expect(f.count == 2 && f[open]!.width > Tray.widePlate.width, "\(p.name) \(side) \(open)")
           #expect(side == .right ? f[open]!.minX == plan.block.minX : f[open]!.maxX == plan.block.maxX)
         }
       }

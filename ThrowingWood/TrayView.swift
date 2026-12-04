@@ -10,7 +10,9 @@ import SwiftUI
 /// window too narrow), `WideLayout.Plan.open`.
 ///
 /// VoiceOver reads the tray after the meter: Arc, Tilt, Stand with their values, each
-/// adjustable a step at a time as the open sliders are, and a double tap opens it.
+/// adjustable a step at a time as the open sliders are, and a double tap opens Arc or
+/// Tilt. STAND has no plate since the timed throw (two fingers walk the stance), so its
+/// element has no picture.
 struct TrayView: View {
   let model: GameModel, pitch: PitchSession, revision: Int
   /// The tray on this screen (TrayFrames), in whole-screen points.
@@ -22,13 +24,29 @@ struct TrayView: View {
     let open = pitch.openPlate.flatMap { frames[$0] }
     ZStack(alignment: .topLeading) {
       Color.clear
-      ForEach(TrayPlate.allCases, id: \.self) { p in
+      ForEach(TrayPlate.column, id: \.self) { p in
         if p != pitch.openPlate, let f = frames[p] {
           closed(p, selected: false)
             .frame(width: f.width, height: f.height)
             .offset(x: f.minX, y: f.minY)
-            .accessibilitySortPriority(Double(3 - (TrayPlate.allCases.firstIndex(of: p) ?? 0)))
+            .accessibilitySortPriority(Double(3 - (TrayPlate.column.firstIndex(of: p) ?? 0)))
         }
+      }
+      // STAND has no plate (two fingers swiped across the pitch walk the stance):
+      // VoiceOver keeps it as an adjustable element of its own
+      if !frames.isEmpty {
+        Color.clear
+          .frame(width: 1, height: 1)
+          .accessibilityElement()
+          .accessibilityLabel("Stand")
+          .accessibilityValue(pitch.standValueText)
+          .accessibilityHint("Swipe up or down to move along the line.")
+          .accessibilityAdjustableAction { direction in
+            let s = direction == .increment ? 1 : (direction == .decrement ? -1 : 0)
+            guard s != 0 else { return }
+            model.perform { try pitch.standStep(dx: Double(s) * StandPad.keyStep, dy: 0) }
+          }
+          .accessibilitySortPriority(0.5)
       }
       if let p = pitch.openPlate, let f = open {
         opened(p, f)

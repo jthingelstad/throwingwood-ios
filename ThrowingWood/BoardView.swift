@@ -6,7 +6,9 @@ import UIKit
   private let model: GameModel
   private var display: CADisplayLink?, previous: CFTimeInterval?
   private var active = false
-  private enum Gesture { case aim, pull, stance, raise, punishment }
+  /// `summon`: a press on the pitch waiting to see whether it pulls down (the throw) or
+  /// is a tap or another drag (the aim). `two`: two fingers walking the stance.
+  private enum Gesture { case aim, summon, pull, stance, raise, punishment, two }
   private var gesture: Gesture?
   private var tracking: UITouch?
   /// The timed throw (TimedThrow.swift, the one throw since 2026-12-03): the pull while the
@@ -18,6 +20,13 @@ import UIKit
   /// The last tap's or let-down's words, the arm it stopped at, and when (the web's
   /// timedLast): the words stay 3 s, the arm 1.2 s.
   private var timedLast: (words: String?, back: Double, stop: Double?, at: CFTimeInterval)?
+  /// The heads-up display's bar (ThrowHud.swift), summoned where the pull started; kept
+  /// while the tap's arm is held and fading.
+  private var hudBar: LinearMeter?
+  /// When the press that may summon it landed (`UITouch.timestamp`).
+  private var startTime: TimeInterval = 0
+  /// Two fingers walking the stance: each finger's last x.
+  private var twoAt: [ObjectIdentifier: CGFloat] = [:]
   /// Fingers on the watcher's free camera, at their last place (one turns and tilts,
   /// two pinch, twist and slide).
   private var freeTouches: [(touch: UITouch, at: CGPoint)] = []
@@ -144,6 +153,7 @@ import UIKit
     raiseShape = nil
     tracking = nil
     freeTouches = []
+    twoAt = [:]
     gesture = nil
   }
   /// Let the pull or the pending swing go, throwing nothing.
@@ -529,7 +539,8 @@ import UIKit
     }
     // the player's own side's view (engine 1.4.0): off for a watcher and in practice
     pitch.sideView(size: bounds.size, safe: insets)
-    isMultipleTouchEnabled = pitch.freeOn
+    // a second finger: the free camera's pinch, or the stance walked by two fingers
+    isMultipleTouchEnabled = true
     if !pitch.freeOn { freeTouches = [] }
     if was != pitch.wideOn { DispatchQueue.main.async { [weak self] in self?.model.refresh() } }
   }
@@ -655,7 +666,6 @@ import UIKit
     if model.screen == .practice || model.screen == .match, !pitch.playing, !pitch.raiseShowing, !pitch.wideOn,
       pitch.handoff == nil, pitch.need == nil || pitch.need?.aims == true
     {
-      let hint = model.screen == .practice
       let meter = meter
       var ghost: NudgeFrame?
       var show = nudgeShow
@@ -674,10 +684,6 @@ import UIKit
       let caption = pitch.dial.prompt == "WIND BACK" ? ghost?.caption : nil
       // the timed throw drawn from its stroke (the engine hears nothing until the tap)
       let timed = timedDial(linear: meter.linear != nil)
-      var held = pull != nil || swing != nil
-      #if targetEnvironment(simulator)
-        held = held || reviewHeld
-      #endif
       // the computer's or another player's throw: the meter faded, a WATCH tab on the
       // thrower's team colour where the prompt goes, no distance (the 1.0 design)
       let watching = model.screen == .match && pitch.need?.aims == true && !pitch.canAim
@@ -685,21 +691,38 @@ import UIKit
       let team = pitch.need?.side == "B"
       let watch = (fill: UIColor(team ? skin.teamB : skin.teamA), type: UIColor(team ? skin.onTeamB : skin.onTeamA))
       if watching {
+        // another's throw: the meter as it was, faded, with the WATCH tab (the 1.0 design)
         ctx.saveGState()
         ctx.setAlpha(0.5)
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-      }
-      switch meter {
-      case .clock(let c):
-        hud.dial(
-          timed.dial, at: c.center, radius: c.radius, showHint: hint,
-          prompt: watching ? .some(nil) : .some(caption ?? timed.prompt),
-          hintBeside: WideLayout.isWide(bounds.size) ? model.meter.side : nil, distance: distance)
-      case .linear(let m):
-        hud.linear(
-          timed.dial, m, held: held, prompt: watching ? nil : caption.map { linearWords($0) } ?? timed.prompt,
-          distance: distance)
-        if hint { hud.linearHint(m, safeBottom: safeAreaInsets.bottom) }
+        switch meter {
+        case .clock(let c):
+          hud.dial(
+            pitch.dial, at: c.center, radius: c.radius, showHint: false, prompt: .some(nil),
+            hintBeside: WideLayout.isWide(bounds.size) ? model.meter.side : nil, distance: nil)
+        case .linear(let m):
+          hud.linear(pitch.dial, m, held: false, prompt: nil, distance: nil)
+        }
+      } else if let bar = hudShown() {
+        // the throw as a heads-up display, summoned where the pull started (ThrowHud.swift)
+        let d = timed.dial
+        ThrowHud.draw(ctx, bar.g, d, alpha: bar.alpha, mono: skin.mono)
+        let text = [caption ?? timed.prompt, distance].compactMap { $0 }.joined(separator: " · ")
+        let place = ThrowHud.wordsPlace(bar.g, d)
+        hud.hudWords(text, at: place.point, right: place.right, alpha: bar.alpha)
+      } else {
+        // aiming with nothing held: light words at the foot (the web's drawSummonHint)
+        let since = timedLast.map { CACurrentMediaTime() - $0.at } ?? .infinity
+        let words =
+          since < ThrowHud.tune.words
+          ? timedLast?.words : nudge.thrown < ThrowHud.tune.hintThrows ? ThrowHud.summonWords : nil
+        let text = [words, distance].compactMap { $0 }.joined(separator: " · ")
+        hud.hudWords(
+          text,
+          at: CGPoint(
+            x: bounds.width - safeAreaInsets.right - ThrowHud.tune.footIn,
+            y: bounds.height - safeAreaInsets.bottom - ThrowHud.tune.footLift),
+          right: true, alpha: words == nil ? 0.85 : 1)
       }
       if watching {
         ctx.endTransparencyLayer()
@@ -769,6 +792,11 @@ import UIKit
       for t in touches where freeTouches.count < 2 { freeTouches.append((t, t.location(in: self))) }
       return
     }
+    // a second finger while the first is on the pitch: the first press is let go of (a
+    // pull not let go throws nothing) and the two walk the stance (the web's twoFingers)
+    if let first = tracking, let second = touches.first(where: { $0 !== first }), twoFingers(first, second) {
+      return
+    }
     if pitch.raiseShowing {
       // a tap during a watched raise: the rest of it at once (AutoRaise.swift)
       // online, through the pitch: the actions waiting behind it go on at once
@@ -789,6 +817,7 @@ import UIKit
     }
     let p = t.location(in: self)
     startPoint = p
+    startTime = t.timestamp
     moved = false
     stepNudge()
     nudge.input()
@@ -811,27 +840,23 @@ import UIKit
     } else if !pitch.canAim {
       return
     } else {
-      // the meter's first claims, the thrower's mark, the meter's later claims, then the
-      // aim; a press on the target's ring is the aim whatever the body, the zone or the
-      // clock's outer reach would make of it (MeterLayout.start, the owner's of 2026-11-27)
+      // The thrower's mark drags the stance and the target's ring aims; any other press
+      // on the pitch waits (the owner, 2026-12-04: "when you start pulling down, then it
+      // just kind of automatically starts doing that"): a pull down is the timed throw,
+      // the heads-up display summoned over the press; a tap or another drag aims.
       let size = bounds.size
-      let layout = meter
-      // A press the meter claims (the knob, its body, the throw zone, the clock's ring or
-      // beside it), or one low on the screen off the target's ring, is the timed throw's
-      // pull; a press higher up still aims (the web's trial, game.js `timed`).
-      switch layout.start(
+      switch meter.start(
         p, in: size, ring: pitch.targetRing(in: size), stance: pitch.stancePoint(in: size),
         aimable: pitch.tapCouldAim(p, size: size))
       {
-      case .meter:
-        beginPull(t, at: p)
-      case .aim where p.y >= size.height * MeterLayout.zoneFrom && pitch.targetRing(in: size)?.contains(p) != true:
-        beginPull(t, at: p)
       case .stance:
         gesture = .stance
-      case .aim:
+      case .aim where pitch.targetRing(in: size)?.contains(p) == true:
         // A tap puts the circle there; a drag anywhere moves it from where it is (AimDrag).
         gesture = .aim
+        lastAimPoint = p
+      case .meter, .aim:
+        gesture = .summon
         lastAimPoint = p
       }
     }
@@ -858,15 +883,57 @@ import UIKit
     setNeedsDisplay()
   }
 
-  /// A press begins the timed throw's pull: a meter contact held from now until the tap.
-  private func beginPull(_ t: UITouch, at p: CGPoint) {
-    guard let contact = pitch.beginMeterInput() else { return }
+  /// A pull down from the press at `p` (landed at `time`) begins the timed throw: a meter
+  /// contact held from the press until the tap, and the heads-up display summoned there.
+  @discardableResult private func beginPull(at p: CGPoint, time: TimeInterval) -> Bool {
+    guard let contact = pitch.beginMeterInput() else { return false }
     let unit = Double(min(bounds.width, bounds.height))
-    pull = (TimedThrow(y: Double(p.y), time: t.timestamp, unit: unit), contact)
+    pull = (TimedThrow(y: Double(p.y), time: time, unit: unit), contact)
     gesture = .pull
     timedLast = nil
+    hudBar = ThrowHud.summon(at: p, size: bounds.size, safe: insets)
     nudge.meterPressed()
     wake()
+    return true
+  }
+
+  /// May two fingers walk the stance now? (The web's standWanted.)
+  private var standWanted: Bool {
+    pitch.canAim && pitch.acceptsInput && !pitch.playing && pitch.openPlate == nil && pitch.need?.kind != "raise"
+      && pitch.need?.kind != "punish" && !freeWanted
+  }
+
+  /// A second finger down while `first` is on the pitch: the first press is let go of and
+  /// the two walk the stance. False where the first press is something else (a drag of
+  /// the stance, a raise) or STAND is not wanted.
+  private func twoFingers(_ first: UITouch, _ second: UITouch) -> Bool {
+    guard standWanted, [.summon, .pull, .aim].contains(gesture) else { return false }
+    if gesture == .aim, moved { run { try pitch.settleAim() } }
+    dropTimed()
+    hudBar = nil
+    timedLast = nil
+    gesture = .two
+    twoAt = [
+      ObjectIdentifier(first): first.location(in: self).x, ObjectIdentifier(second): second.location(in: self).x,
+    ]
+    nudge.input()
+    wake()
+    return true
+  }
+
+  /// The two fingers moved: the middle of the two moves by half of one finger's move,
+  /// the whole width of the view the whole line (the web's twoMove and standBy).
+  private func twoMove(_ touches: Set<UITouch>) {
+    for t in touches {
+      let id = ObjectIdentifier(t)
+      guard let last = twoAt[id] else { continue }
+      let x = t.location(in: self).x
+      twoAt[id] = x
+      let dx = (x - last) / 2
+      guard dx != 0, standWanted else { continue }
+      let span = pitch.standSpan
+      run { try pitch.standStep(dx: Double(dx / max(1, bounds.width)) * (span.x1 - span.x0), dy: 0) }
+    }
   }
 
   /// The pull follows the finger: every coalesced sample, then the touch itself.
@@ -923,6 +990,21 @@ import UIKit
     wake()
   }
 
+  /// The heads-up display's bar and its alpha: while the pull or swing is live (or a review
+  /// still holds the finger down), and while the tap's arm is held and fading.
+  private func hudShown() -> (g: LinearMeter, alpha: CGFloat)? {
+    if pull != nil || swing != nil, let hudBar { return (hudBar, 1) }
+    #if targetEnvironment(simulator)
+      if reviewHeld {
+        let home = CGPoint(x: bounds.width * 0.8, y: bounds.height * 0.62)
+        return (hudBar ?? ThrowHud.summon(at: home, size: bounds.size, safe: insets), 1)
+      }
+    #endif
+    guard let hudBar, let last = timedLast, last.stop != nil else { return nil }
+    let alpha = ThrowHud.fade(since: CACurrentMediaTime() - last.at)
+    return alpha > 0 ? (hudBar, alpha) : nil
+  }
+
   /// The dial and prompt the meter draws: from the pull or swing while one is live, the
   /// last tap's arm and words a moment after it, else the engine's (the web's timedDial).
   private func timedDial(linear: Bool) -> (dial: DialState, prompt: String?) {
@@ -950,12 +1032,31 @@ import UIKit
       cancel()
       return
     }
+    if gesture == .two {
+      twoMove(touches)
+      return
+    }
     guard let t = tracking, touches.contains(t) else { return }
     if gesture == .pull {
       trackPull(t, event: event)
       return
     }
     let p = t.location(in: self)
+    if gesture == .summon {
+      // past the slop: mostly downward is the pull, from the press and its time; any
+      // other drag moves the aim, as a drag on the pitch does (the web's summon)
+      let dx = p.x - startPoint.x, dy = p.y - startPoint.y
+      guard hypot(dx, dy) > MeterLayout.tapSlop else { return }
+      if dy > abs(dx) * 0.6, pitch.canAim, beginPull(at: startPoint, time: startTime) {
+        moved = true
+        trackPull(t, event: event)
+        return
+      }
+      gesture = .aim
+      moved = true
+      lastAimPoint = p
+      return
+    }
     let slop = gesture == .aim ? AimDrag.slop : MeterLayout.tapSlop
     let crossed = !moved && hypot(p.x - startPoint.x, p.y - startPoint.y) > slop
     moved = moved || crossed
@@ -971,7 +1072,7 @@ import UIKit
     case .punishment: run { try pitch.movePunishment(to: p, size: bounds.size) }
     case .raise where moved:
       if let g = raiseShape { run { try pitch.raiseDrag(g, from: startPoint, to: p) } }
-    case .pull, .raise, nil: break
+    case .pull, .summon, .two, .raise, nil: break
     }
   }
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -983,6 +1084,15 @@ import UIKit
       cancel()
       return
     }
+    if gesture == .two {
+      // either finger lifted ends the stance's walk
+      if touches.contains(where: { twoAt[ObjectIdentifier($0)] != nil }) {
+        twoAt = [:]
+        tracking = nil
+        gesture = nil
+      }
+      return
+    }
     guard let t = tracking, touches.contains(t) else { return }
     // the finger was down until now: a sleeping link saw none of it, and the
     // step after the lift would count the whole press as time stuck
@@ -990,6 +1100,9 @@ import UIKit
     switch gesture {
     case .pull:
       letGo(t, event: event)
+    case .summon:
+      // a tap: the aim, there
+      run { try pitch.tapAim(at: t.location(in: self), size: bounds.size) }
     case .aim:
       if moved {
         run { try pitch.settleAim() }
@@ -1006,7 +1119,7 @@ import UIKit
       }
       raiseShape = nil
       wake()
-    case .stance, .punishment, nil: break
+    case .stance, .punishment, .two, nil: break
     }
     tracking = nil
     gesture = nil
@@ -1014,6 +1127,10 @@ import UIKit
   override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
     if !freeTouches.isEmpty {
       freeTouches.removeAll { touches.contains($0.touch) }
+      return
+    }
+    if gesture == .two {
+      if touches.contains(where: { twoAt[ObjectIdentifier($0)] != nil }) { cancel() }
       return
     }
     guard let t = tracking, touches.contains(t) else { return }
