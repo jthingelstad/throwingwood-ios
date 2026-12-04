@@ -40,6 +40,11 @@ struct LifeSizeView: View {
         content.add(e)
         rig.coach = e
       }
+      if let e = attachments.entity(for: "hud") {
+        e.components.set(BillboardComponent())
+        content.add(e)
+        rig.hud = e
+      }
     } update: { _, _ in
       let _ = game.revision
       rig.placeAttachments(game)
@@ -53,13 +58,14 @@ struct LifeSizeView: View {
       }
       Attachment(id: "place") { PlaceKubbSlot(game: game) }
       Attachment(id: "coach") { CoachChip(game: game) }
+      Attachment(id: "hud") { TimedHud(game: game) }
     }
     .gesture(pinchGesture)
     .onChange(of: phase, initial: true) {
       rig.active = phase == .active
       // in the background a computed throw lands and is kept, and nothing stays held
       if phase != .active {
-        rig.dropGrip()
+        rig.dropGrip(tracked: true)
         rig.scenery.close()
         game.background()
       }
@@ -71,7 +77,7 @@ struct LifeSizeView: View {
       DispatchQueue.main.async {
         guard let was = rig.pinch else { return }
         rig.pinch = nil
-        if was == .wood { rig.dropGrip() }
+        if was == .wood { rig.dropGrip(tracked: false) }
         if was == .ground, game.charge != nil { game.cancelCharge() }
       }
     }
@@ -108,15 +114,21 @@ struct LifeSizeView: View {
     }
   }
 
-  /// One pinch-and-hold, by what it starts on: the wood (without hand tracking, a drag that
-  /// throws), or the ground (look there: the target, and with Throw by holding, the charge).
+  /// One pinch-and-hold, by what it starts on: while the swing sweeps, anything (the
+  /// release); the wood (without hand tracking, the pull); or the ground (look there: the
+  /// target, and with Throw by holding, the charge).
   private var pinchGesture: some Gesture {
     DragGesture(minimumDistance: 0)
       .targetedToAnyEntity()
       .updating($pinching) { _, state, _ in state = true }
       .onChanged { v in
         if rig.pinch == nil {
-          if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
+          if game.releasing {
+            // the release, judged on the pinch's own time; never an aim (a tracked hand's
+            // pinch may have released it a moment before this gesture arrived)
+            rig.pinch = .other
+            game.tap(at: Game.uptime(of: v.time))
+          } else if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
             rig.pinch = .wood
           } else if let id = rig.stage.pieceID(of: v.entity) {
             // a look at a piece: aim at it (or pick it to raise, or select it to inspect),
@@ -140,9 +152,9 @@ struct LifeSizeView: View {
           rig.drag(to: v.convert(v.location3D, from: .local, to: rig.place), time: v.time.timeIntervalSinceReferenceDate, game: game)
         }
       }
-      .onEnded { _ in
+      .onEnded { v in
         switch rig.pinch {
-        case .wood?: rig.dragEnded(game: game)
+        case .wood?: rig.dragEnded(at: Game.uptime(of: v.time), game: game)
         case .ground?: if game.charge != nil { game.endCharge() }
         default: break
         }
@@ -167,6 +179,8 @@ struct WoodComponent: Component {}
   /// The scene is in the foreground: only then does the clock run.
   var active = true
   var coach: Entity?
+  /// The timed throw's heads-up display, beside the wood.
+  var hud: Entity?
   enum Pinch { case wood, ground, other }
   var pinch: Pinch?
 
@@ -188,27 +202,17 @@ struct WoodComponent: Component {}
   private var standIn = false
   private var replace = false
 
-  // the stroke
-  private var swing = SpatialSwing(mode: .swing, travel: SpatialSwing.lifeTravel)
-  private var grip: (origin: SIMD3<Float>, left: Bool, aim: Float, start: Double, tracked: Bool)?
-  /// The stroke so far in the pitch's frame, so a target set by a look during the stroke
-  /// still measures it along the throw.
-  private var samples: [(offset: SIMD3<Float>, time: Double)] = []
+  // the timed throw: the wood taken (by a tracked hand, or the system's drag) and pulled
+  private var grip: (origin: SIMD3<Float>, left: Bool, tracked: Bool, pull: SpatialPull)?
+  /// Where the wood was let go, while the swing sweeps: it swings on from there.
+  private var swingFrom: (origin: SIMD3<Float>, pull: SpatialPull)?
+  /// Each tracked hand's fingers: closed (pinching) or open, with a gap between the two so
+  /// a hand on the edge does not flicker (closed under 2 cm, open over 4.5 cm).
+  private var closed: [Bool: Bool] = [:]
 
-  private func record(_ offset: SIMD3<Float>, at time: Double, game: Game) {
-    samples.append((offset, time))
-    let aim = aimYaw(game)
-    if var g = grip, abs(g.aim - aim) > 0.001 {
-      // the target moved: measure the whole stroke again along the new line
-      g.aim = aim
-      grip = g
-      swing = SpatialSwing(mode: swing.mode, travel: swing.travel)
-      swing.start(at: g.start)
-      let turn = simd_quatf(angle: aim, axis: [0, 1, 0])
-      for s in samples { swing.record(turn.act(s.offset), at: s.time) }
-      return
-    }
-    swing.record(simd_quatf(angle: grip?.aim ?? 0, axis: [0, 1, 0]).act(offset), at: time)
+  /// A pull's offset in the frame that faces the throw, from a room-space move.
+  private func alongThrow(_ roomDelta: SIMD3<Float>, game: Game) -> SIMD3<Float> {
+    simd_quatf(angle: aimYaw(game), axis: [0, 1, 0]).act(anchor.rotation.inverse.act(roomDelta))
   }
 
   init() {
@@ -319,7 +323,7 @@ struct WoodComponent: Component {}
     if ProcessInfo.processInfo.environment["VISION_FAKE_SWING"] == "1", !tracker.available { fakeSwing(game) }
     #endif
     // the pitch
-    let shown = game.shown(swing: grip == nil ? nil : swing)
+    let shown = game.shown()
     shownPieces = shown.pieces
     moving = shown.movingId
     if let s {
@@ -426,7 +430,7 @@ struct WoodComponent: Component {}
 
   private func placeWood(_ game: Game) {
     let show = game.canThrow && !game.holdToThrow && fade == nil && opacity >= 1
-    wood.isEnabled = show || grip != nil
+    wood.isEnabled = show || grip != nil || swingFrom != nil
     guard let s = game.session else { return }
     let key = "\(game.throwsKubb)|\(s.spatialLook)|\(s.spatialSet)"
     if key != woodKey {
@@ -440,16 +444,32 @@ struct WoodComponent: Component {}
     let side: Float = game.leftHanded ? -1 : 1
     let rest = anchor.room(anchoredSpot + [side * 0.24, 0, -0.08])
     restPoint = [rest.x, hip, rest.z]
-    if grip == nil {
+    if !game.swinging { swingFrom = nil }
+    if let f = swingFrom, let arm = game.timed.map({ $0.arm(at: Game.now) }) {
+      // let go: the wood swings on from the hand, forward along the throw as the arm sweeps
+      // and rising a little past the bottom, so the eye follows the stroke to the release
+      let back = Float(f.pull.distance(forBack: -arm))
+      let along = anchor.rotation.act(simd_quatf(angle: -aimYaw(game), axis: [0, 1, 0]).act([0, 0, 1]))
+      let rise = Float(f.pull.full) * 0.5 * (1 - cos(Float(min(120, abs(arm))) * .pi / 180))
+      wood.position = f.origin + along * back + [0, rise, 0]
+    } else if grip == nil {
       wood.position = restPoint
       wood.orientation = anchor.rotation * simd_quatf(angle: game.throwsKubb ? 0 : -0.25 * side, axis: [0, 0, 1])
     }
+    wood.isEnabled = show || grip != nil || swingFrom != nil
     // a hand near the wood: it grows a little, to say a pinch will take it
     let near = handNear && grip == nil
     wood.scale = .init(repeating: near ? 1.12 : 1)
     // the coach's line floats a little above and ahead of the wood
     coach?.position = anchor.room(anchoredSpot + [side * 0.1, 0, -0.55]) + [0, hip + 0.35, 0]
     coach?.isEnabled = fade == nil && opacity >= 1
+    // the heads-up display floats beside the wood, toward the person's middle, at a height
+    // a seated person sees by looking down a little
+    if let hud {
+      hud.position = anchor.room(anchoredSpot + [-side * 0.38, 0, -0.30]) + [0, hip + 0.12, 0]
+      hud.scale = .init(repeating: 0.7)
+      hud.isEnabled = game.timed != nil || game.timedLast != nil
+    }
   }
 
   private var handNear = false
@@ -459,31 +479,32 @@ struct WoodComponent: Component {}
   #if DEBUG
   private var faked = 0.0
   /// The simulator has no hands: with VISION_FAKE_SWING=1 a test feeds the tracked-hand path
-  /// (`hand`) one natural underhand swing at the planned draw, 90 samples a second: a pinch
-  /// at the wood, the backswing, the return through and the fingers opening.
+  /// (`hand`) one timed throw at the plan, 90 samples a second on the hands' own clock: the
+  /// fingers open by the wood, a pinch at it, the pull back to the middle of the power
+  /// band, the fingers opening, and a pinch as the sweep crosses the middle of the solid
+  /// mark.
   private func fakeSwing(_ game: Game) {
-    guard game.canThrow, !game.holdToThrow, grip == nil, fade == nil, opacity >= 1,
-          let planned = game.session?.spatialPlannedDraw else { faked = 0; return }
+    guard game.canThrow, !game.holdToThrow, grip == nil, !game.releasing, fade == nil, opacity >= 1,
+          let planned = game.session?.dial.plannedTimed else { faked = 0; return }
     faked += 1
     guard faked > 30 else { return }
     faked = -600
-    let back = Float(planned * SpatialSwing.lifeTravel)
+    let pull = SpatialPull.life
+    let back = Float(pull.distance(forBack: planned.back))
     let turn = simd_quatf(angle: -aimYaw(game), axis: [0, 1, 0])
-    var t = ProcessInfo.processInfo.systemUptime
-    func at(_ offset: SIMD3<Float>, gap: Float) -> HandTracker.Hand {
-      t += 1.0 / 90
+    var t = Game.now
+    func at(_ offset: SIMD3<Float>, gap: Float, after: Double = 1.0 / 90) -> HandTracker.Hand {
+      t += after
       return .init(left: game.leftHanded, pinch: restPoint + anchor.rotation.act(turn.act(offset)), gap: gap, time: t)
     }
-    var hands = [at(.zero, gap: 0.01)]
-    for i in 1...40 {
-      let f = Float(i) / 40, ease = (1 - cos(.pi * f)) / 2
-      hands.append(at([0, 0.04 * f, back * ease], gap: 0.01))
+    var hands = [at([0, 0.03, 0], gap: 0.06), at(.zero, gap: 0.01)]
+    for i in 1...30 {
+      let f = Float(i) / 30, ease = (1 - cos(.pi * f)) / 2
+      hands.append(at([0, 0, back * ease], gap: 0.01))
     }
-    for i in 1...16 {
-      let f = Float(i) / 16
-      hands.append(at([0, 0.04 + Float(SpatialSwing.neutralRise - 0.04) * f, back + (-0.25 - back) * f], gap: 0.01))
-    }
-    hands.append(at([0, Float(SpatialSwing.neutralRise), -0.26], gap: 0.06))
+    hands.append(at([0, 0, back], gap: 0.06))
+    // the pinch that releases, timed from the opening on the stroke's own sweep
+    hands.append(at([0, 0.1, -0.1], gap: 0.01, after: (planned.back + planned.stop) / TimedThrow.tune.sweep))
     for h in hands { hand(h, game: game) }
   }
   #endif
@@ -494,71 +515,79 @@ struct WoodComponent: Component {}
     return atan2(d.x, -d.z)
   }
 
-  /// A hand from the tracker: a pinch at the wood takes it, the swing is the stroke, opening
-  /// the fingers lets go.
+  /// A hand's time on the timed throw's clock. ARKit's timestamps are the system's; one
+  /// that is not (far from now) is taken as now, so a throw is never judged on two clocks.
+  private static func clock(_ time: TimeInterval) -> TimeInterval {
+    abs(time - Game.now) < 2 ? time : Game.now
+  }
+
+  /// A hand from the tracker. A pinch at the wood takes it and the hand's pull back is the
+  /// pull; opening the fingers starts the swing; while it sweeps, a pinch of either hand is
+  /// the release, on the hand's own time.
   func hand(_ h: HandTracker.Hand, game: Game) {
     unseenFor = 0
     tracker.seen(true)
+    let time = Self.clock(h.time)
+    let was = closed[h.left]
+    let now = was == true ? h.gap < 0.045 : h.gap < 0.02
+    closed[h.left] = now
+    // the first sample of a hand only says how it is
+    guard let was else { return }
+    let pinched = !was && now, opened = was && !now
+    if game.swinging {
+      if pinched { game.tap(at: time) }
+      return
+    }
     guard game.canThrow, !game.holdToThrow else {
-      if grip?.tracked == true { grip = nil; swing.cancel() }
+      if grip?.tracked == true { grip = nil; game.cancelTimed() }
       return
     }
     if let g = grip {
       guard g.tracked, g.left == h.left else { return }
-      record(anchor.rotation.inverse.act(h.pinch - g.origin), at: h.time, game: game)
+      if opened {
+        grip = nil
+        game.letGo(at: time)
+        if game.swinging { swingFrom = (h.pinch, g.pull) }
+        return
+      }
+      game.trackPull(g.pull, alongThrow(h.pinch - g.origin, game: game))
       wood.position = h.pinch
-      if h.gap > 0.045 { letGo(game) } else if h.time - g.start > 4 { grip = nil; swing.cancel() }
       return
     }
     let distance = simd_distance(h.pinch, restPoint)
     handNear = distance < 0.3
-    guard h.gap < 0.02, distance < 0.3 else { return }
+    guard pinched, distance < 0.3, !game.releasing else { return }
     game.leftHanded = h.left
-    grip = (h.pinch, h.left, aimYaw(game), h.time, true)
-    samples.removeAll()
-    swing = SpatialSwing(mode: .swing, travel: SpatialSwing.lifeTravel)
-    swing.start(at: h.time)
+    if game.beginPull(.life, at: time) { grip = (h.pinch, h.left, true, .life) }
   }
 
   /// A pinch-and-drag on the wood, where there is no hand tracking (the tracked hand owns
-  /// the wood where there is).
+  /// the wood where there is): pulled back or down is the pull. `at` is in the pitch's frame.
   func drag(to at: SIMD3<Float>, time: Double, game: Game) {
-    guard game.canThrow, !game.holdToThrow, !tracker.available else { return }
+    guard game.canThrow, !game.holdToThrow, !tracker.available, !game.swinging else { return }
     if grip == nil {
-      grip = (at, game.leftHanded, aimYaw(game), time, false)
-      samples.removeAll()
-      swing = SpatialSwing(mode: .pull, travel: 0.25)
-      swing.start(at: time)
+      guard game.beginPull(.lifeDrag, at: Game.uptime(of: Date(timeIntervalSinceReferenceDate: time))) else { return }
+      grip = (at, game.leftHanded, false, .lifeDrag)
     }
     guard let g = grip, !g.tracked else { return }
-    record(at - g.origin, at: time, game: game)
+    game.trackPull(g.pull, simd_quatf(angle: aimYaw(game), axis: [0, 1, 0]).act(at - g.origin))
     wood.position = anchor.room(at)
   }
 
-  /// The wood let go without a throw (a pinch the system cancelled).
-  func dropGrip() {
+  /// The wood let go without a throw: a pinch the system took away drops only its own drag
+  /// (`tracked` false); leaving the scene drops a tracked hand's too.
+  func dropGrip(tracked: Bool) {
+    guard let g = grip, tracked || !g.tracked else { return }
     grip = nil
-    swing.cancel()
+    swingFrom = nil
   }
 
-  func dragEnded(game: Game) {
-    guard grip?.tracked == false else { return }
-    letGo(game)
-  }
-
-  private func letGo(_ game: Game) {
-    defer { grip = nil; swing.cancel() }
-    if let d = swing.delivery() {
-      game.release(d)
-    } else if swing.armed {
-      game.hint = "Swing through before you let go."
-      game.bump()
-    } else if simd_length(swing.last) > 0.05 {
-      // a pinch that went nowhere along the throw; a quick pinch by the hip (a look and a
-      // pinch to aim, the hand hanging by the wood) says nothing
-      game.hint = "Draw the wood back, then swing it through."
-      game.bump()
-    }
+  /// The system's drag let go at `time`: the swing starts.
+  func dragEnded(at time: TimeInterval, game: Game) {
+    guard let g = grip, !g.tracked else { return }
+    grip = nil
+    game.letGo(at: time)
+    if game.swinging { swingFrom = (wood.position, g.pull) }
   }
 
   func tapped(piece id: String, game: Game) {

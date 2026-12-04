@@ -31,6 +31,12 @@ struct TabletopView: View {
         rig.base.addChild(e)
         rig.placeButton = e
       }
+      if let e = attachments.entity(for: "hud") {
+        e.components.set(BillboardComponent())
+        rig.base.addChild(e)
+        rig.hud = e
+      }
+      rig.base.addChild(rig.backdrop)
     } update: { _, _ in
       let _ = game.revision
       rig.placeAttachments(game)
@@ -39,6 +45,7 @@ struct TabletopView: View {
         Attachment(id: "end-\(i)") { RaiseEndSlot(game: game, index: i) }
       }
       Attachment(id: "place") { PlaceKubbSlot(game: game) }
+      Attachment(id: "hud") { TimedHud(game: game) }
     }
     .gesture(pinchGesture)
     .onChange(of: phase, initial: true) {
@@ -88,15 +95,19 @@ struct TabletopView: View {
     .accessibilityIdentifier("tabletop")
   }
 
-  /// Pinch the wood at the near edge, pull it back, flick it forward and let go; or pinch
-  /// the pitch to aim there (and, with Throw by holding, to charge).
+  /// Pinch the wood at the near edge, pull it toward you, let go, and pinch anywhere on the
+  /// solid mark; or pinch the pitch to aim there (and, with Throw by holding, to charge).
   private var pinchGesture: some Gesture {
     DragGesture(minimumDistance: 0)
       .targetedToAnyEntity()
       .updating($pinching) { _, state, _ in state = true }
       .onChanged { v in
         if rig.pinch == nil {
-          if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
+          if game.releasing {
+            // the release, on the pinch's own time, anywhere in the volume; never an aim
+            rig.pinch = .other
+            game.tap(at: Game.uptime(of: v.time))
+          } else if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
             rig.pinch = .wood
           } else if let id = rig.stage.pieceID(of: v.entity) {
             // a look at a piece: aim at it (or pick it to raise, or select it to inspect),
@@ -117,12 +128,12 @@ struct TabletopView: View {
           }
         }
         if rig.pinch == .wood {
-          rig.drag(to: v.convert(v.location3D, from: .local, to: rig.base), time: v.time.timeIntervalSinceReferenceDate, game: game)
+          rig.drag(to: v.convert(v.location3D, from: .local, to: rig.base), time: Game.uptime(of: v.time), game: game)
         }
       }
-      .onEnded { _ in
+      .onEnded { v in
         switch rig.pinch {
-        case .wood?: rig.dragEnded(game: game)
+        case .wood?: rig.dragEnded(at: Game.uptime(of: v.time), game: game)
         case .ground?: if game.charge != nil { game.endCharge() }
         default: break
         }
@@ -141,13 +152,19 @@ struct TabletopView: View {
   let wood = Entity()
   var ends: [Entity] = []
   var placeButton: Entity?
+  /// The timed throw's heads-up display, at the table's near edge beside the wood.
+  var hud: Entity?
+  /// While the swing sweeps, an invisible catch filling the volume, so a pinch anywhere in
+  /// it is the release (never in the way otherwise: it would cover the pitch).
+  let backdrop = Entity()
   /// The scene is in the foreground: only then does the clock run.
   var active = true
   var pinch: LifeRig.Pinch?
   private var yaw: Float = 0
   private var woodKey = ""
-  private var swing = SpatialSwing(mode: .pull, travel: SpatialSwing.tableTravel)
   private var grip: (origin: SIMD3<Float>, aim: Float)?
+  /// Where the wood was let go, while the swing sweeps.
+  private var swingFrom: SIMD3<Float>?
   private var shownPieces: [SpatialPiece] = []
   private var moving: String?
 
@@ -157,6 +174,9 @@ struct TabletopView: View {
     wood.components.set(WoodComponent())
     wood.components.set(InputTargetComponent())
     wood.components.set(HoverEffectComponent())
+    backdrop.components.set(InputTargetComponent())
+    backdrop.components.set(CollisionComponent(shapes: [.generateBox(size: [0.72, 0.42, 0.95])]))
+    backdrop.isEnabled = false
   }
 
   func turn(by angle: Float) {
@@ -166,14 +186,16 @@ struct TabletopView: View {
 
   func frame(_ game: Game, dt: Double) {
     if game.inspection == nil && yaw != 0 { yaw = 0; table.orientation = simd_quatf(angle: 0, axis: [0, 1, 0]) }
-    let shown = game.shown(swing: grip == nil ? nil : swing)
+    let shown = game.shown()
     shownPieces = shown.pieces
     moving = shown.movingId
     guard let s = game.session else { return }
     stage.update(look: s.spatialLook, surface: s.spatialSurface, set: s.spatialSet, ground: s.spatialGround,
                  shown: shown, inspection: game.inspection, dt: dt)
     // the wood waits at the near edge, a little larger than the table's so a pinch finds it
-    wood.isEnabled = game.canThrow && !game.holdToThrow || grip != nil
+    if !game.swinging { swingFrom = nil }
+    backdrop.isEnabled = game.swinging
+    wood.isEnabled = game.canThrow && !game.holdToThrow || grip != nil || swingFrom != nil
     let key = "\(game.throwsKubb)|\(s.spatialLook)|\(s.spatialSet)"
     if key != woodKey {
       woodKey = key
@@ -185,9 +207,22 @@ struct TabletopView: View {
       wood.addChild(piece)
       wood.components.set(CollisionComponent(shapes: [.generateBox(size: [0.06, 0.06, 0.11])]))
     }
-    if grip == nil {
-      let stance = s.spatialStanceSpot ?? [0, 0, 4]
-      wood.position = table.convert(position: stance + [0, 0, 0.9], to: base) + [0, 0.04, 0]
+    let stance = s.spatialStanceSpot ?? [0, 0, 4]
+    let rest = table.convert(position: stance + [0, 0, 0.9], to: base) + [0, 0.04, 0]
+    if let from = swingFrom, let arm = game.timed.map({ $0.arm(at: Game.now) }) {
+      // let go: the wood swings on from where it was let go, forward toward the pitch
+      let back = Float(SpatialPull.table.distance(forBack: -arm))
+      let along = simd_quatf(angle: -aimYaw(game), axis: [0, 1, 0]).act([0, 0, 1])
+      let rise = Float(SpatialPull.tablePull) * 0.5 * (1 - cos(Float(min(120, abs(arm))) * .pi / 180))
+      wood.position = from + along * back + [0, rise, 0]
+    } else if grip == nil {
+      wood.position = rest
+    }
+    // the heads-up display stands at the near edge, beside the wood
+    if let hud {
+      hud.position = rest + [-0.16, 0.08, -0.02]
+      hud.scale = .init(repeating: 0.3)
+      hud.isEnabled = game.timed != nil || game.timedLast != nil
     }
   }
 
@@ -216,35 +251,30 @@ struct TabletopView: View {
     return atan2(d.x, -d.z) + yaw
   }
 
-  /// `at` in the volume (metres).
-  func drag(to at: SIMD3<Float>, time: Double, game: Game) {
-    guard game.canThrow else { return }
+  /// `at` in the volume (metres): the wood pulled toward the person or down is the pull.
+  func drag(to at: SIMD3<Float>, time: TimeInterval, game: Game) {
+    guard game.canThrow, !game.swinging else { return }
     if grip == nil {
+      guard game.beginPull(.table, at: time) else { return }
       grip = (at, aimYaw(game))
-      swing = SpatialSwing(mode: .pull, travel: SpatialSwing.tableTravel)
-      swing.start(at: time)
     }
     guard let g = grip else { return }
-    let offset = simd_quatf(angle: g.aim, axis: [0, 1, 0]).act(at - g.origin)
-    swing.record(offset, at: time)
+    game.trackPull(.table, simd_quatf(angle: aimYaw(game), axis: [0, 1, 0]).act(at - g.origin))
     wood.position = at
   }
 
   /// The wood let go without a throw (a pinch the system cancelled).
   func dropGrip() {
     grip = nil
-    swing.cancel()
+    swingFrom = nil
   }
 
-  func dragEnded(game: Game) {
+  /// The drag let go at `time`: the swing starts, and the next pinch is the release.
+  func dragEnded(at time: TimeInterval, game: Game) {
     guard grip != nil else { return }
-    defer { grip = nil; swing.cancel() }
-    if let d = swing.delivery() {
-      game.release(d)
-    } else {
-      game.hint = swing.armed ? "Flick it forward before you let go." : "Pull the wood back toward you, then flick it forward."
-      game.bump()
-    }
+    grip = nil
+    game.letGo(at: time)
+    if game.swinging { swingFrom = wood.position }
   }
 
   func tapped(piece id: String, game: Game) {

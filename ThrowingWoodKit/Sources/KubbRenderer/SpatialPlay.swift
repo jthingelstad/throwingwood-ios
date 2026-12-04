@@ -262,102 +262,91 @@ public struct SpatialTrack {
   }
 }
 
-// MARK: - The stroke
+// MARK: - The timed throw by hand
 
-/// A hand's stroke, measured in a frame that faces the throw (metres: x to the thrower's
-/// right, y up, -z toward the target) and handed to the kit's `DirectStroke`, the same
-/// mapping the iPhone's Direct control uses for a touch. `travel` is the hand distance
-/// that counts as the stroke's whole draw (`DirectStroke.travel`, in millimetres there).
+/// The timed throw (`TimedThrow`, the one way a person throws) taken by a hand in space:
+/// pinch the wood and pull the hand back along the throw for distance, open the fingers to
+/// start the swing, pinch again to release. Only the pull is spatial. The swing, the
+/// release and the samples the engine hears are `TimedThrow`'s own, so a throw from the
+/// headset is the same throw a phone's tap makes, and the release's error is the player's
+/// timing alone.
 ///
-/// - `.swing`: a tracked hand at life size; only the horizontal travel along the throw
-///   counts (an underhand backswing rises behind the hip, its return rises in front).
-/// - `.pull`: a pinch-and-drag (the simulator's pointer, a system drag, the tabletop): the
-///   wood pulled toward the body or down is the draw, so a pointer's downward drag and a
-///   hand's pull back both draw.
-public struct SpatialSwing {
-  public enum Mode: Sendable { case swing, pull }
+/// Offsets are metres from where the wood was taken, in a frame that faces the throw (x to
+/// the thrower's right, y up, -z toward the target).
+///
+/// - `.hand`: a tracked hand at life size; only the travel back along the throw counts, so
+///   a hand that rises or drops as it pulls back pulls the same.
+/// - `.drag`: a pinch-and-drag (the system's, without hand tracking, and the tabletop): the
+///   wood pulled toward the body or down is the pull, so a pointer's downward drag and a
+///   hand's pull back both wind the arm.
+public struct SpatialPull: Equatable, Sendable {
+  public enum Mode: Sendable { case hand, drag }
   public let mode: Mode
-  public let travel: Double
-  /// A tracked hand at life size: a 0.45 m backswing is the full draw (a guess for a
-  /// comfortable underhand swing; only a headset can say).
-  public static let lifeTravel = 0.45
-  /// How much higher than the pick-up a natural underhand release is (m); a guess until
-  /// a headset says otherwise.
-  public static let neutralRise = 0.10
-  /// The tabletop's pinch and pull: 0.14 m.
-  public static let tableTravel = 0.14
+  /// The pull (m) that winds the arm right back (`TimedThrow.Tune.maxBack`).
+  public let full: Double
 
-  private var started = 0.0
-  private var stroke: DirectStroke?
-  private var highestForward = 0.0
-  private var heightAtFinish = 0.0
-  public private(set) var last = SIMD3<Float>.zero
+  /// A tracked hand at life size: about 0.30 m, a comfortable pull of a hanging arm from
+  /// the hip toward the back pocket, standing or seated, with no shoulder swing. A guess
+  /// until a headset says otherwise.
+  public static let lifePull = 0.30
+  /// The system's pinch and drag at life size, without hand tracking: a drag reaches less
+  /// than a free hand (the measured swing's 0.25 m for its draw, kept).
+  public static let dragPull = 0.25
+  /// The tabletop: half the life pull, a forearm's pull toward the chest from the table's
+  /// near edge that stays in front of the volume.
+  public static let tablePull = 0.15
 
-  public init(mode: Mode, travel: Double) {
+  public init(mode: Mode, full: Double) {
     self.mode = mode
-    self.travel = travel
+    self.full = max(0.01, full)
   }
 
-  public var active: Bool { stroke != nil }
-  public var armed: Bool { stroke?.armed == true }
-  /// How far back the stroke has drawn, a fraction of the full draw (1.45 at most counts).
-  public var draw: Double { stroke?.draw ?? 0 }
-  public var course: Double { stroke?.heading.course ?? 0 }
-  public var finishTrim: Double {
-    guard let stroke else { return 0 }
-    if mode == .pull { return stroke.forwardProgress > stroke.draw * 0.65 ? stroke.finishTrim : 0 }
-    // a natural underhand release is a hand's width higher than where the wood was taken;
-    // only a finish well above or below that lofts or flattens the throw
-    let rise = (heightAtFinish - Self.neutralRise) / (0.32 * travel)
-    let band = 0.25
-    return abs(rise) < band ? 0 : max(-1, min(1, rise - (rise > 0 ? band : -band)))
+  public static let life = SpatialPull(mode: .hand, full: lifePull)
+  public static let lifeDrag = SpatialPull(mode: .drag, full: dragPull)
+  public static let table = SpatialPull(mode: .drag, full: tablePull)
+
+  /// `TimedThrow`'s unit for this pull, in millimetres (the stroke's own units, which it
+  /// keeps at 1 or more): the travel that is `pullPerUnit` degrees, so that `full` is
+  /// `maxBack`.
+  public var unit: Double {
+    let t = TimedThrow.tune
+    return full * 1_000 * t.pullPerUnit / t.maxBack
   }
 
-  /// The distance a sample counts as drawn back: + behind the start, - in front of it.
-  func back(_ offset: SIMD3<Float>) -> Double {
+  /// How far an offset counts as pulled back (m): + behind where the wood was taken.
+  public func distance(_ offset: SIMD3<Float>) -> Double {
     switch mode {
-    case .swing: Double(offset.z)
-    case .pull: Double(offset.z - offset.y)
+    case .hand: Double(offset.z)
+    case .drag: Double(offset.z - offset.y)
     }
   }
 
-  public mutating func start(at time: Double) {
-    started = time
-    highestForward = 0
-    heightAtFinish = 0
-    last = .zero
-    stroke = DirectStroke(start: .init(point: .zero, time: 0), travel: travel * 1_000)
+  /// The pull (m) that winds the arm `back` degrees.
+  public func distance(forBack back: Double) -> Double { back / TimedThrow.tune.pullPerUnit * unit / 1_000 }
+
+  /// A stroke taken at `time` (any clock the release uses too).
+  public func stroke(at time: TimeInterval) -> TimedThrow { TimedThrow(y: 0, time: time, unit: unit) }
+
+  /// The stroke following the hand: `offset` as `distance(_:)` counts it.
+  public func track(_ stroke: inout TimedThrow, _ offset: SIMD3<Float>) {
+    stroke.track(y: distance(offset) * 1_000)
   }
+}
 
-  public mutating func cancel() { stroke = nil }
-
-  /// The hand's offset from where it took the wood, at `time` (seconds, any clock).
-  public mutating func record(_ offset: SIMD3<Float>, at time: Double) {
-    guard var s = stroke else { return }
-    last = offset
-    let down = back(offset)
-    let sample = MeterInput.Sample(
-      point: CGPoint(x: Double(offset.x) * 1_000, y: down * 1_000), time: time - started)
-    if sample.time > s.last.time {
-      // a new backswing starts a fresh measure of how high the finish is
-      if sample.point.y >= s.back.y {
-        highestForward = -down
-        heightAtFinish = Double(offset.y)
-      } else if -down > highestForward {
-        highestForward = -down
-        heightAtFinish = Double(offset.y)
-      }
-    }
-    s.append(sample)
-    stroke = s
+extension DialState {
+  /// The middle of the power band and of the release band: a throw pulled and released
+  /// there is the planned throw. Nil when the dial has no bands (nothing to aim).
+  public var plannedTimed: (back: Double, stop: Double)? {
+    guard let pl = powerLo, let ph = powerHi, let rl = releaseLo, let rh = releaseHi else { return nil }
+    return ((pl + ph) / 2, (rl + rh) / 2)
   }
+}
 
-  /// The stroke as the engine's Direct delivery, or nil when it was no throw (no draw, a
-  /// slow return, held longer than four seconds).
-  public func delivery() -> DirectStroke.Delivery? {
-    guard var s = stroke, s.last.time <= 4, let d = s.finish(at: s.last) else { return nil }
-    guard mode == .swing else { return d }
-    return .init(draw: d.draw, speed: d.speed, finish: finishTrim, lean: d.lean, bend: d.bend, forward: d.forward, course: d.course)
+extension PitchSession {
+  /// The planned flight bent by a timed throw pulled back `back` degrees (the faint arc
+  /// by the wood while it is pulled).
+  public func spatialGuide(back: Double) -> [SIMD3<Float>] {
+    spatialGuide(draw: back / DirectStroke.drawDegrees, finish: 0, course: 0)
   }
 }
 

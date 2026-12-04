@@ -2,9 +2,9 @@ import KubbRenderer
 import simd
 
 extension Game {
-  /// What the stage draws this frame: an inspected moment, a replay, or the live pitch.
-  /// `swing` is the stroke being drawn back now, for the predicted flight.
-  func shown(swing: SpatialSwing?) -> PitchStage.Shown {
+  /// What the stage draws this frame: an inspected moment, a replay, or the live pitch,
+  /// with the flight the timed throw's pull so far would make.
+  func shown() -> PitchStage.Shown {
     if let i = inspection {
       return .init(pieces: i.pieces, track: i.track, trackTime: i.at)
     }
@@ -18,8 +18,8 @@ extension Game {
       shown.marker = s.spatialMarker
       shown.markerRadius = s.spatialMarkerRadius
       shown.stance = s.spatialStanceSpot
-      if let swing, swing.armed {
-        shown.guide = s.spatialGuide(draw: swing.draw, finish: swing.finishTrim, course: swing.course)
+      if let t = timed, t.back >= TimedThrow.tune.minBack {
+        shown.guide = s.spatialGuide(back: t.back)
       } else if let d = chargeDraw {
         shown.guide = d >= 0.12 ? s.spatialGuide(draw: d, finish: 0, course: 0) : []
         shown.charge = (d, s.spatialPlannedDraw)

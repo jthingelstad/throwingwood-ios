@@ -54,7 +54,7 @@ struct HomeView: View {
           Toggle(isOn: $game.holdToThrow) {
             VStack(alignment: .leading, spacing: 2) {
               Text("Throw by holding").font(.headline)
-              Text("Look at the target, pinch and hold, let go. For anyone who cannot swing.")
+              Text("Look at the target, pinch and hold, let go. For anyone who cannot pull and pinch in time.")
                 .font(.callout).foregroundStyle(.secondary)
             }
           }

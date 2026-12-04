@@ -159,9 +159,9 @@ final class VisionTests: XCTestCase {
     XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: fresh, object: title)], timeout: 30), .completed)
   }
 
-  /// The tracked-hand path at life size, fed one natural underhand swing (the simulator has
-  /// no hands: VISION_FAKE_SWING): the pinch at the wood takes it, the swing is the stroke,
-  /// opening the fingers throws, and the throw lands with a verdict.
+  /// The tracked-hand path at life size, fed one timed throw (the simulator has no hands:
+  /// VISION_FAKE_SWING): the pinch at the wood takes it, the pull winds the arm back,
+  /// opening the fingers starts the swing, a pinch on the mark throws, and it lands with a verdict.
   @MainActor func testATrackedSwingThrows() throws {
     let app = launch(hold: false, extra: ["VISION_FAKE_SWING": "1"])
     let practice = element(app, "practice")
@@ -177,7 +177,7 @@ final class VisionTests: XCTestCase {
   }
 
   /// The simulator has no hand tracking, as a headset whose player tapped Don't Allow has
-  /// none: at life size the coach line and the board say the swing needs it, the board
+  /// none: at life size the coach line and the board say the hand's pull needs it, the board
   /// offers Throw by holding in one press, and the throw then works (QA visionos 9, M4).
   @MainActor func testWithoutHandTrackingTheBoardOffersThrowByHolding() throws {
     let app = launch(hold: false)

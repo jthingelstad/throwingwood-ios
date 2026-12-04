@@ -5,126 +5,67 @@ import simd
 
 @testable import KubbRenderer
 
-/// The visionOS app's plain-simd layer (SpatialPlay.swift): a hand's stroke as the engine's
-/// Direct delivery, the pinch-and-hold charge, the life-size pitch's anchor, and what a
+/// The visionOS app's plain-simd layer (SpatialPlay.swift): a hand's pull as the timed
+/// throw's, the pinch-and-hold charge, the life-size pitch's anchor, and what a
 /// session gives the spatial frame, played through the real engine.
 @MainActor struct SpatialPlayTests {
-  // MARK: - A synthetic stroke
+  // MARK: - SpatialPull
 
-  /// A hand's offsets sampled at 90 Hz: back along +z to `draw` m over `back` s (rising a
-  /// little), a short pause, then forward along -z to `to` m over `forward` s, rising to
-  /// `finishY` and drifting `drift` m in x (+ is the thrower's right).
-  static func underhand(
-    draw: Float = 0.30, back: Double = 0.45, pause: Double = 0.06, to: Float = -0.25,
-    forward: Double = 0.18, finishY: Float = 0.2, drift: Float = 0
-  ) -> [(offset: SIMD3<Float>, time: Double)] {
-    let rate = 90.0
-    var out: [(SIMD3<Float>, Double)] = []
-    var t = 0.0
-    let backCount = Int((back * rate).rounded(.up))
-    for i in 1...backCount {
-      let f = Double(i) / Double(backCount)
-      let ease = Float((1 - cos(.pi * f)) / 2)
-      t += 1 / rate
-      out.append(([0, 0.04 * Float(f), draw * ease], t))
-    }
-    for _ in 0..<Int((pause * rate).rounded()) {
-      t += 1 / rate
-      out.append(([0, 0.04, draw], t))
-    }
-    let forwardCount = Int((forward * rate).rounded(.up))
-    for i in 1...forwardCount {
-      let f = Float(i) / Float(forwardCount)
-      t += 1 / rate
-      out.append(([drift * f, 0.04 + (finishY - 0.04) * f, draw + (to - draw) * f], t))
-    }
-    return out
-  }
-
-  static func swing(
-    _ samples: [(offset: SIMD3<Float>, time: Double)], mode: SpatialSwing.Mode = .swing,
-    travel: Double = SpatialSwing.lifeTravel
-  ) -> SpatialSwing {
-    var s = SpatialSwing(mode: mode, travel: travel)
-    s.start(at: 0)
-    for (offset, time) in samples { s.record(offset, at: time) }
+  /// A hand pulled straight back `metres` along the throw, rising `rise` as it goes.
+  static func pulled(_ pull: SpatialPull, _ metres: Float, rise: Float = 0) -> TimedThrow {
+    var s = pull.stroke(at: 0)
+    for i in 1...30 { pull.track(&s, [0, rise * Float(i) / 30, metres * Float(i) / 30]) }
     return s
   }
 
-  // MARK: - SpatialSwing
-
-  @Test func anUnderhandSwingIsADeliveryWithItsDraw() throws {
-    let s = Self.swing(Self.underhand())
-    #expect(s.active && s.armed)
-    let d = try #require(s.delivery())
-    // DirectStroke's draw: the farthest point back over the travel (mm over mm)
-    #expect(abs(d.draw - 0.30 / 0.45) < 0.01)
-    #expect(abs(s.draw - 0.30 / 0.45) < 0.01)
-    #expect(d.speed > 1.65 && d.speed <= 8)
-    #expect(d.course == 0)
-    // the hand rose 0.2 m at the finish: a high finish, clamped to 1
-    #expect(d.finish > 0 && d.finish <= 1)
-    #expect(!d.forward.isEmpty)
-  }
-
-  @Test func aSlowReturnOrNoDrawIsNoThrow() {
-    #expect(Self.swing(Self.underhand(forward: 2.0)).delivery() == nil)
-    // no draw: the hand only pushes forward
-    #expect(Self.swing(Self.underhand(draw: 0, back: 0.1)).delivery() == nil)
-    // a draw under the arming distance (0.12 of the travel) is no throw either
-    #expect(Self.swing(Self.underhand(draw: 0.03)).delivery() == nil)
-    // never started, or cancelled
-    #expect(SpatialSwing(mode: .swing, travel: SpatialSwing.lifeTravel).delivery() == nil)
-    var cancelled = Self.swing(Self.underhand())
-    cancelled.cancel()
-    #expect(cancelled.delivery() == nil && !cancelled.active)
-  }
-
-  @Test func aStrokeDriftingRightSteersRight() throws {
-    // DirectStroke.heading: course = atan2(mid.x - rear.x, rear.y - mid.y) past a 7 degree
-    // dead band, times 0.45; a sample's x is the offset's x in mm, so + is the right
-    let right = try #require(Self.swing(Self.underhand(drift: 0.15)).delivery())
-    let left = try #require(Self.swing(Self.underhand(drift: -0.15)).delivery())
-    let straight = try #require(Self.swing(Self.underhand()).delivery())
-    #expect(right.course > 0 && right.course <= 10)
-    #expect(left.course < 0 && left.course >= -10)
-    #expect(abs(right.course + left.course) < 1e-9)
-    #expect(straight.course == 0)
-    // DirectStroke.rotate turns a straight-ahead target (+y down the pitch) to +x, Team A's
-    // right, for a positive course
-    #expect(DirectStroke.rotate(x: 0, y: 8, course: right.course).x > 0)
-  }
-
-  @Test func aLongerTravelMakesTheSameDrawASmallerFraction() throws {
-    let stroke = Self.underhand()
-    let life = Self.swing(stroke)
-    let long = Self.swing(stroke, travel: 2 * SpatialSwing.lifeTravel)
-    #expect(long.draw < life.draw)
-    #expect(abs(long.draw - life.draw / 2) < 1e-9)
-    let a = try #require(life.delivery()), b = try #require(long.delivery())
-    #expect(b.draw < a.draw)
-  }
-
-  @Test func aPointerDragDownThenUpPullsLikeAHandBackThenForward() throws {
-    var dragDown: [(offset: SIMD3<Float>, time: Double)] = []
-    var pullBack: [(offset: SIMD3<Float>, time: Double)] = []
-    var t = 0.0
-    func add(_ v: Float) {
-      t += 1.0 / 90
-      dragDown.append(([0, -v, 0], t))
-      pullBack.append(([0, 0, v], t))
+  @Test func aComfortablePullWindsTheArmRightBack() {
+    let t = TimedThrow.tune
+    // 0.30 m back is the whole backswing, and the arm follows the hand in proportion
+    #expect(abs(Self.pulled(.life, 0.30).back - t.maxBack) < 1e-9)
+    #expect(abs(Self.pulled(.life, 0.15).back - t.maxBack / 2) < 1e-3)
+    #expect(Self.pulled(.life, 0.6).back == t.maxBack)
+    // pushed forward is no pull; a hand that rises or drops as it pulls back pulls the same
+    #expect(Self.pulled(.life, -0.2).back == 0)
+    #expect(Self.pulled(.life, 0.2, rise: 0.12).back == Self.pulled(.life, 0.2).back)
+    #expect(Self.pulled(.life, 0.2, rise: -0.12).back == Self.pulled(.life, 0.2).back)
+    // easing back follows the hand
+    var s = Self.pulled(.life, 0.3)
+    SpatialPull.life.track(&s, [0, 0, 0.1])
+    #expect(abs(s.back - t.maxBack / 3) < 1e-3)
+    // the inverse, for a planned pull
+    for back in [20.0, 87.5, 140] {
+      let m = Float(SpatialPull.life.distance(forBack: back))
+      #expect(abs(Self.pulled(.life, m).back - back) < 1e-4)
     }
-    for i in 1...27 { add(0.06 * Float(i) / 27) }
-    for _ in 0..<5 { add(0.06) }
-    for i in 1...9 { add(0.06 - 0.11 * Float(i) / 9) }
-    let a = Self.swing(dragDown, mode: .pull, travel: SpatialSwing.tableTravel)
-    let b = Self.swing(pullBack, mode: .pull, travel: SpatialSwing.tableTravel)
-    let down = try #require(a.delivery())
-    let pull = try #require(b.delivery())
-    #expect(down == pull)
-    #expect(abs(down.draw - 0.06 / SpatialSwing.tableTravel) < 0.01)
-    // a swing counts only the horizontal: the same drag down is no draw there
-    #expect(Self.swing(dragDown, mode: .swing, travel: SpatialSwing.tableTravel).delivery() == nil)
+  }
+
+  @Test func aDragCountsBackOrDownAndTheTablePullIsShorter() {
+    let t = TimedThrow.tune
+    var down = SpatialPull.table.stroke(at: 0), back = SpatialPull.table.stroke(at: 0)
+    SpatialPull.table.track(&down, [0, -0.06, 0])
+    SpatialPull.table.track(&back, [0, 0, 0.06])
+    #expect(down.back == back.back && down.back > 0)
+    #expect(abs(Self.pulled(.table, Float(SpatialPull.tablePull)).back - t.maxBack) < 1e-9)
+    #expect(abs(Self.pulled(.lifeDrag, Float(SpatialPull.dragPull)).back - t.maxBack) < 1e-9)
+    // a tracked hand counts only the travel back: the same drag down is no pull there
+    var hand = SpatialPull.life.stroke(at: 0)
+    SpatialPull.life.track(&hand, [0, -0.06, 0])
+    #expect(hand.back == 0)
+  }
+
+  @Test func theSwingAndTheReleaseAreTheTimedThrows() {
+    let t = TimedThrow.tune
+    var s = Self.pulled(.life, 0.20)
+    let back = s.back
+    // opening the fingers starts the swing at the hand's own time; a pinch 0.5 s later is
+    // the arm the sweep has reached, and a short pull is let down
+    let swung = s.start(at: 3)
+    #expect(swung)
+    #expect(s.release(at: 3.5) == .thrown(back: back, stop: -back + t.sweep * 0.5))
+    var short = Self.pulled(.life, Float(SpatialPull.life.distance(forBack: t.minBack - 1)))
+    let letDown = short.start(at: 3)
+    #expect(!letDown)
+    #expect(short.release(at: 4) == .pull)
   }
 
   // MARK: - SpatialCharge
@@ -259,10 +200,15 @@ import simd
   /// One throw from the aim: a Direct delivery on a fresh meter contact, then the session
   /// ticked until the throw has played out and the next aim is ready.
   static func throwOnce(_ s: PitchSession, _ delivery: DirectStroke.Delivery) throws -> Thrown {
+    try throwOnce(s) { try s.applyDirectStroke(delivery, contact: $0) }
+  }
+
+  /// One throw from the aim, `apply` sending it on a fresh meter contact.
+  static func throwOnce(_ s: PitchSession, _ apply: (UInt64) throws -> Bool) throws -> Thrown {
     #expect(s.canAim)
     let marker = try #require(s.spatialMarker)
     let id = try #require(s.beginMeterInput())
-    #expect(try s.applyDirectStroke(delivery, contact: id))
+    #expect(try apply(id))
     var track: SpatialTrack?
     var result: ThrowResult?
     for _ in 0..<6000 {
@@ -359,37 +305,36 @@ import simd
       #expect(board.contains("hand tracking") && board.contains("Throw by holding works without hand tracking"), "\(state)")
       #expect(board.contains("Settings, Apps, Throwing Wood") == (state == .denied), "\(state)")
       #expect(coach.contains("Settings, Apps, Throwing Wood") == (state == .denied), "\(state)")
-      #expect(board.contains("pull it back and push it forward") == (state != .unseen), "\(state)")
+      #expect(board.contains("pull it back, let go and pinch on the solid mark") == (state != .unseen), "\(state)")
       #expect(!coach.lowercased().contains("swing underhand"))
     }
     #expect(HandAccess.holdButton == "Turn on Throw by holding")
   }
 
-  @Test func aSwungDeliveryThrowsAndLands() throws {
+  /// The headset's whole throw through the engine: the hand pulled to the middle of the
+  /// power band, the fingers opened, a pinch on the middle of the solid mark. It is the
+  /// planned throw, and it lands at the target.
+  @Test func aHandPulledToThePlannedBandAndReleasedOnTheMarkIsOnTarget() throws {
     let s = try PitchSession(appVersion: "test")
     try s.practice(scene: "day")
-    let delivery = try #require(Self.swing(Self.underhand()).delivery())
-    let thrown = try Self.throwOnce(s, delivery)
-    let rest = try #require(thrown.rest)
-    print(
-      "SpatialPlayTests swing: draw \(delivery.draw) (planned \(s.spatialPlannedDraw)),"
-        + " speed \(delivery.speed), flag \(thrown.result.headline ?? "-"),"
-        + " words \(thrown.result.words.map(\.text)), baton at \(rest), marker \(thrown.marker)")
-    #expect(rest.z < 4)
-  }
-
-  @Test func aNaturalUnderhandAtThePlannedDrawIsOnTarget() throws {
-    let s = try PitchSession(appVersion: "test")
-    try s.practice(scene: "day")
-    let back = Float(s.spatialPlannedDraw * SpatialSwing.lifeTravel)
-    // the release a hand's width above the pick-up: the neutral finish
-    let swing = Self.swing(Self.underhand(draw: back, finishY: Float(SpatialSwing.neutralRise)))
-    #expect(swing.finishTrim == 0)
-    let thrown = try Self.throwOnce(s, try #require(swing.delivery()))
+    let planned = try #require(s.dial.plannedTimed)
+    var stroke = Self.pulled(.life, Float(SpatialPull.life.distance(forBack: planned.back)))
+    #expect(abs(stroke.back - planned.back) < 1e-3)
+    // the faint arc by the wood while it is pulled
+    #expect(!s.spatialGuide(back: stroke.back).isEmpty)
+    let started = stroke.start(at: 10)
+    #expect(started)
+    let release = stroke.release(at: 10 + (stroke.back + planned.stop) / TimedThrow.tune.sweep)
+    guard case .thrown(let back, let stop) = release else {
+      Issue.record("no throw: \(release)")
+      return
+    }
+    #expect(abs(stop - planned.stop) < 1e-6)
+    let thrown = try Self.throwOnce(s) { try s.applyTimedThrow(back: back, stop: stop, contact: $0) }
     let rest = try #require(thrown.rest)
     let miss = simd_distance(SIMD2(rest.x, rest.z), SIMD2(thrown.marker.x, thrown.marker.z))
     let words = thrown.result.words.map(\.text)
-    #expect(words.contains("POWER ON"), "\(words)")
+    print("SpatialPlayTests timed: back \(back) stop \(stop), words \(words), \(miss) m from the marker")
     #expect(miss < 0.6, "\(words) \(miss) m")
   }
 

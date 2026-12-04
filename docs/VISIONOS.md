@@ -32,16 +32,21 @@ and for watching the computer. Either switches to the other at any time; it is o
 
 ### Throwing
 
-The wood (a baton, or a kubb on an inkast) waits by the throwing hand at hip height. **Pinch it, swing the arm
-underhand, open the fingers**: hand tracking (`HandTrackingProvider`) follows the pinch point at the headset's rate,
-and the stroke goes through the kit's `DirectStroke`, the same mapping the iPhone's Direct control uses for a
-touch (`SpatialSwing` in `KubbRenderer/SpatialPlay.swift`):
+The wood (a baton, or a kubb on an inkast) waits by the throwing hand at hip height. A person throws with the
+**timed throw**, the iPhone's and the web's one throw (`TimedThrow` in the kit, its numbers unchanged):
 
-- how far the hand goes back along the throw is the draw (a 0.45 m backswing is the full draw: `lifeTravel`);
-- the speed of the return and its release are measured as on the phone, and a slow or stopped return is no throw;
-- a release a hand's width above the pick-up is neutral; well above lofts the throw, well below flattens it
-  (`neutralRise`);
-- the swing's sideways drift steers up to ten degrees, as on the phone.
+1. **Pinch the wood and pull the hand back.** Hand tracking (`HandTrackingProvider`) follows the pinch point at the
+   headset's rate; the hand's travel back along the throw winds the arm back. A comfortable 0.30 m pull reaches the
+   full backswing (175°, `SpatialPull.life`); a pull short of 20° is let down, not swung.
+2. **Open the fingers** to start the swing. The arm sweeps forward at the phone's tempo (400° a second).
+3. **Pinch again on the solid mark** to release. Any pinch, of either hand, or a tap, counts; it is judged on the
+   event's own timestamp, never a display frame. Past twelve o'clock the throw is let down (too late).
+
+The stroke shows on the iPhone's light meter (`ThrowHud`, through `DialState.timed`): a small panel beside the wood
+at life size, at the table's near edge on the tabletop, turned to face the player, with the power and release bands,
+the knob and the words ("PULL BACK", "LET GO TO SWING!", "PINCH ON THE SOLID MARK!", then "12 MS LATE" and the
+like). The wood follows the arm through the swing. Gaze keeps aiming throughout. The throw goes to the engine as the
+iPhone's does (`PitchSession.applyTimedThrow`), so the release's error is the player's timing alone.
 
 While the aim's line from the stance to the target meets the king on its way to a field kubb (engine 1.13.0's
 `aim.kingInLine`, `PitchSession.kingWarning`), the line by the wood says "The king is in the way", at life size and on
@@ -50,29 +55,33 @@ and VoiceOver says it once each time it comes (`Game.kingWarning`). The target r
 (`aim.marker`, `aim.thrower`), so a stance it offers off the target's axis to keep the king out of the line is drawn
 where the engine puts it.
 
-For a player's first three throws a line by the wood says how ("Pinch the baton, swing underhand, open your
-fingers"), and a stroke that was not a throw says why there ("Swing through before you let go"). A hand near the
+For a player's first three throws a line by the wood says how ("Pinch the baton, pull back, open your fingers,
+pinch on the solid mark"; on the table "pull it toward you, let go"), and a stroke that was not a throw says why
+there ("Pull back further, then open your fingers", "Too late: pinch sooner"). A hand near the
 wood makes it grow a little, to say a pinch will take it (within 30 cm).
 
 **Without hand tracking** (the person tapped Don't Allow, or turned it off later; a device without it, as the
 simulator; a provider that would not start or stopped, which is started again; or no hand seen for 10 s with the
-throw waiting) the swing cannot work. `HandTracker.access` says which (`HandAccess` in the kit), and on every throw
+throw waiting) the hand's pull cannot be followed. `HandTracker.access` says which (`HandAccess` in the kit), and on every throw
 while it lasts the coach line and the board say that swinging needs hand tracking, where to allow it when it was
 refused ("Settings, Apps, Throwing Wood"), that Throw by holding works without it and, where no tracking runs, that
-the wood can be pinched, pulled back and pushed forward (the system pinch and drag, `SpatialSwing` mode `.pull`).
+the wood can be pinched, pulled back, let go, and pinched again on the solid mark: the system pinch and drag makes
+the same three moments (`SpatialPull.lifeDrag`, 0.25 m for the full pull, back or down). Without tracking the
+release pinch must land on something in the scene (the pitch, a piece), as every system pinch does.
 The board's **Turn on Throw by holding** turns it on in one press. The game always plays on.
 
 Aim comes from where the person looks: a look and a pinch on the pitch (or a kubb, which highlights under the gaze)
 moves the target ring there, snapped as the engine snaps it. Looking at the target while pinching the wood sets the
-target and takes the wood in one motion. While the wood is drawn back a faint dotted arc shows the flight the stroke
-so far would make. The same swing always makes the same throw: nothing random is added to a person's throw.
+target and takes the wood in one motion. While the wood is pulled back a faint dotted arc shows the flight that pull
+would make. The same pull and the same release always make the same throw: nothing random is added.
 
-On the **table**, pinch the wood at the near edge, pull it back toward you (or down), flick it forward and let go:
-the same mapping at table scale (`tableTravel`, 0.14 m).
+On the **table**, pinch the wood at the near edge, pull it toward you (or down), let go, and pinch anywhere in the
+volume on the solid mark: the same throw at table scale (`SpatialPull.table`, 0.15 m for the full pull, a forearm's
+easy draw toward the chest while seated; the life-size 0.30 m would take the hand out of the volume).
 
 **Throw by holding** (Home, or More on the board): look at the target, pinch and hold, let go. The charge rises at a
 fixed pace (`SpatialCharge`, full in 2.6 s), a ring at the target fills as it charges and a mark on it shows the
-planned strength. It is the one fallback for people who cannot swing, and it is how the simulator plays: the board's
+planned strength. It is the one fallback for people who cannot pull and pinch in time, and it is how the simulator plays: the board's
 **Hold to throw** button is the same pinch and hold. VoiceOver's activate is a tap, which cannot hold, so the button
 (read "Throw") throws at the planned strength, the hold let go on the mark (`SpatialCharge.planned`), as its default
 action and as "Throw at the planned strength".
@@ -156,12 +165,14 @@ was left out; the iPhone and the web keep online play.
 
 1. **Home**: is the Scene choice obvious? Pick Park, then Play the computer, Club. The pitch appears on the floor with your feet on the near
    baseline. Walk onto it, look round, then come back. Is the floor where the pitch is? Is the board readable?
-2. **The throw to go**: the baton waits by your right hand. Look at the king, pinch the baton, swing underhand
-   and open your fingers. Then throw a few batons at the far kubbs. Is the wood where your hand expects it? Does a
-   comfortable swing reach 8 m, or does it fall short or fly long? Does a higher finish lob it?
+2. **The throw to go**: the baton waits by your right hand. Look at the king, pinch the baton, pull back until the
+   knob sits in the power band, open your fingers, and pinch again as the knob crosses the solid mark. Then throw a
+   few batons at the far kubbs. Is the wood where your hand expects it? Is the meter readable beside it? Does a
+   comfortable pull reach the band? Do the release words ("12 MS LATE") match what you felt?
 3. **The computer's turn**: watch its batons come toward you. Press Skip once. Raise a kubb by pinching an end's
    number. If one of your thrown kubbs is a punishment, place it.
-4. **Tabletop**: press Tabletop on the board and play a throw seated with pinch, pull back and flick. Press
+4. **Tabletop**: press Tabletop on the board and play a throw seated: pinch, pull toward you, let go, pinch on the
+   mark. Press
    Life-size to come back.
 5. **Replay and inspect**: press Replay, switch to By the targets, pause near a hit, press Inspect, turn on
    Contacts, and walk round the frozen pitch. Pinch a kubb to read its pose; read the surface's numbers.
@@ -171,17 +182,22 @@ was left out; the iPhone and the web keep online play.
    Resume naming the scene. In practice, More, Change scene, Snow: does the pitch change in place? On the table, close
    the volume with its window bar's close: does Home come back?
 
-Report back: whether the swing felt natural and how far off it threw, where the wood should wait, the board's
+Report back: whether the pull and the release pinch felt natural, whether the meter was easy to read, where the wood should wait, the board's
 distance and size, any discomfort when the pitch moved, and anything that looked wrong in a scene.
 
 ## What only a headset can verify
 
 The simulator has no hand tracking and no floor, so these are guesses until someone wears it:
 
-- **The swing's feel and reach**: `lifeTravel` (0.45 m of backswing for the full draw) and `neutralRise` (a natural
-  release 10 cm above the pick-up). Both are single constants in `SpatialPlay.swift`.
-- **Pinch thresholds**: closed under 2 cm between thumb and index tips, open over 4.5 cm. Fast releases may open
-  late or early.
+- **The pull's reach**: `SpatialPull.lifePull` (0.30 m for the full backswing), `tablePull` (0.15 m) and
+  `dragPull` (0.25 m, without tracking). Single constants in `SpatialPlay.swift`.
+- **The release's timing**: that a pinch's timestamp (hand tracking's anchor time, or the system gesture's) lands
+  on the clock the swing runs on, so "RIGHT ON TIME" is right on time. A headset may add a constant lag; if every
+  release reads late by the same amount, that lag wants a correction like the TV's.
+- **Pinch thresholds**: closed under 2 cm between thumb and index tips, open over 4.5 cm. The release pinch is fast:
+  whether it is seen at once, and whether the opening that starts the swing is clean.
+- **The meter's place and size**: beside the wood at life size (about 0.4 m to the side, a little above the hip) and
+  at the table's near edge; both seated and standing.
 - **Where the wood waits**: 24 cm to the throwing side, 8 cm ahead of the spot, at hip height (56% of eye height),
   taken by a pinch within 30 cm of it.
 - **Gaze plus pinch**: whether looking at the target while pinching the wood both aims and takes it reliably, or the
@@ -195,7 +211,7 @@ The simulator has no hand tracking and no floor, so these are guesses until some
 
 ## Building and testing
 
-Kit tests (the stroke mapping, the charge, placing a life-size pitch, a throw through the engine, the piece numbers):
+Kit tests (the hand-to-pull mapping, the timed throw through it, the charge, placing a life-size pitch, a throw through the engine, the piece numbers):
 
 ```sh
 swift test --package-path ThrowingWoodKit --filter "SpatialPlayTests|PieceSpecsTests|SurfaceSpecsTests"
@@ -212,8 +228,8 @@ xcrun simctl shutdown "Apple Vision Pro"
 ```
 
 The UI tests (`ThrowingWoodVisionUITests/VisionTests.swift`) play a whole solo turn at life size through Hold to
-throw; feed the tracked-hand path one synthetic underhand swing (`VISION_FAKE_SWING`, Debug only: a pinch at the
-wood, the backswing at the planned draw, a release a hand's width up; it knocks a kubb down); switch to the table
+throw; feed the tracked-hand path one synthetic timed throw (`VISION_FAKE_SWING`, Debug only: a pinch at the wood, a pull
+to the middle of the power band, the fingers opened, and a pinch timed on the middle of the release band); switch to the table
 and back; open the last throw's replay and inspect it with contacts and the surface readout; relaunch and resume;
 resign a Kid match and play again; practise in every scene and in Techno; show the wood on the table; open a
 set; pick Camping on Home, start a match on it and see Resume name it after Home on the board; use New match… and,
