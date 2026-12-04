@@ -136,7 +136,8 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
   (`ThrowHud`, the web's `throw-hud.js`), with an idle ghost of the gesture
   (`ThrowGhost`). STAND has no plate: two fingers walk the stance; VoiceOver keeps an
   adjustable Stand element. Clock, Linear and Direct are gone from the iPhone; their
-  geometry stays for layout, and the Vision Pro and TV ports are moving off theirs.
+  geometry stays for layout. The Vision Pro throws it too, from a hand's pull
+  (`SpatialPull`, docs/VISIONOS.md); the TV port is moving off its own.
   docs/RENDER.md "The meter".
 - **Renderer, layout and input** (`KubbRenderer`, `PitchSession`, `WideLayout`, the tray,
   the minimap, the verdict, a phone on its side, an iPad and its windows, home's

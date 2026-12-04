@@ -5,6 +5,7 @@ import KubbEngine
 import KubbPitch
 import KubbRenderer
 import Observation
+import QuartzCore
 import simd
 
 /// One game for the whole app: the engine's session, played at life size or on the table.
@@ -45,19 +46,21 @@ import simd
   /// Throws this device has made: the first few get a line of coaching by the wood.
   private(set) var throwsMade = UserDefaults.standard.integer(forKey: "vision.throwsMade")
 
-  /// Whether the life-size swing can see the hands (the headset's `HandTracker` sets it).
+  /// Whether the life-size throw by hand can see the hands (the headset's `HandTracker`
+  /// sets it).
   var hands = HandAccess.asking
-  /// The swing cannot be used now (hand tracking denied, missing, stopped or not seeing a
-  /// hand) and Throw by holding is off: the coach line and the board say so on every throw,
-  /// and the board offers Throw by holding. Only at life size, where the swing is the throw.
+  /// The throw by hand cannot be used now (hand tracking denied, missing, stopped or not
+  /// seeing a hand) and Throw by holding is off: the coach line and the board say so on
+  /// every throw, and the board offers Throw by holding. Only at life size, where the hand
+  /// is tracked; the table takes the system's pinch and drag.
   var handsOff: Bool { place == .life && kind != nil && !holdToThrow && hands.swingOff }
 
-  /// A few words by the wood: what went wrong with the last stroke, why the swing is off,
-  /// or for a new player how to throw. Empty when there is nothing to say.
+  /// A few words by the wood: what went wrong with the last throw, why the hand cannot be
+  /// seen, or for a new player how to throw. Empty when there is nothing to say.
   var coachLine: String {
     guard canThrow else { return "" }
     // the king between the stance and a field kubb (engine 1.13.0): first, with whatever
-    // else the line says (a stroke's hint, the swing being off, how to throw) under it
+    // else the line says (a throw's hint, the hand not seen, how to throw) under it
     let rest = coachRest
     guard kingWarning else { return rest }
     return rest.isEmpty ? KingWords.inTheWay : KingWords.inTheWay + "\n" + rest
@@ -69,8 +72,9 @@ import simd
     guard throwsMade < 3 else { return "" }
     if holdToThrow { return "Look at the target, pinch and hold, let go." }
     let wood = throwsKubb ? "kubb" : "baton"
-    return place == .life ? "Pinch the \(wood), swing underhand, open your fingers."
-      : "Pinch the \(wood), pull it back, flick it forward and let go."
+    // the timed throw: pull for distance, let go to swing, pinch on the solid mark
+    return place == .life ? "Pinch the \(wood), pull back, open your fingers, pinch on the solid mark."
+      : "Pinch the \(wood), pull it toward you, let go, pinch on the solid mark."
   }
 
   /// The last throw played, kept whole.
@@ -152,6 +156,7 @@ import simd
   /// action is saved when it lands), and nothing held stays held.
   func background() {
     chargeStart = nil
+    timed = nil
     replay?.playing = false
     if let s = session, kind != nil {
       do { try s.finishFlight() } catch { message = String(describing: error) }
@@ -233,6 +238,8 @@ import simd
     replay = nil
     inspection = nil
     chargeStart = nil
+    timed = nil
+    timedLast = nil
     if let s = session { try? s.finishFlight() }
     kind = nil
     bump()
@@ -244,6 +251,8 @@ import simd
     replay = nil
     inspection = nil
     chargeStart = nil
+    timed = nil
+    timedLast = nil
     hint = ""
     wasPlaying = false
     bump()
@@ -268,6 +277,7 @@ import simd
         if handoffAge > 1.6 { s.dismissHandoff(); handoffAge = 0; bump() }
       } else { handoffAge = 0 }
       if chargeStart != nil { bump() }
+      stepTimed()
       if moved { bump() }
       if countedOpen, kind == .match, s.need?.kind == "over" {
         countedOpen = false
@@ -326,21 +336,172 @@ import simd
   /// The wood waiting is a kubb (an inkast) rather than a baton.
   var throwsKubb: Bool { session?.need?.setup?.projectile == "kubb" }
 
-  /// A throw: the stroke goes to the session as the iPhone's Direct throw does.
+  /// Throw by holding's throw: its delivery goes to the session as the iPhone's Direct
+  /// throw did.
   @discardableResult func release(_ delivery: DirectStroke.Delivery) -> Bool {
     guard canThrow, let s = session, let id = s.beginMeterInput() else { return false }
     do {
       let thrown = try s.applyDirectStroke(delivery, contact: id)
-      hint = thrown ? "" : "Swing through, then open your fingers."
-      if thrown {
-        throwsMade += 1
-        UserDefaults.standard.set(throwsMade, forKey: "vision.throwsMade")
-      }
+      hint = thrown ? "" : "Hold a little longer before letting go."
+      if thrown { madeOne() }
       bump()
       return thrown
     } catch {
       message = String(describing: error)
       return false
+    }
+  }
+
+  private func madeOne() {
+    throwsMade += 1
+    UserDefaults.standard.set(throwsMade, forKey: "vision.throwsMade")
+  }
+
+  // MARK: The timed throw
+
+  /// The one clock the timed throw is judged on: the system's, which a tracked hand's
+  /// timestamps share. A gesture's time (a `Date`) is brought onto it by `uptime(of:)`.
+  static var now: TimeInterval { CACurrentMediaTime() }
+  static func uptime(of date: Date) -> TimeInterval { now - Date().timeIntervalSince(date) }
+
+  /// The stroke being pulled or swung (TimedThrow.swift, the iPhone's and the web's): the
+  /// pull is the hand's (`SpatialPull`), the swing and the release are the stroke's own.
+  private(set) var timed: TimedThrow?
+  /// The last release or let-down: its words stay 3 s, its arm 1.2 s (ThrowHud.tune).
+  private(set) var timedLast: (words: String?, back: Double, stop: Double?, at: TimeInterval)?
+  /// The swing is sweeping: the next pinch anywhere is the release.
+  var swinging: Bool { timed?.phase == .swing }
+  /// When the last release came: a tracked hand and the system may both see that pinch.
+  @ObservationIgnored private var releasedAt: TimeInterval?
+  /// A pinch now is the release (or the one just made, seen again by the system's gesture),
+  /// never an aim.
+  var releasing: Bool { swinging || releasedAt.map { Self.now - $0 < 0.4 } == true }
+  /// The heads-up display is drawn moving: a pull, a swing, or the last words still up.
+  var timedLive: Bool {
+    timed != nil || timedLast.map { Self.now - $0.at < ThrowHud.tune.words } == true
+  }
+
+  /// The wood taken at `time`: the pull begins.
+  @discardableResult func beginPull(_ pull: SpatialPull, at time: TimeInterval) -> Bool {
+    guard canThrow, timed == nil else { return false }
+    timed = pull.stroke(at: time)
+    timedLast = nil
+    hint = ""
+    bump()
+    return true
+  }
+
+  /// The hand's offset from where it took the wood, in the frame that faces the throw.
+  func trackPull(_ pull: SpatialPull, _ offset: SIMD3<Float>) {
+    guard var s = timed, s.phase == .pull else { return }
+    pull.track(&s, offset)
+    timed = s
+  }
+
+  /// The fingers opened at `time`: the swing starts, or a short pull is let down.
+  func letGo(at time: TimeInterval) {
+    guard var s = timed, s.phase == .pull else { return }
+    if s.start(at: time) {
+      timed = s
+    } else {
+      timed = nil
+      timedLast = (TimedThrow.words(.pull, offMs: nil), s.back, nil, Self.now)
+      if s.back > 2 { hint = "Pull back further, then open your fingers." }
+    }
+    bump()
+  }
+
+  /// A pinch while the swing sweeps, judged on its own `time`: on the swing it throws at
+  /// the arm the sweep had reached; too early or too late lets the throw down. True when
+  /// the pinch was the release (whatever came of it), so it does nothing else.
+  @discardableResult func tap(at time: TimeInterval) -> Bool {
+    guard let s = timed, s.phase == .swing else { return false }
+    timed = nil
+    releasedAt = Self.now
+    let r = s.release(at: time)
+    var off: Double?, stop: Double?
+    if case .thrown(_, let at) = r {
+      stop = at
+      off = s.offMs(stop: at, releaseLo: session?.dial.releaseLo, releaseHi: session?.dial.releaseHi)
+    }
+    timedLast = (TimedThrow.words(r, offMs: off), s.back, stop, Self.now)
+    switch r {
+    case .early: hint = "Too early: wait for the solid mark."
+    case .late: hint = "Too late: pinch sooner."
+    case .pull: hint = ""
+    case .thrown(let back, let at):
+      guard canThrow, let session, let id = session.beginMeterInput() else { break }
+      do {
+        if try session.applyTimedThrow(back: back, stop: at, contact: id) {
+          hint = ""
+          madeOne()
+        }
+      } catch { message = String(describing: error) }
+    }
+    bump()
+    return true
+  }
+
+  /// The wood dropped with nothing thrown (a pinch the system took away, the turn moved on).
+  func cancelTimed() {
+    guard timed != nil else { return }
+    timed = nil
+    bump()
+  }
+
+  /// Each frame: a swing past twelve o'clock with no pinch is let down, and a stroke the
+  /// match no longer waits for is dropped.
+  private func stepTimed() {
+    guard let s = timed else {
+      // the last words gone: the display stops drawing
+      if let last = timedLast, Self.now - last.at >= ThrowHud.tune.words {
+        timedLast = nil
+        bump()
+      }
+      return
+    }
+    if !canThrow {
+      timed = nil
+      bump()
+    } else if s.late(at: Self.now) {
+      timed = nil
+      timedLast = (TimedThrow.words(.late, offMs: nil), s.back, nil, Self.now)
+      hint = "Too late: pinch sooner."
+      bump()
+    }
+  }
+
+  /// What the heads-up display draws now: the dial from the stroke while one is live, the
+  /// release's arm held a moment after it and fading, and the words (the iPhone's
+  /// timedDial and hudShown). Nil when nothing is shown.
+  func hud(at now: TimeInterval) -> (dial: DialState, words: [String], alpha: Double)? {
+    guard let s = session, kind != nil, replay == nil, inspection == nil else { return nil }
+    let dial = s.dial
+    let distance = MeterWords.distance(s.distance)
+    if let stroke = timed {
+      let d = dial.timed(stroke, arm: stroke.arm(at: now))
+      return (d, [Self.spatialWords(d.prompt), distance].compactMap { $0 }, 1)
+    }
+    guard let last = timedLast else { return nil }
+    let since = now - last.at
+    let alpha = last.stop == nil ? (since < ThrowHud.tune.words ? 1 : 0) : Double(ThrowHud.fade(since: since))
+    guard alpha > 0 else { return nil }
+    var shown = dial
+    if let stop = last.stop, since < ThrowHud.tune.hold {
+      shown = dial.drawn(phase: "swinging", arm: stop, back: last.back, prompt: nil)
+    }
+    let words = since < ThrowHud.tune.words ? Self.spatialWords(last.words) : nil
+    return (shown, [words, distance].compactMap { $0 }, alpha)
+  }
+
+  /// The phone's words for a hand in space: the pull is back, not down, and the tap a pinch.
+  static func spatialWords(_ words: String?) -> String? {
+    switch words {
+    case "PULL DOWN ↓": "PULL BACK"
+    case "EASE OFF ↑": "EASE OFF"
+    case "TAP ON THE SOLID MARK!": "PINCH ON THE SOLID MARK!"
+    case "TOO LATE: TAP SOONER": "TOO LATE: PINCH SOONER"
+    default: words
     }
   }
 
