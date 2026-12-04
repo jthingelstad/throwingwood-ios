@@ -87,7 +87,8 @@ import simd
     // a press too soon after the first is a short pull: let down, nothing thrown
     var short = PressPull.stroke(at: 0)
     PressPull.track(&short, after: 0.1)
-    #expect(!short.start(at: 0.1))
+    let letDown = short.start(at: 0.1)
+    #expect(!letDown)
     #expect(PressPull.words("LET GO TO SWING!") == "PRESS TO SWING!")
     #expect(PressPull.words("TAP ON THE SOLID MARK!") == "PRESS ON THE SOLID MARK!")
   }
@@ -232,7 +233,8 @@ import simd
     let wound = planned.back / PressPull.dps
     PressPull.track(&stroke, after: wound)
     #expect(abs(stroke.back - planned.back) < 1e-6)
-    #expect(stroke.start(at: wound))
+    let started = stroke.start(at: wound)
+    #expect(started)
     let release = stroke.release(at: wound + (stroke.back + planned.stop) / TimedThrow.tune.sweep)
     guard case .thrown(let back, let stop) = release else {
       Issue.record("no throw: \(release)")
