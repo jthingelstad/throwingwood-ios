@@ -9,92 +9,22 @@ import UIKit
 @MainActor enum Wood {
   static func make(kind: String, team: String?, set: String, look: String) -> ModelEntity {
     switch kind {
-    case "baton": return baton(look: look, team: team)
     case "stake": return stake(look: look)
-    default: return block(king: kind == "king", team: team, set: set, look: look)
+    default: return piece(kind, team: team, set: set, look: look)
     }
   }
 
-  private static func timber(_ look: String) -> any RealityKit.Material {
-    switch look {
-    case "night": return UnlitMaterial(color: color(0xc8d2da))
-    case "bw": return UnlitMaterial(color: .white)
-    case "neon":
-      var m = PhysicallyBasedMaterial()
-      m.baseColor = .init(tint: color(0x0b1219))
-      m.emissiveColor = .init(color: color(0x0c2a36))
-      m.emissiveIntensity = 0.6
-      m.roughness = 0.3
-      m.metallic = 0.6
-      return m
-    case "mars": return mat(0xe2c9a0, rough: 0.7)
-    default: return mat(0xdcb47e, rough: 0.72)
+  /// A kubb, the king or a baton: one block of wood with its paint as a picture on it
+  /// (`WoodModel`, shared with the Tournament's neighbours), and a generous hit box for
+  /// the hand.
+  private static func piece(_ kind: String, team: String?, set: String, look: String) -> ModelEntity {
+    let e = WoodModel.make(kind: kind, team: team, set: set, look: look)
+    let hit: SIMD3<Float> = switch kind {
+    case "baton": [0.07, 0.32, 0.07]
+    case "king": [0.12, 0.32, 0.12]
+    default: [0.10, 0.17, 0.10]
     }
-  }
-
-  private static func block(king: Bool, team: String?, set: String, look: String) -> ModelEntity {
-    let w: Float = king ? 0.09 : 0.07, h: Float = king ? 0.30 : 0.15
-    let body: any RealityKit.Material
-    if look == "night" {
-      let g = SpatialPalette.campingGlow
-      body = UnlitMaterial(color: color(king ? g.king : g.kubb))
-    } else {
-      body = timber(look)
-    }
-    let e = ModelEntity(mesh: .generateBox(size: [w, h, w], cornerRadius: 0.004), materials: [body])
-    e.components.set(CollisionComponent(shapes: [.generateBox(size: [w + 0.03, h + 0.02, w + 0.03])]))
-    // the set's painted bands (Classic is plain wood)
-    if look != "neon" && look != "bw" && look != "night" {
-      for band in SpatialPalette.bands(set: set) {
-        let stripe = ModelEntity(mesh: .generateBox(size: [w + 0.0015, Float(band.hi - band.lo) * h, w + 0.0015]),
-                                 materials: [mat(band.rgb, rough: 0.6)])
-        stripe.position.y = Float((band.lo + band.hi) / 2 - 0.5) * h
-        e.addChild(stripe)
-      }
-    }
-    if king { crown(on: e, width: w, height: h, look: look) }
-    switch look {
-    case "neon":
-      let lit = king ? SpatialPalette.technoKing : SpatialPalette.technoTeam[team ?? "A"] ?? 0x2be4ff
-      edges(on: e, size: [w, h, w], thickness: 0.004, material: UnlitMaterial(color: color(lit)))
-    case "bw":
-      edges(on: e, size: [w, h, w], thickness: 0.003, material: UnlitMaterial(color: .black))
-    default: break
-    }
-    return e
-  }
-
-  private static func crown(on e: ModelEntity, width w: Float, height h: Float, look: String) {
-    let tint: any RealityKit.Material
-    switch look {
-    case "neon": tint = UnlitMaterial(color: color(SpatialPalette.technoKing))
-    case "bw": tint = UnlitMaterial(color: .black)
-    case "night": tint = UnlitMaterial(color: color(0xfff0b0))
-    default: tint = mat(0xc9a227, rough: 0.4)
-    }
-    // cut into the top of the engine's 30 cm, never on top of it (SpatialPalette.Crown)
-    typealias Crown = SpatialPalette.Crown
-    let tooth = MeshResource.generateBox(size: [Crown.tooth, Crown.toothHeight, Crown.tooth])
-    let across = Crown.toothX(width: w)
-    for (x, z) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] as [(Float, Float)] {
-      let t = ModelEntity(mesh: tooth, materials: [tint])
-      t.position = [x * across, Crown.toothY(height: h), z * across]
-      e.addChild(t)
-    }
-  }
-
-  private static func baton(look: String, team: String?) -> ModelEntity {
-    let e = ModelEntity(mesh: .generateCylinder(height: 0.30, radius: 0.022), materials: [timber(look)])
-    e.components.set(CollisionComponent(shapes: [.generateBox(size: [0.07, 0.32, 0.07])]))
-    if look == "neon" || look == "bw" {
-      let ring = MeshResource.generateCylinder(height: 0.006, radius: 0.0228)
-      let m: any RealityKit.Material = look == "neon" ? UnlitMaterial(color: color(0x2be4ff)) : UnlitMaterial(color: .black)
-      for y: Float in [-0.147, -0.12, 0.12, 0.147] {
-        let r = ModelEntity(mesh: ring, materials: [m])
-        r.position.y = y
-        e.addChild(r)
-      }
-    }
+    e.components.set(CollisionComponent(shapes: [.generateBox(size: hit)]))
     return e
   }
 

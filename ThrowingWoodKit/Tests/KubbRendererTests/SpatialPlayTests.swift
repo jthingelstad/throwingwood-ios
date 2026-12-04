@@ -119,22 +119,6 @@ import simd
     #expect(!SpatialPalette.mown(look: "tournament", surface: .sand, x: 0))
   }
 
-  /// The drawn king is the engine's height: its crown is cut into the top of the 30 cm box,
-  /// not stood on it (QA 2026-12-02: the teeth stood 3 cm above, a 33 cm king).
-  @Test func theKingsCrownIsInsideItsHeight() throws {
-    let king = try PieceSpecs.load().king
-    let height = Float(2 * king.hz), width = Float(2 * king.hx)
-    typealias Crown = SpatialPalette.Crown
-    // the teeth's tops a hair over the box's top (never in its plane), the king 30 cm to
-    // the millimetre; their feet inside the box
-    let top = Crown.toothY(height: height) + Crown.toothHeight / 2
-    #expect(top > height / 2 && top - height / 2 < 0.001)
-    #expect(Crown.toothY(height: height) - Crown.toothHeight / 2 > 0)
-    // proud of the faces by under a millimetre, never in their plane
-    let outer = Crown.toothX(width: width) + Crown.tooth / 2
-    #expect(outer > width / 2 && outer - width / 2 < 0.001)
-  }
-
   /// The headset's set names are the engine's own words (QA 2026-12-02: Inspect a set said
   /// "Usa set" and "Nasa set").
   @Test func setNamesAreTheEnginesWords() throws {

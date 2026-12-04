@@ -132,6 +132,13 @@ up, turn it, bring it close (`ManipulationComponent`). Its size and mass are the
 throwaway Lua state of the vendored engine with the pointer tune applied (`PieceSpecs` in `KubbEngine`), so the
 weighed pieces, the 7 mm bevels and the baton's rimmed ends show as the engine plays them.
 
+Every piece the headset draws is one block of wood (`KubbRenderer/WoodShape.swift`, `WoodModel.swift`; Jamie,
+2026-12-04): a kubb and the king are one mesh with the engine's 7 mm chamfer on the four long edges and their ends
+eased 1.5 mm, a baton one turned mesh with the engine's rounded 7 mm rims. A set's bands, the king's crown and a
+scene's edge lines (Techno's light, Black & White's ink, down the middle of each chamfer) are painted on as
+textures, never laid over as a second solid: two solids' faces in one plane flicker, and their edges stand proud.
+The crown is paint at the four top corners; the king's top stays flat, as the engine's box is.
+
 **Inspect** on the board (or during a replay) freezes the moment: the match stops, and at life size you can walk
 round it. On the table, the turn buttons turn it. Overlays, each switchable:
 
