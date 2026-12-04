@@ -172,7 +172,14 @@ enum TVPress { case select, left, right, up, down }
     bump()
   }
 
-  private func bump() { revision &+= 1 }
+  /// Something changed that the board shows (a target stepped, the arc, a card put away):
+  /// the next frame draws even when the session itself did not move.
+  @ObservationIgnored private var boardChanged = false
+
+  private func bump() {
+    revision &+= 1
+    boardChanged = true
+  }
 
   // MARK: - The remote and the controller
 
@@ -432,7 +439,8 @@ enum TVPress { case select, left, right, up, down }
       overlayShown = shown
       bump()
     }
-    return drew || timed != nil
+    defer { boardChanged = false }
+    return drew || timed != nil || boardChanged
   }
 
   // MARK: - The latency check

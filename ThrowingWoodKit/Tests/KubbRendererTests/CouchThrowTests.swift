@@ -54,6 +54,12 @@ import Testing
     do { let e = t.update(0.5, at: 1); #expect(e == .began(at: 1)) }
     for (i, d) in [0.4, 0.3, 0.2, 0.1, 0.05].enumerated() { _ = t.update(d, at: 1.2 + Double(i) * 0.1) }
     do { let e = t.update(0.0, at: 1.8); #expect(e == .letGo(depth: 0.05, at: 1.8)) }
+    // a full press held still sends nothing until the release: the held depth counts
+    // (Codex on PR #149)
+    do { let e = t.update(1.0, at: 3); #expect(e == .began(at: 3)) }
+    _ = t.update(0.6, at: 5)
+    _ = t.update(0.2, at: 5.03)
+    do { let e = t.update(0, at: 5.06); #expect(e == .letGo(depth: 1.0, at: 5.06)) }
   }
 
   private func clicked(_ offsets: [Double]) -> LatencyCheck {
