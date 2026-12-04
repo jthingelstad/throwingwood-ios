@@ -24,6 +24,8 @@ public struct OnlineGame: Codable, Equatable, Identifiable, Sendable {
   public var id: String { "\(code)#\(n)" }
   /// The game's own link (the web's `gameLink`): its replay on the game's host.
   public var url: URL { PitchLink.gameURL(code: code, n: n) }
+  /// Its replay alone, as WATCH shows it.
+  public var replayURL: URL { PitchLink.replayURL(code: code, n: n) }
 
   public init(
     code: String, n: Int, at: Int, side: String?, names: [String: String], of: Int = 1,
@@ -117,6 +119,12 @@ extension PitchLink {
   /// One game of a pitch (the web's src/replay/games.js): the pitch's link with `#<n>`.
   public static func gameURL(code: String, n: Int) -> URL {
     URL(string: "https://play.throwingwood.com/p/\(code)#\(n)")!
+  }
+  /// One game's replay alone (the web's embed, `/e/<code>#<n>`): read only, never
+  /// joining the pitch, which is what WATCH opens in the app (the owner, 2026-12-04:
+  /// the web's replay in the app until the app has a replay viewer of its own).
+  public static func replayURL(code: String, n: Int) -> URL {
+    URL(string: "https://play.throwingwood.com/e/\(code)#\(n)")!
   }
   /// The game a link names by its fragment (`#2`), or nil.
   public static func game(in input: String) -> Int? {

@@ -848,8 +848,15 @@ n's replay on that link; the api's `GET replay?pitch=&n=`).
   sent, so the App Privacy answers do not change.
 - **Shown**: PLAY ONLINE, YOUR ONLINE GAMES (`YourGamesSection`): each game with its
   sides (this device's first; a kept name is judged again by the engine's
-  `teamPasses`, else the side's default), when, the series and the result, and SHARE
-  with its link. BACK returns to PLAY ONLINE.
+  `teamPasses`, else the side's default), when, the series and the result, WATCH and
+  SHARE (its link). BACK returns to PLAY ONLINE.
+- **WATCH** (the owner, 2026-12-04: the web's replay in the app until the app has a
+  replay viewer): the game's replay alone, the web's embed `/e/<code>#<n>`
+  (`PitchLink.replayURL`), in an SFSafariViewController sheet (`WebReplaySheet`). The
+  embed never joins the pitch.
+- **A game's link opened on the phone** (`/p/<code>#<n>`, from Messages or a universal
+  link): that game's replay in the same sheet, never a join (`GameModel.join`). A pitch
+  link without `#<n>` joins as before.
 
 ## An iPad as the pitch display
 
