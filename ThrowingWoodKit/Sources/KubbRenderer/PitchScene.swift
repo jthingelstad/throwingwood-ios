@@ -29,10 +29,12 @@ public struct Camera: Decodable, Sendable {
   /// The point looked at (core/camera's lookAt keeps it; the free camera turns about it).
   var lx, ly, lz: Double?
   /// The engine's camera kind (engine 1.4.0): "end" at the viewer's end for the other
-  /// side's throw, "raise" for a raise's one camera. Both are fitted to the `setView` box
-  /// and drawn in the letterbox fit (`fitted`).
+  /// side's throw, "raise" for a raise's one camera, and (engine 1.13.2) "watch", the watch
+  /// camera that replaces "end" for the other side's recordings when `setView` names one
+  /// (its `shot`, the angle, is not needed to draw it). All three are fitted to the `setView` box and drawn in the
+  /// letterbox fit (`fitted`).
   var kind: String? = nil
-  var fitted: Bool { kind == "end" || kind == "raise" }
+  var fitted: Bool { kind == "end" || kind == "raise" || kind == "watch" }
   var eye: V3 { V3(px, py, pz) }
   var forward: V3 { V3(fx, fy, fz) }
   var right: V3 { V3(rx, ry, rz) }

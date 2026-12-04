@@ -134,6 +134,9 @@ enum TVPress { case select, left, right, up, down }
 
   static func now() -> TimeInterval { DisplayModel.now() }
 
+  /// The TV's title-safe margins, pt (the pitch display's wide view keeps the same).
+  static let safe = ScreenInsets(top: 60, left: 80, bottom: 60, right: 80)
+
   // MARK: - Starting
 
   /// Sets out the pitch: a practice in `scene`, or a match against the computer.
@@ -407,6 +410,13 @@ enum TVPress { case select, left, right, up, down }
       bump()
     }
     guard let s = session else { return false }
+    // the player's own side's view (engine 1.4.0 `setView`, as the iPhone's board): the
+    // computer's throws come from the TV camera (engine 1.13.2 `watch`, PitchSession's
+    // `watchCamera`), or the end camera under Reduce Motion; sent again only on a change
+    if case .match = kind, size.width > 0 {
+      s.reduceMotion = UIAccessibility.isReduceMotionEnabled
+      s.sideView(size: size, safe: Self.safe)
+    }
     var drew = false
     do {
       var left = max(0, dt)

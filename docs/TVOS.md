@@ -67,7 +67,9 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
 Scenes look and sound as the other Apple clients draw them (the renderer's scene, skin and
 effects; Black & White one bit). The TV draws no wear, craters or footprints of its own.
 Reduce Motion calms the effects as on the iPhone, holds the end camera through a throw and
-turns replays off.
+turns replays off. In the TV's own match against the computer (below) the computer's throws come
+from the TV camera, as on the iPhone (engine 1.13.2, docs/MATCH.md), and from the held end camera
+under Reduce Motion.
 
 ## Playing on the TV
 

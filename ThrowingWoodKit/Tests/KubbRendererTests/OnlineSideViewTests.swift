@@ -57,9 +57,11 @@ import Testing
     throw PitchError("no throw")
   }
 
+  /// Without the watch camera (the Vision Pro's): the end camera at A's end.
   @Test func theOtherMembersThrowIsSeenFromThisEnd() throws {
     let (online, action, m) = try setUp()
     defer { online.close() }
+    online.board.watchCamera = nil
     online.stage = .match
     online.board.sideView(size: size, safe: safe)
     #expect(online.board.sideViewOn && online.board.camera.kind == "end", "waiting on B: from A's end")
@@ -79,6 +81,27 @@ import Testing
     // the eyes follow the throw: the camera turns while the recording plays
     #expect(eyes.count > 5, "the view follows the throw")
     // the next need is still drawn from A's side
+    #expect(online.board.sideViewOn)
+  }
+
+  /// With the TV camera (engine 1.13.2, the iPhone's default): the other member's throw
+  /// comes from a watch camera, the end camera kept only before the recording is ready.
+  @Test func theOtherMembersThrowComesFromTheTVCamera() throws {
+    let (online, action, m) = try setUp()
+    defer { online.close() }
+    online.stage = .match
+    online.board.sideView(size: size, safe: safe)
+    #expect(online.board.sideViewOn && online.board.camera.kind == "end", "waiting on B: the end camera")
+    try online.present(.apply(action: action, match: m))
+    try #require(online.board.playing)
+    var frames = 0, kinds = Set<String>()
+    while online.board.playing && frames < 2000 {
+      kinds.insert(online.board.camera.kind ?? "")
+      try online.tick(1.0 / 60)
+      frames += 1
+    }
+    #expect(!online.board.playing)
+    #expect(kinds.contains("watch") && kinds.isSubset(of: ["watch", "end"]), "\(kinds)")
     #expect(online.board.sideViewOn)
   }
 
