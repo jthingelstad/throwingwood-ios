@@ -252,14 +252,22 @@ to anchor on that and now figure out how to get to a single throwing mechanism (
 clock, linear)"; one tempo for every throw level, 2026-12-04). Pull down for distance, let
 go to start the swing (400 degrees a second), tap anywhere to release (`TimedThrow`, the
 web's src/game/timed.js number for number; `BoardView` judges on `UITouch.timestamp`). It
-is drawn on the linear meter's bar at the right (Jamie, 2026-12-04: "the bar to show the
-throw and release visually looks better as a linear bar"), or on the clock where a screen
-has no room for the bar (`MeterLayout.make`). The Meter (Clock, Linear, Direct) and Meter
-side settings are gone, and with them the iPhone's direct stroke and the clock and linear
-drags; the Vision Pro still throws with `DirectStroke` and `SpatialPlay` until its port.
-The hidden meter (summoned under the finger) and the final words follow the web's.
-Below is the bar's and the clock's geometry, which stays; where it speaks of a choice of
-meter or of strokes and drags, that is history.
+is drawn as a light heads-up display (`ThrowHud`, the web's render/throw-hud.js; the
+owner, 2026-12-04: "something that's kind of transparent and light that appears when you
+start pulling down"): any press on the pitch off the target's ring and the thrower's mark
+waits, and a drag mostly downward summons a thin rail on the linear meter's geometry under
+the press (light stripes for the power, one marigold release mark, a small knob), held
+1.2 s after the tap and gone at 1.6 s; a tap or another drag aims. While aiming only light
+words sit at the foot. Another's throw shows on the same marks at the bar's home, faded,
+WATCH in the thrower's colour. No coach line and no nudge ghost with it. STAND has no
+plate: two fingers walk the stance (across for the line, up and down for forward and
+back), and VoiceOver keeps an adjustable Stand element. The Meter (Clock, Linear, Direct)
+and Meter side settings are gone, and with them the iPhone's direct stroke and the clock
+and linear drags; the Vision Pro still throws with `DirectStroke` and `SpatialPlay` until
+its port. The heavy bar and clock drawings (`LinearMeterHUD`, the dial) are no longer
+drawn on the iPhone; their geometry stays for layout.
+Below is the bar's and the clock's geometry, which the layout still uses; where it speaks
+of a choice of meter, of drawing it, or of strokes and drags, that is history.
 
 The meter's geometry once was the player's choice (Jamie, 2026-11-19). The linear meter must keep its room: the straight trial of
 2026-11-18 went because "it was too cramped and visually looked janky", so an
