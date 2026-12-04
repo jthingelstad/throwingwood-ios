@@ -38,12 +38,23 @@ public enum ThrowHud {
     public var hintThrows = 3
     public var footLift: CGFloat = 24
     public var footIn: CGFloat = 14
+    /// Another's throw (the computer's, another player's) on the same marks, faded (the
+    /// web's drawHudMeter with st.faded, 1.26.0).
+    public var watchAlpha: CGFloat = 0.55
     public init() {}
   }
   public static let tune = Tune()
 
   /// The words at the foot before the first few throws.
   public static let summonWords = "PULL DOWN TO THROW"
+  /// Beside the knob while another throws, on the thrower's team colour.
+  public static let watchWords = "WATCH"
+
+  /// The bar at its home, unmoved: where another's throw is shown (the bar's own box for
+  /// this screen at `side`).
+  public static func home(size: CGSize, safe: ScreenInsets, side: MeterSide = .right) -> LinearMeter {
+    LinearMeter(box: baseBox(size: size, safe: safe, side: side), side: side)
+  }
 
   /// The bar summoned by a pull from `p` (the web's summonBar): the linear meter's box
   /// for this screen (or, where it has no room, one as tall as the safe height allows),

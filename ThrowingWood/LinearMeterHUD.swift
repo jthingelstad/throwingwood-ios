@@ -394,7 +394,7 @@ extension PracticeHUD {
 extension PracticeHUD {
   /// The heads-up display's words (ThrowHud.swift; the web's throw-hud.js): white with a
   /// black outline and no plate, at `p`, ending there when `right`, else starting there.
-  func hudWords(_ text: String, at p: CGPoint, right: Bool, alpha: CGFloat) {
+  func hudWords(_ text: String, at p: CGPoint, right: Bool, alpha: CGFloat, fill paint: UIColor = .white) {
     guard !text.isEmpty, alpha > 0 else { return }
     let size = (ThrowHud.tune.text * Self.textScale).rounded()
     let font = UIFont(name: "LondrinaSolid-Black", size: size) ?? .boldSystemFont(ofSize: size)
@@ -402,7 +402,7 @@ extension PracticeHUD {
     let outline: [NSAttributedString.Key: Any] = [
       .font: font, .strokeColor: UIColor.black, .strokeWidth: 3.5 / size * 100,
     ]
-    let fill: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.white]
+    let fill: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: paint]
     let s = (text as NSString).size(withAttributes: fill)
     let origin = CGPoint(x: right ? p.x - s.width : p.x, y: p.y - s.height / 2)
     context.saveGState()
