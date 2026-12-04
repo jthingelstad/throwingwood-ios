@@ -663,6 +663,19 @@ import UIKit
         hud.burst(burst, at: point)
       }
     }
+    // The tap's held display (its arm and words 1.2 s, gone at 1.6 s) stays up while the
+    // throw flies, as on the web (Codex on PR 143: the flight starts at the tap, so drawn
+    // only under the guard below it vanished at once); never over a watched raise or the
+    // hand-off.
+    if pitch.playing, model.screen == .practice || model.screen == .match, !pitch.raiseShowing, !pitch.wideOn,
+      pitch.handoff == nil, let bar = hudShown()
+    {
+      let timed = timedDial(linear: true)
+      ThrowHud.draw(ctx, bar.g, timed.dial, alpha: bar.alpha, mono: skin.mono)
+      hud.hudWords(
+        bar.g, timed.dial, lines: [timed.prompt, MeterWords.distance(pitch.distance)].compactMap { $0 },
+        width: bounds.width, alpha: bar.alpha)
+    }
     // the meter, its nudge and the coach: never over a watched raise
     if model.screen == .practice || model.screen == .match, !pitch.playing, !pitch.raiseShowing, !pitch.wideOn,
       pitch.handoff == nil, pitch.need == nil || pitch.need?.aims == true
@@ -799,6 +812,9 @@ import UIKit
       }
     }
     tracking = t
+    // both fingers landed in one event (Codex on PR 143): the pair walks the stance at
+    // once, as when the second comes later
+    if let second = touches.first(where: { $0 !== t }) { twoFingers(t, second) }
   }
   /// The fingers on the free camera moved: one turns round the pitch and raises or
   /// lowers the eye; two pinch closer or farther, twist to turn, and slide the ground.
@@ -845,7 +861,7 @@ import UIKit
   /// A second finger down while `first` is on the pitch: the first press is let go of and
   /// the two walk the stance. False where the first press is something else (a drag of
   /// the stance, a raise) or STAND is not wanted.
-  private func twoFingers(_ first: UITouch, _ second: UITouch) -> Bool {
+  @discardableResult private func twoFingers(_ first: UITouch, _ second: UITouch) -> Bool {
     guard standWanted, [.summon, .pull, .aim].contains(gesture) else { return false }
     if gesture == .aim, moved { run { try pitch.settleAim() } }
     dropTimed()
