@@ -2,8 +2,8 @@ import KubbRenderer
 import SwiftUI
 
 /// Your online games (`OnlineGames`; the web's #games on the game's home): every game
-/// this device played on a pitch, newest first, each with SHARE (its own link,
-/// play.throwingwood.com/p/<code>#<n>). Kept on the device only.
+/// this device played on a pitch, newest first, each with WATCH (the web's replay
+/// of it in a Safari sheet) and SHARE (its own link, play.throwingwood.com/p/<code>#<n>). Kept on the device only.
 struct YourGamesSection: View {
   let model: GameModel
   @State private var games: [OnlineGame] = []
@@ -17,6 +17,7 @@ struct YourGamesSection: View {
           Text(OnlineGameWords.teams(g, passes: passes)).font(bodyFont(17, .bold))
           Text("\(g.at.dayAndTime) · \(OnlineGameWords.result(g))").font(.subheadline)
           HStack {
+            Button("WATCH") { model.openGame(code: g.code, n: g.n) }
             ShareLink(item: g.url) { Label("SHARE", systemImage: "square.and.arrow.up") }
           }.buttonStyle(WoodButton())
         }

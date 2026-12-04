@@ -34,6 +34,8 @@ import UIKit
     /// The review pictures' HOLLER over a solo match (MATCH_REVIEW holler, hollered).
     var reviewHoller: ReviewHoller?
   #endif
+  /// One game's replay, the web's, in a Safari sheet (OnlineGamesKeep.swift).
+  var webReplay: WebReplay?
   var report: PitchReport?
   var reportReturn = Screen.match
   /// The highlight reel of the pitch on the winner card (ReelCard.swift), kept while
@@ -512,6 +514,11 @@ import UIKit
     if display != nil { closeDisplay() }
     guard let link = PitchLink(text) else {
       screen = .invalidLink
+      return
+    }
+    // one game's link (`#<n>`): its replay, never a join (OnlineGamesKeep.swift)
+    if let n = PitchLink.game(in: text), !link.observe {
+      openGame(code: link.code, n: n)
       return
     }
     join(link)
