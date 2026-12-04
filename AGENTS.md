@@ -621,8 +621,8 @@ surface this build does not know decodes as grass (`Surface.init(from:)`), never
   state, the host's clock `__kubbClock` as a C function of the Swift target, no `useTune`)
   on a queue of its own, never the player's engine's and never waited on by the main
   thread. Open (`neighbours.open`, the match's seed, the grid in every layout) only
-  for a match, practice or watched match in the Tournament scene, closed on leaving it or
-  in the background, never under Reduce Motion (the four fixed pitches then, and no second
+  for a match, practice or watched match in the Tournament scene, closed on leaving it, held
+  where they are in the background (no frames, no clock; the web's hidden tab), never under Reduce Motion (the four fixed pitches then, and no second
   engine). `advance` once a frame on the match clock with `budgetMs: 2`; a failure leaves
   them standing. Recordings play through `Playback`; the field turns with Team B's view. No
   people anywhere in the Tournament (the owner, 2026-11-22: "Tournament mode should not have

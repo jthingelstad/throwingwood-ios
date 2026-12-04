@@ -78,16 +78,16 @@ import UIKit
   @ObservationIgnored var countedSoloOpen = false
   /// The Tournament's live neighbouring pitches (TournamentNeighbours): their own engine,
   /// open while a match, practice or watched match in the Tournament scene is on the
-  /// screen or paused under its menu, closed when it is left or the app goes to the
-  /// background, never started under Reduce Motion.
+  /// screen or paused under its menu, closed when it is left, held where they are while the
+  /// app is in the background (the board's frames stop, so their clock does), never
+  /// started under Reduce Motion.
   @ObservationIgnored let neighbours = TournamentNeighbours()
-  /// The app is in the background (the neighbours close; they open again, from the start
-  /// of the same seed's tournament, on return).
+  /// The app is in the background (the home match holds still). The Tournament's
+  /// neighbours stay open and hold where they are, as the web's do in a hidden tab: they
+  /// move only on the board's frames, which stop in the background (the phone may lock
+  /// during a match), so they go on from the same moment on return.
   @ObservationIgnored var inBackground = false {
-    didSet {
-      syncNeighbours()
-      syncHome()
-    }
+    didSet { syncHome() }
   }
   /// The match behind home (HomeMatch, Home.swift): its own engine on its own queue,
   /// playing while home shows, still while the app is in the background on home, let go
@@ -122,7 +122,7 @@ import UIKit
   /// Opens, reopens or closes the neighbours to what the screen shows now: cheap enough to
   /// ask every frame (a new match's seed, the scene, the layout).
   func syncNeighbours() {
-    guard let pitch, !inBackground else {
+    guard let pitch else {
       neighbours.want(nil)
       return
     }
