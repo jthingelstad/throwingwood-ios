@@ -5,8 +5,9 @@ import simd
 
 @testable import KubbRenderer
 
-/// The headset's pieces (WoodShape.swift): each one block of wood, the engine's shape to the
-/// millimetre, closed and wound outward, with its paint a picture on that one surface
+/// The headset's pieces (WoodShape.swift, the engine's models from kubb-engine core/wood):
+/// each one block of wood, the engine's shape to the millimetre, closed and wound outward in
+/// the spatial frame, with its paint a picture on that one surface
 /// (Jamie, 2026-12-04: the Vision Pro's kubbs and king were a box with painted slabs laid
 /// over it, the king's head flickering where two tops met, and the batons cut square).
 struct WoodShapeTests {
@@ -44,14 +45,27 @@ struct WoodShapeTests {
     }
   }
 
+  private func piece(_ kind: String, _ set: String = "usa", _ look: String = "day", _ team: String? = "A") throws -> WoodPiece {
+    try WoodPiece.load(kind: kind, set: set, look: look, team: team)
+  }
+
+  /// u at the middle of the block's first chamfer and of its first face (the engine's
+  /// layout: faces and chamfers at their true widths round the piece).
+  private func corner(_ p: WoodPiece) -> (chamfer: Float, face: Float) {
+    let w = Float(p.size["w"]!), c = Float(p.size["bevel"]!)
+    let f = w - 2 * c, ch = c * Float(2).squareRoot(), total = 4 * (f + ch)
+    return ((f + ch / 2) / total, f / 2 / total)
+  }
+
   @Test func aKubbAndTheKingAreTheEnginesBoxes() throws {
     let specs = try PieceSpecs.load()
-    for k in [specs.kubb, specs.king] {
+    for (name, k) in [("kubb", specs.kubb), ("king", specs.king)] {
       let w = Float(2 * k.hx), h = Float(2 * k.hz)
-      let m = WoodShape.block(width: w, height: h, bevel: Float(k.bevel))
+      let m = try piece(name).mesh
       let (lo, hi) = extent(m)
       #expect(abs(hi.x - w / 2) < 1e-6 && abs(lo.x + w / 2) < 1e-6)
       #expect(abs(hi.z - w / 2) < 1e-6 && abs(lo.z + w / 2) < 1e-6)
+      // standing: the long axis is the spatial frame's up
       #expect(abs(hi.y - h / 2) < 1e-6 && abs(lo.y + h / 2) < 1e-6)
       #expect(woundOutward(m))
       #expect(closed(m))
@@ -59,10 +73,10 @@ struct WoodShapeTests {
       let c = Float(k.bevel)
       #expect(c > 0)
       #expect(m.positions.allSatisfy { abs($0.x) + abs($0.z) <= w - c + 1e-6 })
-      // one top, one foot: every triangle's normal on an end points straight along y
+      // one top, one foot: every end triangle's normal points straight along y, the top up
       for i in stride(from: 0, to: m.indices.count, by: 3) where m.parts[i / 3] != 0 {
         let n = m.normals[Int(m.indices[i])]
-        #expect(abs(abs(n.y) - 1) < 1e-6)
+        #expect(abs(n.y - (m.parts[i / 3] == 1 ? 1 : -1)) < 1e-6)
       }
     }
   }
@@ -71,7 +85,7 @@ struct WoodShapeTests {
     let specs = try PieceSpecs.load()
     let b = specs.baton
     let rim = Float(b.rim > 0 ? b.rim : specs.batonRim)
-    let m = WoodShape.baton(length: Float(b.length), radius: Float(b.radius), rim: rim)
+    let m = try piece("baton").mesh
     let (lo, hi) = extent(m)
     #expect(abs(hi.y - Float(b.length) / 2) < 1e-6 && abs(lo.y + Float(b.length) / 2) < 1e-6)
     #expect(abs(hi.x - Float(b.radius)) < 1e-5 && abs(lo.x + Float(b.radius)) < 1e-5)
@@ -83,48 +97,46 @@ struct WoodShapeTests {
     #expect(abs(widest - (Float(b.radius) - rim)) < 1e-5)
   }
 
-  @Test func paintIsAPictureNeverASolid() {
+  @Test func paintIsAPictureNeverASolid() throws {
+    let usa = try piece("kubb")
     // the meshes have three parts at most, whatever the set
-    let m = WoodShape.block(width: 0.07, height: 0.15, bevel: 0.007)
-    #expect(Set(m.parts) == [0, 1, 2])
-    // USA: the blue head reaches the top, the two red bands below it, wood at the foot
-    let usa = WoodPaint.block(king: false, team: "A", set: "usa", look: "day", width: 0.07, height: 0.15, bevel: 0.007)
+    #expect(Set(usa.mesh.parts) == [0, 1, 2])
+    // USA: the blue head at the top, the two red bands below it, wood at the foot
     #expect(usa.light == .lit)
     #expect(usa.sides.at(u: 0.1, v: 0.9) == 0x1f3a7a)
     #expect(usa.sides.at(u: 0.1, v: 0.73) == 0xc8102e)
-    #expect(usa.sides.at(u: 0.1, v: 0.3) == WoodPaint.wood)
-    #expect(usa.top.at(u: 0.5, v: 0.5) == 0x1f3a7a)
-    #expect(usa.foot.at(u: 0.5, v: 0.5) == WoodPaint.wood)
+    #expect(usa.sides.at(u: 0.1, v: 0.3) == 0xdcb47e)
+    #expect(usa.top?.at(u: 0.5, v: 0.5) == 0x1f3a7a)
+    #expect(usa.foot?.at(u: 0.5, v: 0.5) == 0xdcb47e)
+    // the picture's first row is the top (v = 1): the head band is in the top rows
+    #expect(usa.sides.pixels[0] == 0x1f)
     // Classic is plain wood
-    let classic = WoodPaint.block(king: false, team: "A", set: "classic", look: "day", width: 0.07, height: 0.15, bevel: 0.007)
-    #expect(classic.sides.at(u: 0.1, v: 0.9) == WoodPaint.wood)
+    #expect(try piece("kubb", "classic").sides.at(u: 0.1, v: 0.9) == 0xdcb47e)
   }
 
-  @Test func theKingsCrownIsPaintedAtItsCorners() {
-    let w: Float = 0.09, h: Float = 0.30, c: Float = 0.007
-    let layout = BlockLayout(width: w, bevel: c)
-    let king = WoodPaint.block(king: true, team: nil, set: "classic", look: "day", width: w, height: h, bevel: c)
-    let corner = (layout.edges[1] + layout.edges[2]) / 2
-    let face = (layout.edges[0] + layout.edges[1]) / 2
-    #expect(king.sides.at(u: corner, v: 0.99) == WoodPaint.crownGold)
-    #expect(king.sides.at(u: face, v: 0.99) == WoodPaint.wood)
-    #expect(king.sides.at(u: corner, v: 0.8) == WoodPaint.wood)
-    #expect(king.top.at(u: 0.05, v: 0.05) == WoodPaint.crownGold)
-    #expect(king.top.at(u: 0.5, v: 0.5) == WoodPaint.wood)
+  @Test func theKingsCrownIsPaintedAtItsCorners() throws {
+    let king = try piece("king", "classic", "day", nil)
+    let (chamfer, face) = corner(king)
+    let gold = 0xc9a227
+    #expect(king.sides.at(u: chamfer, v: 0.99) == gold)
+    #expect(king.sides.at(u: face, v: 0.99) == 0xdcb47e)
+    #expect(king.sides.at(u: chamfer, v: 0.8) == 0xdcb47e)
+    #expect(king.top?.at(u: 0.05, v: 0.05) == gold)
+    #expect(king.top?.at(u: 0.5, v: 0.5) == 0xdcb47e)
+    #expect(king.foot?.at(u: 0.05, v: 0.05) == 0xdcb47e)
   }
 
-  @Test func scenesPaintTheirEdgesOnTheChamfers() {
-    let w: Float = 0.07, c: Float = 0.007
-    let layout = BlockLayout(width: w, bevel: c)
-    let corner = (layout.edges[1] + layout.edges[2]) / 2
-    let face = (layout.edges[0] + layout.edges[1]) / 2
-    let bw = WoodPaint.block(king: false, team: "A", set: "usa", look: "bw", width: w, height: 0.15, bevel: c)
+  @Test func scenesPaintTheirEdgesOnTheChamfers() throws {
+    let bw = try piece("kubb", "usa", "bw")
+    let (chamfer, face) = corner(bw)
     #expect(bw.light == .unlit)
-    #expect(bw.sides.at(u: corner, v: 0.5) == 0x000000)
+    #expect(bw.sides.at(u: chamfer, v: 0.5) == 0x000000)
     #expect(bw.sides.at(u: face, v: 0.5) == 0xffffff)
-    let neon = WoodPaint.block(king: false, team: "B", set: "usa", look: "neon", width: w, height: 0.15, bevel: c)
-    #expect(neon.light == .glowing)
-    #expect(neon.glowSides?.at(u: corner, v: 0.5) == SpatialPalette.technoTeam["B"])
-    #expect(neon.glowSides?.at(u: face, v: 0.5) != SpatialPalette.technoTeam["B"])
+    let neon = try piece("kubb", "usa", "neon", "B")
+    #expect(neon.light == .unlit)
+    #expect(neon.sides.at(u: chamfer, v: 0.5) == SpatialPalette.technoTeam["B"])
+    #expect(neon.sides.at(u: face, v: 0.5) != SpatialPalette.technoTeam["B"])
+    let baton = try piece("baton", "usa", "neon")
+    #expect(baton.sides.width == 4 && baton.top == nil)
   }
 }
