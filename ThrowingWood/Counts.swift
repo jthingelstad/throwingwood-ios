@@ -45,6 +45,7 @@ extension GameModel {
       let key = MatchKey(pitch: ObjectIdentifier(online), n: n)
       guard countedStart != key else { return }
       countedStart = key
+      keepOnlineGame()
     } else {
       countedSoloOpen = true
     }

@@ -114,7 +114,7 @@ struct GameView: View {
               } else {
                 MatchMenu(model: model, pitch: pitch)
               }
-            case .onlineEntry, .join, .pitch, .invalidLink: OnlineCards(model: model)
+            case .onlineEntry, .join, .pitch, .invalidLink, .onlineGames: OnlineCards(model: model)
             case .report:
               if let report = model.report {
                 ReportCard(model: model, report: report, kind: reviewReportKind)

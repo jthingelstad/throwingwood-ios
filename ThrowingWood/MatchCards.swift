@@ -1210,6 +1210,7 @@ struct MatchScreen: View {
     .onAppear {
       model.prepareShare()
       model.countMatchFinished()
+      model.endOnlineGame(winner: w.winner)
     }
   }
 
