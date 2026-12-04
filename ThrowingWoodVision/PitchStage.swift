@@ -15,8 +15,6 @@ import UIKit
   private var pieces: [String: ModelEntity] = [:]
   private var pieceKeys: [String: String] = [:]
   private let marker = ModelEntity()
-  private let chargeRing = ModelEntity()
-  private let chargeMark = ModelEntity()
   private let stancePlate = ModelEntity()
   private let cursor = ModelEntity()
   private var endPads: [ModelEntity] = []
@@ -47,7 +45,7 @@ import UIKit
     ground.name = "ground"
     ground.components.set(InputTargetComponent())
     ground.components.set(CollisionComponent(shapes: [ShapeResource.generateBox(size: [7.4, 0.06, 11.4]).offsetBy(translation: [0, -0.02, 0])]))
-    for e in [ground, lines, crossRoot, fixtures, piecesRoot, marker, chargeRing, chargeMark, stancePlate, cursor, arcRoot, effectsRoot, overlays, audio] as [Entity] {
+    for e in [ground, lines, crossRoot, fixtures, piecesRoot, marker, stancePlate, cursor, arcRoot, effectsRoot, overlays, audio] as [Entity] {
       root.addChild(e)
     }
     audio.components.set(SpatialAudioComponent(gain: 0))
@@ -132,7 +130,6 @@ import UIKit
     var guide: [SIMD3<Float>] = []
     var ends: [SpatialRaiseEnd] = []
     var punish: (point: SIMD3<Float>, ok: Bool)?
-    var charge: (draw: Double, planned: Double)?
     var track: SpatialTrack?
     var trackTime: Double?
     var movingId: String?
@@ -166,20 +163,6 @@ import UIKit
     if let s = shown.stance {
       stancePlate.model = ModelComponent(mesh: Self.annulus(inner: 0.20, outer: 0.24), materials: [UnlitMaterial(color: accent.withAlphaComponent(0.8))])
       stancePlate.position = s + [0, 0.01, 0]
-    }
-    // the charge: a ring that fills toward the planned mark
-    chargeRing.isEnabled = shown.charge != nil && shown.marker != nil
-    chargeMark.isEnabled = chargeRing.isEnabled
-    if let c = shown.charge, let m = shown.marker {
-      let r = Float(shown.markerRadius) + (tabletop ? 0.14 : 0.08)
-      let f = Float(min(1, c.draw / SpatialCharge.fullDraw))
-      chargeRing.model = ModelComponent(mesh: Self.annulus(inner: r, outer: r + (tabletop ? 0.1 : 0.05), sweep: f),
-                                        materials: [UnlitMaterial(color: .white)])
-      chargeRing.position = m + [0, 0.014, 0]
-      let a = Float(c.planned / SpatialCharge.fullDraw) * 2 * .pi
-      chargeMark.model = ModelComponent(mesh: .generateBox(size: [tabletop ? 0.05 : 0.025, 0.01, tabletop ? 0.22 : 0.11]), materials: [UnlitMaterial(color: accent)])
-      chargeMark.position = m + [sin(a) * (r + 0.03), 0.02, -cos(a) * (r + 0.03)]
-      chargeMark.orientation = simd_quatf(angle: -a, axis: [0, 1, 0])
     }
     // the predicted flight while the wood is drawn back
     for (i, d) in arcDots.enumerated() {

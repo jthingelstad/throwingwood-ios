@@ -167,8 +167,8 @@ below follow that, and say nothing about online play.
 > Play the computer, from a gentle Kid match to Pro, or practise. Raise your field kubbs
 > by pinching an end, place the punishment kubbs, and watch the computer's batons fly
 > toward you. Short of floor? Tabletop puts the same match on a table, to play seated with
-> a pinch, a pull and a flick. Throw by holding throws with a look and a held pinch in
-> place of a swing.
+> a pinch, a pull and a flick. THROW on the board takes the same throw on three presses,
+> for anyone who cannot swing.
 >
 > Replay the last throw slowly, from the line or beside the targets, then freeze it and
 > walk round it: Inspect shows each piece's collision shape, where it meets the ground,

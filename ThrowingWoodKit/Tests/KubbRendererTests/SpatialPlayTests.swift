@@ -6,7 +6,7 @@ import simd
 @testable import KubbRenderer
 
 /// The visionOS app's plain-simd layer (SpatialPlay.swift): a hand's pull as the timed
-/// throw's, the pinch-and-hold charge, the life-size pitch's anchor, and what a
+/// throw's, the press throw, the life-size pitch's anchor, and what a
 /// session gives the spatial frame, played through the real engine.
 @MainActor struct SpatialPlayTests {
   // MARK: - SpatialPull
@@ -68,35 +68,28 @@ import simd
     #expect(short.release(at: 4) == .pull)
   }
 
-  // MARK: - SpatialCharge
+  // MARK: - PressPull
 
-  @Test func theChargeRisesSteadilyAndClamps() {
+  /// The press throw winds the arm back steadily at the web's One key pace and stops at
+  /// the full backswing; the swing and the release are the stroke's own.
+  @Test func thePressPullWindsSteadilyAndClamps() {
     var previous = -1.0
     for i in 0...40 {
       let t = Double(i) * 0.05
-      let d = SpatialCharge.draw(after: t)
-      #expect(d >= previous)
-      #expect(d >= 0 && d <= SpatialCharge.fullDraw)
-      previous = d
-      if t <= SpatialCharge.fullSeconds {
-        #expect(abs(SpatialCharge.seconds(for: d) - t) < 1e-9)
-      }
+      var s = PressPull.stroke(at: 0)
+      PressPull.track(&s, after: t)
+      #expect(s.back >= previous)
+      #expect(abs(s.back - min(TimedThrow.tune.maxBack, 120 * t)) < 1e-9)
+      previous = s.back
     }
-    #expect(SpatialCharge.draw(after: SpatialCharge.fullSeconds) == SpatialCharge.fullDraw)
-    #expect(SpatialCharge.draw(after: 10) == SpatialCharge.fullDraw)
-    #expect(SpatialCharge.draw(after: -1) == 0)
-    #expect(abs(SpatialCharge.seconds(for: SpatialCharge.fullDraw) - SpatialCharge.fullSeconds) < 1e-12)
-  }
-
-  @Test func aChargeTooShortIsNoThrow() throws {
-    #expect(SpatialCharge.delivery(draw: 0) == nil)
-    #expect(SpatialCharge.delivery(draw: 0.119) == nil)
-    let low = try #require(SpatialCharge.delivery(draw: 0.12))
-    #expect(low.draw == 0.12 && low.course == 0 && low.finish == 0)
-    let full = try #require(SpatialCharge.delivery(draw: 3))
-    #expect(full.draw == SpatialCharge.fullDraw)
-    // the same charge is the same delivery
-    #expect(SpatialCharge.delivery(draw: 0.8) == SpatialCharge.delivery(draw: 0.8))
+    #expect(PressPull.back(after: -1) == 0)
+    #expect(PressPull.back(after: 60) == TimedThrow.tune.maxBack)
+    // a press too soon after the first is a short pull: let down, nothing thrown
+    var short = PressPull.stroke(at: 0)
+    PressPull.track(&short, after: 0.1)
+    #expect(!short.start(at: 0.1))
+    #expect(PressPull.words("LET GO TO SWING!") == "PRESS TO SWING!")
+    #expect(PressPull.words("TAP ON THE SOLID MARK!") == "PRESS ON THE SOLID MARK!")
   }
 
   // MARK: - PitchAnchor
@@ -181,13 +174,8 @@ import simd
     let marker: SIMD3<Float>
   }
 
-  /// One throw from the aim: a Direct delivery on a fresh meter contact, then the session
+  /// One throw from the aim, `apply` sending it on a fresh meter contact, then the session
   /// ticked until the throw has played out and the next aim is ready.
-  static func throwOnce(_ s: PitchSession, _ delivery: DirectStroke.Delivery) throws -> Thrown {
-    try throwOnce(s) { try s.applyDirectStroke(delivery, contact: $0) }
-  }
-
-  /// One throw from the aim, `apply` sending it on a fresh meter contact.
   static func throwOnce(_ s: PitchSession, _ apply: (UInt64) throws -> Bool) throws -> Thrown {
     #expect(s.canAim)
     let marker = try #require(s.spatialMarker)
@@ -222,7 +210,6 @@ import simd
     #expect(pieces.contains { $0.kind == "kubb" })
     #expect(pieces.filter { $0.kind == "king" }.count == 1)
     for p in pieces { #expect(p.position.y >= 0, "\(p.id) at \(p.position)") }
-    #expect(s.spatialPlannedDraw > 0.12 && s.spatialPlannedDraw <= SpatialCharge.fullDraw)
 
     // a look and a pinch at a far-baseline kubb away from the marker moves the aim to it
     let far = pieces.filter { $0.kind == "kubb" && $0.position.z < -3 }
@@ -234,48 +221,34 @@ import simd
     #expect(gap < 0.2, "marker \(moved) for kubb \(kubb.position)")
   }
 
-  @Test func aChargeAtThePlannedDrawThrowsAndLands() throws {
+  /// The press throw (the board's THROW, VoiceOver's and Switch Control's way in): wound to
+  /// the middle of the power band, pressed to swing, pressed on the middle of the solid
+  /// mark. It is the planned throw, and it lands at the target.
+  @Test func pressesOnThePlanThrowOnTarget() throws {
     let s = try PitchSession(appVersion: "test")
     try s.practice(scene: "day")
-    let draw = s.spatialPlannedDraw
-    let thrown = try Self.throwOnce(s, try #require(SpatialCharge.delivery(draw: draw)))
+    let planned = try #require(s.dial.plannedTimed)
+    var stroke = PressPull.stroke(at: 0)
+    let wound = planned.back / PressPull.dps
+    PressPull.track(&stroke, after: wound)
+    #expect(abs(stroke.back - planned.back) < 1e-6)
+    #expect(stroke.start(at: wound))
+    let release = stroke.release(at: wound + (stroke.back + planned.stop) / TimedThrow.tune.sweep)
+    guard case .thrown(let back, let stop) = release else {
+      Issue.record("no throw: \(release)")
+      return
+    }
+    let thrown = try Self.throwOnce(s) { try s.applyTimedThrow(back: back, stop: stop, contact: $0) }
     let rest = try #require(thrown.rest)
     let miss = simd_distance(SIMD2(rest.x, rest.z), SIMD2(thrown.marker.x, thrown.marker.z))
-    print(
-      "SpatialPlayTests charge: planned draw \(draw), flag \(thrown.result.headline ?? "-"),"
-        + " words \(thrown.result.words.map(\.text)), baton at \(rest), marker \(thrown.marker),"
-        + " \(miss) m from it")
-    // a charge held to the planned draw is the planned throw: full power (never a slow
-    // flick, which a person holding a pinch could do nothing about) and at the target
     let words = thrown.result.words.map(\.text)
-    #expect(words.contains("POWER ON"), "\(words)")
-    #expect(!words.contains("SLOW"))
-    #expect(miss < 0.5)
-  }
-
-  /// Vision Pro's VoiceOver throw (QA visionos 1): the hold let go on the mark, the planned
-  /// draw, as one action: the same delivery as that hold, a throw that lands at the target,
-  /// and nothing to throw while the session cannot aim.
-  @Test func theVoiceOverThrowIsTheHoldLetGoOnTheMark() throws {
-    let s = try PitchSession(appVersion: "test")
-    try s.practice(scene: "day")
-    let planned = try #require(SpatialCharge.planned(s))
-    #expect(planned == SpatialCharge.delivery(draw: SpatialCharge.draw(after: SpatialCharge.seconds(for: s.spatialPlannedDraw))))
-    let thrown = try Self.throwOnce(s, planned)
-    let rest = try #require(thrown.rest)
-    #expect(simd_distance(SIMD2(rest.x, rest.z), SIMD2(thrown.marker.x, thrown.marker.z)) < 0.5)
-    #expect(!thrown.result.words.map(\.text).contains("SLOW"))
-    // a throw in the air: nothing to throw again until it has landed
-    let busy = try PitchSession(appVersion: "test")
-    try busy.practice(scene: "day")
-    let id = try #require(busy.beginMeterInput())
-    #expect(try busy.applyDirectStroke(planned, contact: id))
-    #expect(!busy.canAim && SpatialCharge.planned(busy) == nil)
+    #expect(!words.contains("SLOW"), "\(words)")
+    #expect(miss < 0.6, "\(words) \(miss) m")
   }
 
   /// What Vision Pro says when its swing cannot see the hands (QA visionos 9, M4): nothing
   /// while asking or tracking; otherwise a coach line and board lines that name hand
-  /// tracking and Throw by holding, Settings where allowing it helps, and the pinch, pull
+  /// tracking and the board's THROW, Settings where allowing it helps, and the pinch, pull
   /// and push only where no hand tracking runs (it is the fallback then).
   @Test func theSwingSaysWhenItCannotSeeTheHands() throws {
     for state in [HandAccess.asking, .tracking] {
@@ -285,14 +258,14 @@ import simd
       #expect(state.swingOff)
       let coach = try #require(state.coachLine)
       let board = try #require(state.boardLines).joined(separator: " ")
-      #expect(coach.contains("Throw by holding"), "\(state)")
-      #expect(board.contains("hand tracking") && board.contains("Throw by holding works without hand tracking"), "\(state)")
+      #expect(coach.contains("THROW on the board"), "\(state)")
+      #expect(board.contains("hand tracking") && board.contains("THROW on the board works without hand tracking"), "\(state)")
+      #expect(board.contains(HandAccess.pressHow), "\(state)")
       #expect(board.contains("Settings, Apps, Throwing Wood") == (state == .denied), "\(state)")
       #expect(coach.contains("Settings, Apps, Throwing Wood") == (state == .denied), "\(state)")
       #expect(board.contains("pull it back, let go and pinch on the solid mark") == (state != .unseen), "\(state)")
       #expect(!coach.lowercased().contains("swing underhand"))
     }
-    #expect(HandAccess.holdButton == "Turn on Throw by holding")
   }
 
   /// The headset's whole throw through the engine: the hand pulled to the middle of the
@@ -322,9 +295,9 @@ import simd
     #expect(miss < 0.6, "\(words) \(miss) m")
   }
 
-  @Test func theSameChargeFromAFreshPracticeIsTheSameThrow() throws {
+  @Test func theSameTimedThrowFromAFreshPracticeIsTheSameThrow() throws {
     // practice has no seed of its own (the engine's ground seed is 0 for a practice), so a
-    // fresh practice in the same scene is the same start, and the same charge the same
+    // fresh practice in the same scene is the same start, and the same timed throw the same
     // throw. A practice has no snapshot, so no hash ("only a match has a snapshot"): the
     // throws are compared pose for pose, the engine's own numbers.
     var starts: [[SpatialPiece]] = []
@@ -333,8 +306,8 @@ import simd
       let s = try PitchSession(appVersion: "test")
       try s.practice(scene: "day")
       starts.append(s.spatialPieces)
-      let delivery = try #require(SpatialCharge.delivery(draw: s.spatialPlannedDraw))
-      played.append(try Self.throwOnce(s, delivery))
+      let planned = try #require(s.dial.plannedTimed)
+      played.append(try Self.throwOnce(s) { try s.applyTimedThrow(back: planned.back, stop: planned.stop, contact: $0) })
     }
     #expect(starts[0] == starts[1])
     #expect(played[0].result == played[1].result)

@@ -51,14 +51,6 @@ struct HomeView: View {
             }
             big("Inspect a set", systemImage: "cube.transparent", id: "inspect-set") { inspectSet(game.scene) }
           }
-          Toggle(isOn: $game.holdToThrow) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Throw by holding").font(.headline)
-              Text("Look at the target, pinch and hold, let go. For anyone who cannot pull and pinch in time.")
-                .font(.callout).foregroundStyle(.secondary)
-            }
-          }
-          .accessibilityIdentifier("hold-setting")
           Text(versionText).font(.footnote).foregroundStyle(.secondary)
         }
         .frame(width: 440)

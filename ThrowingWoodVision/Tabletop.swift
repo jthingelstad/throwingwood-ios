@@ -58,13 +58,12 @@ struct TabletopView: View {
     }
     .onChange(of: pinching) {
       // a pinch the system took away (no onEnded, which may come after the state resets):
-      // nothing is thrown, the charge stops
+      // nothing is thrown
       guard !pinching else { return }
       DispatchQueue.main.async {
         guard let was = rig.pinch else { return }
         rig.pinch = nil
         if was == .wood { rig.dropGrip(game: game) }
-        if was == .ground, game.charge != nil { game.cancelCharge() }
       }
     }
     .ornament(attachmentAnchor: .scene(.top), contentAlignment: .bottom) {
@@ -96,7 +95,7 @@ struct TabletopView: View {
   }
 
   /// Pinch the wood at the near edge, pull it toward you, let go, and pinch anywhere on the
-  /// solid mark; or pinch the pitch to aim there (and, with Throw by holding, to charge).
+  /// solid mark; or pinch the pitch to aim there.
   private var pinchGesture: some Gesture {
     DragGesture(minimumDistance: 0)
       .targetedToAnyEntity()
@@ -110,19 +109,12 @@ struct TabletopView: View {
           } else if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
             rig.pinch = .wood
           } else if let id = rig.stage.pieceID(of: v.entity) {
-            // a look at a piece: aim at it (or pick it to raise, or select it to inspect),
-            // and with Throw by holding the same pinch held charges the throw at it
+            // a look at a piece: aim at it (or pick it to raise, or select it to inspect)
             rig.tapped(piece: id, game: game)
-            if game.holdToThrow, game.canThrow {
-              rig.pinch = .ground
-              game.beginCharge()
-            } else {
-              rig.pinch = .other
-            }
+            rig.pinch = .other
           } else if v.entity === rig.stage.ground {
             rig.pinch = .ground
             game.aim(at: v.convert(v.startLocation3D, from: .local, to: rig.stage.root))
-            if game.holdToThrow { game.beginCharge() }
           } else {
             rig.pinch = .other
           }
@@ -134,7 +126,6 @@ struct TabletopView: View {
       .onEnded { v in
         switch rig.pinch {
         case .wood?: rig.dragEnded(at: Game.uptime(of: v.time), game: game)
-        case .ground?: if game.charge != nil { game.endCharge() }
         default: break
         }
         rig.pinch = nil
@@ -195,7 +186,7 @@ struct TabletopView: View {
     // the wood waits at the near edge, a little larger than the table's so a pinch finds it
     if !game.swinging { swingFrom = nil }
     backdrop.isEnabled = game.swinging
-    wood.isEnabled = game.canThrow && !game.holdToThrow || grip != nil || swingFrom != nil
+    wood.isEnabled = game.canThrow || grip != nil || swingFrom != nil
     let key = "\(game.throwsKubb)|\(s.spatialLook)|\(s.spatialSet)"
     if key != woodKey {
       woodKey = key
@@ -220,11 +211,13 @@ struct TabletopView: View {
     } else if grip == nil {
       wood.position = rest
     }
-    // the heads-up display stands at the near edge, beside the wood
+    // the heads-up display stands up from the table's near edge, beside the wood, leaning
+    // back toward a seated player's eyes
     if let hud {
-      hud.position = rest + [-0.16, 0.08, -0.02]
-      hud.scale = .init(repeating: 0.3)
-      hud.isEnabled = game.timed != nil || game.timedLast != nil
+      hud.position = rest + [-0.2, 0.1, -0.06]
+      hud.orientation = simd_quatf(angle: 0.35, axis: [-1, 0, 0])
+      hud.scale = .init(repeating: 0.32)
+      hud.isEnabled = game.hud(at: Game.now) != nil
     }
   }
 

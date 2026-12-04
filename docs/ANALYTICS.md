@@ -140,7 +140,7 @@ The headset had no network use before these counts; they are its only request.
 | action | `replay_opened` | The last throw's replay. |
 | action | `scene_day` ... `scene_mars` | The scene a match or practice starts in (as above). |
 | action | `opponent_beginner`, `opponent_club`, `opponent_pro` | The computer's level when a match starts. |
-| action | `throw_by_holding_on` | Throw by holding turned on. |
+| action | `throw_by_holding_on` | Throw by holding turned on. No longer sent: Throw by holding is gone from Vision Pro (2026-12-04). |
 
 ## Changing the list
 

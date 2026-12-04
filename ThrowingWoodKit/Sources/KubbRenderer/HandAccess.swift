@@ -4,7 +4,8 @@ import Foundation
 /// tracking), and what the coach line and the board say when it cannot (QA visionos 9,
 /// RELEASE-1.8.0 M4). The hand's pull and pinch need hand tracking; without it the wood is
 /// still taken with the system's pinch, pulled back and let go, with a pinch on the solid
-/// mark, and Throw by holding needs no hands at all, so the game always plays on. Pure words and rules: the headset's `HandTracker` sets the state.
+/// mark, and the board's THROW takes the same timed throw on presses alone (`PressPull`), so
+/// the game always plays on. Pure words and rules: the headset's `HandTracker` sets the state.
 public enum HandAccess: Equatable, Sendable {
   /// Not known yet: the permission is being asked, or the space is opening.
   case asking
@@ -34,31 +35,31 @@ public enum HandAccess: Equatable, Sendable {
 
   /// Where hand tracking is allowed (visionOS Settings, the app's own page).
   public static let settingsPath = "Settings, Apps, Throwing Wood"
-  /// The board's one button: Throw by holding on.
-  public static let holdButton = "Turn on Throw by holding"
+  /// How the board's THROW button throws, said wherever it is offered.
+  public static let pressHow = "Press THROW to wind back, again to swing, and again on the solid mark."
 
   /// The coach line by the wood while the swing is off: short, every throw.
   public var coachLine: String? {
     switch self {
     case .asking, .tracking: nil
     case .denied:
-      "Throwing by hand needs hand tracking. Allow it in \(Self.settingsPath), or turn on Throw by holding."
+      "Throwing by hand needs hand tracking. Allow it in \(Self.settingsPath), or use THROW on the board."
     case .unsupported, .failed:
-      "Throwing by hand needs hand tracking, which is not available. Turn on Throw by holding."
+      "Throwing by hand needs hand tracking, which is not available. Use THROW on the board."
     case .lost:
-      "Hand tracking stopped, so throwing by hand is off. Turn on Throw by holding."
+      "Hand tracking stopped, so throwing by hand is off. Use THROW on the board."
     case .unseen:
-      "Throwing by hand needs your hand in view. Or turn on Throw by holding."
+      "Throwing by hand needs your hand in view. Or use THROW on the board."
     }
   }
 
   /// The board's lines while the throw by hand is off: what is wrong, how to allow it where that
   /// helps, and the two ways to throw without it.
   public var boardLines: [String]? {
-    let holding = "Throw by holding works without hand tracking."
+    let pressing = "THROW on the board works without hand tracking. " + Self.pressHow
     // with no hand tracking running, the system's own pinch and drag throws too: the wood
     // pulled back and let go, then a pinch on the solid mark
-    let without = holding + " You can also pinch the wood, pull it back, let go and pinch on the solid mark."
+    let without = pressing + " You can also pinch the wood, pull it back, let go and pinch on the solid mark."
     switch self {
     case .asking, .tracking: return nil
     case .denied:
@@ -73,7 +74,7 @@ public enum HandAccess: Equatable, Sendable {
     case .lost:
       return ["Hand tracking stopped, so throwing by hand is off for now.", without]
     case .unseen:
-      return ["Throwing by hand needs hand tracking to see your hand. Keep it in front of you.", holding]
+      return ["Throwing by hand needs hand tracking to see your hand. Keep it in front of you.", pressing]
     }
   }
 }

@@ -1,7 +1,8 @@
 import XCTest
 
-/// The simulator has no hand tracking, so these play through the accessibility throw
-/// (look, pinch and hold, let go: the board's "Hold to throw") and the buttons on the pitch.
+/// The simulator has no hand tracking, so these play through the board's THROW (the timed
+/// throw on three presses; VISION_PRESS_ON_PLAN takes each press as made on the plan, since
+/// XCUITest's taps cannot time a swing) and the buttons on the pitch.
 final class VisionTests: XCTestCase {
   override func setUp() { continueAfterFailure = false }
 
@@ -17,10 +18,10 @@ final class VisionTests: XCTestCase {
     }
   }
 
-  @MainActor private func launch(hold: Bool = true, extra: [String: String] = [:]) -> XCUIApplication {
+  @MainActor private func launch(extra: [String: String] = [:]) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchEnvironment["VISION_TEST_SAVE"] = UUID().uuidString
-    app.launchEnvironment["VISION_HOLD_TO_THROW"] = hold ? "1" : "0"
+    app.launchEnvironment["VISION_PRESS_ON_PLAN"] = "1"
     for (k, v) in extra { app.launchEnvironment[k] = v }
     app.launch()
     return app
@@ -32,10 +33,10 @@ final class VisionTests: XCTestCase {
 
   /// One step of a match: throw if it is ours, otherwise raise, place, or skip the computer.
   /// Returns what it did.
-  @MainActor @discardableResult private func step(_ app: XCUIApplication, hold seconds: Double = 1.85) -> String {
-    let hold = element(app, "hold-to-throw")
-    if hold.exists && hold.isHittable {
-      hold.press(forDuration: seconds)
+  @MainActor @discardableResult private func step(_ app: XCUIApplication) -> String {
+    let press = element(app, "press-throw")
+    if press.exists && press.isHittable {
+      pressThrow(press)
       return "throw"
     }
     for id in ["raise-end-1", "raise-end-2"] {
@@ -59,6 +60,14 @@ final class VisionTests: XCTestCase {
     return "wait"
   }
 
+  /// THROW three times: wind back, swing, release.
+  @MainActor private func pressThrow(_ press: XCUIElement) {
+    press.tap()
+    Thread.sleep(forTimeInterval: 0.4)
+    press.tap()
+    press.tap()
+  }
+
   @MainActor func testASoloTurnAtLifeSizeThenTheTableReplayAndInspector() throws {
     let app = launch()
     let play = element(app, "play-computer")
@@ -69,7 +78,7 @@ final class VisionTests: XCTestCase {
     element(app, "level-club").tap()
     let title = element(app, "board-title")
     XCTAssertTrue(title.waitForExistence(timeout: 30))
-    XCTAssertTrue(element(app, "hold-to-throw").waitForExistence(timeout: 30))
+    XCTAssertTrue(element(app, "press-throw").waitForExistence(timeout: 30))
     // the throw to go, then our six batons (or the computer's turn first): a whole turn of ours
     var thrown = 0
     var steps = 0
@@ -163,7 +172,7 @@ final class VisionTests: XCTestCase {
   /// VISION_FAKE_SWING): the pinch at the wood takes it, the pull winds the arm back,
   /// opening the fingers starts the swing, a pinch on the mark throws, and it lands with a verdict.
   @MainActor func testATrackedSwingThrows() throws {
-    let app = launch(hold: false, extra: ["VISION_FAKE_SWING": "1"])
+    let app = launch(extra: ["VISION_FAKE_SWING": "1"])
     let practice = element(app, "practice")
     XCTAssertTrue(practice.waitForExistence(timeout: 30))
     element(app, "scene-day").tap()
@@ -177,10 +186,11 @@ final class VisionTests: XCTestCase {
   }
 
   /// The simulator has no hand tracking, as a headset whose player tapped Don't Allow has
-  /// none: at life size the coach line and the board say the hand's pull needs it, the board
-  /// offers Throw by holding in one press, and the throw then works (QA visionos 9, M4).
-  @MainActor func testWithoutHandTrackingTheBoardOffersThrowByHolding() throws {
-    let app = launch(hold: false)
+  /// none: at life size the coach line and the board say the hand's pull needs it and point
+  /// to THROW, and the press throw works (QA visionos 9, M4). The display by the wood shows
+  /// the throw's steps and, after the release, how it was timed.
+  @MainActor func testWithoutHandTrackingTheBoardsThrowWorks() throws {
+    let app = launch()
     let practice = element(app, "practice")
     XCTAssertTrue(practice.waitForExistence(timeout: 30))
     element(app, "scene-day").tap()
@@ -189,36 +199,40 @@ final class VisionTests: XCTestCase {
     XCTAssertTrue(off.waitForExistence(timeout: 30), "the board says the swing is off")
     let coach = element(app, "coach")
     XCTAssertTrue(coach.waitForExistence(timeout: 20))
-    XCTAssertTrue(coach.label.contains("hand tracking") && coach.label.contains("Throw by holding"), coach.label)
-    XCTAssertFalse(element(app, "hold-to-throw").exists)
+    XCTAssertTrue(coach.label.contains("hand tracking") && coach.label.contains("THROW on the board"), coach.label)
+    let press = element(app, "press-throw")
+    XCTAssertTrue(press.waitForExistence(timeout: 10))
+    XCTAssertEqual(press.label, "Throw")
+    XCTAssertEqual(press.value as? String, "Wind back")
+    let hud = element(app, "timed-hud")
+    XCTAssertTrue(hud.waitForExistence(timeout: 10), "the quiet display waits by the wood")
     Thread.sleep(forTimeInterval: 1.5)
-    shot("hands-off-board")
-    let on = element(app, "hold-on")
-    XCTAssertTrue(on.exists)
-    on.tap()
-    let hold = element(app, "hold-to-throw")
-    XCTAssertTrue(hold.waitForExistence(timeout: 10))
-    XCTAssertFalse(off.exists, "the notice goes once Throw by holding is on")
-    XCTAssertEqual(hold.label, "Throw")
-    // and the throw it offers works
+    shot("hud-01-waiting")
+    press.tap()
+    XCTAssertEqual(press.value as? String, "Swing")
+    Thread.sleep(forTimeInterval: 0.6)
+    shot("hud-02-winding")
     let line = element(app, "board-line")
-    hold.press(forDuration: 1.85)
+    press.tap()
+    press.tap()
+    Thread.sleep(forTimeInterval: 0.3)
+    shot("hud-03-released")
     let landed = NSPredicate(format: "label != %@ AND label != %@", "Throw at a kubb", "")
     XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landed, object: line)], timeout: 30), .completed)
+    XCTAssertFalse(line.label.contains("SLOW"), line.label)
     Thread.sleep(forTimeInterval: 1)
-    shot("hands-off-holding-thrown")
+    shot("hands-off-press-thrown")
   }
 
-  /// Without Throw by holding, the wood waits at the table's near edge for a pinch.
+  /// The wood waits at the table's near edge for a pinch, with the display beside it.
   @MainActor func testTheTableOffersTheWood() throws {
-    let app = launch(hold: false)
+    let app = launch()
     let practice = element(app, "practice")
     XCTAssertTrue(practice.waitForExistence(timeout: 30))
     element(app, "scene-tournament").tap()
     practice.tap()
     let switchPlace = element(app, "switch-place")
     XCTAssertTrue(switchPlace.waitForExistence(timeout: 30))
-    XCTAssertFalse(element(app, "hold-to-throw").exists)
     switchPlace.tap()
     XCTAssertTrue(element(app, "board-title").waitForExistence(timeout: 20))
     Thread.sleep(forTimeInterval: 2)
@@ -226,7 +240,7 @@ final class VisionTests: XCTestCase {
   }
 
   @MainActor func testInspectASet() throws {
-    let app = launch(hold: false)
+    let app = launch()
     let open = element(app, "inspect-set")
     XCTAssertTrue(open.waitForExistence(timeout: 30))
     element(app, "scene-neon").tap()
@@ -248,7 +262,7 @@ final class VisionTests: XCTestCase {
       element(app, "scene-\(id)").tap()
       practice.tap()
       let scene = element(app, "board-scene")
-      XCTAssertTrue(element(app, "hold-to-throw").waitForExistence(timeout: 30), id)
+      XCTAssertTrue(element(app, "press-throw").waitForExistence(timeout: 30), id)
       Thread.sleep(forTimeInterval: 1.5)
       shot("07-scene-\(id)")
       XCTAssertFalse(scene.label.isEmpty)
@@ -262,9 +276,9 @@ final class VisionTests: XCTestCase {
     XCTAssertTrue(practice.waitForExistence(timeout: 30))
     element(app, "scene-neon").tap()
     practice.tap()
-    let hold = element(app, "hold-to-throw")
-    XCTAssertTrue(hold.waitForExistence(timeout: 30))
-    hold.press(forDuration: 1.85)
+    let press = element(app, "press-throw")
+    XCTAssertTrue(press.waitForExistence(timeout: 30))
+    pressThrow(press)
     Thread.sleep(forTimeInterval: 1.2)
     shot("04-techno")
     let line = element(app, "board-line")
@@ -359,7 +373,7 @@ final class VisionTests: XCTestCase {
 
   /// Inspect a set opens beside Home, so Home's buttons stay pressable for a second set.
   @MainActor func testTwoSetsFromHome() throws {
-    let app = launch(hold: false)
+    let app = launch()
     let open = element(app, "inspect-set")
     XCTAssertTrue(open.waitForExistence(timeout: 30))
     element(app, "scene-mars").tap()

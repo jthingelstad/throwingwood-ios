@@ -103,15 +103,12 @@ struct MatchPanel: View {
       // the swing cannot be used: why, how to allow it, and the throw that needs no hands
       VStack(alignment: .leading, spacing: 8) {
         ForEach(lines, id: \.self) { Text($0).font(.callout).fixedSize(horizontal: false, vertical: true) }
-        Button(HandAccess.holdButton) { game.holdToThrow = true }
-          .buttonStyle(.borderedProminent)
-          .accessibilityIdentifier("hold-on")
       }
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("hands-off")
     }
-    if game.holdToThrow && game.canThrow {
-      HoldToThrow(game: game)
+    if game.canThrow {
+      PressThrow(game: game)
     }
     HStack(spacing: 12) {
       if b.over {
@@ -149,7 +146,6 @@ struct MatchPanel: View {
             }
             .accessibilityIdentifier("change-scene")
           }
-          Toggle("Throw by holding", isOn: $game.holdToThrow)
           if let version = game.session?.versionLabel.text { Text(version) }
         }
         .accessibilityIdentifier("more")
@@ -172,38 +168,34 @@ struct MatchPanel: View {
   }
 }
 
-/// Look at the target, pinch and hold, let go: the accessibility throw. The ring on the
-/// pitch fills as it charges; its mark is the planned strength.
-struct HoldToThrow: View {
+/// THROW: the timed throw on three presses (`PressPull`, the web's One key), for anyone who
+/// cannot pull and pinch in space, without hand tracking, and for VoiceOver and Switch
+/// Control, whose activate is a press. The first press winds the arm back (the display by
+/// the wood shows it reach the power band), the second starts the swing, the third
+/// releases on the solid mark. It replaced Throw by holding (the owner, 2026-12-04).
+struct PressThrow: View {
   let game: Game
-  @GestureState private var held = false
 
   var body: some View {
-    let charging = game.charge != nil
-    Text(charging ? "Let go to throw" : "Hold to throw")
-      .font(.title2.bold())
-      .frame(maxWidth: .infinity, minHeight: 64)
-      .background(charging ? Color.accentColor.opacity(0.55) : Color.white.opacity(0.14), in: .capsule)
-      .contentShape(.capsule)
-      .hoverEffect()
-      .gesture(DragGesture(minimumDistance: 0)
-        .updating($held) { _, s, _ in s = true }
-        .onChanged { _ in if game.charge == nil { game.beginCharge() } }
-        .onEnded { _ in game.endCharge() })
-      // let go ends the charge in onEnded, which may come after the state resets; a hold
-      // the system took away (no onEnded) throws nothing
-      .onChange(of: held) {
-        guard !held else { return }
-        DispatchQueue.main.async { if game.charge != nil { game.cancelCharge() } }
+    let next = game.pressNext
+    let lit = next != "Wind back"
+    Button {
+      game.press(at: Game.now)
+    } label: {
+      VStack(spacing: 2) {
+        Text(lit ? next.uppercased() : "THROW").font(.title2.bold())
+        if !lit {
+          Text("Press to wind back, again to swing, again on the mark").font(.caption).foregroundStyle(.secondary)
+        }
       }
-      .accessibilityIdentifier("hold-to-throw")
-      .accessibilityAddTraits(.isButton)
-      // VoiceOver's activate is a tap, which cannot hold: it throws at the planned strength
-      // (QA visionos 1)
-      .accessibilityLabel(charging ? "Let go to throw" : "Throw")
-      .accessibilityHint("Throws at the planned strength, the mark on the ring, toward the target.")
-      .accessibilityAction { game.throwAtPlannedStrength() }
-      .accessibilityAction(named: "Throw at the planned strength") { game.throwAtPlannedStrength() }
+      .frame(maxWidth: .infinity, minHeight: 64)
+    }
+    .buttonStyle(.bordered)
+    .tint(lit ? .accentColor : nil)
+    .accessibilityIdentifier("press-throw")
+    .accessibilityLabel("Throw")
+    .accessibilityValue(next)
+    .accessibilityHint(HandAccess.pressHow)
   }
 }
 

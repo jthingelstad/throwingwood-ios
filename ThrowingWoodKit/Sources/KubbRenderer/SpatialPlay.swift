@@ -181,10 +181,6 @@ extension PitchSession {
     try replan(stance ? "setStance" : "setTarget", #"{"x":\#(x),"y":\#(y),"snap":\#(snap)}"#)
   }
 
-  /// The planned draw for this throw, a fraction of the Direct stroke's full draw: the
-  /// charge a fallback throw needs to go the planned distance.
-  public var spatialPlannedDraw: Double { directPlannedDraw }
-
   /// A recording is playing (a throw landing, the computer's or the player's).
   public var hasPlayback: Bool { playback != nil }
 
@@ -350,33 +346,43 @@ extension PitchSession {
   }
 }
 
-/// The one fallback for a person who cannot swing: look at the target, pinch and hold to
-/// charge, open the fingers to throw. The charge rises at a fixed pace, so the same hold
-/// always makes the same throw; the planned draw is marked on the charge so it can be hit.
-public enum SpatialCharge {
-  /// Seconds from nothing to the full draw (1.45 of the Direct stroke's draw).
-  public static let fullSeconds = 2.6
-  public static let fullDraw = 1.45
-  /// The draw after holding for `seconds`.
-  public static func draw(after seconds: Double) -> Double {
-    max(0, min(fullDraw, seconds / fullSeconds * fullDraw))
+/// The timed throw on presses alone (the web's One key, `keyPullDps`): for a person who
+/// cannot pull and pinch in space, VoiceOver (whose activate is a press) and Switch
+/// Control. The first press starts winding the arm back at a steady 120 degrees a second,
+/// the second starts the swing, the third releases it on the solid mark. Only the pull is
+/// the press's: the swing, the release and the samples are `TimedThrow`'s own, so a press
+/// throw is the same throw a hand's or a phone's is, and its error the player's timing
+/// alone. It replaced Throw by holding (the owner, 2026-12-04: one throw everywhere).
+public enum PressPull {
+  /// Degrees a second the arm winds back while pressed (the web's `tune.keyPullDps`).
+  public static let dps = 120.0
+  /// The stroke's unit: any will do, the pull is set by time held.
+  static let unit = 1_000.0
+
+  /// A stroke begun by a press at `time`.
+  public static func stroke(at time: TimeInterval) -> TimedThrow { TimedThrow(y: 0, time: time, unit: unit) }
+
+  /// The arm wound back after `seconds` of winding.
+  public static func back(after seconds: Double) -> Double {
+    min(TimedThrow.tune.maxBack, dps * max(0, seconds))
   }
-  /// The hold that reaches `draw`.
-  public static func seconds(for draw: Double) -> Double { max(0, draw) / fullDraw * fullSeconds }
-  /// A smooth, even return at a steady pace: the delivery a held charge makes. Nil when the
-  /// charge was too short to be a throw. The pace is a full flick (speed 8, the Direct
-  /// stroke's fastest; `frames` gives the engine's full flick from 6.8 up): a slower one
-  /// is a slow flick, SLOW and short of the planned draw's distance however well it is held.
-  public static func delivery(draw: Double) -> DirectStroke.Delivery? {
-    guard draw >= 0.12 else { return nil }
-    let steps = (1...10).map { DirectStroke.Delivery.Step(time: Double($0) * 0.018, position: Double($0) / 10) }
-    return .init(draw: min(fullDraw, draw), speed: 8, finish: 0, lean: 0, bend: 0, forward: steps, course: 0)
+
+  /// The stroke wound for `seconds` since its press.
+  public static func track(_ stroke: inout TimedThrow, after seconds: Double) {
+    stroke.track(y: back(after: seconds) / TimedThrow.tune.pullPerUnit * unit)
   }
-  /// The delivery of a hold let go exactly on the ring's mark: the session's planned draw
-  /// (Vision Pro's VoiceOver throw, which cannot hold). Nil when there is no throw to plan.
-  @MainActor public static func planned(_ session: PitchSession) -> DirectStroke.Delivery? {
-    guard session.canAim else { return nil }
-    return delivery(draw: session.spatialPlannedDraw)
+
+  /// The words over the meter for a press throw, in place of the hand's.
+  public static func words(_ prompt: String?) -> String? {
+    switch prompt {
+    case "PULL DOWN ↓": "WINDING BACK…"
+    case "LET GO TO SWING!": "PRESS TO SWING!"
+    case "EASE OFF ↑": "PAST THE BAND: PRESS"
+    case "TAP ON THE SOLID MARK!": "PRESS ON THE SOLID MARK!"
+    case "TOO LATE: TAP SOONER": "TOO LATE: PRESS SOONER"
+    case "PULL FURTHER, THEN LET GO": "WIND FURTHER, THEN PRESS"
+    default: prompt
+    }
   }
 }
 
