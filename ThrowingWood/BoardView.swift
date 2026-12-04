@@ -60,7 +60,7 @@ import UIKit
       PitchRenderer.draw(
         in: ctx, size: bounds.size, camera: pitch.shownCamera, scene: pitch.scene, look: look,
         effects: pitch.effects, time: pitch.lookTime, reduced: reduced,
-        neighbours: live ? model.neighbours.drawn(turned: pitch.scene.neighboursTurned) : nil)
+        neighbours: live ? model.neighbours.drawn(turned: pitch.scene.neighboursTurned) : nil, scenery: true)
     }
     var timingNeighbours: TournamentNeighbours { model.neighbours }
     var timingRate: Int { window?.windowScene?.screen.maximumFramesPerSecond ?? 60 }
@@ -581,7 +581,8 @@ import UIKit
           : pitch.scene.scenery)
         : shownScene, look: look,
       effects: backdrop ? nil : pitch.effects, time: pitch.lookTime, reduced: reduced,
-      neighbours: backdrop ? nil : model.neighbours.drawn(turned: pitch.scene.neighboursTurned))
+      neighbours: backdrop ? nil : model.neighbours.drawn(turned: pitch.scene.neighboursTurned),
+      scenery: true)
     #if targetEnvironment(simulator)
       if matchReview == "neighbourstiming" { neighbourTiming.frame(board: self, look: look, reduced: reduced) }
       if reviewMode != nil || matchReview != nil { writeReviewLayout() }

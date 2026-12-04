@@ -115,7 +115,8 @@ struct SceneTiles: View {
     let picture = Canvas { ctx, size in
       ctx.withCGContext { cg in
         PitchRenderer.draw(
-          in: cg, size: size, camera: PitchScene.postcard, scene: scenery.dressed(scene.id), look: scene.id)
+          in: cg, size: size, camera: PitchScene.postcard, scene: scenery.dressed(scene.id), look: scene.id,
+          scenery: true)
       }
     }
     .aspectRatio(96 / 56, contentMode: .fit)
