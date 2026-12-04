@@ -270,8 +270,9 @@ plate: two fingers walk the stance (across for the line, up and down for forward
 back), and VoiceOver keeps an adjustable Stand element. The Meter (Clock, Linear, Direct)
 and Meter side settings are gone, and with them the iPhone's direct stroke and the clock
 and linear drags; the Vision Pro still throws with `DirectStroke` and `SpatialPlay` until
-its port. The heavy bar and clock drawings (`LinearMeterHUD`, the dial) are no longer
-drawn on the iPhone; their geometry stays for layout.
+its port. The heavy bar and clock drawings, the old nudge's and coach line's drawing
+went in 1.11 (`LinearMeterHUD`, `NudgeHUD`, `CoachHUD`, the dial); their geometry stays
+for layout.
 Below is the bar's and the clock's geometry, which the layout still uses; where it speaks
 of a choice of meter, of drawing it, or of strokes and drags, that is history.
 
