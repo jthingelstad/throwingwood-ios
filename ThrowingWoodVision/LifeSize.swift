@@ -445,10 +445,13 @@ struct WoodComponent: Component {}
     let rest = anchor.room(anchoredSpot + [side * 0.24, 0, -0.08])
     restPoint = [rest.x, hip, rest.z]
     if !game.swinging { swingFrom = nil }
-    if let f = swingFrom, let arm = game.timed.map({ $0.arm(at: Game.now) }) {
+    if let f = swingFrom, let stroke = game.timed {
       // let go: the wood swings on from the hand, forward along the throw as the arm sweeps
-      // and rising a little past the bottom, so the eye follows the stroke to the release
-      let back = Float(f.pull.distance(forBack: -arm))
+      // and rising a little past the bottom, so the eye follows the stroke to the release.
+      // `along` points back toward the person; the hand was let go at the pulled arm, so
+      // the wood moves by the arm's travel since (Codex on PR 147)
+      let arm = stroke.arm(at: Game.now)
+      let back = Float(f.pull.distance(forBack: -arm - stroke.back))
       let along = anchor.rotation.act(simd_quatf(angle: -aimYaw(game), axis: [0, 1, 0]).act([0, 0, 1]))
       let rise = Float(f.pull.full) * 0.5 * (1 - cos(Float(min(120, abs(arm))) * .pi / 180))
       wood.position = f.origin + along * back + [0, rise, 0]
