@@ -80,12 +80,17 @@ import QuartzCore
   @Test func theFieldIsOnlyForTheTournament() throws {
     for look in SceneID.catalogue.map(\.id) + [nil, "moon"] {
       let w = TournamentNeighbours.want(look: look, inMatch: true, reduced: false, seed: 3)
-      #expect((w != nil) == (look == "tournament"), "\(look ?? "nil")")
+      #expect((w != nil) == (look == "tournament" || look == "court"), "\(look ?? "nil")")
     }
     #expect(TournamentNeighbours.want(look: "tournament", inMatch: false, reduced: false, seed: 3) == nil)
     #expect(TournamentNeighbours.want(look: "tournament", inMatch: true, reduced: true, seed: 3) == nil)
     // the grid in every layout
     #expect(TournamentNeighbours.want(look: "tournament", inMatch: true, reduced: false, seed: 3) == .init(seed: 3, row: false))
+    // the Court's row of two, one either side (the web's NEIGHBOUR_SCENES)
+    let court = TournamentNeighbours.want(look: "court", inMatch: true, reduced: false, seed: 3)
+    #expect(court == .init(seed: 3, row: true, scene: "court", count: 2))
+    #expect(court?.openArgs == #"{"seed":3,"scene":"court","layout":"row","count":2,"now":0}"#)
+    #expect(TournamentNeighbours.want(look: "court", inMatch: true, reduced: true, seed: 3) == nil)
     let n = TournamentNeighbours()
     for look in ["day", "beach", "night", "neon", "minnesota", "bw"] {
       n.want(TournamentNeighbours.want(look: look, inMatch: true, reduced: false, seed: 3))
@@ -109,6 +114,21 @@ import QuartzCore
     #expect(draw("tournament", reduced: true, live) == draw("tournament", reduced: true, nil))
     #expect(draw("day", reduced: false, live) == draw("day", reduced: false, nil))
     #expect(draw("tournament", reduced: false, live) != draw("tournament", reduced: false, nil))
+  }
+
+  /// The Court's two neighbours play live, either side of the player's court.
+  @Test func theCourtsNeighboursPlayLive() throws {
+    let n = TournamentNeighbours()
+    n.want(TournamentNeighbours.want(look: "court", inMatch: true, reduced: false, seed: 4))
+    Self.run(n, seconds: 30) { n.live }
+    #expect(n.live)
+    let field = try #require(n.drawn(turned: false))
+    #expect(field.scene == "court")
+    #expect(Set(field.pitches.map(\.dx)) == [-8, 8])
+    #expect(field.pitches.allSatisfy { $0.dy == 0 })
+    let turned = try #require(n.drawn(turned: true))
+    #expect(Set(turned.pitches.map(\.dx)) == [-8, 8])
+    n.close()
   }
 
   /// The player's match plays to the same hashes with the neighbours running beside it,

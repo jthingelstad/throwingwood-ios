@@ -423,11 +423,35 @@ private final class FieldEngine: @unchecked Sendable {
   /// grid (the owner: "a grid of pitches that are all live"): the thrower's camera frames
   /// the player's own pitch, so the engine's row for a phone on its side would leave every
   /// neighbour out of the aim. `row` stays for a host that wants it.
+  ///
+  /// The Court (engine 1.13.4, web 1.40.0) opens the engine's row of two instead: a court
+  /// either side of the player's, at x -8 and +8, each playing inside its own boards (the
+  /// owner, 2026-12-04: "both live just like in tournament… it has the feel of an indoor
+  /// Kubb court then"). `scene` is the engine's scene the field is opened for.
   public struct Want: Equatable, Sendable {
     public let seed: Int, row: Bool
-    public init(seed: Int, row: Bool = false) {
+    public let scene: String
+    /// The pitches in a row (nil: the engine's own count).
+    public let count: Int?
+    public init(seed: Int, row: Bool = false, scene: String = "tournament", count: Int? = nil) {
       self.seed = seed
       self.row = row
+      self.scene = scene
+      self.count = count
+    }
+    /// `neighbours.open`'s arguments (the web's NEIGHBOUR_SCENES).
+    var openArgs: String {
+      let n = count.map { #","count":\#($0)"# } ?? ""
+      return #"{"seed":\#(seed),"scene":"\#(scene)","layout":"\#(row ? "row" : "grid")"\#(n),"now":0}"#
+    }
+  }
+  /// The scenes with live neighbours and how the engine lays them out (the web's
+  /// `NEIGHBOUR_SCENES`): the Tournament's grid round the pitch, the Court's row of two.
+  public static func layout(_ look: String?, seed: Int) -> Want? {
+    switch SceneID.shown(look) {
+    case "tournament": Want(seed: seed)
+    case "court": Want(seed: seed, row: true, scene: "court", count: 2)
+    default: nil
     }
   }
   /// The budget of each `advance` (docs/CLIENTS.md: 2 ms keeps eight pitches to about
@@ -456,13 +480,13 @@ private final class FieldEngine: @unchecked Sendable {
   public init() {}
 
   /// What a screen wants (the app asks each frame and on every change): live neighbours
-  /// only in the Tournament scene (`look`, the match's or practice's), only while a match,
-  /// a practice or a watched match is on the screen or paused under its menu (`inMatch`),
-  /// and never under Reduce Motion (`reduced`: the fixed pitches, and no second engine).
-  /// The grid in every layout, upright and on its side.
+  /// only in the Tournament and the Court (`look`, the match's or practice's), only while a
+  /// match, a practice or a watched match is on the screen or paused under its menu
+  /// (`inMatch`), and never under Reduce Motion (`reduced`: the fixed pitches, and no second
+  /// engine). The Tournament's grid in every layout, upright and on its side; the Court's row.
   public static func want(look: String?, inMatch: Bool, reduced: Bool, seed: @autoclosure () -> Int) -> Want? {
-    guard SceneID.shown(look) == "tournament", inMatch, !reduced else { return nil }
-    return Want(seed: seed())
+    guard inMatch, !reduced, layout(look, seed: 0) != nil else { return nil }
+    return layout(look, seed: seed())
   }
 
   /// The second engine has been made (it is made on the first open, never before).
@@ -498,7 +522,7 @@ private final class FieldEngine: @unchecked Sendable {
     clock = 0
     heard = 0
     let box = box
-    let args = #"{"seed":\#(want.seed),"scene":"tournament","layout":"\#(want.row ? "row" : "grid")","now":0}"#
+    let args = want.openArgs
     pending = true
     queue.async {
       do {
@@ -590,12 +614,15 @@ private final class FieldEngine: @unchecked Sendable {
     let projection = session.scene.projection(size, session.shownCamera)
     let screen = CGRect(origin: .zero, size: size).insetBy(dx: -24, dy: -24)
     let turned = session.scene.neighboursTurned
+    let court = open?.scene == "court"
     var any = false
     for p in field.pitches where fresh.contains(p.id) || NeighbourField.moving(p, clock) {
       let ox = turned ? -p.offset.x : p.offset.x, oy = turned ? -p.offset.y : p.offset.y
+      // a Court's ground runs to its boards, 3.5 m past either baseline
+      let y0 = court ? -3.5 : -2.0, y1 = court ? 11.5 : 10.0
       let box = projection.polygon([
-        V3(ox - 3.5, oy - 2, 0), V3(ox + 3.5, oy - 2, 0), V3(ox + 3.5, oy + 10, 0), V3(ox - 3.5, oy + 10, 0),
-        V3(ox - 3.5, oy + 10, 2), V3(ox + 3.5, oy - 2, 2),
+        V3(ox - 3.5, oy + y0, 0), V3(ox + 3.5, oy + y0, 0), V3(ox + 3.5, oy + y1, 0), V3(ox - 3.5, oy + y1, 0),
+        V3(ox - 3.5, oy + y1, 2), V3(ox + 3.5, oy + y0, 2),
       ])
       if box.count >= 3, path(box).boundingBoxOfPath.intersects(screen) {
         any = true
@@ -609,8 +636,8 @@ private final class FieldEngine: @unchecked Sendable {
   /// The field to draw now, turned for Team B's view (`turned`); nil until it has
   /// answered, or once it has failed (the static pitches draw instead).
   public func drawn(turned: Bool) -> LiveNeighbours? {
-    guard live else { return nil }
-    return LiveNeighbours(pitches: field.drawn(at: clock, turned: turned))
+    guard live, let open else { return nil }
+    return LiveNeighbours(pitches: field.drawn(at: clock, turned: turned), scene: open.scene)
   }
 
   /// The cues come due since the last take, `NeighbourSounds.stale` at most behind the
@@ -655,4 +682,6 @@ private final class FieldEngine: @unchecked Sendable {
 /// The live neighbours of one frame, ready to draw (`PitchRenderer.draw`'s `neighbours`).
 public struct LiveNeighbours {
   let pitches: [NeighbourPitch]
+  /// The scene the field was opened for: drawn only in it.
+  var scene = "tournament"
 }
