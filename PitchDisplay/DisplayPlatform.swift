@@ -20,14 +20,17 @@ enum DisplayDevice {
     static let full = "iPad"
   #endif
 
-  /// The screens and the match's start and finish (docs/ANALYTICS.md): the TV's own, or
-  /// the iPad display's. The other actions (pitch_hosted, play_again, computer_added,
-  /// attract_started, kiosk_joined) are the same names, told apart by the platform.
+  /// The screens (docs/ANALYTICS.md): the TV's own, or the iPad display's. A match on the
+  /// display's pitch starts and finishes under the shared names every client counts
+  /// (match_started_online, match_finished_online; the web's docs/ANALYTICS.md), so one
+  /// dashboard adds them up; the screens and the platform say where it was. The other
+  /// actions (pitch_hosted, play_again, computer_added, attract_started, kiosk_joined) are
+  /// the same names on both, told apart by the platform.
   static let startScreen: CountedScreen = isTV ? .tvStart : .displayStart
   static let lobbyScreen: CountedScreen = isTV ? .tvLobby : .displayLobby
   static let matchScreen: CountedScreen = isTV ? .tvMatch : .displayMatch
-  static let matchStarted: CountedAction = isTV ? .tvMatchStarted : .displayMatchStarted
-  static let matchFinished: CountedAction = isTV ? .tvMatchFinished : .displayMatchFinished
+  static let matchStarted: CountedAction = .matchStartedOnline
+  static let matchFinished: CountedAction = .matchFinishedOnline
 }
 
 #if os(tvOS)
