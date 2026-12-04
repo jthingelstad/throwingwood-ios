@@ -1,4 +1,5 @@
 import Foundation
+import KubbPitch
 
 /// Your online games (the owner, 2026-12-04: kept on each device, nothing sent; the web's
 /// src/net/history.js, field for field): every game this device plays a side in on a
@@ -122,9 +123,11 @@ extension PitchLink {
   }
   /// One game's replay alone (the web's embed, `/e/<code>#<n>`): read only, never
   /// joining the pitch, which is what WATCH opens in the app (the owner, 2026-12-04:
-  /// the web's replay in the app until the app has a replay viewer of its own).
-  public static func replayURL(code: String, n: Int) -> URL {
-    URL(string: "https://play.throwingwood.com/e/\(code)#\(n)")!
+  /// the web's replay in the app until the app has a replay viewer of its own). On the
+  /// game's host as `PitchEndpoints.game` gives it: this machine's on a simulator, never
+  /// production while testing.
+  public static func replayURL(code: String, n: Int, on origin: URL = PitchEndpoints.game) -> URL {
+    URL(string: "\(origin.absoluteString.trimmingSuffix("/"))/e/\(code)#\(n)")!
   }
   /// The game a link names by its fragment (`#2`), or nil.
   public static func game(in input: String) -> Int? {
@@ -162,5 +165,11 @@ public enum OnlineGameWords {
     parts.append(
       g.end == nil ? "Not finished" : g.winner == nil ? "Over" : g.winner == g.side ? "You won" : "You lost")
     return parts.joined(separator: " · ")
+  }
+}
+
+extension String {
+  fileprivate func trimmingSuffix(_ suffix: String) -> String {
+    hasSuffix(suffix) ? String(dropLast(suffix.count)) : self
   }
 }
