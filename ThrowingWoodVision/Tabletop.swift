@@ -52,7 +52,7 @@ struct TabletopView: View {
       rig.active = phase == .active
       // in the background a computed throw lands and is kept, and nothing stays held
       if phase != .active {
-        rig.dropGrip()
+        rig.dropGrip(game: game)
         game.background()
       }
     }
@@ -63,7 +63,7 @@ struct TabletopView: View {
       DispatchQueue.main.async {
         guard let was = rig.pinch else { return }
         rig.pinch = nil
-        if was == .wood { rig.dropGrip() }
+        if was == .wood { rig.dropGrip(game: game) }
         if was == .ground, game.charge != nil { game.cancelCharge() }
       }
     }
@@ -264,9 +264,13 @@ struct TabletopView: View {
   }
 
   /// The wood let go without a throw (a pinch the system cancelled).
-  func dropGrip() {
+  /// The grip let go with nothing thrown: a pull still held is dropped too, or the next
+  /// pinch would find the old stroke and take nothing (Codex on PR 147).
+  func dropGrip(game: Game) {
+    guard grip != nil else { return }
     grip = nil
     swingFrom = nil
+    if game.timed?.phase == .pull { game.cancelTimed() }
   }
 
   /// The drag let go at `time`: the swing starts, and the next pinch is the release.
