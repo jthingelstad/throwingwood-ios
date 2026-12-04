@@ -107,6 +107,37 @@ import Testing
     ThrowHud.draw(ctx, g, dial(phase: "swinging", arm: 20, back: 100), alpha: 0.5, mono: true)
   }
 
+  /// A narrow band (4 degrees at 8 m) shows round the knob pulled into it (web PR 242):
+  /// its end marks reach `wing` past the knob, and the knob is a ring while pulling,
+  /// solid while swinging.
+  @Test func theNarrowBandShowsRoundTheKnob() {
+    #expect(ThrowHud.tune.wing == 7)
+    let g = ThrowHud.summon(at: CGPoint(x: 300, y: 400), size: phone, safe: safe)
+    let narrow = { (phase: String) in
+      DialState(
+        phase: phase, arm: -129, crank: -129, back: 129, deadDeg: 0, overDeg: 0, powerLo: 127, powerHi: 131,
+        releaseLo: 55, releaseHi: 65, lastBack: nil, lastStop: nil, crossings: nil, prompt: nil)
+    }
+    func alphaAt(_ d: DialState, _ p: CGPoint) -> UInt8 {
+      let ctx = CGContext(
+        data: nil, width: 390, height: 844, bitsPerComponent: 8, bytesPerRow: 390 * 4,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+      // UIKit's top-left origin, as the app draws
+      ctx.translateBy(x: 0, y: 844)
+      ctx.scaleBy(x: 1, y: -1)
+      ThrowHud.draw(ctx, g, d, alpha: 1, mono: false)
+      let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
+      return px[(Int(p.y) * 390 + Int(p.x)) * 4 + 3]
+    }
+    let x = g.knobX, ky = g.y(arm: -129)
+    let end = g.y(arm: -127)
+    // an end mark beside the knob, past its edge (14 + 3 pt out)
+    #expect(alphaAt(narrow("winding"), CGPoint(x: x + 17, y: end)) > 100)
+    // the knob's middle: open while pulling, solid while swinging
+    #expect(alphaAt(narrow("swinging"), CGPoint(x: x + 6, y: ky + 6)) > 200)
+    #expect(alphaAt(narrow("winding"), CGPoint(x: x + 6, y: ky + 6)) < alphaAt(narrow("swinging"), CGPoint(x: x + 6, y: ky + 6)))
+  }
+
   @Test func standHasNoPlate() {
     #expect(TrayPlate.column == [.arc, .tilt])
     let frames = TrayFrames(

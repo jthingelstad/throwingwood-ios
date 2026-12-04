@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import KubbPitch
 import Testing
@@ -84,6 +85,26 @@ import Testing
     let back = (try #require(dial.powerLo) + #require(dial.powerHi)) / 2
     let stop = (try #require(dial.releaseLo) + #require(dial.releaseHi)) / 2
     return (back, stop)
+  }
+
+  /// The pull's scale follows the room under the press (the web's Game.pullUnit): a press
+  /// mid-screen on a phone keeps one short edge; a low press on a tall iPad window gets a
+  /// quicker pull, so the whole 175 degrees fits above the foot.
+  @Test func thePullFitsTheRoomUnderThePress() {
+    let phone = CGSize(width: 402, height: 874)
+    #expect(TimedThrow.pullUnit(y: 437, size: phone) == 402)
+    let ipad = CGSize(width: 1032, height: 1376)
+    for y in [1000.0, 1100, 1250] {
+      let unit = TimedThrow.pullUnit(y: y, size: ipad)
+      #expect(unit < 1032)
+      // the pull for the whole backswing ends above the foot
+      #expect(y + 175 / TimedThrow.tune.pullPerUnit * unit <= 1376 - 8 + 1e-9)
+    }
+    // at the very foot a quarter's room still: a quarter of the short edge per 175
+    #expect(abs(TimedThrow.pullUnit(y: 1376, size: ipad) - 1032 * 0.25) < 1e-9)
+    var s = TimedThrow(y: 1100, time: 0, unit: TimedThrow.pullUnit(y: 1100, size: ipad))
+    s.track(y: 1376 - 8)
+    #expect(abs(s.back - 175) < 1e-6)
   }
 
   /// The heads-up display draws its stripes and solid mark from the dial it is handed: the
