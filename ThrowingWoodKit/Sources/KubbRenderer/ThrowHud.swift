@@ -26,6 +26,11 @@ public enum ThrowHud {
     public var offset: CGFloat = 64
     public var railAlpha: CGFloat = 0.45
     public var stripeAlpha: CGFloat = 0.7
+    /// Past the knob's edge on each side, the power band's two end marks (web PR 242): a
+    /// narrow band (4 degrees at 8 m on the Standard throw, a few points) still shows round
+    /// the knob pulled into it; the knob is also a ring while pulling, so the stripes show
+    /// through it.
+    public var wing: CGFloat = 7
     public var shadowAlpha: CGFloat = 0.35  // the soft shadow under every mark
     public var shadowBlur: CGFloat = 4
     public var release: UInt32 = 0xffd23f  // the solid mark: the game's go colour, marigold
@@ -208,11 +213,14 @@ public enum ThrowHud {
       let y1 = g.y(arm: -lo), y2 = g.y(arm: -hi)
       let reached = d.back >= lo
       let n = max(2, Int((abs(y2 - y1) / 5).rounded()))
+      let wing = t.knob + t.wing
       soft {
         for i in 0...n {
           let y = y1 + (y2 - y1) * CGFloat(i) / CGFloat(n)
+          // the two ends reach past the knob, the stripes between them the band's width
+          let w = i == 0 || i == n ? wing : t.band / 2
           line(
-            CGPoint(x: x - t.band / 2, y: y), CGPoint(x: x + t.band / 2, y: y), white, 2,
+            CGPoint(x: x - w, y: y), CGPoint(x: x + w, y: y), white, 2,
             mono || reached ? 1 : t.stripeAlpha)
         }
       }
@@ -242,18 +250,30 @@ public enum ThrowHud {
       let y = g.y(arm: -d.back)
       line(CGPoint(x: x - t.band / 2 - 3, y: y), CGPoint(x: x + t.band / 2 + 3, y: y), white, 2, mono ? 1 : 0.7)
     }
-    // the knob
+    // the knob: solid as it swings; a ring while it is pulled, so the power band under it
+    // shows through
     let ky = g.y(arm: d.arm)
-    let knob = CGRect(x: x - t.knob, y: ky - t.knob, width: 2 * t.knob, height: 2 * t.knob)
+    let ring = d.phase != "swinging"
+    func circle(_ r: CGFloat) -> CGRect { CGRect(x: x - r, y: ky - r, width: 2 * r, height: 2 * r) }
     soft {
       ctx.setAlpha(alpha * (mono ? 1 : 0.95))
-      ctx.setFillColor(white)
-      ctx.fillEllipse(in: knob)
+      if ring {
+        ctx.setStrokeColor(white)
+        ctx.setLineWidth(4)
+        ctx.strokeEllipse(in: circle(t.knob - 2))
+      } else {
+        ctx.setFillColor(white)
+        ctx.fillEllipse(in: circle(t.knob))
+      }
     }
     ctx.setAlpha(alpha)
     ctx.setStrokeColor(black)
     ctx.setLineWidth(mono ? 2 : 1.5)
-    ctx.strokeEllipse(in: knob)
+    ctx.strokeEllipse(in: circle(t.knob))
+    if ring {
+      ctx.setLineWidth(1)
+      ctx.strokeEllipse(in: circle(t.knob - 4))
+    }
     ctx.restoreGState()
   }
 

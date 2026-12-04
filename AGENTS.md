@@ -259,7 +259,8 @@ waits, and a drag mostly downward summons a rail on the linear meter's geometry,
 level with the press and 64 pt beside it toward the screen's middle so the finger never
 hides it (the owner, 2026-12-04; light stripes for the power, one marigold release mark, a
 knob; rail 6, bands 28, knob 14, words 19 on the side away from the finger, else the other
-side, else two lines no smaller than 13), held 1.2 s after the tap and gone at 1.6 s; a
+side, else two lines no smaller than 13; the power band's end marks reach 7 pt past the
+knob, a ring while pulling, so a narrow band still shows), held 1.2 s after the tap and gone at 1.6 s; a
 tap or another drag aims. While aiming only light words sit at the foot. Another's throw
 shows on the same marks at the bar's home, faded, WATCH in the thrower's colour. No coach
 line. The idle hint (the nudge's trigger and timings) is a ghost of the one throw beside

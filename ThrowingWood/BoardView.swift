@@ -825,7 +825,8 @@ import UIKit
   /// contact held from the press until the tap, and the heads-up display summoned there.
   @discardableResult private func beginPull(at p: CGPoint, time: TimeInterval) -> Bool {
     guard let contact = pitch.beginMeterInput() else { return false }
-    let unit = Double(min(bounds.width, bounds.height))
+    // the pull's scale follows the room under the press (the web's pullUnit)
+    let unit = TimedThrow.pullUnit(y: Double(p.y), size: bounds.size)
     pull = (TimedThrow(y: Double(p.y), time: time, unit: unit), contact)
     gesture = .pull
     timedLast = nil

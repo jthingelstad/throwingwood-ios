@@ -38,6 +38,17 @@ public struct TimedThrow: Equatable, Sendable {
   }
   public static let tune = Tune()
 
+  /// The pull's scale for a press at `y` in a view `size` (the web's Game.pullUnit, web
+  /// 1.26.0): `pullPerUnit` degrees per short screen edge, but never so slow that the
+  /// whole pull (`maxBack`) needs more room than the view has under the press. Pulling
+  /// from low down is quicker; a press at the very foot still has a quarter's room. `size`
+  /// is the whole view, as the web's canvas: a finger can pull to the glass's edge.
+  public static func pullUnit(y: Double, size: CGSize, tune t: Tune = tune) -> Double {
+    let short = Double(min(size.width, size.height))
+    let room = max(Double(size.height) - y - 8, short * 0.25 * (t.maxBack / t.pullPerUnit))
+    return min(short, room * t.pullPerUnit / t.maxBack)
+  }
+
   public enum Phase: String, Sendable { case pull, swing }
 
   /// A throw to send, or why nothing is thrown.
