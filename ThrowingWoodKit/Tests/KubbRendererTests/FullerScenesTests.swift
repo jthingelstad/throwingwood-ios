@@ -57,6 +57,39 @@ private func draw(
   return bytes(ctx)
 }
 
+/// The drawing's own commands: a PDF recording's content streams (no dates, no ids). Two
+/// pictures that must be the same are compared this way, never as pixels: Quartz can
+/// rasterize the same commands a few pixels differently while other tests draw at the same
+/// time (the full optimized suite, 2 runs in 4, 2026-12-04; the recorded commands were the
+/// same byte for byte).
+private func recording(_ scene: PitchScene, _ look: String, scenery: Bool, time: Double, reduced: Bool = false)
+  -> [Data]
+{
+  let data = NSMutableData()
+  var box = CGRect(x: 0, y: 0, width: 800, height: 480)
+  guard let consumer = CGDataConsumer(data: data as CFMutableData),
+    let ctx = CGContext(consumer: consumer, mediaBox: &box, nil)
+  else { return [] }
+  ctx.beginPDFPage(nil)
+  ctx.translateBy(x: 0, y: 480)
+  ctx.scaleBy(x: 1, y: -1)
+  PitchRenderer.draw(
+    in: ctx, size: box.size, camera: level, scene: scene, look: look, time: time, reduced: reduced,
+    scenery: scenery)
+  ctx.endPDFPage()
+  ctx.closePDF()
+  let pdf = data as Data
+  var streams: [Data] = []
+  var from = pdf.startIndex
+  while let open = pdf.range(of: Data("stream\n".utf8), in: from..<pdf.endIndex),
+    let close = pdf.range(of: Data("\nendstream".utf8), in: open.upperBound..<pdf.endIndex)
+  {
+    streams.append(pdf[open.upperBound..<close.lowerBound])
+    from = close.upperBound
+  }
+  return streams
+}
+
 struct FullerScenesTests {
   @Test func theTablesAreTheWebs() {
     // the web's hash of a JavaScript number truncates it first: hash(7 + -0.62 * 10) is hash(0)
@@ -86,15 +119,15 @@ struct FullerScenesTests {
   func itMovesAndIsStillUnderReduceMotion(_ look: String) throws {
     let scene = try campingScene()
     #expect(draw(scene, look, scenery: true, time: 1.5) != draw(scene, look, scenery: true, time: 9.5))
-    #expect(
-      draw(scene, look, scenery: true, time: 1.5, reduced: true)
-        == draw(scene, look, scenery: true, time: 9.5, reduced: true))
+    let still = recording(scene, look, scenery: true, time: 1.5, reduced: true)
+    #expect(!still.isEmpty && still == recording(scene, look, scenery: true, time: 9.5, reduced: true))
   }
 
   @Test func theBareDayIsUnchanged() throws {
     // an app icon and the snapshot tests draw the day with no scenery: the same picture
     // whether or not time passes
     let scene = try campingScene()
-    #expect(draw(scene, "day", scenery: false, time: 0) == draw(scene, "day", scenery: false, time: 9))
+    let bare = recording(scene, "day", scenery: false, time: 0)
+    #expect(!bare.isEmpty && bare == recording(scene, "day", scenery: false, time: 9))
   }
 }
