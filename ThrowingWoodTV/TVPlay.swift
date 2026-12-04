@@ -116,6 +116,8 @@ enum TVPress { case select, left, right, up, down }
   @ObservationIgnored private var triggerPull = TriggerPull()
   @ObservationIgnored private var size = CGSize(width: 1920, height: 1080)
   @ObservationIgnored private var handoffAge = 0.0
+  /// The header's words as last shown (`frame` bumps `revision` when they change).
+  @ObservationIgnored private var overlayShown = ""
   @ObservationIgnored private var countedOpen = false
   @ObservationIgnored private var controllers: [GCController] = []
   @ObservationIgnored private var connectObserver: NSObjectProtocol?
@@ -421,6 +423,13 @@ enum TVPress { case select, left, right, up, down }
     if countedOpen, s.need?.kind == "over" {
       countedOpen = false
       AppCounter.shared.count(.action(s.need?.kid == true ? .matchFinishedKid : .matchFinishedSolo))
+      bump()
+    }
+    // the session is not observable: the overlay is told when what it shows has moved on
+    // (the computer's throws, the score, the turn), not every frame
+    let shown = [title, counts ?? "", line, help].joined(separator: "\n")
+    if shown != overlayShown {
+      overlayShown = shown
       bump()
     }
     return drew || timed != nil

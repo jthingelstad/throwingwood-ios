@@ -534,6 +534,9 @@ import SwiftUI
   }
 
   private func screenChanged(from old: Screen) {
+    // a TV's own play keeps the screen awake, and the start screen sleeps again unless it
+    // is a kiosk (Codex on PR #149)
+    defer { syncIdle() }
     if screen == .start {
       // the attract match's mix again, and the kiosk pitch is joined again on the next tick
       syncLevel()
