@@ -119,13 +119,13 @@ hence the lines about Safari below.
 > hip: pinch it, swing your arm underhand and open your fingers to throw. Look at a kubb
 > and pinch to aim at it.
 >
-> Without a swing: turn on "Throw by holding" on Home (or More on the board). Then press
-> and hold "Hold to throw" on the board (or look at the target, pinch and hold) and let
-> go: a ring fills at the target and a mark on it shows the planned strength.
+> Without a swing: press "THROW" on the board three times: once to wind back, again to
+> swing, and again as the knob crosses the solid mark on the display by the baton.
+> VoiceOver and Switch Control press it too.
 >
 > If hand tracking is not allowed (Don't Allow at the prompt, or turned off in Settings):
 > the game says so on the board and tells you how to throw without it, by pinching the
-> baton, pulling it back and pushing it forward; Throw by holding works too. Nothing else
+> baton, pulling it back and pushing it forward; THROW on the board works too. Nothing else
 > needs hand tracking.
 >
 > Short of floor: "Tabletop" on the board puts the same match on a table in a volume, to

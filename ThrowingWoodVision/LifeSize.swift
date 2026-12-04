@@ -72,13 +72,12 @@ struct LifeSizeView: View {
     }
     .onChange(of: pinching) {
       // a pinch the system took away (no onEnded, which may come after the state resets):
-      // nothing is thrown, the charge stops
+      // nothing is thrown
       guard !pinching else { return }
       DispatchQueue.main.async {
         guard let was = rig.pinch else { return }
         rig.pinch = nil
         if was == .wood { rig.dropGrip(tracked: false, game: game) }
-        if was == .ground, game.charge != nil { game.cancelCharge() }
       }
     }
     .preferredSurroundingsEffect(rig.dims(game) ? .systemDark : nil)
@@ -116,7 +115,7 @@ struct LifeSizeView: View {
 
   /// One pinch-and-hold, by what it starts on: while the swing sweeps, anything (the
   /// release); the wood (without hand tracking, the pull); or the ground (look there: the
-  /// target, and with Throw by holding, the charge).
+  /// target).
   private var pinchGesture: some Gesture {
     DragGesture(minimumDistance: 0)
       .targetedToAnyEntity()
@@ -131,19 +130,12 @@ struct LifeSizeView: View {
           } else if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
             rig.pinch = .wood
           } else if let id = rig.stage.pieceID(of: v.entity) {
-            // a look at a piece: aim at it (or pick it to raise, or select it to inspect),
-            // and with Throw by holding the same pinch held charges the throw at it
+            // a look at a piece: aim at it (or pick it to raise, or select it to inspect)
             rig.tapped(piece: id, game: game)
-            if game.holdToThrow, game.canThrow {
-              rig.pinch = .ground
-              game.beginCharge()
-            } else {
-              rig.pinch = .other
-            }
+            rig.pinch = .other
           } else if v.entity === rig.stage.ground {
             rig.pinch = .ground
             game.aim(at: v.convert(v.startLocation3D, from: .local, to: rig.stage.root))
-            if game.holdToThrow { game.beginCharge() }
           } else {
             rig.pinch = .other
           }
@@ -155,7 +147,6 @@ struct LifeSizeView: View {
       .onEnded { v in
         switch rig.pinch {
         case .wood?: rig.dragEnded(at: Game.uptime(of: v.time), game: game)
-        case .ground?: if game.charge != nil { game.endCharge() }
         default: break
         }
         rig.pinch = nil
@@ -313,7 +304,7 @@ struct WoodComponent: Component {}
     }
     stepFade(dt)
     // no hand seen for a long while with the swing's throw waiting: say so (`unseen`)
-    if game.canThrow, !game.holdToThrow, grip == nil, fade == nil {
+    if game.canThrow, game.pressedAt == nil, grip == nil, fade == nil {
       unseenFor += dt
       if unseenFor > HandAccess.unseenAfter { tracker.seen(false) }
     } else {
@@ -429,7 +420,7 @@ struct WoodComponent: Component {}
   // MARK: The wood
 
   private func placeWood(_ game: Game) {
-    let show = game.canThrow && !game.holdToThrow && fade == nil && opacity >= 1
+    let show = game.canThrow && fade == nil && opacity >= 1
     wood.isEnabled = show || grip != nil || swingFrom != nil
     guard let s = game.session else { return }
     let key = "\(game.throwsKubb)|\(s.spatialLook)|\(s.spatialSet)"
@@ -466,12 +457,18 @@ struct WoodComponent: Component {}
     // the coach's line floats a little above and ahead of the wood
     coach?.position = anchor.room(anchoredSpot + [side * 0.1, 0, -0.55]) + [0, hip + 0.35, 0]
     coach?.isEnabled = fade == nil && opacity >= 1
-    // the heads-up display floats beside the wood, toward the person's middle, at a height
-    // a seated person sees by looking down a little
+    // the heads-up display stands ahead of the wood and toward the person's middle, at
+    // chest height, where a glance down from the target finds it; turned to the eyes and
+    // leaning back a little, so it reads square whether standing or seated
     if let hud {
-      hud.position = anchor.room(anchoredSpot + [-side * 0.38, 0, -0.30]) + [0, hip + 0.12, 0]
-      hud.scale = .init(repeating: 0.7)
-      hud.isEnabled = game.timed != nil || game.timedLast != nil
+      let at = anchor.room(anchoredSpot + [side * 0.12, 0, -0.62]) + [0, hip + 0.32, 0]
+      let eye = tracker.head()?.position ?? (feet + [0, hip / 0.56, 0])
+      let d = eye - at
+      hud.position = at
+      hud.orientation = simd_quatf(angle: atan2(d.x, d.z), axis: [0, 1, 0])
+        * simd_quatf(angle: atan2(d.y, simd_length(SIMD2(d.x, d.z))) * 0.8, axis: [-1, 0, 0])
+      hud.scale = .init(repeating: 0.55)
+      hud.isEnabled = fade == nil && opacity >= 1 && game.hud(at: Game.now) != nil
     }
   }
 
@@ -487,7 +484,7 @@ struct WoodComponent: Component {}
   /// band, the fingers opening, and a pinch as the sweep crosses the middle of the solid
   /// mark.
   private func fakeSwing(_ game: Game) {
-    guard game.canThrow, !game.holdToThrow, grip == nil, !game.releasing, fade == nil, opacity >= 1,
+    guard game.canThrow, game.pressedAt == nil, grip == nil, !game.releasing, fade == nil, opacity >= 1,
           let planned = game.session?.dial.plannedTimed else { faked = 0; return }
     faked += 1
     guard faked > 30 else { return }
@@ -541,7 +538,7 @@ struct WoodComponent: Component {}
       if pinched { game.tap(at: time) }
       return
     }
-    guard game.canThrow, !game.holdToThrow else {
+    guard game.canThrow, game.pressedAt == nil else {
       if grip?.tracked == true { grip = nil; game.cancelTimed() }
       return
     }
@@ -567,7 +564,7 @@ struct WoodComponent: Component {}
   /// A pinch-and-drag on the wood, where there is no hand tracking (the tracked hand owns
   /// the wood where there is): pulled back or down is the pull. `at` is in the pitch's frame.
   func drag(to at: SIMD3<Float>, time: Double, game: Game) {
-    guard game.canThrow, !game.holdToThrow, !tracker.available, !game.swinging else { return }
+    guard game.canThrow, game.pressedAt == nil, !tracker.available, !game.swinging else { return }
     if grip == nil {
       guard game.beginPull(.lifeDrag, at: Game.uptime(of: Date(timeIntervalSinceReferenceDate: time))) else { return }
       grip = (at, game.leftHanded, false, .lifeDrag)

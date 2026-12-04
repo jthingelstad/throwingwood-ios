@@ -20,9 +20,6 @@ extension Game {
       shown.stance = s.spatialStanceSpot
       if let t = timed, t.back >= TimedThrow.tune.minBack {
         shown.guide = s.spatialGuide(back: t.back)
-      } else if let d = chargeDraw {
-        shown.guide = d >= 0.12 ? s.spatialGuide(draw: d, finish: 0, course: 0) : []
-        shown.charge = (d, s.spatialPlannedDraw)
       }
     }
     if aiming || s.need?.kind == "throw" {
