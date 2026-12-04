@@ -20,12 +20,13 @@ func sceneryHash(_ n: Double) -> Double {
 
 /// Park's colours (the web's palette.js PARK).
 extension PitchRenderer {
-  /// Does this look's scenery move on its own (Park's clouds, kite and birds, Techno's trails)?
-  /// A board keeps drawing it between throws, at its calm rate, unless Reduce Motion holds it
-  /// still (the web draws every frame).
+  /// Does this look's scenery move on its own (Park's clouds, kite and birds, Techno's trails,
+  /// the Tournament's flags, Beach's gulls, Snow's chimney smoke, Mars's dust devil)? A
+  /// board keeps drawing it between throws, at its calm rate, unless Reduce Motion holds it
+  /// still (the web draws every frame). The Court's live neighbours keep the board drawing
+  /// on their own (`TournamentNeighbours.running`).
   public static func sceneryMoves(_ look: String) -> Bool {
-    let id = SceneID.shown(look)
-    return id == "day" || id == "neon"
+    ["day", "neon", "tournament", "beach", "snow", "minnesota", "mars"].contains(SceneID.shown(look))
   }
 }
 
