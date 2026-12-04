@@ -231,7 +231,8 @@ extension Painter {
   // ---------- the daylight scenes ----------
 
   func daylit(
-    _ scene: PitchScene, look: String, effects: SceneEffects?, time: Double, still: Bool, live: LiveNeighbours? = nil
+    _ scene: PitchScene, look: String, effects: SceneEffects?, time: Double, still: Bool, live: LiveNeighbours? = nil,
+    scenery: Bool = false
   ) {
     let g = Daylit.ground(look, scene.surface)
     let turnedCoast = look == "beach" && scene.neighboursTurned
@@ -262,9 +263,14 @@ extension Painter {
         if look == "tournament" && scene.surface == .grass { mown() }
       }, specksBetween: look == "beach" ? drySand : nil)
     switch look {
-    case "beach": coast.beachScenery()
-    case "minnesota", "snow": winterScenery()
+    case "beach":
+      if scenery { coast.gulls(time: time) }
+      coast.beachScenery(more: scenery)
+    case "minnesota", "snow":
+      if scenery { winterHouses(time: time) }
+      winterScenery(more: scenery)
     default:
+      if scenery { clubsAround(time: time) }
       let turned = scene.neighboursTurned
       let field = live?.pitches ?? (turned ? Tournament.turnedNeighbours : Tournament.neighbours)
       let marker = Tournament.marker(turned: turned)
@@ -323,8 +329,15 @@ extension Painter {
     }
   }
 
-  private func beachScenery() {
+  /// `more`: the lifeguard's chair and the sandcastle with the umbrellas, far to near.
+  private func beachScenery(more: Bool) {
     var items: [(at: V3, draw: () -> Void)] = []
+    if more {
+      let nearest = middleDepth
+      let L = V3(Shore.lifeguard.x, Shore.lifeguard.y, 0), C = V3(Shore.castle.x, Shore.castle.y, 0)
+      items.append((L, { if let s = self.stand(L.x, L.y, nearest: nearest, size: 3) { self.lifeguardChair(s) } }))
+      items.append((C, { if let s = self.stand(C.x, C.y, nearest: nearest, size: 3) { self.sandcastle(s) } }))
+    }
     // towels on the sand, flat
     for (x, y, a, rgb) in [(-5.2, 3.2, 0.3, 0xd8343c), (5.6, 6.5, -0.2, 0x2a8fd0), (-6.4, 9.8, 0.1, 0xf2b705)] {
       let ca = cos(a), sa = sin(a)
@@ -396,8 +409,13 @@ extension Painter {
 
   // ---------- Minnesota ----------
 
-  private func winterScenery() {
+  /// `more`: the sled by the right sideline's bank, with the trees far to near.
+  private func winterScenery(more: Bool) {
     var items: [(at: V3, draw: () -> Void)] = []
+    if more {
+      let p = V3(Winter.sled.x, Winter.sled.y, 0), nearest = middleDepth
+      items.append((p, { if let s = self.stand(p.x, p.y, nearest: nearest, size: 4) { self.sled(s) } }))
+    }
     // a ring of pines round the clearing, and bare birches between them
     var n: UInt32 = 5
     func jitter() -> Double {
@@ -406,7 +424,12 @@ extension Painter {
     }
     var spots: [(V3, Double, Bool)] = []
     for x in stride(from: -16.0, through: 16, by: 2.4) where abs(x) > 3 || true {
-      spots.append((V3(x + jitter() * 1.2, 15.5 + jitter() * 2.5, 0), 4.2 + jitter() * 1.6, jitter() > 0.32))
+      // with the scenery, 3 m farther back past the hut's row (the web's 1.40.0); the bare
+      // picture (the Minnesota app icon) keeps its row
+      let far = more ? Winter.farRow : 14.25...16.75
+      let jx = x + jitter() * 1.2
+      let y = (far.lowerBound + far.upperBound) / 2 + jitter() * (far.upperBound - far.lowerBound)
+      spots.append((V3(jx, y, 0), 4.2 + jitter() * 1.6, jitter() > 0.32))
     }
     for y in stride(from: -2.0, through: 12, by: 2.6) {
       for side in [-1.0, 1.0] {
@@ -631,7 +654,8 @@ extension Painter {
   /// lines two Playdate pixels wide, and the day's pieces made 1-bit: white faces, black
   /// where they face away, solid black shadows and stakes, no team bands. No antialiasing,
   /// so every pixel is black or white.
-  func blackAndWhite(_ scene: PitchScene) {
+  /// `scenery`: the land round it (MoreScenery.swift's MonoLand).
+  func blackAndWhite(_ scene: PitchScene, scenery: Bool = false) {
     ctx.saveGState()
     defer { ctx.restoreGState() }
     ctx.setShouldAntialias(false)
@@ -658,9 +682,10 @@ extension Painter {
       roughArea.addPath(quad(-400, -400, 400, 400))
     }
     let pd = projection.k  // points per Playdate pixel
-    if let tile = Mono.image(Mono.rough[scene.surface] ?? Mono.rough[.grass]!) {
+    func tiled(_ area: CGPath, _ bits: [UInt8]) {
+      guard let tile = Mono.image(bits) else { return }
       ctx.saveGState()
-      ctx.addPath(roughArea)
+      ctx.addPath(area)
       ctx.clip()
       // the pattern's phase follows the far baseline's middle, as on the Playdate
       let anchor = projection.project(V3(0, 8, 0)) ?? .zero
@@ -670,6 +695,8 @@ extension Painter {
       ctx.draw(tile, in: CGRect(x: ox, y: oy, width: s, height: s), byTiling: true)
       ctx.restoreGState()
     }
+    tiled(roughArea, Mono.rough[scene.surface] ?? Mono.rough[.grass]!)
+    if scenery { monoLand(tile: tiled) }
     fill(quad(-2.5, -20, 2.5, 8), 0xffffff)
     // the lines: 2 Playdate pixels, the centre line 6 on 4 off, the advantage line 2 on 2 off
     let lw = max(1, 2 * pd)

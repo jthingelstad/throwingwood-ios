@@ -4,21 +4,26 @@ import simd
 // The web's court.js and mars.js. The hall and expedition are scenery outside
 // the pitch. All solid obstacles on the field come from the engine.
 extension Painter {
-  func venue(_ scene: PitchScene, reduced: Bool) {
+  /// `time`: the scenery's clock (0 under Reduce Motion); `scenery`: the hall's benches,
+  /// banners, nets and neighbouring courts, Mars's Earth, lander, dome and dust devil
+  /// (MoreScenery.swift); `live`: the Court's live neighbours.
+  func venue(_ scene: PitchScene, reduced: Bool, time: Double = 0, scenery: Bool = false, live: LiveNeighbours? = nil) {
     let court = scene.surface == .foam
     let turn = projection.turned ? -1.0 : 1.0
     let sun = V3(-0.55 * turn, 0.75 * turn, 0.32)
     var lighting = PiecePaint.day
     if court {
-      ground(scene, beyond: { courtHall() })
       lighting.shadowX = 0.23
       lighting.shadowY = -0.13
       lighting.shadowFill = 0x677c6c
+      ground(scene, beyond: { courtHall(banners: scenery) })
+      if scenery { courtThings(scene, live: live, paint: lighting) }
     } else {
       ground(
         scene,
         sky: { a, b in
           skyGradient(a, b, [(0, 0xd79e84, 1), (1, 0xf0cbaa, 1)])
+          if scenery { marsEarth() }
           if let p = direction(sun) {
             let r = 0.006 * projection.c.f * projection.k
             fill(
@@ -26,7 +31,11 @@ extension Painter {
                 ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r),
                 transform: nil), 0xfff2c4)
           }
-        }, beyond: { marsRim() })
+        },
+        beyond: {
+          marsRim()
+          if scenery { marsPlain(time: time) }
+        })
       rover(reduced ? nil : scene.projectileCentre)
       lighting.light = simd_normalize(sun)
       lighting.shadowX = -sun.x / sun.z
@@ -84,30 +93,6 @@ extension Painter {
     for x in stride(from: -1.5, through: 1.5, by: 1.0) { seams.addPath(quad(x - w, 0, x + w, 8)) }
     for y in stride(from: 1.0, through: 7.0, by: 1.0) where y != 4 { seams.addPath(quad(-2.5, y - w, 2.5, y + w)) }
     fill(seams, 0x0c2a33, alpha: 0.28)
-  }
-
-  private func courtHall() {
-    let corners = [V2(-12, -11), V2(12, -11), V2(12, 19), V2(-12, 19)]
-    for i in corners.indices {
-      let a = corners[i]
-      let b = corners[(i + 1) % 4]
-      func wall(_ l: Double, _ r: Double, _ low: Double, _ high: Double, _ rgb: Int) {
-        let p = a + (b - a) * l
-        let q = a + (b - a) * r
-        fill(
-          poly([V3(p.x, p.y, low), V3(q.x, q.y, low), V3(q.x, q.y, high), V3(p.x, p.y, high)]), rgb)
-      }
-      wall(0, 1, 0, 7.1, 0xd7d9cb)
-      wall(0, 1, 0, 0.85, 0x919f9b)
-      wall(0, 1, 0.78, 0.87, 0x587477)
-      wall(0, 1, 4.2, 6.15, 0x8ca6a8)
-      for j in 0..<10 {
-        wall(
-          (Double(j) + 0.07) / 10, (Double(j) + 0.93) / 10, 4.34, 5.99,
-          j.isMultiple(of: 3) ? 0xeaf0de : 0xdae7df)
-      }
-      wall(0, 1, 6.85, 7.1, 0x687e80)
-    }
   }
 
   private func marsRim() {

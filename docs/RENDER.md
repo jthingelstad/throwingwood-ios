@@ -121,7 +121,7 @@ BEACH_FRAME_TIMING=1 swift test -c release -Xswiftc -enable-testing \
 
 From engine 0.15.1 the pitches round the player's play computer-against-computer matches of their own, as scenery (kubb-engine docs/SESSION.md "Neighbours", docs/CLIENTS.md "0.15.1 on top", docs/notes/tournament.md). `TournamentNeighbours` (Neighbours.swift) runs them on an engine of their own, `Engine.neighbours()`: a second Lua state from the same bundle with the host's clock `__kubbClock` (monotonic milliseconds, `CLOCK_UPTIME_RAW`, a C function of the Swift target, so CLua and CMusl and their flags are untouched) set before the boot chunk, and no `useTune` or `setClient`. It never shares a state with the player's engine, and every call on it is made on a serial queue of its own, never the player's engine's and never waited on by the main thread.
 
-- **When.** `GameModel.syncNeighbours` (on every screen change, the app's phase, a Reduce Motion change, and each frame) asks `TournamentNeighbours.want`: only a match, practice or watched match in the Tournament scene, on the screen or paused under its menu, sheet, how to throw, a throw report or settings from inside it. It opens with the match's seed (its snapshot's `opts.seed`, `PitchSession.neighbourSeed`; a practice has a seed of its session's), `scene: "tournament"` and the grid in every layout, upright, on its side and in the watcher's wide view (the owner: "a grid of pitches that are all live"; the engine's `row` for a phone held sideways leaves every neighbour outside this thrower's camera, so the app never asks for it). Leaving (home, the options card, a sealed match) or a new seed closes it; coming back reopens it with the same seed, so the same tournament starts again. The app in the background (the phone locked, another app) does not: the board's frames stop, and with them the neighbours' clock, so on return they go on from where they were, as the web's do in a hidden tab (the owner, 2026-12-04: the phone may lock during a match). Another scene never opens it, and under Reduce Motion the second engine is never made.
+- **When.** `GameModel.syncNeighbours` (on every screen change, the app's phase, a Reduce Motion change, and each frame) asks `TournamentNeighbours.want`: only a match, practice or watched match in the Tournament scene, on the screen or paused under its menu, sheet, how to throw, a throw report or settings from inside it. It opens with the match's seed (its snapshot's `opts.seed`, `PitchSession.neighbourSeed`; a practice has a seed of its session's), `scene: "tournament"` and the grid in every layout, upright, on its side and in the watcher's wide view (the owner: "a grid of pitches that are all live"; the engine's `row` for a phone held sideways leaves every neighbour outside this thrower's camera, so the app never asks for it). Leaving (home, the options card, a sealed match) or a new seed closes it; coming back reopens it with the same seed, so the same tournament starts again. The app in the background (the phone locked, another app) does not: the board's frames stop, and with them the neighbours' clock, so on return they go on from where they were, as the web's do in a hidden tab (the owner, 2026-12-04: the phone may lock during a match). The Court opens its own row of two the same way ("The other six scenes' scenery"); another scene never opens it, and under Reduce Motion the second engine is never made.
 - **Each frame.** The board's display link moves the match clock on (it stops while the board does: a menu over the match pauses the neighbours) and asks for `advance({ now, budgetMs: 2 })` unless the one before is still running; answers are taken in at the next frame. A failed call leaves the neighbours standing as they were and the match untouched. The match's own hash is unchanged with the neighbours running (`NeighbourTests.thePlayersMatchIsUntouched`).
 - **The model.** `NeighbourField` keeps each pitch's items, replaced by a beat that carries them, and plays a `throw`'s recording through the session's own `Playback`: `NeighbourRecording.recording(items:)` makes a `Recording` of the pitch's current items (the thrown piece, not among them, added at its first pose), no timeline (so no sound or haptics), and at its end the last poses are the new items, which equal the engine's `view` to the millimetre (`NeighbourTests.theFieldOpensPlaysAThrowAndCloses`).
 - **Drawing.** Each pitch at its `offset`, the whole field turned half round about (0, 4) while the board draws in Team B's frame (`PitchScene.frameSide`, from one function, `PitchSession.viewFrame(of:)`, at every adopt: the need's side for an aim, a throw, a raise or a punishment kubb (the defender's, whose poses the engine gives in its frame), and for a finished match, live, resumed, reopened or adopted from a pitch, the frame the engine holds the match in, its snapshot's `side`; a practice is Team A's; a throw's recording plays in its thrower's until the next adopt; the watcher's wide view is the world frame and unturned, but for a raise or punishment scene, which keeps its close camera on the need's poses in the defender's frame for a watcher too: the engine's wide view re-frames items and playback, never a need; `NeighbourFrameTests`), its pieces at a far pitch's detail (no shadows), the USA set, the six stakes and its numbered corner card. No people (2026-11-22; before, up to three a team walked, threw and cheered) and no names. A pitch wholly off the screen is left out, and the board draws again for the neighbours only when something on the screen changes (`needsDraw`); while only the neighbours move it asks for 30 frames a second (`BoardView.calmRate`).
@@ -158,6 +158,44 @@ and trails. It is drawn only where `PitchRenderer.draw` is asked for it (`scener
 the board, the options backdrop, the scene tiles, home, the iPad and Apple TV displays);
 with it off the day is the bare picture the snapshot tests and the app icons pin.
 `FullerScenesTests` holds the tables to the web's and draws each with and without.
+
+## The other six scenes' scenery
+
+The web's 1.40.0 (court.js, tournament.js, beach.js, minnesota.js, mars.js and mono.js;
+the owner, 2026-12-04: "do them all. I love the idea of court having a pitch on either
+side… both live just like in tournament… it has the feel of an indoor Kubb court then."),
+number for number in `MoreScenery.swift`, with the same rules as Park's: drawn only with
+`scenery: true`, left out nearer than the pitch's middle, outside the player's field.
+
+- **Court**: the hall is the web's wider one (walls at x ±15.5, y -11 to 19, with pillars,
+  roof trusses and strip lights; drawn either way). With the scenery, a court either side
+  at x ±8, each with its mat, halves, boxes, lines and boards (0.3 m, the faces toward the
+  camera; the boards between the camera and a court are drawn after its pieces), a low net
+  1.1 m tall between courts (the one on the camera's own side left out), benches with kit
+  bags and a bottle along the side walls and club banners on both end walls. The courts
+  play live in a match, the engine's row of two (`TournamentNeighbours.want` opens
+  `{"scene":"court","layout":"row","count":2}`, engine 1.13.3: each plays inside its own
+  boards); still stand-ins (`Court.neighbours`, the web's `standardPieces`) under Reduce
+  Motion, on the TV and wherever the field is not open. The pieces are drawn with the
+  court's own light, not the web's flat far-piece wood.
+- **Tournament**: three more canopies in club colours outside the grid and a line of ten
+  club flags 30 m out past the far row, waving.
+- **Beach**: a lifeguard's chair past the far left corner, a sandcastle by the right
+  sideline, four gulls wheeling over the water. Drawn from the coast's own end, as the sea.
+- **Snow**: a warming hut with chimney smoke and an ice-fishing house far off, a red sled
+  by the right sideline; the far row of trees 3 m farther back (y 17 to 26; the bare
+  picture, the Minnesota app icon, keeps the old row).
+- **Mars**: a small pale Earth low over Team B's end, a lander and a habitat dome far out
+  on the plain and a dust devil walking along the horizon, all turned with the pitch as
+  the mesas are.
+- **Black & White**: low hills on a ring 110 m out, dithered 50% under a black ridge line,
+  and seven clouds as an ink line round white. Still, 1-bit.
+
+The flags, gulls, smoke and dust devil move (`PitchRenderer.sceneryMoves`) and hold still
+under Reduce Motion. The umbrellas, towels and trees round the pitch are the older port's,
+not yet the web's positions. `MoreSceneryTests` holds the tables to the web's
+`tests/fixtures/scenery.json` (copied to the test fixtures) and draws each with and
+without; `NeighbourTests.theCourtsNeighboursPlayLive` opens the Court's row.
 
 ## Home
 

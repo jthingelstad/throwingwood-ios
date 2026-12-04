@@ -124,9 +124,10 @@ public enum PitchRenderer {
   /// `look`: the scene to draw (nil: the scene's own, `scene.look`); an unknown one
   /// is the day. `effects`: its stardust or sparks; `time` (s) moves the night's
   /// twinkling stars, still under Reduce Motion (`reduced`). `neighbours`: the
-  /// Tournament's live field (TournamentNeighbours), never drawn under Reduce Motion or in
-  /// another scene; nil draws its fixed pitches. `scenery`: Park's, Techno's and Camping's
-  /// scenery round the pitch (FullerScenes.swift, the web's 1.36.0); off, the bare picture
+  /// Tournament's or the Court's live field (TournamentNeighbours), never drawn under Reduce
+  /// Motion or in another scene; nil draws their fixed pitches. `scenery`: every scene's
+  /// scenery round the pitch (FullerScenes.swift and MoreScenery.swift, the web's 1.36.0 and
+  /// 1.40.0); off, the bare picture
   /// the snapshot tests and the app icons pin (the web's drawWorld with no look).
   public static func draw(
     in context: CGContext, size: CGSize, camera: Camera, scene: PitchScene, look: String? = nil,
@@ -144,7 +145,9 @@ public enum PitchRenderer {
     let scene = shown == SceneID.shown(scene.look) ? scene : scene.dressed(shown)
     let p = Painter(ctx: context, projection: scene.projection(size, camera))
     if scene.surface == .foam || scene.surface == .regolith {
-      p.venue(scene, reduced: reduced)
+      p.venue(
+        scene, reduced: reduced, time: reduced ? 0 : time, scenery: scenery,
+        live: scene.surface == .foam && !reduced && neighbours?.scene == "court" ? neighbours : nil)
       if scene.surface == .regolith, effects?.look == "mars" {
         effects?.draw(context, p.projection)
       }
@@ -153,13 +156,14 @@ public enum PitchRenderer {
     if Daylit.looks.contains(shown) {
       p.daylit(
         scene, look: shown, effects: effects?.look == shown ? effects : nil, time: reduced ? 0 : time, still: reduced,
-        live: shown == "tournament" && !reduced ? neighbours : nil)
+        live: shown == "tournament" && !reduced && neighbours?.scene == "tournament" ? neighbours : nil,
+        scenery: scenery)
       return
     }
     if shown == "bw" {
       var mono = p
       mono.mono = true
-      mono.blackAndWhite(scene)
+      mono.blackAndWhite(scene, scenery: scenery)
       return
     }
     if shown != "day" {
