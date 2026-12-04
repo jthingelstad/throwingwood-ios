@@ -364,7 +364,11 @@ import UIKit
       model.feedback.neighbours(model.neighbours.sounds(session: pitch))
       // drawn again only for what changes on the screen
       let neighboursMoved = !bounds.isEmpty && model.neighbours.needsDraw(size: bounds.size, session: pitch)
-      let neighboursLive = model.neighbours.running
+      // the Tournament's neighbours, or scenery that moves on its own (FullerScenes.swift):
+      // drawn on at the calm rate while nothing of the player's moves
+      let neighboursLive =
+        model.neighbours.running
+        || (!UIAccessibility.isReduceMotionEnabled && PitchRenderer.sceneryMoves(model.shownScene))
       // the turn moved on, the side view or a plate opened: the pull or swing is let go
       if let c = pull?.contact ?? swing?.contact, !pitch.isMeterContact(c) || pitch.openPlate != nil {
         cancel()
@@ -379,7 +383,7 @@ import UIKit
       meterChanged = false
       // only the neighbours moving: a calmer frame rate (Neighbours.swift)
       calm(!busy && gesture == nil && !pitch.playing && pitch.result == nil && !pitch.wantsFrames && neighboursLive)
-      if neighboursMoved && !busy { setNeedsDisplay() }
+      if (neighboursMoved || (neighboursLive && !model.neighbours.running)) && !busy { setNeedsDisplay() }
       if busy {
         if pitch.playing { gesture = nil }
         model.refresh()

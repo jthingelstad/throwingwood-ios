@@ -19,6 +19,16 @@ func sceneryHash(_ n: Double) -> Double {
 }
 
 /// Park's colours (the web's palette.js PARK).
+extension PitchRenderer {
+  /// Does this look's scenery move on its own (Park's clouds, kite and birds, Techno's trails)?
+  /// A board keeps drawing it between throws, at its calm rate, unless Reduce Motion holds it
+  /// still (the web draws every frame).
+  public static func sceneryMoves(_ look: String) -> Bool {
+    let id = SceneID.shown(look)
+    return id == "day" || id == "neon"
+  }
+}
+
 enum Park {
   static let skyTop = 0x5ea9e0, skyLow = 0xd6ecf4
   static let cloudFace = 0xffffff, cloudShade = 0xdbe9f2
