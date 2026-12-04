@@ -4,7 +4,7 @@ import Foundation
 // A phone on its side (Jamie, 2026-11-19: "Given we have a widescreen view for
 // web, can we extend that to support iPhone rotated display?"). The web's wide
 // arrangement (src/game/layout.js, its numbers): the clock lower right or lower
-// left by Meter side, the set-up tray (ARC, TILT and STAND, three plates in a
+// left by Meter side, the set-up tray (ARC and TILT, `TrayPlate.column`, in a
 // column, the 1.0 design) at the other edge, the minimap under the header's right
 // end (`plan`; on an iPad on its side at the tray's edge, `edgeMap`), the header (the turn rail) top left with MENU inside
 // its plate (the 1.0 design: "MENU never leaves it"), and online HOLLER top right. The
@@ -280,7 +280,7 @@ public enum WideLayout {
 
   /// Where the set-up tray and the minimap go on a wide screen.
   public struct Plan: Equatable, Sendable {
-    /// The tray: its column (ARC, TILT and STAND, three plates 8 pt apart, their
+    /// The tray: its column (ARC and TILT, plates 8 pt apart, their
     /// shadows inside it), its ceiling, how its plates open.
     public var tray: TrayFrames
     /// The tray's closed column.
@@ -330,7 +330,7 @@ public enum WideLayout {
     let edge: MeterSide = side == .right ? .left : .right
     var plate = Tray.plate(wide: true)
     let x = edge == .left ? safe.left + Tray.wideEdge : size.width - safe.right - Tray.wideEdge - plate.width
-    var colH = plate.height * 3 + Tray.gap * 2
+    var colH = plate.height * CGFloat(TrayPlate.column.count) + Tray.gap * CGFloat(TrayPlate.column.count - 1)
     var foot = box.maxY - planLift
     let r = rail(size: size, safe: safe, meter: meter), m = menu(size: size, safe: safe, meter: meter)
     let over = [r, m, map]
@@ -341,8 +341,9 @@ public enum WideLayout {
     for f in over where across(f, x, plate.width + Tray.shadow) { ceiling = max(ceiling, f.maxY + Tray.ceilingGap) }
     if foot - colH < ceiling { foot = min(size.height - safe.bottom - 6, ceiling + colH) }
     if foot - colH < ceiling {
-      plate.height = max(48, (foot - ceiling - 2 * Tray.gap) / 3)
-      colH = plate.height * 3 + Tray.gap * 2
+      let n = CGFloat(TrayPlate.column.count)
+      plate.height = max(48, (foot - ceiling - (n - 1) * Tray.gap) / n)
+      colH = plate.height * CGFloat(TrayPlate.column.count) + Tray.gap * CGFloat(TrayPlate.column.count - 1)
     }
     let column = CGRect(x: x, y: foot - colH, width: plate.width, height: colH)
     // in toward the middle: short of the throwing line, then of anything lower than the

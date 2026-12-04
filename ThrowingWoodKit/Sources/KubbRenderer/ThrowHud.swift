@@ -1,0 +1,198 @@
+import CoreGraphics
+import Foundation
+
+/// The timed throw as a heads-up display (the owner, 2026-12-04, of the heavy bar: "Think
+/// more like a heads up display, something that's kind of transparent and light that
+/// appears when you start pulling down"). The web's render/throw-hud.js: the linear
+/// meter's geometry (`LinearMeter`, its arm-to-y scale), so the pull, the sweep and the
+/// tap read as the bar's, but drawn as light marks over the pitch: a thin rail, the power
+/// band as a few light stripes, the release band as one marigold mark, a small knob and a
+/// home tick. It appears where the pull starts (`summon`), stays through the swing, holds
+/// the tap's arm `hold` s and fades out by `fadeEnd` s.
+///
+/// Pure Core Graphics, so the Vision Pro and TV apps may use it too. The words beside the
+/// knob are the app's to draw (fonts live there), at `wordsPlace`. Black & White (`mono`):
+/// every mark black or white, nothing see-through.
+public enum ThrowHud {
+  /// The web's hudTune (2026-12-04, commit 47cfde0), in points.
+  public struct Tune: Sendable {
+    public var rail: CGFloat = 4  // the rail's width
+    public var band: CGFloat = 16  // the bands' width, centred on the rail
+    public var knob: CGFloat = 10  // the knob's radius
+    public var railAlpha: CGFloat = 0.45
+    public var stripeAlpha: CGFloat = 0.7
+    public var shadowAlpha: CGFloat = 0.35  // the soft shadow under every mark
+    public var shadowBlur: CGFloat = 4
+    public var release: UInt32 = 0xffd23f  // the solid mark: the game's go colour, marigold
+    public var text: CGFloat = 17  // the words' size
+    public var textGap: CGFloat = 10  // from the band's edge to the words
+    public var pad: CGFloat = 8  // the summoned bar's box keeps this far inside the safe area
+    /// s the tap's arm is held, the end of the fade, and how long the last words stay
+    /// (the web's drawTimedMeter: 1200 ms, 1600 ms, 3000 ms).
+    public var hold: Double = 1.2
+    public var fadeEnd: Double = 1.6
+    public var words: Double = 3
+    /// The words at the foot while aiming, until the device has thrown `hintThrows` times
+    /// (the web's drawSummonHint), `footLift` pt over the safe bottom, `footIn` in from
+    /// the safe right.
+    public var hintThrows = 3
+    public var footLift: CGFloat = 24
+    public var footIn: CGFloat = 14
+    public init() {}
+  }
+  public static let tune = Tune()
+
+  /// The words at the foot before the first few throws.
+  public static let summonWords = "PULL DOWN TO THROW"
+
+  /// The bar summoned by a pull from `p` (the web's summonBar): the linear meter's box
+  /// for this screen (or, where it has no room, one as tall as the safe height allows),
+  /// at the press's side of the screen, moved so its home is under the press, kept on the
+  /// screen.
+  public static func summon(at p: CGPoint, size: CGSize, safe: ScreenInsets, tune t: Tune = tune) -> LinearMeter {
+    let side: MeterSide = p.x > size.width / 2 ? .right : .left
+    let box = baseBox(size: size, safe: safe, side: side)
+    let g = LinearMeter(box: box, side: side)
+    var dx = p.x - g.knobX
+    var dy = p.y - g.yHome
+    dx = max(safe.left + t.pad - box.minX, min(size.width - safe.right - t.pad - box.maxX, dx))
+    dy = max(safe.top + t.pad - box.minY, min(size.height - safe.bottom - t.pad - box.maxY, dy))
+    return LinearMeter(box: box.offsetBy(dx: dx, dy: dy), side: side)
+  }
+
+  /// The bar's box before it is moved: the linear meter's where it fits, else its width
+  /// and as much of `heightMax` as the safe height leaves.
+  static func baseBox(size: CGSize, safe: ScreenInsets, side: MeterSide) -> CGRect {
+    if let m = LinearMeter.layout(
+      size: size, safeTop: safe.top, safeBottom: safe.bottom, safeLeft: safe.left, safeRight: safe.right, side: side)
+    {
+      return m.box
+    }
+    let lt = LinearMeter.tune
+    let w = max(lt.widthMin, min(lt.widthMax, size.width * lt.widthShare))
+    let h = max(0, min(lt.heightMax, size.height - safe.top - safe.bottom - 2 * lt.margin))
+    let x = side == .left ? safe.left + lt.margin : size.width - safe.right - lt.margin - w
+    return CGRect(x: x, y: size.height - safe.bottom - lt.margin - h, width: w, height: h)
+  }
+
+  /// The rail's ends: past the release band at the top, past the power band (or the
+  /// pull, if further) at the foot.
+  public static func railEnds(_ g: LinearMeter, _ d: DialState) -> (top: CGFloat, bottom: CGFloat) {
+    let top = g.y(arm: min(180, (d.releaseHi ?? 90) + 50))
+    let bottom = g.y(arm: -min(180, max(d.powerHi ?? 120, d.back) + 20))
+    return (top, bottom)
+  }
+
+  /// Where the words go: beside the knob, toward the screen's middle, kept along the rail.
+  /// `right`: the words end at the point (the bar at the screen's right).
+  public static func wordsPlace(_ g: LinearMeter, _ d: DialState, tune t: Tune = tune) -> (point: CGPoint, right: Bool) {
+    let ends = railEnds(g, d)
+    let right = g.tabDirection < 0
+    let x = right ? g.knobX - t.band - t.textGap : g.knobX + t.band + t.textGap
+    let y = max(ends.top + 10, min(ends.bottom - 10, g.y(arm: d.arm)))
+    return (CGPoint(x: x, y: y), right)
+  }
+
+  /// The display's alpha `since` s after the tap (or the let-down): whole while the arm is
+  /// held, then fading to nothing at `fadeEnd`.
+  public static func fade(since: Double, tune t: Tune = tune) -> CGFloat {
+    since < t.hold ? 1 : CGFloat(max(0, (t.fadeEnd - since) / (t.fadeEnd - t.hold)))
+  }
+
+  /// Draws the marks (everything but the words) for the dial `d` on the bar `g`.
+  public static func draw(
+    _ ctx: CGContext, _ g: LinearMeter, _ d: DialState, alpha: CGFloat = 1, mono: Bool = false, tune t: Tune = tune
+  ) {
+    let x = g.knobX
+    let ends = railEnds(g, d)
+    let white = CGColor(gray: 1, alpha: 1)
+    let black = CGColor(gray: 0, alpha: 1)
+    ctx.saveGState()
+    ctx.setLineCap(.round)
+    func soft(_ draw: () -> Void) {
+      ctx.saveGState()
+      if !mono {
+        ctx.setShadow(offset: CGSize(width: 0, height: 1), blur: t.shadowBlur, color: CGColor(gray: 0, alpha: t.shadowAlpha))
+      }
+      draw()
+      ctx.restoreGState()
+    }
+    func line(_ a: CGPoint, _ b: CGPoint, _ c: CGColor, _ w: CGFloat, _ a2: CGFloat) {
+      ctx.setAlpha(alpha * a2)
+      ctx.setStrokeColor(c)
+      ctx.setLineWidth(w)
+      ctx.beginPath()
+      ctx.move(to: a)
+      ctx.addLine(to: b)
+      ctx.strokePath()
+    }
+    // the rail
+    soft { line(CGPoint(x: x, y: ends.top), CGPoint(x: x, y: ends.bottom), white, t.rail, mono ? 1 : t.railAlpha) }
+    if mono {
+      // a black edge each side, so the white rail reads on white snow too
+      for dx in [-t.rail / 2 - 0.5, t.rail / 2 + 0.5] {
+        line(CGPoint(x: x + dx, y: ends.top), CGPoint(x: x + dx, y: ends.bottom), black, 1, 1)
+      }
+    }
+    // home: a short cross tick where the pull starts
+    line(CGPoint(x: x - t.band / 2, y: g.yHome), CGPoint(x: x + t.band / 2, y: g.yHome), white, 2, mono ? 1 : 0.8)
+    // the power band: light stripes across the rail, whole once the pull reaches it
+    if let lo = d.powerLo, let hi = d.powerHi {
+      let y1 = g.y(arm: -lo), y2 = g.y(arm: -hi)
+      let reached = d.back >= lo
+      let n = max(2, Int((abs(y2 - y1) / 5).rounded()))
+      soft {
+        for i in 0...n {
+          let y = y1 + (y2 - y1) * CGFloat(i) / CGFloat(n)
+          line(
+            CGPoint(x: x - t.band / 2, y: y), CGPoint(x: x + t.band / 2, y: y), white, 2,
+            mono || reached ? 1 : t.stripeAlpha)
+        }
+      }
+    }
+    // the release band: one solid mark
+    if let lo = d.releaseLo, let hi = d.releaseHi {
+      let y1 = g.y(arm: lo), y2 = g.y(arm: hi)
+      let w = t.band + 2
+      let r = CGRect(x: x - w / 2, y: min(y1, y2), width: w, height: abs(y2 - y1))
+      let path = CGPath(roundedRect: r, cornerWidth: min(3, r.height / 2), cornerHeight: min(3, r.height / 2), transform: nil)
+      soft {
+        ctx.setAlpha(alpha)
+        ctx.setFillColor(mono ? white : rgb(t.release))
+        ctx.addPath(path)
+        ctx.fillPath()
+      }
+      if mono {
+        ctx.setAlpha(alpha)
+        ctx.setStrokeColor(black)
+        ctx.setLineWidth(1.5)
+        ctx.addPath(path)
+        ctx.strokePath()
+      }
+    }
+    // how far it was pulled, once it swings: a small notch on the rail
+    if d.phase == "swinging", d.back > 0 {
+      let y = g.y(arm: -d.back)
+      line(CGPoint(x: x - t.band / 2 - 3, y: y), CGPoint(x: x + t.band / 2 + 3, y: y), white, 2, mono ? 1 : 0.7)
+    }
+    // the knob
+    let ky = g.y(arm: d.arm)
+    let knob = CGRect(x: x - t.knob, y: ky - t.knob, width: 2 * t.knob, height: 2 * t.knob)
+    soft {
+      ctx.setAlpha(alpha * (mono ? 1 : 0.95))
+      ctx.setFillColor(white)
+      ctx.fillEllipse(in: knob)
+    }
+    ctx.setAlpha(alpha)
+    ctx.setStrokeColor(black)
+    ctx.setLineWidth(mono ? 2 : 1.5)
+    ctx.strokeEllipse(in: knob)
+    ctx.restoreGState()
+  }
+
+  static func rgb(_ hex: UInt32) -> CGColor {
+    CGColor(
+      red: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255,
+      blue: CGFloat(hex & 0xff) / 255, alpha: 1)
+  }
+}

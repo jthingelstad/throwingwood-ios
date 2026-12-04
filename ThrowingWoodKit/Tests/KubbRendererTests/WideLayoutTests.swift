@@ -229,18 +229,18 @@ import Testing
             #expect(c.center.x - c.radius * 1.12 >= s.left && c.center.x + c.radius * 1.12 <= p.size.width - s.right)
           }
           // the tray's column is at the screen's edge away from the meter, 12 in from
-          // the safe area, its foot 10 above the meter's box's foot, three plates of
-          // 104 by 70 8 apart; an open plate grows up from its place
+          // the safe area, its foot 10 above the meter's box's foot, two plates of
+          // 104 by 70 8 apart (STAND has no plate); an open plate grows up from its place
           let plan = WideLayout.plan(meter: meter, size: p.size, safe: s, side: side)
           let box = WideLayout.meterBox(meter, size: p.size, safe: s, side: side)
           #expect(plan.edge == (side == .right ? .left : .right), "\(what)")
-          #expect(plan.block.size == CGSize(width: 104, height: 226))
+          #expect(plan.block.size == CGSize(width: 104, height: 148))
           #expect(
             side == .right
               ? plan.block.minX == s.left + 12 : plan.block.maxX == p.size.width - s.right - 12, "\(what)")
           #expect(plan.block.maxY == box.maxY - WideLayout.planLift)
           let rail = WideLayout.rail(size: p.size, safe: s, meter: meter)
-          for open in TrayPlate.allCases {
+          for open in TrayPlate.column {
             let f = plan.tray.plates(open: open)
             #expect(f[open]!.maxY <= plan.block.maxY && f[open]!.minY >= plan.tray.ceiling, "\(what) \(open)")
             #expect(f[open]!.minY >= rail.maxY + 8 || !f[open]!.intersects(rail))
@@ -547,20 +547,20 @@ import Testing
       near(a.minX, b.minX) && near(a.minY, b.minY) && near(a.width, b.width) && near(a.height, b.height)
     }
     let right = at(CGSize(width: 852, height: 393), .right)
-    #expect(right.edge == .left && near(right.block, CGRect(x: 71, y: 129, width: 104, height: 226)))
+    #expect(right.edge == .left && near(right.block, CGRect(x: 71, y: 207, width: 104, height: 148)))
     // the header: 0.4 of the width, short of the throwing line (852 / 2 - 24 - 69)
     let rail = WideLayout.rail(size: CGSize(width: 852, height: 393), safe: safe)
     #expect(near(rail, CGRect(x: 69, y: 10, width: 333, height: 62)))
     #expect(near(right.minimap.maxX, 402) && near(right.minimap.minY, 80) && near(right.minimap.width, 62.9))
     // ARC open grows up from its place as far as the room under the header row (72 +
-    // 8) leaves with the other two showing: 355 - 80 - 2 x 78 = 119, over the web's
-    // openMin of 100, so it does not cover them
+    // 8) leaves with TILT showing: 355 - 80 - 78 = 197, over the web's openMin of 100,
+    // so it does not cover it
     #expect(right.tray.ceiling == 80)
-    #expect(right.tray.open(.arc) == (CGSize(width: 104, height: 119), false))
+    #expect(right.tray.open(.arc) == (CGSize(width: 104, height: 197), false))
     // TILT opens in toward the middle, 240 wide, short of the minimap
     #expect(right.tray.open(.tilt).size.width == 240 || right.tray.open(.tilt).size.width < 240)
     let left = at(CGSize(width: 852, height: 393), .left)
-    #expect(left.edge == .right && near(left.block, CGRect(x: 677, y: 129, width: 104, height: 226)))
+    #expect(left.edge == .right && near(left.block, CGRect(x: 677, y: 207, width: 104, height: 148)))
     // the minimap does not follow the meter: it is the header's
     #expect(left.minimap == right.minimap)
   }
@@ -668,22 +668,21 @@ import Testing
             #expect(!WideLayout.captionHasItsOwnLine(caption, size: p.size, safe: p.safe, meter: meter))
             #expect(caption.width >= WideLayout.captionMin && room.height > caption.height + 100, "\(what): \(room)")
             // the open plates keep under the map as under the header
-            for open in TrayPlate.allCases {
+            for open in TrayPlate.column {
               for f in plan.tray.plates(open: open).values { #expect(!f.intersects(map), "\(what) \(open)") }
             }
           }
         }
       }
     }
-    // the iPad mini keeps today's place, under the header's right end
+    // the iPad mini too, now the tray is two plates (STAND has none): there is the room
+    // over its shorter column
     let mini = Self.iPads[0]
     for kind in TestMeter.allCases {
       for side in MeterSide.allCases {
         let meter = make(kind, side, mini.size, mini.safe)
-        #expect(WideLayout.edgeMap(meter: meter, size: mini.size, safe: mini.safe, side: side, trayWidth: 0) == nil)
-        let rail = WideLayout.rail(size: mini.size, safe: mini.safe, meter: meter)
-        let map = WideLayout.plan(meter: meter, size: mini.size, safe: mini.safe, side: side).minimap
-        #expect(map.maxX == rail.maxX || map.maxX == mini.size.width / 2 - WideLayout.planClear, "\(map)")
+        let edge = WideLayout.edgeMap(meter: meter, size: mini.size, safe: mini.safe, side: side, trayWidth: 0)
+        #expect(edge != nil && WideLayout.plan(meter: meter, size: mini.size, safe: mini.safe, side: side).minimap == edge)
       }
     }
     // upright the minimap does not move: under the header's right end

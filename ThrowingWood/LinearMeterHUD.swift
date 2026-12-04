@@ -291,14 +291,6 @@ extension PracticeHUD {
       withAttributes: attributes)
   }
 
-  /// Practice's hint, beside the meter at the bottom of the screen.
-  func linearHint(_ g: LinearMeter, safeBottom: CGFloat) {
-    let x = g.side == .right ? (g.left - 10) / 2 : (g.right + g.shadow + 10 + size.width) / 2
-    let y = size.height - safeBottom - 22
-    text("Pull down · let go · tap", at: CGPoint(x: x, y: y), size: 16, color: type, plate: true)
-    text("Tap or drag to aim", at: CGPoint(x: x, y: y - 34), size: 16, color: type, plate: true)
-  }
-
   /// A little baton end: the knob of both meters.
   func woodKnob(_ c: CGPoint, _ kr: CGFloat, held: Bool, lw: CGFloat) {
     disk(CGPoint(x: c.x + kr * 0.18, y: c.y + kr * 0.18), kr, ink)
@@ -396,5 +388,28 @@ extension PracticeHUD {
       disk(p, dr - lw * 0.5, ink)
     }
     if live && d.back > 0 { dot(-min(180, d.back), solid: true) }
+  }
+}
+
+extension PracticeHUD {
+  /// The heads-up display's words (ThrowHud.swift; the web's throw-hud.js): white with a
+  /// black outline and no plate, at `p`, ending there when `right`, else starting there.
+  func hudWords(_ text: String, at p: CGPoint, right: Bool, alpha: CGFloat) {
+    guard !text.isEmpty, alpha > 0 else { return }
+    let size = (ThrowHud.tune.text * Self.textScale).rounded()
+    let font = UIFont(name: "LondrinaSolid-Black", size: size) ?? .boldSystemFont(ofSize: size)
+    // the web's 3.5 px stroke under the fill: strokeWidth is a percent of the font's size
+    let outline: [NSAttributedString.Key: Any] = [
+      .font: font, .strokeColor: UIColor.black, .strokeWidth: 3.5 / size * 100,
+    ]
+    let fill: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.white]
+    let s = (text as NSString).size(withAttributes: fill)
+    let origin = CGPoint(x: right ? p.x - s.width : p.x, y: p.y - s.height / 2)
+    context.saveGState()
+    context.setAlpha(alpha)
+    context.setLineJoin(.round)
+    (text as NSString).draw(at: origin, withAttributes: outline)
+    (text as NSString).draw(at: origin, withAttributes: fill)
+    context.restoreGState()
   }
 }
