@@ -10,8 +10,9 @@ import Foundation
 // Meter side setting any more. The arm is in the degrees the clock has always used: 0 is
 // six o'clock, the backswing negative, the forward swing positive, ±180 twelve.
 //
-// This file is the geometry and the touch rules, pure and testable. The app
-// draws them (ThrowingWood/PracticeHUD.swift, LinearMeterHUD.swift).
+// This file is the geometry and the touch rules, pure and testable. Neither meter is
+// drawn any more: the timed throw's display (ThrowHud.swift) stands on the linear
+// meter's geometry, and the layouts keep the clock's box where there is no room for it.
 
 /// The screen edge the linear meter sits at, and the bottom corner a wide screen's clock
 /// takes. A tall screen's clock stays centred. Always `.right` in the apps now (the Meter
@@ -242,7 +243,7 @@ public struct LinearMeter: Equatable, Sendable {
   }
 
   /// The prompt tab at the knob's home, as wide as its longest words could make
-  /// it, with the distance tab beside DRAW BACK (LinearMeterHUD's tabs; the nudge
+  /// it, with the distance tab beside DRAW BACK (the old bar's tabs; the nudge
   /// keeps the same `tabRoom` tab heights for them), its own hard shadow falling on
   /// the body.
   public static let tabRoom: CGFloat = 6
@@ -251,7 +252,7 @@ public struct LinearMeter: Equatable, Sendable {
     return CGRect(x: side == .right ? left - w : cover.maxX, y: yHome - promptHeight / 2, width: w, height: promptHeight)
   }
 
-  /// The nudge's fingertip radius and its gap from the prompt tab (NudgeHUD).
+  /// The nudge's fingertip radius and its gap from the prompt tab (the room the layouts keep for it).
   public static let nudgeFinger: CGFloat = 19
   public static let nudgeZoneGap: CGFloat = 12
 

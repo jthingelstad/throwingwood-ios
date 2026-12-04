@@ -414,8 +414,8 @@ private final class FieldEngine: @unchecked Sendable {
 
 /// The Tournament's neighbours for one screen: a second engine on a serial queue of its
 /// own, opened with the match's seed and closed when the match, practice or watched match
-/// in the Tournament scene is left (or the app goes to the background), advanced once a
-/// frame on the match clock. Nothing here waits on the queue: a call still running when
+/// in the Tournament scene is left, advanced once a frame on the match clock (so held
+/// where they are while the app is in the background and the board draws no frames). Nothing here waits on the queue: a call still running when
 /// the next frame comes is left to finish, the field stays as it is meanwhile, and a call
 /// that fails leaves the neighbours standing; the player's match never sees any of it.
 @MainActor public final class TournamentNeighbours {
@@ -512,7 +512,7 @@ private final class FieldEngine: @unchecked Sendable {
   }
 
   /// Closes the field (the engine stays, its neighbours gone): leaving the scene or the
-  /// match, or the app going to the background. Reopening with the same seed shows the
+  /// match. Reopening with the same seed shows the
   /// same tournament from its start.
   public func close() {
     guard open != nil else { return }
