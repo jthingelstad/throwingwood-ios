@@ -286,4 +286,28 @@ import Testing
     try app.adjustPlan(arc: false, step: 1)
     #expect(try app.sheet().done == false)
   }
+
+  /// The hand-off as a status cue (the web's, 1.33.0): nothing waits on it, it goes by
+  /// itself after `Pacing.cueShown`, and at once at the first press of the throw.
+  @Test func handoffCueAsksForNothing() throws {
+    let app = try PitchSession(appVersion: "test")
+    app.handoffCues = true
+    try app.startSolo(name: "You", selections: app.options.withoutTogo, save: nil)
+    #expect(app.handoff == nil, "no card to tap through")
+    let cue = try #require(app.cue)
+    #expect(cue.turn >= 1)
+    #expect(app.canAim, "the throw is ready at once")
+    var t = 0.0
+    while app.cue != nil && t < Pacing.cueShown + 1 {
+      try app.tick(1.0 / 60)
+      t += 1.0 / 60
+    }
+    #expect(app.cue == nil)
+    #expect(t >= Pacing.cueShown - 0.1 && t <= Pacing.cueShown + 0.1)
+    // a new match's cue goes at the first press of the throw
+    try app.startSolo(name: "You", selections: app.options.withoutTogo, save: nil)
+    #expect(app.cue != nil)
+    #expect(app.beginMeterInput() != nil)
+    #expect(app.cue == nil)
+  }
 }

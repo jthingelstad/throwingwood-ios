@@ -424,7 +424,7 @@ choose a legal end for a raise or place a punishment kubb using the same board
 controls as solo, including AUTO ALL and the match's Raising (in the
 online menu too); automatic raising acts only while this seat holds control. The host runs the computer. Spectators see the thrower's
 camera. Someone else's turn shows its hand-off as a banner over the top
-(`HandoffBanner`, `MatchCards.watchBanner`, 2.5 seconds) instead of the modal card, so
+(`HandoffBanner`, `MatchCards.watchBanner`, 2.5 seconds) instead of one's own turn's cue, so
 the thrower's live dial is seen under it; the thrower's own card stays modal.
 
 The dial releases an engine action. The controller applies it and sends it at once as

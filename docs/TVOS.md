@@ -100,8 +100,9 @@ its words beside it. A faint idle bar stands there on the player's turn.
 - **Aiming.** Left and right (the clickpad's edges, the d-pad) move the target to the next
   standing kubb across the screen, round the ends (the king only when it is the shot; an
   inkast's ring moves 0.5 m across, `stepTarget`). Up and down change ARC. A click (or A)
-  where nothing is being thrown moves on: past the hand-off card, a throw playing, the
-  computer's turn, or PLAY AGAIN at the end of a match.
+  where nothing is being thrown moves on: a throw playing, the computer's turn, or PLAY
+  AGAIN at the end of a match. The hand-off is a status line for 2.5 s that asks for
+  nothing (`PitchSession.handoffCues`, the web's 1.33.0).
 
 **The latency check** (`LatencyCheck`). A TV shows the picture late, and a click judged
 on the meter as it is drawn would always be late by that much. Before the first throw on

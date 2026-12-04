@@ -115,7 +115,6 @@ enum TVPress { case select, left, right, up, down }
   @ObservationIgnored private var remote = RemotePull()
   @ObservationIgnored private var triggerPull = TriggerPull()
   @ObservationIgnored private var size = CGSize(width: 1920, height: 1080)
-  @ObservationIgnored private var handoffAge = 0.0
   /// The header's words as last shown (`frame` bumps `revision` when they change).
   @ObservationIgnored private var overlayShown = ""
   @ObservationIgnored private var countedOpen = false
@@ -265,12 +264,11 @@ enum TVPress { case select, left, right, up, down }
     return true
   }
 
-  /// SELECT where nothing is being thrown: the turn's card goes, a throw in the air comes
-  /// down, the computer's turn is skipped, a finished match plays again.
+  /// SELECT where nothing is being thrown: a throw in the air comes down, the computer's
+  /// turn is skipped, a finished match plays again. (The turn's hand-off is a cue that
+  /// asks for nothing: `PitchSession.handoffCues`.)
   private func moveOn(_ s: PitchSession) throws {
-    if s.handoff != nil {
-      s.dismissHandoff()
-    } else if s.playing {
+    if s.playing {
       try s.skipPlayback()
     } else if s.need?.kind == "over", case .match(let scene, let level) = kind {
       try s.startCouchSolo(name: PlayerName.load(.standard, names: s.names), scene: scene, level: level, throw: nil)
@@ -426,16 +424,6 @@ enum TVPress { case select, left, right, up, down }
         left -= step
       } while left > 0.0001
     } catch { message = String(describing: error) }
-    if s.handoff != nil {
-      handoffAge += dt
-      if handoffAge > 1.8 {
-        s.dismissHandoff()
-        handoffAge = 0
-        bump()
-      }
-    } else {
-      handoffAge = 0
-    }
     stepTimed(now)
     if countedOpen, s.need?.kind == "over" {
       countedOpen = false
@@ -531,7 +519,7 @@ enum TVPress { case select, left, right, up, down }
     guard let s = session else { return "" }
     if let m = message { return m }
     if let r = s.result?.headline { return r }
-    if let h = s.handoff { return HandoffWords.title(h, own: h.to == "A") }
+    if let h = s.handoff ?? s.cue { return HandoffWords.title(h, own: h.to == "A") }
     let n = s.need
     switch n?.kind {
     case "over": return n?.how ?? ""

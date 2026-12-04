@@ -487,14 +487,10 @@ struct MatchScreen: View {
   var body: some View {
     if let n = pitch.need {
       ZStack {
-        if pitch.handoff != nil {
-          // the hand-off: the pitch dimmed under the header (the design's), the card at the foot
-          SkinDim().ignoresSafeArea().accessibilityHidden(true)
-        }
         // behind the winner card nothing reads through the dim (the build list's
         // accessibility: "the dimmed header behind the winner card"): the screen under
         // it is the pitch alone
-        if n.winner == nil || pitch.handoff != nil {
+        if n.winner == nil {
           Group {
             if screen.wide {
               wide(n)
@@ -517,12 +513,12 @@ struct MatchScreen: View {
         if let holler = model.holler, model.hollerOpen, !holler.observing, pitch.handoff == nil, n.winner == nil {
           hollerLayer(holler).accessibilitySortPriority(30)
         }
-        if let c = pitch.handoff {
-          handoffCard(c).accessibilitySortPriority(20)
-        } else if let w = n.winner {
+        if let w = n.winner {
           winner(n, w)
         } else if let banner = model.online?.watchHandoff {
           watchBanner(banner.handoff)
+        } else if let c = pitch.cue {
+          handoffCue(c).accessibilitySortPriority(20)
         }
       }
       .accessibilityElement(children: .contain)
@@ -1079,68 +1075,42 @@ struct MatchScreen: View {
     }
   }
 
-  /// The hand-off (the 1.0 design): a short card at the foot of the screen, the pitch
-  /// dimmed above it under the header: the title ("Your turn", or the team's turn this
-  /// device watches), one line of what the thrower faces (HandoffWords.line, from the
-  /// engine's rail) and one go button. No turn number and no minimap: the header says
-  /// the turn. The computer's turn has no card (the engine gives none): the header, the
-  /// WATCH tab and the faded meter (BoardView).
-  private func handoffCard(_ c: MatchNeed.Handoff) -> some View {
+  /// The hand-off as a status cue (the web's `Cards.cue`, web 1.33.0; the owner,
+  /// 2026-12-04: "too many of these confirmation style things you have to click on"): a
+  /// short plate under the header, the pitch live and undimmed, nothing to tap, touches
+  /// going through to the pitch. The title ("Your turn", or the team's turn this device
+  /// watches), one line of what the thrower faces (HandoffWords.line) and, when the turn
+  /// opens with a computer player, who. It goes after `Pacing.cueShown` or at the first
+  /// press of the throw (`PitchSession.cue`), and VoiceOver hears it once.
+  private func handoffCue(_ c: MatchNeed.Handoff) -> some View {
     let own = !(model.online != nil && !pitch.acceptsInput)
-    let words = VStack(alignment: .leading, spacing: 8) {
+    let title = HandoffWords.title(c, own: own)
+    let line = HandoffWords.line(c, at: pitch.railAt)
+    return VStack(alignment: .leading, spacing: 4) {
       // a Kid match says so over the title (the web's handoffKid)
       if let kid = HandoffWords.kid(pitch.need) {
         Text(kid).labelStyle().fixedSize(horizontal: false, vertical: true)
       }
-      Text(HandoffWords.title(c, own: own)).cardTitle(screen.wide ? 32 : 40)
-        .lineLimit(1).minimumScaleFactor(0.6)
-      Text(HandoffWords.line(c, at: pitch.railAt)).font(bodyFont(18, relativeTo: .body))
-        .fixedSize(horizontal: false, vertical: true)
+      Text(title).cardTitle(28).lineLimit(1).minimumScaleFactor(0.6)
+      Text(line).font(bodyFont(16, relativeTo: .body)).fixedSize(horizontal: false, vertical: true)
       // a turn that opens with a computer player (engine 0.17): "Bold Birch throws first ·
-      // computer · Pro", the web's second line (Inter 16, muted)
+      // computer · Pro", the web's second line (muted)
       if let first = SeatWords.handoffFirst(thrower: c.thrower, cpu: c.throwerCpu, level: c.throwerLevel) {
         Text(first).font(bodyFont(16, relativeTo: .callout)).foregroundStyle(Color.woodMuted)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
-    let go = Button {
-      model.perform { pitch.dismissHandoff() }
-    } label: {
-      Text(own ? "THROW" : "WATCH").font(displayFont(28, relativeTo: .title)).frame(maxWidth: .infinity, minHeight: 52)
-    }
-    .buttonStyle(WoodButton(accent: true))
-    // on a phone on its side the card is a short strip at the foot, its words beside
-    // THROW (stacked it stood 190 of the 390 pt, over the middle of the pitch)
-    return Group {
-      if screen.wide {
-        HStack(alignment: .center, spacing: 16) {
-          words.frame(maxWidth: .infinity, alignment: .leading)
-          go.frame(width: 170)
-        }
-      } else {
-        VStack(alignment: .leading, spacing: 8) {
-          words
-          go.padding(.top, 8)
-        }
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(18)
-    .background(Color.woodPaper, in: RoundedRectangle(cornerRadius: TW.cardRadius))
-    .overlay(RoundedRectangle(cornerRadius: TW.cardRadius).strokeBorder(Color.woodInk, lineWidth: TW.line))
-    .background(
-      RoundedRectangle(cornerRadius: TW.cardRadius).fill(Color.woodDrop)
-        .offset(x: TW.cardShadow, y: TW.cardShadow))
-    .frame(maxWidth: screen.wide ? 600 : 420)
+    .frame(maxWidth: 380, alignment: .leading)
+    .modifier(Plate(inset: 12))
     .padding(.horizontal, TW.cardSide)
-    .padding(.bottom, screen.wide ? 12 : max(8, 48 - screen.safe.bottom))
-    .modifier(FitOrScroll())
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-    .accessibilityElement(children: .contain)
-    .task(id: "\(c.turn)-\(pitch.acceptsInput)") {
-      guard model.online != nil, !pitch.acceptsInput else { return }
-      do { try await Task.sleep(for: .milliseconds(2500)) } catch { return }
-      if !pitch.acceptsInput { model.perform { pitch.dismissHandoff() } }
+    .padding(.top, screen.wide ? 64 : 78)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .allowsHitTesting(false)
+    .transition(.opacity)
+    .accessibilityElement(children: .combine)
+    .task(id: "\(c.turn)-\(c.toName)") {
+      guard UIAccessibility.isVoiceOverRunning else { return }
+      AccessibilityNotification.Announcement("\(title). \(line)").post()
     }
   }
 
