@@ -13,13 +13,9 @@ struct TVPlayScreen: View {
   @FocusState private var focused: Bool
   var body: some View {
     ZStack {
-      Group {
-        if play.kind != nil {
-          TVPlayBoard(play: play).ignoresSafeArea()
-        } else {
-          Color(SceneSkin.day.field).ignoresSafeArea()
-        }
-      }
+      // the board's display link is the clock for the check as well as the match: with no
+      // session (CHECK THE REMOTE alone) it draws a plain field and still moves the check on
+      TVPlayBoard(play: play).ignoresSafeArea()
       // the picture holds the focus, so the remote's Menu comes here and not to the system
       .focusable()
       .focusEffectDisabled()
