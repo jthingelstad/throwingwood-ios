@@ -209,9 +209,11 @@ struct TabletopView: View {
     }
     let stance = s.spatialStanceSpot ?? [0, 0, 4]
     let rest = table.convert(position: stance + [0, 0, 0.9], to: base) + [0, 0.04, 0]
-    if let from = swingFrom, let arm = game.timed.map({ $0.arm(at: Game.now) }) {
-      // let go: the wood swings on from where it was let go, forward toward the pitch
-      let back = Float(SpatialPull.table.distance(forBack: -arm))
+    if let from = swingFrom, let stroke = game.timed {
+      // let go: the wood swings on from where it was let go, forward toward the pitch, by
+      // the arm's travel since the let-go (`along` points back toward the person)
+      let arm = stroke.arm(at: Game.now)
+      let back = Float(SpatialPull.table.distance(forBack: -arm - stroke.back))
       let along = simd_quatf(angle: -aimYaw(game), axis: [0, 1, 0]).act([0, 0, 1])
       let rise = Float(SpatialPull.tablePull) * 0.5 * (1 - cos(Float(min(120, abs(arm))) * .pi / 180))
       wood.position = from + along * back + [0, rise, 0]
