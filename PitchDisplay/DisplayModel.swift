@@ -37,7 +37,11 @@ import SwiftUI
   /// The last screen counted and the last match counted finished (countScreen): in memory.
   @ObservationIgnored private var countedScreen: CountedScreen?
   @ObservationIgnored private var countedFinish: (pitch: ObjectIdentifier, n: Int)?
-  private(set) var online: OnlinePitch?
+  private(set) var online: OnlinePitch? {
+    // PLAY AGAIN or NEXT GAME from any player (engine 1.13.1): this TV, the host, starts
+    // the next match as its START does, counted as one
+    didSet { online?.startAgain = { [weak self] in self?.startMatch() } }
+  }
   /// This TV made the pitch (it is the pitch's first player, so its host while it is on).
   private(set) var made = false
   private(set) var connecting = false
@@ -381,11 +385,24 @@ import SwiftUI
     }
   }
 
-  /// The winner card's PLAY AGAIN HERE: the pitch back to its lobby with the same people.
+  /// The winner card's PLAY AGAIN HERE, or NEXT GAME in a best-of series: the next match
+  /// with the same people, at once (engine 1.13.1: `again`, which this TV, the host,
+  /// answers with START; a lineup that cannot start waits in the lobby).
   func playAgain() {
     remote()
-    guard let game = online, game.isHost else { return }
+    guard let game = online, game.isHost, !game.observing else { return }
     if !Self.kid(game) { AppCounter.shared.count(.action(.playAgain)) }
+    replay = nil
+    recorder.clear()
+    Task {
+      do { try await game.playAgain(true) } catch { game.note = "Could not go back to the lobby." }
+    }
+  }
+
+  /// The out-of-step card's NEW MATCH: the pitch back to its lobby with the same people.
+  func newMatch() {
+    remote()
+    guard let game = online, game.isHost, !game.observing else { return }
     replay = nil
     recorder.clear()
     Task {

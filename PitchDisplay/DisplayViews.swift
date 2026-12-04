@@ -18,6 +18,8 @@ import SwiftUI
   static let scan = "Scan to join"
   static let startMatch = "START MATCH"
   static let playAgain = "PLAY AGAIN HERE"
+  /// A best-of series' go while it is undecided (the web's word).
+  static let nextGame = "NEXT GAME"
   static let back = "BACK"
   static let leave = "LEAVE PITCH"
   static let watching = "Watching"
@@ -419,7 +421,7 @@ struct DisplayOutOfStep: View {
             if let sender = game.outOfStepSender {
               DisplayButton(title: TrustWords.takeOff(sender.name)) { game.takeOff(sender.id) }
             }
-            DisplayButton(title: TrustWords.newMatch, go: true) { model.playAgain() }
+            DisplayButton(title: TrustWords.newMatch, go: true) { model.newMatch() }
               .focused($goFocused)
           } else {
             DisplayButton(title: TrustWords.wait, go: true) { game.waitOutOfStep() }
@@ -495,11 +497,22 @@ struct DisplayLobby: View {
           if let scene = game.optionRows.first(where: { $0.id == "scene" }) {
             sceneRow(scene)
           }
+          // one game at a time, or best of 3, 5 or 7 (engine 1.13.1)
+          if let games = game.optionRows.first(where: { $0.id == "games" }) {
+            chips("GAMES", games.choices.map { ($0[0], $0.last ?? $0[0]) }, game.options["games"] ?? "1") {
+              model.pick("games", $0)
+            }
+          }
           if let row = game.computerRow, let option = game.optionRows.first(where: { $0.id == "computer" }) {
             computerRow(row, option)
           }
         } else {
           Text(DisplayWords.hostWaits).font(bigText(30)).foregroundStyle(Color.displayInk)
+        }
+        // a best-of series' standing between its games (engine 1.13.1)
+        if let series = game.lobbySeries {
+          Text(series).font(bigText(28, .bold)).foregroundStyle(Color.displayInk)
+            .accessibilityIdentifier("lobby-series")
         }
         if let line = game.engineLine { Text(line).font(bigText(28, .bold)).foregroundStyle(Color.displayInk) }
         if !game.note.isEmpty { Text(game.note).font(bigText(28, .bold)).foregroundStyle(Color.displayInk) }
@@ -848,6 +861,11 @@ struct DisplayBroadcast: View {
       VStack(alignment: .leading, spacing: 24) {
         Text("GAME").font(bigText(26, .bold)).foregroundStyle(paint.muted)
         Text("\(name) wins").font(bigDisplay(96)).foregroundStyle(paint.ink)
+        // a best-of series' standing with the game just won (engine 1.13.1)
+        if let series = game.winnerSeries {
+          Text(series.line).font(bigText(32, .bold)).foregroundStyle(paint.ink)
+            .accessibilityIdentifier("winner-series")
+        }
         if let line = s.winnerLine { Text(line).font(bigText(32)).foregroundStyle(paint.ink) }
         if model.kiosk, let n = model.backIn {
           Text(KioskWords.backIn(n)).font(bigText(26)).foregroundStyle(paint.muted)
@@ -856,7 +874,10 @@ struct DisplayBroadcast: View {
         HStack(spacing: 30) {
           DisplayButton(title: DisplayWords.leave, paint: paint) { model.leave() }
           if game.isHost && !game.observing {
-            DisplayButton(title: DisplayWords.playAgain, go: true, paint: paint) { model.playAgain() }
+            DisplayButton(
+              title: game.winnerSeries?.next == true ? DisplayWords.nextGame : DisplayWords.playAgain, go: true,
+              paint: paint
+            ) { model.playAgain() }
               .focused($againFocused)
               .onAppear { againFocused = true }
           }

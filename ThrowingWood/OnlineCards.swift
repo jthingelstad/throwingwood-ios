@@ -307,6 +307,10 @@ struct LobbyCard: View {
       }
       }
     }
+    // a best-of series' standing between its games (engine 1.13.1)
+    if let series = online.lobbySeries {
+      Text(series).font(bodyFont(16, .bold)).fixedSize(horizontal: false, vertical: true)
+    }
     if let line = online.engineLine, line != online.note { Text(line).font(bodyFont(16, .bold)) }
     if !online.note.isEmpty { Text(online.note).font(bodyFont(16, .bold)) }
     if !online.isHost {
@@ -594,6 +598,7 @@ struct WatchCard: View {
     let watching = online.members.filter { $0.side == nil }
     (Text("Watching  ").font(.headline)
       + Text(watching.map { $0.name + ($0.you ? " (you)" : "") }.joined(separator: ", ")))
+    if let series = online.lobbySeries { Text(series).font(.callout.bold()) }
     if let reason = online.engineLine, reason != online.note { Text(reason).font(.callout.bold()) }
     if !online.note.isEmpty { Text(online.note).font(.callout.bold()) }
     Button("JOIN THIS PITCH") { model.enter(online.link.observing(false), create: false) }

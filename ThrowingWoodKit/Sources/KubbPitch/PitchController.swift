@@ -393,9 +393,13 @@ import KubbEngine
   /// The lobby's card for `scene` (the lobby engine's `optionRows`, since 0.14): the Scene
   /// row first, a Surface row only where the scene leaves one, no Kubbs row while no scene
   /// allows two sets, `{ scene, rows, defaults }`. An engine before 0.14 has no such call:
-  /// nil, and the caller walks `optionRows()`.
+  /// nil, and the caller walks `optionRows()`. Since 1.13.1 it is asked for a shared
+  /// pitch's card (`pitch: true`), which ends with the Games row (one game, best of 3, 5
+  /// or 7); an older engine ignores the field.
   public func optionRows(scene: String) -> JSONNode? {
-    guard let card = try? Self.pitchCall(lobbyEngine(), "optionRows", [("scene", .string(scene))]),
+    guard
+      let card = try? Self.pitchCall(
+        lobbyEngine(), "optionRows", [("scene", .string(scene)), ("pitch", .bool(true))]),
       card["rows"] != nil
     else { return nil }
     return card
@@ -453,6 +457,9 @@ import KubbEngine
       else { continue }
       taken[key] = v
     }
+    // best of (engine 1.13.1): the Games row is the pitch's own, not a MATCH_OPTIONS row;
+    // the length the host last picked (the web's pitch.js), which an older engine ignores
+    if let games = kept["games"], ["3", "5", "7"].contains(games) { taken["games"] = games }
     // Older engines accepted a scene before they listed it in MATCH_OPTIONS.
     if let scene = kept["scene"], !rows.contains(where: { $0.items.first?.string == "scene" }), lobbyTakesScene() {
       taken["scene"] = scene
@@ -515,9 +522,11 @@ import KubbEngine
     if observing { throw PitchError("observer") }
     // Only these host reducers are exposed; seat and sync decisions remain in Lua. The
     // computer seats' four (engine 0.17, docs/PITCH.md "Computer seats") are the host's.
-    let hostOnly = Self.seatReducers + ["setOptions", "setAccess", "pruneTeams", "backToLobby"]
+    // `backToLobby` is any player's since engine 1.13.1 (PLAY AGAIN, NEXT GAME and LOBBY on
+    // the winner card): the pitch server takes a player's lobby write once the match is over.
+    let hostOnly = Self.seatReducers + ["setOptions", "setAccess", "pruneTeams"]
     if hostOnly.contains(name), !pitch.isHost { throw PitchError("not-host") }
-    guard (hostOnly + ["joinTeam"]).contains(name) else {
+    guard (hostOnly + ["joinTeam", "backToLobby"]).contains(name) else {
       throw PitchError("bad-reducer")
     }
     return try await pitch.update { [self] doc in

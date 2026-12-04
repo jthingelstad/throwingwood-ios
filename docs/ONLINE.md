@@ -39,11 +39,42 @@ device (`pitch.hostOptions`, one value per key; 0.4's lone `pitch.hostScene` is 
 into it), and a new pitch this member hosts opens with them
 (`PitchController.prepareLobby(options:)`). Only what that pitch's engine takes goes in
 (`takenOptions`): a `MATCH_OPTIONS` key with one of its values (Computer from 0.9) and a
-Scene row value where the engine takes a scene. Who can join is not kept, as on the
-web. A pitch someone else hosts, or one that already has a document, is never touched.
+Scene row value where the engine takes a scene, and a Games length of 3, 5 or 7 (engine
+1.13.1, below). Who can join is not kept, as on the web. A pitch someone else hosts, or one that already has a document, is never touched.
 An open pitch's host sends `open {seats, state}` when either changes, and a new host
 sends it afresh (`open: null` when the pitch is invite only); the pitch server lists it
 on `GET /open` while the host is there.
+
+### Play again and best of
+
+Engine 1.13.1 (kubb-engine docs/PITCH.md "Best of and play again"; the web's 1.35.0,
+docs/MULTIPLAYER.md "The end" and "Best of"):
+
+- **The Games row.** The lobby's card is asked for a shared pitch
+  (`optionRows({ scene, pitch: true })`), so it ends with the host's Games row: One game,
+  Best of 3, 5 or 7, shown first after the Scene (`SoloOptions.cardOrder`; the TV's lobby
+  has a GAMES row of chips under its SCENE). It goes through `setOptions` as every row
+  does, and the host's last length is kept for its next pitch.
+- **The winner card.** Every player, not only the host, has the go: PLAY AGAIN, or NEXT
+  GAME while a series is undecided, and LOBBY plain beside SCORE SHEET and SHARE (back to
+  the lobby without starting, to change teams or options). Both write `backToLobby` with
+  the side this device's engine saw win (`win`, so a series counts the game); the go adds
+  `again: true` (`OnlinePitch.playAgain`). A watcher reads "The players can play again."
+  or "The players start the next game." Under the winner, a series' standing with the game
+  just won (`winnerSeries`, `seriesOf({ doc, win })`): "Game 2 of 3. Mighty Maple leads
+  2–0", "Mighty Maple wins the series 2–1".
+- **The host starts on `again`.** A host that sees `lobbyOf(doc).again` between matches
+  starts the next match as START does, once a match number, and only when START could
+  (`canStart`, no lineup refusal); otherwise the lobby waits for the host's START. The TV
+  answers through its own `startMatch` (`OnlinePitch.startAgain`), so its count is kept.
+- **The lobby between games** says the standing and who opens (`lobbySeries`): "Best of 3:
+  game 2 is next, Mighty Maple leads 1–0. Mighty Maple throws first." The opening
+  alternates, Team A the odd games and Team B the even ones; with the throw to go on, the
+  opener is left out. A change of team starts the series afresh (the engine's).
+- The host's NEW MATCH after a match went out of step, or a scene this build cannot show,
+  still goes back to the lobby without starting (`rematch`).
+- The Vision Pro has no online play, so nothing changes there. `BestOfTests` plays a best
+  of 3 and a game at a time across two phones on the fake pitch.
 
 ### Engines in one room
 

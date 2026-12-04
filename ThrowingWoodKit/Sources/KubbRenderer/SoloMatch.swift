@@ -95,8 +95,9 @@ public struct SoloOptions {
   /// just before Computer), Computer, Opening, Raising and Wind. A row the engine adds that
   /// is not named here goes last; there is no Kubbs row while no scene allows two sets.
   /// Throw to go (engine 1.4.0) beside Opening, both say how the match begins; under
-  /// Computer, so picking Kid (which takes it away) never moves the row being touched.
-  public static let cardOrder = ["scene", "surface", "computer", "opening", "togo", "raising", "wind", "set"]
+  /// Computer, so picking Kid (which takes it away) never moves the row being touched. A
+  /// shared pitch's Games row (engine 1.13.1) comes first after the Scene, as on the web.
+  public static let cardOrder = ["scene", "surface", "games", "computer", "opening", "togo", "raising", "wind", "set"]
   public static func ordered(_ rows: [MatchOption]) -> [MatchOption] {
     rows.sorted { (cardOrder.firstIndex(of: $0.id) ?? 99) < (cardOrder.firstIndex(of: $1.id) ?? 99) }
   }
