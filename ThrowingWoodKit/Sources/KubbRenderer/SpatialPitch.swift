@@ -150,27 +150,14 @@ import UIKit
   }
 
   static func makeWood(_ item: Piece, set: String, look: String?) -> ModelEntity {
-    let mesh: MeshResource
-    switch item.kind {
-    case "baton": mesh = .generateCylinder(height: 0.30, radius: 0.022)
-    case "king": mesh = .generateBox(size: [0.09, 0.30, 0.09], cornerRadius: 0.004)
-    case "stake": mesh = .generateCylinder(height: 0.15, radius: 0.01)
-    default: mesh = .generateBox(size: [0.07, 0.15, 0.07], cornerRadius: Float(item.chamfer ?? 0.003))
+    // a kubb, the king or a baton: one block of wood, its paint a picture on it
+    guard item.kind == "stake" else {
+      let entity = WoodModel.make(kind: item.kind, team: item.team, set: set, look: look ?? "day")
+      entity.name = item.id
+      return entity
     }
-    let entity = ModelEntity(mesh: mesh, materials: [Self.woodMaterial(kind: item.kind, look: look)])
-    if item.kind == "king" || item.kind == "kubb" {
-      let king = item.kind == "king"
-      let width: Float = king ? 0.091 : 0.071
-      let bands = Paint(set)?.bands ?? [(lo: 0.77, hi: 0.92, rgb: king ? 0xb22d26 : 0x194f7a)]
-      let height: Float = king ? 0.30 : 0.15
-      for band in bands {
-        let tint = UIColor(cgColor: color(band.rgb))
-        let mesh = MeshResource.generateBox(size: [width, Float(band.hi - band.lo) * height, width])
-        let stripe = ModelEntity(mesh: mesh, materials: [SimpleMaterial(color: tint, isMetallic: false)])
-        stripe.position.y = Float((band.lo + band.hi) / 2 - 0.5) * height
-        entity.addChild(stripe)
-      }
-    }
+    let entity = ModelEntity(mesh: .generateCylinder(height: 0.15, radius: 0.01),
+                             materials: [Self.woodMaterial(kind: item.kind, look: look)])
     entity.name = item.id
     return entity
   }
