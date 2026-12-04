@@ -86,6 +86,28 @@ import Testing
     return (back, stop)
   }
 
+  /// The heads-up display draws its stripes and solid mark from the dial it is handed: the
+  /// practice pitch's, while pulling and swinging, the tap's held arm and the ghost all keep
+  /// the engine's bands. At 8 m on the standard throw the power band is 4 degrees, as the
+  /// web's tests/engine/meter.test.mjs has it, so its stripes are a sliver of a few points.
+  @Test func theHudsDialKeepsThePracticeBands() throws {
+    let pitch = try PracticePitch(appVersion: "test")
+    let d = pitch.dial
+    let lo = try #require(d.powerLo), hi = try #require(d.powerHi)
+    #expect(abs((hi - lo) - 4) < 0.01)
+    let s = swinging(back: (lo + hi) / 2)
+    var pulling = TimedThrow(y: 500, time: 0, unit: unit)
+    pulling.track(y: 600)
+    let ghost = ThrowHud.ghostDial(d, ThrowHud.ghostAt(1.0, d))
+    for shown in [
+      d.timed(pulling, arm: pulling.arm(at: 0.2)), d.timed(s, arm: s.arm(at: 10.1)),
+      d.drawn(phase: "swinging", arm: 60, back: 100, prompt: nil), ghost,
+    ] {
+      #expect(shown.powerLo == d.powerLo && shown.powerHi == d.powerHi)
+      #expect(shown.releaseLo == d.releaseLo && shown.releaseHi == d.releaseHi)
+    }
+  }
+
   @Test func aTapOnTheReleaseBarThrowsOnceAtThatAngle() throws {
     let pitch = try PracticePitch(appVersion: "test")
     let d = try bands(pitch.dial)
