@@ -199,6 +199,13 @@ public final class PitchSession {
   public private(set) var lookTime = 0.0
   public let options: SoloOptions
   public internal(set) var need: MatchNeed?, handoff: MatchNeed.Handoff?, placement: PlacementCheck?
+  /// The hand-off as a status cue (the web's `Cards.cue`, web 1.33.0; the owner,
+  /// 2026-12-04: no tap-to-continue cards in play): with `handoffCues` on, a turn's card
+  /// is `cue`, never `handoff`, so nothing waits on it. It goes after `Pacing.cueShown`
+  /// or at the player's first press of the throw.
+  public var handoffCues = false
+  public internal(set) var cue: MatchNeed.Handoff?
+  var cueAge = 0.0
   public internal(set) var revision = 0
   public internal(set) var plan = false
   /// The loft (ARC's words) and the side: a baton's tilt in degrees or a kubb's spin
@@ -746,6 +753,11 @@ public final class PitchSession {
       if !keep, let handoff, handoff.turn != previousHandoff?.turn || handoff.toName != previousHandoff?.toName {
         onFeedback?(PitchFeedback(haptic: .handoff))
       }
+      if handoffCues, let card = handoff {
+        // said, not asked: the cue shows it, nothing waits on it
+        if !keep || cue == nil { cue = card; cueAge = 0 }
+        handoff = nil
+      }
       if v.need.kind == "over", previous?.kind != "over",
         let winner = v.need.winner?.winner, winner == playerSide() {
         onFeedback?(PitchFeedback(haptic: .win))
@@ -783,8 +795,16 @@ public final class PitchSession {
   /// throw (the owner, 2026-11-22: "the display stays on the screen for a while keeping the
   /// player from being able to aim at times"). VoiceOver has said it once already.
   public func verdictAway() {
+    cueAway()
     guard result != nil, !playing else { return }
     result = nil
+    revision += 1
+  }
+
+  /// The hand-off's cue goes at once (the player's first press of the throw).
+  public func cueAway() {
+    guard cue != nil else { return }
+    cue = nil
     revision += 1
   }
 
@@ -809,6 +829,7 @@ public final class PitchSession {
     mix = 0
     slow = false
     handoff = nil
+    cue = nil
     placement = nil
     cursor = nil
     revision += 1
@@ -874,6 +895,7 @@ public final class PitchSession {
 
   public func beginMeterInput() -> UInt64? {
     guard canAim, meterContact == nil else { return nil }
+    cueAway()
     beginDial()
     guard !showsSide else { return nil }
     input.reset()
@@ -1086,6 +1108,10 @@ public final class PitchSession {
     lookTime += dt
     knockAge += dt
     var eased = false
+    if cue != nil {
+      cueAge += dt
+      if cueAge >= Pacing.cueShown { cue = nil; revision += 1; eased = true }
+    }
     if freeCamera.easing {
       let was = freeCamera.moved
       eased = freeCamera.tick(dt)

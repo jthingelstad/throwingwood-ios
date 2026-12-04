@@ -107,7 +107,7 @@ intensity and sharpness. Intensities and sharpness use the Core Haptics 0–1 sc
 | Ring | A ground impact of strength 0.1 or more in a scene that rings (Techno), but within 30 ms of the baton's landing | (0, 0.08 + 0.3s, 0.9) |
 | King down | King burst on the displayed throw | (0, 0.90, 0.32), (85, 0.66, 0.18) |
 | Win | Newly displayed winner is the solo player's side or the online member's playing side | (0, 0.40, 0.45), (95, 0.72, 0.70) |
-| Hand-off | Presentation opens the engine's hand-off card | (0, 0.32, 0.40) |
+| Hand-off | Presentation shows the engine's hand-off (its cue) | (0, 0.32, 0.40) |
 
 Hardware capability and the HAPTICS switch gate the haptic engine. Each
 pattern starts immediately. The app keeps active players so a skip or

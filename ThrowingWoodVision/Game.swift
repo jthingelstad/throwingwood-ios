@@ -83,7 +83,6 @@ import simd
   var inspection: Inspection?
   /// Where the pieces were the moment the last throw began (the inspector's "before").
   private var wasPlaying = false
-  private var handoffAge = 0.0
   /// When the charge held now began (the accessibility throw), on the system's clock: the
   /// same hold makes the same throw however the frames fall.
   private var chargeStart: TimeInterval?
@@ -167,6 +166,8 @@ import simd
   private func ensureSession() throws -> PitchSession {
     if let session { return session }
     let s = try PitchSession(appVersion: Self.version)
+    // a turn's hand-off is a status cue, never a card to wait on (the web's, 1.33.0)
+    s.handoffCues = true
     // the end camera, never the watch camera (the owner, 2026-12-04: "I think in there your
     // view is just where you are"; docs/VISIONOS.md)
     s.watchCamera = nil
@@ -275,10 +276,6 @@ import simd
       let moved = try s.tick(dt)
       if s.hasPlayback && !wasPlaying, let track = s.spatialTrack() { lastTrack = track }
       wasPlaying = s.hasPlayback
-      if s.handoff != nil {
-        handoffAge += dt
-        if handoffAge > 1.6 { s.dismissHandoff(); handoffAge = 0; bump() }
-      } else { handoffAge = 0 }
       if chargeStart != nil { bump() }
       stepTimed()
       if moved { bump() }
@@ -675,7 +672,7 @@ import simd
     b.computer = s.computerTurn || n?.cpu == true
     if let result = s.result?.headline {
       b.line = result
-    } else if let h = s.handoff {
+    } else if let h = s.handoff ?? s.cue {
       b.line = HandoffWords.title(h, own: h.to == "A")
     } else {
       switch n?.kind {

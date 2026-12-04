@@ -155,6 +155,8 @@ import SwiftUI
       if kind != nil {
         do {
           session = try PitchSession(appVersion: Self.version)
+          // a turn's hand-off is a status cue, never a card to wait on (the web's, 1.33.0)
+          session?.handoffCues = true
         } catch {
           notice = error.localizedDescription
           return

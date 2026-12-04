@@ -286,6 +286,8 @@ import UIKit
     }
     _ = NetworkPath.shared  // a reel asked for offline knows at once
     guard let pitch = offline else { return }
+    // a turn's hand-off is a status cue, never a card to tap through (the web's, 1.33.0)
+    pitch.handoffCues = true
     pitch.cpuSpeed = cpuSpeed
     feedback.attach(pitch)
     let defaults = UserDefaults.standard
@@ -468,6 +470,7 @@ import UIKit
         identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared)
       if online != nil { leaveOnline() }
       sealed = nil
+      pitch.board.handoffCues = true
       feedback.silence()
       feedback.attach(pitch.board)
       online = pitch

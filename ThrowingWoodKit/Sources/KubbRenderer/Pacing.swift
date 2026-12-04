@@ -19,6 +19,9 @@ public enum Pacing {
   /// Seconds the verdict stays over the next aim when the player does nothing (it goes at
   /// the first press of the aim): long enough to read a flag and four words. 6 before.
   public static let verdictShown = 3.5
+  /// Seconds the hand-off's status cue shows (it goes sooner at the player's first press):
+  /// the web's cards.js `tune.cueMs`, 2.5 s.
+  public static let cueShown = 2.5
 
   /// One kubb's beat in a watched raise of `count` kubbs: half a second, quicker when there
   /// are more than seven so the lying and every kubb take four seconds at most, never

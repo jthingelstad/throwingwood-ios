@@ -906,7 +906,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     board.watching = stage == .match && (observing || controller.playingSide == nil)
     if current { turnLabel = controller.actorDescription }
     // Someone else's turn: its card becomes a banner, so the dial shows under it.
-    if seat.banner, let c = board.handoff {
+    if seat.banner, let c = board.handoff ?? board.cue {
       watchHandoff = HandoffBanner(handoff: c, until: Self.now() + HandoffBanner.ms)
       board.dismissHandoff()
     }
