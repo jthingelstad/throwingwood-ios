@@ -12,7 +12,8 @@ import Testing
   private func swinging(back: Double, at swingAt: Double = 10) -> TimedThrow {
     var s = TimedThrow(y: 500, time: swingAt - 0.5, unit: unit)
     s.track(y: 500 + back / TimedThrow.tune.pullPerUnit * unit)
-    #expect(s.start(at: swingAt))
+    let started = s.start(at: swingAt)
+    #expect(started)
     return s
   }
 
@@ -33,7 +34,8 @@ import Testing
   @Test func aShortPullIsLetDownAndAPullLetGoBeforeTheSwingThrowsNothing() {
     var s = TimedThrow(y: 0, time: 0, unit: unit)
     s.track(y: (TimedThrow.tune.minBack - 1) / TimedThrow.tune.pullPerUnit * unit)
-    #expect(!s.start(at: 1))
+    let started = s.start(at: 1)
+    #expect(!started)
     #expect(s.phase == .pull)
     #expect(s.release(at: 1.2) == .pull)
   }
