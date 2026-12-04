@@ -4,8 +4,10 @@ import Foundation
 ///
 /// - `server`: the pitch server, whose `/ws?pitch=<code>` is one pitch's socket and
 ///   whose `/open` is the open games list. Production is the pitch Worker's address,
-///   live since 2026-11-21 (the web's docs/PITCH-SERVER.md); if it moves, change it
-///   here.
+///   `pitch.throwingwood.workers.dev` since 2026-12-04 (the web's
+///   backend/pitch-server/README.md "Two addresses"). Builds up to 1.11 carry the older
+///   `throwingwood-pitches.throwingwood.workers.dev`, which reaches the same pitches and
+///   stays up while they are in use. If it moves, change it here.
 /// - `api`: the HTTPS calls that are not live play (report, replay, reel, share).
 /// - `site`: where reels are served.
 ///
@@ -16,7 +18,7 @@ import Foundation
 /// `REELS_DEV_PORT` (4322, the web's `npm run preview`) for reels. Never production
 /// while testing.
 public enum PitchEndpoints {
-  static let productionServer = URL(string: "wss://throwingwood-pitches.throwingwood.workers.dev")!
+  static let productionServer = URL(string: "wss://pitch.throwingwood.workers.dev")!
   static let productionAPI = URL(string: "https://throwingwood.com/api/")!
   static let productionSite = URL(string: "https://throwingwood.com")!
   /// The app's App Store page (app id 6836326990, public): where UPDATE goes.
