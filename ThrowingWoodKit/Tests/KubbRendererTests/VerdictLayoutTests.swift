@@ -48,7 +48,7 @@ import Testing
   @Test func theVerdictIsClearOfTheAimUpright() throws {
     for (name, app) in try Self.aims() {
       for s in Self.tall {
-        for (meterKind, side) in [(MeterKind.clock, MeterSide.right), (.linear, .right), (.linear, .left)] {
+        for (meterKind, side) in [(TestMeter.clock, MeterSide.right), (.linear, .right), (.linear, .left)] {
           // the default text size, and the largest (the header two lines deeper, the
           // words and chips a third bigger)
           for large in [false, true] {
@@ -88,7 +88,7 @@ import Testing
   @Test func theVerdictIsClearOfTheAimOnItsSide() throws {
     for (name, app) in try Self.aims() {
       for p in WideLayoutTests.iPhones + WideLayoutTests.iPads.filter { WideLayout.isWide($0.size) } {
-        for (meterKind, side) in [(MeterKind.clock, MeterSide.right), (.clock, .left), (.linear, .right), (.linear, .left)] {
+        for (meterKind, side) in [(TestMeter.clock, MeterSide.right), (.clock, .left), (.linear, .right), (.linear, .left)] {
           let tag = "\(name), \(p.name), \(meterKind) \(side)"
           let meter = MeterLayout.make(
             kind: meterKind, side: side, bounds: CGRect(origin: .zero, size: p.size), safeTop: p.safe.top,

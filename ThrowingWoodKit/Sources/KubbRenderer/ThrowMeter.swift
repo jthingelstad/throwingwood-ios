@@ -1,21 +1,21 @@
 import CoreGraphics
 import Foundation
 
-// The throw's meter, the player's choice (Jamie, 2026-11-19: "I'm considering a
-// player preference for a circular meter (clock) versus a linear meter ... The
-// logic is the same to me. Just a choice if you want to spin your thumb or crank
-// -- or use a different hand to flick."). Both meters only turn a finger into the
-// arm in degrees that the clock has always sent through `ThrowInput`: 0 is six
-// o'clock, the backswing negative, the forward swing positive, ±180 twelve. So a
-// throw is judged alike on either and nothing in the engine changes.
+// The throw's meter. The timed throw is the one throw (the owner and Tyler, 2026-12-03:
+// "it is time for us to anchor on that and now figure out how to get to a single throwing
+// mechanism (no more clock, linear)"; TimedThrow.swift), and it is drawn on the linear
+// meter's bar (Jamie, 2026-12-04: "the bar to show the throw and release visually looks
+// better as a linear bar"), at the right, wherever `LinearMeter.layout` has its room; a
+// screen without that room gets the clock (the web's layout.js). There is no Meter or
+// Meter side setting any more. The arm is in the degrees the clock has always used: 0 is
+// six o'clock, the backswing negative, the forward swing positive, ±180 twelve.
 //
 // This file is the geometry and the touch rules, pure and testable. The app
 // draws them (ThrowingWood/PracticeHUD.swift, LinearMeterHUD.swift).
 
-public enum MeterKind: String, CaseIterable, Sendable { case clock, linear, direct }
-
-/// The screen edge the linear meter sits at (MENU, Meter side), and the bottom corner a
-/// wide screen's clock takes. A tall screen's clock stays centred.
+/// The screen edge the linear meter sits at, and the bottom corner a wide screen's clock
+/// takes. A tall screen's clock stays centred. Always `.right` in the apps now (the Meter
+/// side setting is gone); the layouts keep both for their geometry.
 public enum MeterSide: String, CaseIterable, Sendable { case left, right }
 
 /// The arm (degrees) as the unit point `ThrowInput.sample` takes: the point on a
@@ -317,8 +317,7 @@ public struct LinearMeter: Equatable, Sendable {
 
 // MARK: - Which touches the meter claims
 
-/// The meter on the screen: the clock, or the linear meter where the player
-/// chose it and the screen has its room.
+/// The meter on the screen: the linear meter where the screen has its room, else the clock.
 public enum MeterLayout: Equatable, Sendable {
   case clock(ClockMeter)
   case linear(LinearMeter)
@@ -343,18 +342,27 @@ public enum MeterLayout: Equatable, Sendable {
   public static let wideZone: CGFloat = 0.5
 
   public static func make(
-    kind: MeterKind, side: MeterSide, bounds: CGRect, safeTop: CGFloat, safeBottom: CGFloat,
+    side: MeterSide = .right, bounds: CGRect, safeTop: CGFloat, safeBottom: CGFloat,
     safeLeft: CGFloat = 0, safeRight: CGFloat = 0
   ) -> MeterLayout {
-    if kind == .linear,
-      let m = LinearMeter.layout(
-        size: bounds.size, safeTop: safeTop, safeBottom: safeBottom, safeLeft: safeLeft,
-        safeRight: safeRight, side: side)
+    if let m = LinearMeter.layout(
+      size: bounds.size, safeTop: safeTop, safeBottom: safeBottom, safeLeft: safeLeft,
+      safeRight: safeRight, side: side)
     {
       return .linear(m)
     }
+    return clock(
+      side: side, bounds: bounds, safeTop: safeTop, safeBottom: safeBottom, safeLeft: safeLeft,
+      safeRight: safeRight)
+  }
+
+  /// The clock a screen without the linear meter's room shows.
+  public static func clock(
+    side: MeterSide = .right, bounds: CGRect, safeTop: CGFloat, safeBottom: CGFloat,
+    safeLeft: CGFloat = 0, safeRight: CGFloat = 0
+  ) -> MeterLayout {
     if WideLayout.isWide(bounds.size) {
-      // lower left or right by Meter side, the minimap in the other corner
+      // lower left or right by side, the minimap in the other corner
       let safe = ScreenInsets(top: safeTop, left: safeLeft, bottom: safeBottom, right: safeRight)
       return .clock(WideLayout.clock(size: bounds.size, safe: safe, side: side))
     }

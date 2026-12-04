@@ -6,7 +6,7 @@ import Testing
 /// HOLLER's panel and the hollers that arrive never go over the throw's meter or the
 /// set-up tray, upright or on its side, either meter, either side (HollerLayout).
 @MainActor struct HollerLayoutTests {
-  private func meter(_ kind: MeterKind, _ side: MeterSide, _ size: CGSize, _ s: ScreenInsets) -> MeterLayout {
+  private func meter(_ kind: TestMeter, _ side: MeterSide, _ size: CGSize, _ s: ScreenInsets) -> MeterLayout {
     MeterLayout.make(
       kind: kind, side: side, bounds: CGRect(origin: .zero, size: size), safeTop: s.top,
       safeBottom: s.bottom, safeLeft: s.left, safeRight: s.right)
@@ -14,7 +14,7 @@ import Testing
 
   @Test func theUprightPanelKeepsOffTheMeterAndTheTray() {
     for (name, size, safe) in TrayTests.upright {
-      for kind in [MeterKind.clock, .linear] {
+      for kind in [TestMeter.clock, .linear] {
         for side in [MeterSide.left, .right] {
           let m = meter(kind, side, size, safe)
           let button = safe.top + 66 + 8 + 50
@@ -37,7 +37,7 @@ import Testing
 
   @Test func theWidePanelAndFeedKeepOffTheMeterAndTheTray() {
     for (name, size, safe) in WideLayoutTests.phones {
-      for kind in [MeterKind.clock, .linear] {
+      for kind in [TestMeter.clock, .linear] {
         for side in [MeterSide.left, .right] {
           let m = meter(kind, side, size, safe)
           let button = WideLayout.shout(size: size, safe: safe, meter: m)
