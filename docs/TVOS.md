@@ -36,8 +36,12 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
   filling in: each team with its players' generated names and its count ("3 of 6"), and
   who else is on the pitch. Each team has ADD COMPUTER ("Computer players", below). START
   MATCH takes the focus as soon as a match can start, and the line beside it says what
-  START will do. LEAVE PITCH is under the join card. The Scene row is the lobby's, the
-  engine's choices, and under it the Computer row when there is one.
+  START will do. LEAVE PITCH is under the join card. SCENE is one button with the scene's
+  picture and name; SELECT opens every scene as a picture, three by three, the one in play
+  marked. SELECT on a picture picks it and closes; Menu closes with nothing changed. The
+  picker is drawn over the lobby in the same view (a full-screen cover sent Menu on to the
+  pitch's leave). The nine names used to be one scrolling row, which ran off its column and
+  over the join card. Under it, GAMES and the Computer row when there is one.
 - **The match.** The pitch full screen through the engine's own cameras: the thrower's
   view, which follows each throw from the thrower's end to where it lands, and the end and
   raise cameras between throws (Play/Pause on the remote switches to the engine's wide view
@@ -86,6 +90,10 @@ The match is not saved: Menu once says "Press Menu again to leave", a second pre
 3 s goes back to the start. Practice leaves on the first Menu. These screens are the TV's
 alone; an iPad's pitch display has no PRACTICE (an iPad plays the game itself).
 
+Between throws the pitch is drawn on at the iPhone board's calm 30 a second, so the
+scene lives (its scenery, the stars, the fire); under Reduce Motion it is drawn only when
+something changes.
+
 **The throw is the timed throw** (`TimedThrow`, the web's numbers: 400 degrees a second,
 the same bands, the same words but for the gesture), drawn with the iPhone's light bar
 (`ThrowHud` through `DialState.timed`) at 1.5 times its size on the right of the screen,
@@ -94,7 +102,12 @@ its words beside it. A faint idle bar stands there on the player's turn.
 - **Siri Remote.** Swipe down on the clickpad to pull back: 500 points of the clickpad's
   travel is a full pull (`CouchTune.remoteFull`), and a swipe starts once it has gone
   14 points down (`remoteStart`), so a rest on the pad is not a pull. Lift the finger to
-  start the swing. Click as the knob crosses the solid mark to release.
+  start the swing. Click as the knob crosses the solid mark to release. The pad is read two
+  ways: UIKit's touches on the window, and the remote itself through GameController
+  (`PadTouch`: its dpad in absolute values, two thirds of the pad a full pull, the touch
+  surface's report for the lift). Build 526 read only the touches, and on a real Apple TV
+  the match sat on its first throw with no swipe taken (2026-12-04). The first source to
+  begin a pull owns it until it lifts, and a click both report is taken once (0.12 s).
 - **Game controller.** The right trigger's depth is the pull (fully in is a full pull; a
   pull begins past 0.08 and is let go under 0.04). Letting go starts the swing, at the
   deepest the trigger was in the last 0.12 s (a trigger springs back faster than a hand
@@ -275,7 +288,11 @@ Nothing in the protocol or the server changes, and the TV decides no rule of its
 The remote: the teams are focus sections, so the focus moves within a team before it leaves
 it, and DOWN from either team's ADD COMPUTER lands on START MATCH (its row is a focus
 section the screen's width). A computer player's row draws its own focus (paper and an ink
-line) instead of the system's halo, which covered the rows round it.
+line) instead of the system's halo, which covered the rows round it. So does every other
+button on the TV: none uses `.buttonStyle(.plain)`, whose focus is the system's glass lift,
+which looked foreign over the game's own drawing (the owner, 2026-12-04). They take
+`BareButton`, and each draws its focus in the game's style (a thicker ink line, the hard
+shadow, a small lift).
 
 The pitch server's host rule (the hardened server of 2026-12-02: a host who plays no side may
 act only while some side is the computer's or has none of its people connected, a computer

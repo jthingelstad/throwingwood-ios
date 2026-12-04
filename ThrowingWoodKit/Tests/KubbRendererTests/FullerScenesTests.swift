@@ -115,10 +115,13 @@ struct FullerScenesTests {
     #expect(draw(scene, look, scenery: true) != draw(scene, look, scenery: false))
   }
 
+  /// The Park's clouds and Techno's trails move; Camping's woods do not (the fire lights
+  /// them from a fixed point, Jamie 2026-12-04), so only its flame flickers, off this view.
   @Test(arguments: ["day", "neon", "night"])
   func itMovesAndIsStillUnderReduceMotion(_ look: String) throws {
     let scene = try campingScene()
-    #expect(draw(scene, look, scenery: true, time: 1.5) != draw(scene, look, scenery: true, time: 9.5))
+    let moved = draw(scene, look, scenery: true, time: 1.5) != draw(scene, look, scenery: true, time: 9.5)
+    #expect(moved == PitchRenderer.sceneryMoves(look), "\(look)")
     let still = recording(scene, look, scenery: true, time: 1.5, reduced: true)
     #expect(!still.isEmpty && still == recording(scene, look, scenery: true, time: 9.5, reduced: true))
   }

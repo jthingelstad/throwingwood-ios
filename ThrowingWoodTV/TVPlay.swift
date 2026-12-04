@@ -79,6 +79,11 @@ import SwiftUI
 /// A press the play screen reads: the clickpad's centre (or A), its edges (or the d-pad).
 enum TVPress { case select, left, right, up, down }
 
+/// Where a clickpad touch came from: UIKit's touches on the window, or the remote read
+/// through GameController (`PadTouch`). Either may start a pull; the other is ignored until
+/// it ends, so a remote both report is one pull, not two.
+enum TVTouchSource { case window, pad }
+
 /// The TV's own match or practice, and the latency check.
 @MainActor @Observable final class TVPlay {
   enum Kind: Equatable {
@@ -113,6 +118,13 @@ enum TVPress { case select, left, right, up, down }
   private(set) var message: String?
 
   @ObservationIgnored private var remote = RemotePull()
+  /// The same clickpad through GameController (`PadTouch`), its own pull.
+  @ObservationIgnored private var padPull = RemotePull()
+  @ObservationIgnored private var pad = PadTouch()
+  /// The source whose pull is the stroke now.
+  @ObservationIgnored private var strokeFrom: TVTouchSource?
+  /// The last click used (UIKit's press or the pad's button A, which report the same click).
+  @ObservationIgnored private var lastSelect: TimeInterval?
   @ObservationIgnored private var triggerPull = TriggerPull()
   @ObservationIgnored private var size = CGSize(width: 1920, height: 1080)
   /// The header's words as last shown (`frame` bumps `revision` when they change).
@@ -132,6 +144,8 @@ enum TVPress { case select, left, right, up, down }
   }
 
   static func now() -> TimeInterval { DisplayModel.now() }
+  /// Two reports of a click this close together are the same click, s.
+  static let sameClick = 0.12
 
   /// The TV's title-safe margins, pt (the pitch display's wide view keeps the same).
   static let safe = ScreenInsets(top: 60, left: 80, bottom: 60, right: 80)
@@ -160,10 +174,17 @@ enum TVPress { case select, left, right, up, down }
   func end() {
     if let s = session { try? s.finishFlight() }
     timed = nil
-    for c in controllers { c.extendedGamepad?.rightTrigger.valueChangedHandler = nil }
+    for c in controllers {
+      c.extendedGamepad?.rightTrigger.valueChangedHandler = nil
+      c.microGamepad?.dpad.valueChangedHandler = nil
+      c.microGamepad?.reportsAbsoluteDpadValues = false
+      c.microGamepad?.buttonA.pressedChangedHandler = nil
+      Self.touchSurface(c)?.touchedChangedHandler = nil
+    }
     controllers = []
     if let connectObserver { NotificationCenter.default.removeObserver(connectObserver) }
     connectObserver = nil
+    pad.cancel()
   }
 
   /// The Apple TV slept: nothing stays held, a throw in the air lands.
@@ -185,30 +206,53 @@ enum TVPress { case select, left, right, up, down }
 
   // MARK: - The remote and the controller
 
-  /// The clickpad's touch: a swipe down is the pull, the lift starts the swing.
-  func touch(_ phase: UITouch.Phase, y: Double, at t: TimeInterval) {
-    guard check == nil, canThrow else { return }
+  /// The clickpad's touch: a swipe down is the pull, the lift starts the swing. The window's
+  /// touches and the pad's (GameController) each keep their own pull; the first to begin a
+  /// stroke owns it until it lifts.
+  func touch(_ phase: UITouch.Phase, y: Double, at t: TimeInterval, from source: TVTouchSource = .window) {
+    guard check == nil, canThrow else {
+      if phase == .ended || phase == .cancelled { cancelPull(source) }
+      return
+    }
+    if let owner = strokeFrom, owner != source {
+      if phase == .ended || phase == .cancelled { cancelPull(source) }
+      return
+    }
     switch phase {
     case .began:
       guard timed == nil else { return }
-      remote.began(y: y, at: t)
+      withPull(source) { $0.began(y: y, at: t) }
     case .moved:
       guard timed == nil || timed?.phase == .pull, !triggerPull.held else { return }
-      if remote.moved(y: y, at: t) {
+      let began = withPull(source) { $0.moved(y: y, at: t) }
+      if began {
         trigger = false
         timedLast = nil
         hint = ""
+        strokeFrom = source
       }
-      if let s = remote.stroke {
+      if let s = withPull(source, { $0.stroke }) {
         timed = s
         bump()
       }
     case .ended, .cancelled:
-      guard let s = remote.lifted() else { return }
+      let lifted = withPull(source) { $0.lifted() }
+      guard let s = lifted else { return }
       timed = s
       letGo(at: t)
     default: break
     }
+  }
+
+  @discardableResult private func withPull<T>(_ source: TVTouchSource, _ body: (inout RemotePull) -> T) -> T {
+    switch source {
+    case .window: body(&remote)
+    case .pad: body(&padPull)
+    }
+  }
+
+  private func cancelPull(_ source: TVTouchSource) {
+    withPull(source) { $0.cancel() }
   }
 
   /// The right trigger's depth (a game controller).
@@ -240,6 +284,11 @@ enum TVPress { case select, left, right, up, down }
 
   /// A press, at its own time. True when the play screen used it.
   @discardableResult func press(_ p: TVPress, at t: TimeInterval) -> Bool {
+    if p == .select {
+      // the remote's click arrives twice where both UIKit and GameController report it
+      if let last = lastSelect, abs(t - last) < Self.sameClick { return true }
+      lastSelect = t
+    }
     leaveAsked = nil
     if let check { return checkPress(p, check, at: t) }
     // while the swing sweeps, any click is the release
@@ -316,6 +365,7 @@ enum TVPress { case select, left, right, up, down }
 
   private func letGo(at t: TimeInterval) {
     guard var s = timed, s.phase == .pull else { return }
+    strokeFrom = nil
     if s.start(at: t) {
       timed = s
     } else {
@@ -355,7 +405,9 @@ enum TVPress { case select, left, right, up, down }
   private func clearStroke() {
     timed = nil
     timedLast = nil
+    strokeFrom = nil
     remote.cancel()
+    padPull.cancel()
     triggerPull.cancel()
     hint = ""
   }
@@ -372,11 +424,15 @@ enum TVPress { case select, left, right, up, down }
     }
     if !canThrow {
       timed = nil
+      strokeFrom = nil
       remote.cancel()
+      padPull.cancel()
       bump()
     } else if s.late(at: now - (TVLatency.stored ?? 0)) {
       timed = nil
+      strokeFrom = nil
       remote.cancel()
+      padPull.cancel()
       timedLast = (TimedThrow.words(.late, offMs: nil), s.back, nil, now)
       hint = trigger ? "Too late: press sooner." : "Too late: click sooner."
       bump()
@@ -561,13 +617,58 @@ enum TVPress { case select, left, right, up, down }
   }
 
   private func attach(_ c: GCController) {
-    guard let pad = c.extendedGamepad, !controllers.contains(where: { $0 === c }) else { return }
-    controllers.append(c)
-    pad.rightTrigger.valueChangedHandler = { [weak self, weak c] _, value, _ in
-      MainActor.assumeIsolated {
-        guard let self else { return }
-        self.trigger(Double(value), at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+    guard !controllers.contains(where: { $0 === c }) else { return }
+    if let pad = c.extendedGamepad {
+      controllers.append(c)
+      pad.rightTrigger.valueChangedHandler = { [weak self, weak c] _, value, _ in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          self.trigger(Double(value), at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+        }
       }
+    } else if let micro = c.microGamepad {
+      // the Siri Remote: its clickpad as absolute positions, and its click
+      controllers.append(c)
+      micro.reportsAbsoluteDpadValues = true
+      micro.allowsRotation = false
+      let surface = Self.touchSurface(c)
+      micro.dpad.valueChangedHandler = { [weak self, weak c] _, x, y in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          let t = Self.eventTime(c?.physicalInputProfile.lastEventTimestamp)
+          self.padEvent(self.pad.dpad(x: Double(x), y: Double(y), touched: surface?.isTouched), at: t)
+        }
+      }
+      surface?.touchedChangedHandler = { [weak self, weak c] _, _, _, touched in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          let t = Self.eventTime(c?.physicalInputProfile.lastEventTimestamp)
+          self.padEvent(self.pad.touched(touched), at: t)
+        }
+      }
+      micro.buttonA.pressedChangedHandler = { [weak self, weak c] _, _, pressed in
+        MainActor.assumeIsolated {
+          guard let self, pressed else { return }
+          self.press(.select, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+        }
+      }
+    }
+  }
+
+  /// The remote's touch surface, where it reports a finger on it (the second generation
+  /// Siri Remote and later).
+  static func touchSurface(_ c: GCController) -> GCControllerButtonInput? {
+    c.physicalInputProfile.buttons[GCInputDirectionalTouchSurfaceButton]
+  }
+
+  private func padEvent(_ e: PadTouch.Event?, at t: TimeInterval) {
+    switch e {
+    case .began(let y)?: touch(.began, y: y, at: t, from: .pad)
+    case .moved(let y)?: touch(.moved, y: y, at: t, from: .pad)
+    case .ended(let y)?:
+      touch(.moved, y: y, at: t, from: .pad)
+      touch(.ended, y: y, at: t, from: .pad)
+    case nil: break
     }
   }
 

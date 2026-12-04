@@ -173,7 +173,8 @@ extension Painter {
     fill(quad(-2.5, 0, 2.5, 8), g.pitch, alpha: g.pitchAlpha)
     terrainPatches()
     let fire = night ? projection.campfire(time: time) : nil
-    if let fire {
+    if night {
+      let light = projection.campfireLight()
       // Warm ground on the fire side of the clearing, under the lines and shadows.
       let clearing = Night.clearing
       ctx.saveGState()
@@ -182,7 +183,7 @@ extension Painter {
       for radius in stride(from: 6.0, through: 0.75, by: -0.75) {
         let patch = (0..<32).map { i in
           let angle = Double(i) * .pi / 16
-          return projection.surfacePoint(V3(fire.x + radius * cos(angle), fire.y + radius * sin(angle), 0))
+          return projection.surfacePoint(V3(light.x + radius * cos(angle), light.y + radius * sin(angle), 0))
         }
         fill(poly(patch), 0xffae64, alpha: 0.018)
       }

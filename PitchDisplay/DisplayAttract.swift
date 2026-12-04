@@ -158,7 +158,7 @@ struct DisplayStart: View {
           model.remote()
           pick(choice.0)
         } label: { SceneChip(name: choice.1, picked: on) }
-          .buttonStyle(.plain)
+          .buttonStyle(BareButton())
           .accessibilityLabel(label.capitalized + ", " + choice.1.lowercased() + (on ? ", selected" : ""))
           .accessibilityIdentifier("setting-\(Self.settingID(label))-\(choice.0)")
       }

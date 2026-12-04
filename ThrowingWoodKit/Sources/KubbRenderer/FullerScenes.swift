@@ -694,7 +694,7 @@ extension Painter {
   func woods(time: Double) {
     let C = Night.clearing
     let nearest = middleDepth
-    let fire = projection.campfire(time: time)
+    let fire = projection.campfireLight()
     let fs = projection.project(fire)
     let W = 0.8 + Double(Woods.rows) * Woods.rowGap
     let floor = CGMutablePath()
