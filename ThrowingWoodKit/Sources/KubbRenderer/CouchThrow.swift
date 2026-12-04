@@ -119,7 +119,15 @@ public struct TriggerPull: Equatable, Sendable {
       return .began(at: t)
     }
     if d <= CouchTune.triggerOff {
-      let peak = zip(recent, times).filter { t - $0.1 <= CouchTune.triggerPeak }.map(\.0).max() ?? recent.last ?? 0
+      // the deepest the trigger stood in the window: a sample inside it, or the one before
+      // it, held into it (a controller sends nothing while the trigger is held still)
+      let start = t - CouchTune.triggerPeak
+      var before = 0.0
+      var inside = 0.0
+      for (depth, time) in zip(recent, times) {
+        if time <= start { before = depth } else { inside = max(inside, depth) }
+      }
+      let peak = max(before, inside)
       held = false
       recent = []
       times = []
@@ -127,7 +135,8 @@ public struct TriggerPull: Equatable, Sendable {
     }
     recent.append(d)
     times.append(t)
-    while let first = times.first, t - first > CouchTune.triggerPeak * 2 {
+    // only the last sample before the window can still be held into it
+    while times.count > 1, times[1] <= t - CouchTune.triggerPeak {
       times.removeFirst()
       recent.removeFirst()
     }
