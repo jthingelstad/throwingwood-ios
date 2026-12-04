@@ -147,7 +147,7 @@ struct DisplayButton: View {
   let action: () -> Void
   var body: some View {
     Button(action: action) { Label(title: title, line: line, go: go, paint: paint, small: small) }
-      .buttonStyle(.plain)
+      .buttonStyle(BareButton())
       .accessibilityLabel(title)
   }
   private struct Label: View {
@@ -445,11 +445,30 @@ struct DisplayLobby: View {
   @FocusState private var startFocused: Bool
   /// The computer seat the host pressed SELECT on: its card (level, across, remove).
   @State private var picked: LobbySeat?
+  /// The scene picker is open (SCENE's button: every scene as a picture).
+  @State private var choosingScene = false
+  /// SCENE's button, to have the focus back when the picker closes.
+  @FocusState private var sceneFocused: Bool
   private var hosting: Bool { game.isHost && !game.observing }
   /// START MATCH may be pressed: the kit's `canStart`, and a lineup the engine would take
   /// (not computers alone).
   private var startable: Bool { game.canStart && game.lineupRefusal == nil }
   var body: some View {
+    // the picker over the lobby, in the same view tree: its Menu is the picker's, never the
+    // pitch's leave (a full-screen cover sent Menu on to the pitch)
+    ZStack {
+      lobby.disabled(choosingScene).opacity(choosingScene ? 0 : 1)
+      if choosingScene, let row = game.optionRows.first(where: { $0.id == "scene" }) {
+        let value = SceneID.shown(game.options["scene"] ?? row.choices.first?[0] ?? "day")
+        ScenePicker(scenery: game.board.scene.scenery, row: row, value: value) { id in
+          choosingScene = false
+          sceneFocused = true
+          if let id, id != value { model.pick("scene", id) }
+        }
+      }
+    }
+  }
+  private var lobby: some View {
     HStack(alignment: .top, spacing: 60) {
       VStack(alignment: .leading, spacing: 40) {
         DisplayPlate {
@@ -642,9 +661,25 @@ struct DisplayLobby: View {
     Button(TVLobbyWords.cancel, role: .cancel) {}
   }
 
+  /// SCENE: the scene now as its picture and name, a button that opens every scene as a
+  /// picture to pick from (the owner, 2026-12-04: the row of nine names scrolled off the
+  /// column and over the join card).
   private func sceneRow(_ row: MatchOption) -> some View {
-    let value = game.options["scene"] ?? row.choices.first?[0] ?? "day"
-    return chips("SCENE", row.choices.map { ($0[0], $0.last ?? $0[0]) }, value) { model.pick("scene", $0) }
+    let value = SceneID.shown(game.options["scene"] ?? row.choices.first?[0] ?? "day")
+    let name = row.choices.first { $0[0] == value }?.last ?? SceneID.entry(value).name
+    return HStack(spacing: 18) {
+      Text("SCENE").font(bigText(24, .bold)).foregroundStyle(Color.displayInk).padding(.trailing, 16)
+      Button { choosingScene = true } label: {
+        ScenePostcardButton(scenery: game.board.scene.scenery, id: value, name: name, wide: true)
+      }
+      .buttonStyle(BareButton())
+      .focused($sceneFocused)
+      .accessibilityLabel("Scene, " + name)
+      .accessibilityHint("Choose the scene")
+      .accessibilityIdentifier("scene-choose")
+    }
+    .padding(12)
+    .remoteSection()
   }
 
   /// The Computer row beside the seats (the iPhone's ComputerRow, SeatWords.computerRow):
@@ -672,7 +707,7 @@ struct DisplayLobby: View {
         ForEach(choices, id: \.0) { choice in
           let on = choice.0 == value
           Button { pick(choice.0) } label: { SceneChip(name: choice.1, picked: on) }
-            .buttonStyle(.plain)
+            .buttonStyle(BareButton())
             .accessibilityLabel(choice.1 + (on ? ", selected" : ""))
         }
       }
@@ -683,9 +718,111 @@ struct DisplayLobby: View {
   }
 }
 
-/// A button that draws only its label (which draws its own focus): no system lift or halo.
+/// Every scene as a picture to pick from, three by three, the one in play marked (the
+/// lobby's SCENE). SELECT picks and closes; Menu closes with nothing changed.
+struct ScenePicker: View {
+  let scenery: PitchScene
+  let row: MatchOption
+  let value: String
+  let done: (String?) -> Void
+  @FocusState private var focused: String?
+  var body: some View {
+    ZStack {
+      Color.displayPaper.ignoresSafeArea()
+      // three rows of three inside the TV's 1080 points, with room for the focus's lift
+      VStack(spacing: 24) {
+        Text("Choose the scene").font(bigDisplay(56)).foregroundStyle(Color.displayInk)
+        Grid(horizontalSpacing: 40, verticalSpacing: 26) {
+          ForEach(Array(stride(from: 0, to: row.choices.count, by: 3)), id: \.self) { start in
+            GridRow {
+              ForEach(row.choices[start..<min(start + 3, row.choices.count)], id: \.self) { choice in
+                let id = choice[0], name = choice.last ?? id
+                Button { done(id) } label: {
+                  ScenePostcardButton(scenery: scenery, id: id, name: name, picked: SceneID.shown(id) == value)
+                }
+                .buttonStyle(BareButton())
+                .focused($focused, equals: id)
+                .accessibilityLabel(name + (SceneID.shown(id) == value ? ", selected" : ""))
+                .accessibilityIdentifier("scene-\(id)")
+              }
+            }
+          }
+        }
+        .remoteSection()
+        if !DisplayDevice.isTV {
+          // an iPad has no Menu button
+          DisplayButton(title: DisplayWords.back) { done(nil) }
+        }
+      }
+      .padding(.horizontal, 70).padding(.vertical, 36)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .displayScaled()
+    }
+    .onAppear { focused = row.choices.first { SceneID.shown($0[0]) == value }?[0] ?? row.choices.first?[0] }
+    .onRemoteExit { done(nil) }
+  }
+}
+
+/// A scene's postcard (the iPhone's scene tile picture, `PitchScene.postcard`) with its
+/// name under it, or beside it in the lobby's SCENE row; the game's own focus: a thicker
+/// ink line and a lift, the scene in play inverted.
+struct ScenePostcardButton: View {
+  let scenery: PitchScene
+  let id: String
+  let name: String
+  var picked = false
+  /// The lobby's one-line form: a smaller picture, the name and CHOOSE beside it.
+  var wide = false
+  @Environment(\.isFocused) private var focused
+  var body: some View {
+    let picture = Canvas { ctx, size in
+      ctx.withCGContext { cg in
+        PitchRenderer.draw(
+          in: cg, size: size, camera: PitchScene.postcard, scene: scenery.dressed(id), look: id, scenery: true)
+      }
+    }
+    let label = Text(name.uppercased()).font(bigDisplay(30))
+      .foregroundStyle(picked ? Color.displayOnGo : Color.displayInk)
+    Group {
+      if wide {
+        HStack(spacing: 0) {
+          picture.frame(width: 160, height: 96)
+          Rectangle().fill(Color.displayInk).frame(width: 4)
+          HStack(spacing: 18) {
+            label
+            Text("CHOOSE").font(bigText(22, .bold)).foregroundStyle(Color.displayInk.opacity(0.75))
+          }
+          .padding(.horizontal, 22)
+          .frame(maxHeight: .infinity)
+          .background(Color.displayPaper)
+        }
+        .frame(height: 96)
+      } else {
+        VStack(spacing: 0) {
+          picture.frame(width: 340, height: 204)
+          Rectangle().fill(Color.displayInk).frame(height: 4)
+          label.padding(.vertical, 8).frame(maxWidth: .infinity)
+            .background(picked ? Color.displayGo : Color.displayPaper)
+        }
+        .frame(width: 340)
+      }
+    }
+    .clipShape(RoundedRectangle(cornerRadius: 10))
+    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.displayInk, lineWidth: focused ? 8 : 4))
+    .background(RoundedRectangle(cornerRadius: 10).fill(Color.displayInk).offset(x: focused ? 10 : 5, y: focused ? 10 : 5))
+    .scaleEffect(focused ? 1.05 : 1)
+    .animation(.easeOut(duration: 0.15), value: focused)
+  }
+}
+
+/// A button that draws only its label (which draws its own focus, the game's ink and
+/// paper): no system lift, halo or glass. Every button on the TV and the pitch display uses
+/// it (the owner, 2026-12-04: the system's glass round the focused button "looks really
+/// strange"); a press dims it a moment.
 struct BareButton: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View { configuration.label }
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.opacity(configuration.isPressed ? 0.8 : 1)
+  }
 }
 
 /// A computer seat on its team's card, for the host: "Bold Birch · computer · Club", a
