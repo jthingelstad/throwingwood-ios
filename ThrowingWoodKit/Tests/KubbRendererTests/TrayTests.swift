@@ -17,7 +17,7 @@ import Testing
     ("iPad mini upright", CGSize(width: 744, height: 1133), ScreenInsets(top: 32, bottom: 20)),
   ]
 
-  private func meter(_ kind: MeterKind, _ side: MeterSide, _ size: CGSize, _ s: ScreenInsets) -> MeterLayout {
+  private func meter(_ kind: TestMeter, _ side: MeterSide, _ size: CGSize, _ s: ScreenInsets) -> MeterLayout {
     MeterLayout.make(
       kind: kind, side: side, bounds: CGRect(origin: .zero, size: size), safeTop: s.top,
       safeBottom: s.bottom, safeLeft: s.left, safeRight: s.right)
@@ -37,7 +37,7 @@ import Testing
   /// plates 8 apart, 10 in from the safe edge, the foot 8 over the safe bottom.
   @Test func uprightTheColumnIsBesideTheClockAwayFromTheThumb() {
     for p in Self.upright {
-      for kind in MeterKind.allCases {
+      for kind in TestMeter.allCases {
         for side in MeterSide.allCases {
           let m = meter(kind, side, p.size, p.safe)
           let what = "\(p.name) \(kind) \(side)"
@@ -73,7 +73,7 @@ import Testing
   /// stay closed over or under it; under the header and the minimap.
   @Test func uprightAnOpenPlateGrowsUpwardInTheColumn() {
     for p in Self.upright {
-      for kind in MeterKind.allCases {
+      for kind in TestMeter.allCases {
         for side in MeterSide.allCases {
           let m = meter(kind, side, p.size, p.safe)
           let tray = Tray.uprightFrames(size: p.size, safe: p.safe, meter: m, side: side)
@@ -186,7 +186,7 @@ import Testing
       let tall = WideLayout.uprightMinimap(size: p.size, safe: p.safe, headerBottom: p.safe.top + 140)
       #expect(tall.minX == map.minX && tall.minY == p.safe.top + 148)
       // clear of the tray and the meter
-      for kind in MeterKind.allCases {
+      for kind in TestMeter.allCases {
         for side in MeterSide.allCases {
           let m = meter(kind, side, p.size, p.safe)
           let open = Tray.uprightFrames(size: p.size, safe: p.safe, meter: m, side: side).reach

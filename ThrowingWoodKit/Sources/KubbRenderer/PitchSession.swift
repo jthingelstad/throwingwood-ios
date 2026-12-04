@@ -865,27 +865,6 @@ public final class PitchSession {
     meterContact == contact && canAim && !showsSide
   }
 
-  /// Apply measured pointer frames on the touch clock. Throws still enter the
-  /// normal action, feedback and playback paths. True means this contact released.
-  @discardableResult public func applyMeterFrames(_ frames: [MeterInput.Frame], contact: UInt64) throws -> Bool {
-    guard !frames.isEmpty, isMeterContact(contact) else { return false }
-    if meterNeedsDisarm { try disarmInput() }
-    for frame in frames {
-      guard isMeterContact(contact) else { break }
-      let event = try applyAimFrame(frame.json, inputFrame: true)
-      if event == "release" {
-        meterContact = nil
-        meterNeedsDisarm = false
-        return true
-      }
-      if frame.arm == nil {
-        meterContact = nil
-        break
-      }
-    }
-    return false
-  }
-
   /// A spatial gesture projected onto the engine's touch pendulum. The host reports
   /// displacement in short-edge units and seconds since the contact began.
   @discardableResult public func applyStroke(_ phase: StrokePhase, offset: CGPoint, time: Double, contact: UInt64) throws -> Bool {

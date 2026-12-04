@@ -48,7 +48,7 @@ import Testing
     ("iPhone 16 Pro Max, 17 Pro Max", CGSize(width: 956, height: 440), ScreenInsets(top: 0, left: 62, bottom: 21, right: 62)),
   ]
 
-  private func make(_ kind: MeterKind, _ side: MeterSide, _ size: CGSize, _ s: ScreenInsets) -> MeterLayout {
+  private func make(_ kind: TestMeter, _ side: MeterSide, _ size: CGSize, _ s: ScreenInsets) -> MeterLayout {
     MeterLayout.make(
       kind: kind, side: side, bounds: CGRect(origin: .zero, size: size), safeTop: s.top,
       safeBottom: s.bottom, safeLeft: s.left, safeRight: s.right)
@@ -180,7 +180,7 @@ import Testing
       let safeRect = CGRect(
         x: p.safe.left, y: p.safe.top, width: p.size.width - p.safe.left - p.safe.right,
         height: p.size.height - p.safe.top - p.safe.bottom)
-      for kind in MeterKind.allCases {
+      for kind in TestMeter.allCases {
         for side in MeterSide.allCases {
           let s = p.safe
           let meter = MeterLayout.make(
@@ -292,7 +292,7 @@ import Testing
   /// Every frame of the wide arrangement inside the safe area and none meeting
   /// another, the clock's ring and rim on the screen, and the plan block and the
   /// minimap off the throwing line: what holds on a phone holds on any wide screen.
-  private func holds(_ name: String, _ size: CGSize, _ s: ScreenInsets, kind: MeterKind, side: MeterSide) {
+  private func holds(_ name: String, _ size: CGSize, _ s: ScreenInsets, kind: TestMeter, side: MeterSide) {
     let safeRect = CGRect(
       x: s.left, y: s.top, width: size.width - s.left - s.right, height: size.height - s.top - s.bottom)
     let meter = MeterLayout.make(
@@ -400,7 +400,7 @@ import Testing
         #expect(abs(m.box.maxY - (p.size.height - p.safe.bottom - 7)) < 0.001)
         #expect(WideLayout.rail(size: p.size, safe: p.safe, meter: .linear(m)) == WideLayout.rail(size: p.size, safe: p.safe))
         #expect(WideLayout.menu(size: p.size, safe: p.safe, meter: .linear(m)) == WideLayout.menu(size: p.size, safe: p.safe))
-        for kind in MeterKind.allCases {
+        for kind in TestMeter.allCases {
           holds(p.name, p.size, p.safe, kind: kind, side: side)
           // the tray at the edge away from the meter: two hands, as on a phone; ARC
           // open grows to its whole height beside it
@@ -444,7 +444,7 @@ import Testing
         let size = CGSize(width: w, height: h)
         guard WideLayout.isWide(size) else { continue }
         for s in insets {
-          for kind in MeterKind.allCases {
+          for kind in TestMeter.allCases {
             for side in MeterSide.allCases {
               holds("window", size, s, kind: kind, side: side)
               checked += 1
@@ -480,7 +480,7 @@ import Testing
   /// The whole list on every iPhone on its side, both meters, both sides, solo and online.
   @Test func everyIPhoneOnItsSideHoldsTheWholeList() {
     for p in Self.phones + Self.iPhones {
-      for kind in MeterKind.allCases {
+      for kind in TestMeter.allCases {
         for side in MeterSide.allCases { holds(p.name, p.size, p.safe, kind: kind, side: side) }
       }
     }
@@ -514,7 +514,7 @@ import Testing
     // the reported window
     let size = CGSize(width: 480, height: 400), s = ScreenInsets(top: 10, bottom: 10)
     for side in MeterSide.allCases {
-      for kind in MeterKind.allCases {
+      for kind in TestMeter.allCases {
         let meter = MeterLayout.make(
           kind: kind, side: side, bounds: CGRect(origin: .zero, size: size), safeTop: 10, safeBottom: 10)
         let plan = WideLayout.plan(meter: meter, size: size, safe: s, side: side)
@@ -586,7 +586,7 @@ import Testing
   /// The review phones' minimaps as they stood before the map moved to the tray's edge on
   /// an iPad (2026-11-27): under the header's right end, unchanged on every phone.
   @Test func theReviewPhonesMinimapsDoNotMove() {
-    let pinned: [(phone: Int, kind: MeterKind, side: MeterSide, frame: CGRect)] = [
+    let pinned: [(phone: Int, kind: TestMeter, side: MeterSide, frame: CGRect)] = [
       (0, .clock, .left, CGRect(x: 332.2, y: 80, width: 62.4, height: 121.68)),
       (0, .clock, .right, CGRect(x: 332.2, y: 80, width: 62.4, height: 121.68)),
       (0, .linear, .left, CGRect(x: 335.6, y: 80, width: 62.4, height: 121.68)),
@@ -615,7 +615,7 @@ import Testing
     }
     // and no iPhone on its side has the room for the tray's edge
     for p in Self.iPhones + Self.phones {
-      for kind in MeterKind.allCases {
+      for kind in TestMeter.allCases {
         for side in MeterSide.allCases {
           for tray in [0, WideLayout.trayWidth] {
             #expect(
@@ -637,7 +637,7 @@ import Testing
   /// the map under the header's right end.
   @Test func onAnIPadOnItsSideTheMinimapStandsAtTheTraysEdge() throws {
     for p in [Self.reportedIPad, Self.iPads[1]] {
-      for kind in MeterKind.allCases {
+      for kind in TestMeter.allCases {
         for side in MeterSide.allCases {
           holds(p.name, p.size, p.safe, kind: kind, side: side)
           let meter = make(kind, side, p.size, p.safe)
@@ -677,7 +677,7 @@ import Testing
     }
     // the iPad mini keeps today's place, under the header's right end
     let mini = Self.iPads[0]
-    for kind in MeterKind.allCases {
+    for kind in TestMeter.allCases {
       for side in MeterSide.allCases {
         let meter = make(kind, side, mini.size, mini.safe)
         #expect(WideLayout.edgeMap(meter: meter, size: mini.size, safe: mini.safe, side: side, trayWidth: 0) == nil)

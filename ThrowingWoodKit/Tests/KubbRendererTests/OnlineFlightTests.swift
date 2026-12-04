@@ -36,20 +36,14 @@ private func quick() -> PitchClient.Timing {
 /// handed to the pitch before it closes, never left to a restore from the pitch, which
 /// never got it.
 @Suite @MainActor struct OnlineFlightTests {
+  /// The timed throw's tap on the bands' middles (TimedThrow.swift).
   private func releaseMeter(on online: OnlinePitch) throws -> Bool {
-    let points = try SliceTests.armPoints(online.board.dial)
-    let first = try #require(points.first)
-    let last = try #require(points.last)
-    let clock = ClockMeter(center: .zero, radius: 1)
-    var input = MeterInput(layout: .clock(clock), grab: 0, start: .init(point: first, time: 0))
+    let dial = online.board.dial
+    let back = (try #require(dial.powerLo) + #require(dial.powerHi)) / 2
+    let stop = (try #require(dial.releaseLo) + #require(dial.releaseHi)) / 2
     let contact = try #require(online.board.beginMeterInput())
-    var frames = input.begin()
-    for (index, point) in points.enumerated().dropFirst() {
-      frames += input.append(.init(point: point, time: Double(index) / 60))
-    }
-    frames += input.finish(at: .init(point: last, time: Double(points.count) / 60))
-    let released = try online.applyMeterFrames(frames, contact: contact)
-    #expect(try !online.applyMeterFrames(frames, contact: contact))
+    let released = try online.applyTimedThrow(back: back, stop: stop, contact: contact)
+    #expect(try !online.applyTimedThrow(back: back, stop: stop, contact: contact))
     return released
   }
 

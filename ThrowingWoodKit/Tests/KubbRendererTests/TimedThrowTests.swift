@@ -121,4 +121,38 @@ import Testing
     let next = try #require(pitch.beginMeterInput())
     #expect(try pitch.applyTimedThrow(back: d.back, stop: d.stop, contact: next))
   }
+
+  @Test func theWordsAreTheWebTrials() throws {
+    let pitch = try PracticePitch(appVersion: "test")
+    let dial = pitch.dial
+    let lo = try #require(dial.powerLo), hi = try #require(dial.powerHi)
+    var s = TimedThrow(y: 0, time: 0, unit: unit)
+    #expect(s.prompt(dial: dial) == "PULL DOWN ↓")
+    s.track(y: (lo + 1) / TimedThrow.tune.pullPerUnit * unit)
+    #expect(s.prompt(dial: dial) == "LET GO TO SWING!")
+    s.track(y: (hi + 7) / TimedThrow.tune.pullPerUnit * unit)
+    #expect(s.prompt(dial: dial) == "EASE OFF ↑")
+    let started = s.start(at: 1)
+    #expect(started)
+    #expect(s.prompt(dial: dial) == "TAP ON THE SOLID MARK!")
+    #expect(TimedThrow.words(.pull, offMs: nil) == "PULL FURTHER, THEN LET GO")
+    #expect(TimedThrow.words(.late, offMs: nil) == "TOO LATE: TAP SOONER")
+    #expect(TimedThrow.words(.early, offMs: nil) == "TOO EARLY")
+    #expect(TimedThrow.words(.thrown(back: 1, stop: 1), offMs: nil) == nil)
+    #expect(TimedThrow.words(.thrown(back: 1, stop: 1), offMs: -4.4) == "RIGHT ON TIME")
+    #expect(TimedThrow.words(.thrown(back: 1, stop: 1), offMs: 23.4) == "23 MS LATE")
+    #expect(TimedThrow.words(.thrown(back: 1, stop: 1), offMs: -40) == "40 MS EARLY")
+  }
+
+  @Test func theMeterIsDrawnFromTheStroke() throws {
+    let pitch = try PracticePitch(appVersion: "test")
+    let dial = pitch.dial
+    let s = swinging(back: 100)
+    let drawn = dial.timed(s, arm: s.arm(at: 10.5))
+    #expect(drawn.phase == "swinging" && abs(drawn.arm - 100) < 1e-9 && drawn.crank == drawn.arm)
+    #expect(drawn.back == 100 && drawn.prompt == "TAP ON THE SOLID MARK!")
+    #expect(drawn.powerLo == dial.powerLo && drawn.releaseHi == dial.releaseHi && drawn.lastStop == dial.lastStop)
+    let pulling = dial.timed(TimedThrow(y: 0, time: 0, unit: unit), arm: 0)
+    #expect(pulling.phase == "winding" && pulling.prompt == "PULL DOWN ↓")
+  }
 }

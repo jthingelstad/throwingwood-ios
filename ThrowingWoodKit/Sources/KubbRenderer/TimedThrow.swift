@@ -140,3 +140,51 @@ public struct TimedThrow: Equatable, Sendable {
     #"{"dt":0,"touch":["# + samples(back: back, stop: stop).map(\.json).joined(separator: ",") + "]}"
   }
 }
+
+// MARK: - Words and the drawn meter
+
+extension TimedThrow {
+  /// The words over the meter while the stroke is held or swinging (the web's timedPrompt).
+  public func prompt(dial: DialState) -> String {
+    if phase == .swing { return "TAP ON THE SOLID MARK!" }
+    if let lo = dial.powerLo, back >= lo {
+      return back > (dial.powerHi ?? lo) + 6 ? "EASE OFF ↑" : "LET GO TO SWING!"
+    }
+    return "PULL DOWN ↓"
+  }
+
+  /// The words after a throw or a let-down (the web's timedWords); nil for a throw without
+  /// the release bar to measure it against.
+  public static func words(_ release: Release, offMs off: Double?) -> String? {
+    switch release {
+    case .pull: return "PULL FURTHER, THEN LET GO"
+    case .late: return "TOO LATE: TAP SOONER"
+    case .early: return "TOO EARLY"
+    case .thrown:
+      guard let off else { return nil }
+      let ms = Int(abs(off).rounded())
+      return ms < 5 ? "RIGHT ON TIME" : "\(ms) MS \(off > 0 ? "LATE" : "EARLY")"
+    }
+  }
+
+  /// The idle prompt while the timed throw waits: the engine's WIND BACK is the clock's.
+  public static let idlePrompt = "PULL, LET GO, TAP"
+}
+
+extension DialState {
+  /// The dial as the timed throw draws it (the web's timedDial): the engine hears nothing
+  /// until the tap, so the meter is drawn from the stroke, `arm` its arm now.
+  public func timed(_ stroke: TimedThrow, arm: Double) -> DialState {
+    drawn(
+      phase: stroke.phase == .swing ? "swinging" : "winding", arm: arm, back: stroke.back,
+      prompt: stroke.prompt(dial: self))
+  }
+
+  /// A copy with the drawn fields changed (the bands and marks kept).
+  public func drawn(phase: String, arm: Double, back: Double, prompt: String?) -> DialState {
+    DialState(
+      phase: phase, arm: arm, crank: arm, back: back, deadDeg: deadDeg, overDeg: overDeg,
+      powerLo: powerLo, powerHi: powerHi, releaseLo: releaseLo, releaseHi: releaseHi,
+      lastBack: lastBack, lastStop: lastStop, crossings: crossings, prompt: prompt)
+  }
+}

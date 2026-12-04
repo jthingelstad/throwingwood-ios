@@ -1086,12 +1086,6 @@ public enum LobbyEntry: Identifiable, Equatable {
     try seat()
     changed?()
   }
-  /// The touch clock moves the local dial here. Keep the last pre-release aim for
-  /// watchers, including a throw that will commit on a later flight slice.
-  public func applyMeterFrames(_ frames: [MeterInput.Frame], contact: UInt64) throws -> Bool {
-    guard !frames.isEmpty, board.isMeterContact(contact) else { return false }
-    return try withReleaseAim { try board.applyMeterFrames(frames, contact: contact) }
-  }
 
   @discardableResult public func applyStroke(
     _ phase: PitchSession.StrokePhase, offset: CGPoint, time: Double, contact: UInt64
