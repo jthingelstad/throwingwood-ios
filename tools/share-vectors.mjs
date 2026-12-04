@@ -113,7 +113,8 @@ const out = {
   webCommit,
   webEngine: engineVersion(),
   limits: share.SHARE_LIMITS,
-  url: share.SHARE_URL,
+  // the web has no SHARE_URL since its links moved to the game's host (its EMBED_ORIGIN)
+  url: share.SHARE_URL ?? "https://play.throwingwood.com/p/",
   logBudget: LOG_BUDGET,
   words: share.SHARE_WORDS,
   match: {

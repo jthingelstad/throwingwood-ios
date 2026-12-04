@@ -77,7 +77,7 @@ import KubbPitch
   public let code: String
   /// The match the card was opened for, when known: the kept replay must be this one.
   public let match: ReelMatch?
-  /// The pitch's page, `https://throwingwood.com/p/<code>`: COPY LINK.
+  /// The pitch's page, `https://play.throwingwood.com/p/<code>`: COPY LINK.
   public let link: URL
   /// A match just shared: the card says "The link:" before it (the web's `link`).
   public let linked: Bool
@@ -116,7 +116,7 @@ import KubbPitch
     self.code = code
     self.linked = linked
     self.match = match
-    link = URL(string: "https://throwingwood.com/p/" + code)!
+    link = URL(string: "https://play.throwingwood.com/p/" + code)!
     self.site = site
     self.cache = cache
     self.hooks = hooks

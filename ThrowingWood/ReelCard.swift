@@ -121,7 +121,7 @@ struct ReelCard: View {
           Button(ReelWords.tryAgain) { reel.tryAgain() }.buttonStyle(WoodButton(accent: true))
         }
       }
-      // a match just shared: "The link: https://throwingwood.com/p/<code>" (the web's)
+      // a match just shared: "The link: https://play.throwingwood.com/p/<code>" (the web's)
       Text(reel.linked ? "\(ShareWords.link) \(reel.link.absoluteString)" : reel.link.absoluteString)
         .font(.system(size: 14, design: .monospaced)).textSelection(.enabled)
       if copied { Text(ReelWords.copied).font(bodyFont(14, relativeTo: .footnote)) }

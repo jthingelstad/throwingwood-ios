@@ -8,7 +8,10 @@ public struct PitchLink: Equatable, Sendable {
   /// `?observe=1`: watch the pitch as an observer, with no seat (the web's
   /// docs/OBSERVER.md). The pitch's own link (`url`) never carries it.
   public var observe = false
-  public var url: URL { URL(string: "https://throwingwood.com/p/" + code)! }
+  /// The pitch's link, on the game's host (the owner, 2026-12-04: "the replay URLs feel
+  /// like they should be on the play URL"; the web's EMBED_ORIGIN). A link on
+  /// throwingwood.com, as builds before 1.11 gave, is still read.
+  public var url: URL { URL(string: "https://play.throwingwood.com/p/" + code)! }
   /// The same pitch, joined (`observe` false) or watched as an observer.
   public func observing(_ on: Bool) -> Self {
     var link = self
@@ -20,7 +23,7 @@ public struct PitchLink: Equatable, Sendable {
     var code = text
     if let url = URLComponents(string: text), url.scheme != nil {
       guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(),
-        ["throwingwood.com", "kubb.thingelstad.xyz"].contains(host),
+        ["play.throwingwood.com", "throwingwood.com", "kubb.thingelstad.xyz"].contains(host),
         url.user == nil, url.password == nil, url.port == nil
       else { return nil }
       let path = url.path.split(separator: "/")

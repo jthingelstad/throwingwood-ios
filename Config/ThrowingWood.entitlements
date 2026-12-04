@@ -4,6 +4,7 @@
 <dict>
   <key>com.apple.developer.associated-domains</key>
   <array>
+    <string>applinks:play.throwingwood.com</string>
     <string>applinks:throwingwood.com</string>
   </array>
 </dict>

@@ -200,11 +200,11 @@ struct DisplayScreensaver: View {
   private func playNow(_ code: String) -> some View {
     VStack(alignment: .leading, spacing: 12) {
       Text(KioskWords.playNow).font(bigDisplay(48)).foregroundStyle(Color.displayInk)
-      QRCode(text: PitchLink(code)?.url.absoluteString ?? "https://throwingwood.com/p/" + code, ground: Color.displayPaper)
+      QRCode(text: PitchLink(code)?.url.absoluteString ?? "https://play.throwingwood.com/p/" + code, ground: Color.displayPaper)
         .frame(width: 210, height: 210)
         .accessibilityLabel("Join code for pitch \(code)")
         .accessibilityIdentifier("attract-qr")
-      Text("throwingwood.com/p/" + code).font(bigText(22, .semibold)).foregroundStyle(Color.displayInk)
+      Text("play.throwingwood.com/p/" + code).font(bigText(22, .semibold)).foregroundStyle(Color.displayInk)
         .accessibilityIdentifier("attract-code").accessibilityLabel(code)
     }
     .padding(18)

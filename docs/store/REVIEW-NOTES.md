@@ -77,7 +77,7 @@ hence the lines about Safari below.
 > enough, nothing needs installing):
 > 1. On the TV, choose "Start a pitch for this TV" (or let the menu fade and use the
 >    card's QR code). The TV shows a QR code, a 12-character code and an address,
->    throwingwood.com/p/ followed by the code.
+>    play.throwingwood.com/p/ followed by the code.
 > 2. On an iPhone, open Safari and type that address. The web version of the game opens on
 >    the same pitch. (Scanning the QR code with the Camera also works, but if an older
 >    version of Kubb: Throwing Wood is on the phone the link opens that app, which asks to
