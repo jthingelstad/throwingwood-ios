@@ -515,7 +515,8 @@ import simd
   func hud(at now: TimeInterval) -> ThrowDisplay? {
     guard let s = session, kind != nil, replay == nil, inspection == nil else { return nil }
     let dial = s.dial
-    let by = timed != nil || timedLast != nil ? strokeBy : .hand
+    // waiting without hand tracking at life size, the steps are THROW's presses
+    let by = timed != nil || timedLast != nil ? strokeBy : (handsOff ? .press : .hand)
     var shown = ThrowDisplay(
       dial: dial, prompt: nil, step: 0, steps: ThrowDisplay.steps(by, life: place == .life),
       distance: MeterWords.distance(s.distance), wood: throwsKubb ? "KUBB" : "BATON", off: nil,
