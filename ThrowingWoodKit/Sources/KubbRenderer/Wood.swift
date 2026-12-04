@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import simd
 import KubbEngine
 
@@ -13,29 +14,50 @@ private let stakes = [0.0, 4, 8].flatMap { y in
   }
 }
 
+/// A kubb set's paint as the engine has it (kubb-engine core/wood `wood.sets`, the web's
+/// palette, since 1.13.5): its bands, the king's head, the head band's detail and the
+/// king's emblem. Only the drawing of a detail or emblem (stars, cross, wave, cheese) is
+/// the renderer's; the colours and where they go are the engine's.
 struct Paint {
   typealias Band = (lo: Double, hi: Double, rgb: Int)
   let bands: [Band]
-  let detail: Int
+  /// The king's painted head (the web's crown).
+  let head: Int
+  /// What a kubb's head band carries ("stars", "cross", "wave", "cheese") and in what.
+  let detail: String, detailRgb: Int
+  /// The king's mark ("star", "northstar", "cross", "cheese") and its colour.
+  let emblem: String, emblemRgb: Int
+
+  /// The set's paint, or nil for plain wood (classic, or an id the engine does not paint).
   init?(_ set: String) {
-    switch set {
-    case "nasa":
-      bands = [(0.74, 1, 0xede9d8), (0.69, 0.74, 0x29425b), (0.62, 0.66, 0xcc5237)]
-      detail = 0x29425b
-    case "usa":
-      bands = [(0.8, 1, 0x1f3a7a), (0.71, 0.75, 0xc8102e), (0.62, 0.66, 0xc8102e)]
-      detail = white
-    case "sweden":
-      bands = [(0.9, 1, 0x006aa7), (0.76, 0.86, 0x006aa7), (0.86, 0.9, 0xfecc02)]
-      detail = 0xfecc02
-    case "minnesota":
-      bands = [(0.76, 1, 0x0b2a55)]
-      detail = 0x7ec8e3
-    case "wisconsin":
-      bands = [(0.78, 1, 0xf7c33b), (0.73, 0.78, 0xc5050c)]
-      detail = 0xd9961a
-    default: return nil
+    guard let p = Self.sets[set] else { return nil }
+    self = p
+  }
+
+  private init(_ w: Wire.Set) {
+    bands = w.bands.filter { $0.count == 3 }.map { ($0[0], $0[1], Int($0[2])) }
+    head = Int(w.head)
+    detail = w.detail
+    detailRgb = Int(w.detailRgb)
+    emblem = w.emblem
+    emblemRgb = Int(w.emblemRgb)
+  }
+
+  /// Read once from the engine (`wood.sets`); a failure is a bug, drawn as plain wood.
+  static let sets: [String: Paint] = {
+    guard let json = try? WoodEngine.shared.call("wood.sets", [:]),
+      let wire = try? JSONDecoder().decode(Wire.self, from: Data(json.utf8))
+    else { return [:] }
+    return wire.sets.mapValues(Paint.init).filter { !$0.value.bands.isEmpty }
+  }()
+
+  private struct Wire: Decodable {
+    struct Set: Decodable {
+      let bands: [[Double]]
+      let head, detailRgb, emblemRgb: Double
+      let detail, emblem: String
     }
+    let sets: [String: Set]
   }
 }
 
@@ -279,10 +301,10 @@ extension Painter {
           p[b + 4], .between(floor[a], floor[b], 0.75), .between(p[a + 4], p[b + 4], 0.5),
           .between(floor[a], floor[b], 0.25), p[a + 4],
         ])
-        fill(wall, paint?.bands[0].rgb ?? tones.shade)
+        fill(wall, paint?.head ?? tones.shade)
         stroke(wall, edge, width * 0.55)
       }
-      fill(path([floor[0], floor[1], floor[3], floor[2]]), paint?.bands[0].rgb ?? tones.endShade)
+      fill(path([floor[0], floor[1], floor[3], floor[2]]), paint?.head ?? tones.endShade)
     }
     let seed = item.id.utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
     let cut = item.chamfer ?? 0
@@ -360,7 +382,7 @@ extension Painter {
             }
           }
           if king {
-            if let paint { fill(teeth(0.66), pigment(paint.bands[0].rgb)) }
+            if let paint { fill(teeth(0.66), pigment(paint.head)) }
             band(0.66, 0.73, pp.kingMark)
             if tall >= 40 && !dark {
               stroke(path([at(0, 0.6), at(1, 0.6)], closed: false), pp.kingMark, width * 0.7)
@@ -384,12 +406,13 @@ extension Painter {
             let hi = king ? 0.89 : b.hi
             let mid = (hi + lo) / 2
             let h = at(0.5, lo).distance(to: at(0.5, hi))
-            let detail = king && set == "minnesota" ? white : pigment(paint.detail)
-            switch set {
-            case "sweden":
+            let detail = pigment(king ? paint.emblemRgb : paint.detailRgb)
+            let shape = king ? paint.emblem : paint.detail
+            switch shape {
+            case "cross":
               band(king ? lo : 0.76, hi, detail, 0.3, 0.4)
               if king { band(mid - 0.02, mid + 0.02, detail, 0.06, 0.94) }
-            case "wisconsin":
+            case "cheese":
               for (u, v, r) in [(0.2, 0.3, 0.09), (0.55, 0.62, 0.12), (0.8, 0.25, 0.07)] {
                 let c = at(u, lo + (hi - lo) * v)
                 fill(
@@ -398,7 +421,7 @@ extension Painter {
                       x: c.x - r * h, y: c.y - r * h, width: 2 * r * h, height: 1.6 * r * h),
                     transform: nil), detail)
               }
-            case "minnesota" where !king:
+            case "wave":
               let wave = (0...12).map {
                 at(0.08 + Double($0) * 0.07, mid + sin(Double($0) * 1.3) * (hi - lo) * 0.18)
               }
@@ -406,7 +429,7 @@ extension Painter {
             default:
               for u in king ? [0.5] : [0.25, 0.5, 0.75] {
                 let c = at(u, mid)
-                let count = set == "minnesota" ? 8 : 10
+                let count = shape == "northstar" ? 8 : 10
                 let star = (0..<count).map { j in
                   let a = Double(j) * 2 * .pi / Double(count) - .pi / 2
                   let r = h * (j.isMultiple(of: 2) ? 0.37 : 0.15)
