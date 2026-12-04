@@ -622,7 +622,7 @@ import UIKit
           case "raisemany", "raiseauto", "raiserest", "raisedrag", "raiserefused": pitch.need?.kind == "raise"
           case "raisetip": reviewReady && (pitch.need?.kind == "raise" || pitch.raiseShowing)
           case "flight": pitch.playing
-          case "handoff", "kidhandoff": pitch.handoff != nil
+          case "handoff", "kidhandoff": pitch.handoff != nil || pitch.cue != nil
           case "kidaim": model.screen == .match && pitch.canAim
           case "kidplan": pitch.plan
           case "kidstand": pitch.standHeld

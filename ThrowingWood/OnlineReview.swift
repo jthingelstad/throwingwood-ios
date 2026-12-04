@@ -38,7 +38,7 @@
       case "host", "guest":
         return p?.members.filter { $0.side != nil }.count == 2 && p?.stage == .lobby
       case "newer", "older": return p?.versionCard?.rawValue == mode
-      case "handoff": return p?.stage == .match && p?.board.handoff != nil
+      case "handoff": return p?.stage == .match && (p?.board.handoff != nil || p?.board.cue != nil)
       case "flight": return model.playing
       case "shout": return p?.shouts.isEmpty == false && p?.board.handoff == nil
       case "winner": return p?.board.need?.kind == "over"
