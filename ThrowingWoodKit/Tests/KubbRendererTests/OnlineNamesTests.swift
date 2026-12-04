@@ -124,7 +124,8 @@ private func quick() -> PitchClient.Timing {
 
 /// The lobby's rows are the engine's card for the room's scene (engine 0.14,
 /// `optionRows`): Scene first, no Surface row (none since engine 1.10.0), no Kubbs row (the
-/// scene decides the set; the web's HIDDEN_ROWS). Every write names the scene, so the
+/// scene decides the set; the web's HIDDEN_ROWS), and since engine 1.13.1 the pitch's
+/// Games row first after the Scene. Every write names the scene, so the
 /// pitch holds the ground and the set to it.
 @Suite @MainActor struct LobbyRowsTests {
   @Test func theLobbyIsTheScenesCard() async throws {
@@ -136,7 +137,7 @@ private func quick() -> PitchClient.Timing {
     defer { online.close() }
     online.connect()
     try await soon { online.stage == .lobby && online.isHost && !online.optionRows.isEmpty }
-    #expect(online.optionRows.map(\.id) == ["scene", "computer", "opening", "togo", "raising", "wind"])
+    #expect(online.optionRows.map(\.id) == ["scene", "games", "computer", "opening", "togo", "raising", "wind"])
     #expect(online.optionRows.first { $0.id == "computer" }?.choices.first?.first == "kid")
     // the throw to go is on for a new pitch (engine 1.4.0; the engine's absent is off)
     try await soon { online.options["togo"] == "on" }
@@ -153,7 +154,7 @@ private func quick() -> PitchClient.Timing {
     #expect(online.options["set"] == "usa" && online.options["surface"] == "grass")
     try await online.option("scene", "bw")
     try await soon { online.options["scene"] == "bw" }
-    #expect(online.optionRows.map(\.id) == ["scene", "computer", "opening", "togo", "raising", "wind"])
+    #expect(online.optionRows.map(\.id) == ["scene", "games", "computer", "opening", "togo", "raising", "wind"])
     #expect(online.options["surface"] == "grass" && online.options["set"] == "classic")
     #expect(!online.optionRows.map(\.id).contains("set"))
   }

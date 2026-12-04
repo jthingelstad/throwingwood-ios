@@ -158,6 +158,17 @@ public enum LobbyEntry: Identifiable, Equatable {
   public var lobbyScene: String {
     optionRows.contains { $0.id == "scene" } ? SceneID.shown(options["scene"]) : "day"
   }
+  /// A best-of series' standing between its games, for the lobby (engine 1.13.1, the
+  /// web's `lobbySeries`): "Best of 3: game 2 is next, Plucky Pine leads 1–0. Plucky Pine
+  /// throws first.", or nil on a pitch of one game at a time, before the first game and
+  /// once a side has won.
+  public private(set) var lobbySeries: String?
+  /// The host's answer to PLAY AGAIN (the document's `again`, engine 1.13.1): starts the
+  /// next match as START does. Nil starts it here; the TV sets its own (it counts it).
+  public var startAgain: (() -> Void)?
+  /// The match number whose `again` this host has answered: once each, so a start the
+  /// engine refuses is said once and left to the host's START (the web's `againFor`).
+  private var againFor: Int?
   public private(set) var versionCard: VersionCard?
   public private(set) var turnLabel = ""
   /// Someone else's turn starting, while this device watches: the handoff card's words
@@ -561,6 +572,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     }
     if let previous, previous != engineLine, note == previous { note = "" }
     canStart = isHost && !observing && !lineup.isNull && engineLine == nil
+    lobbySeries = lobbySeriesLine()
     // the lineup START would refuse (no person plays, a team over six), in the engine's
     // own sentence (`startCheck`'s `text`), before START is pressed
     lineupRefusal = nil
@@ -580,6 +592,21 @@ public enum LobbyEntry: Identifiable, Equatable {
     if isHost, !observing {
       let kept = Self.keptOptions(defaults)
       Task { [weak self] in _ = try? await self?.controller.keepTogo(kept: kept) }
+    }
+    // PLAY AGAIN or NEXT GAME pressed by any player (engine 1.13.1): the host starts the
+    // next match with the same teams and options, once a match number
+    if isHost, !observing, l["again"]?.bool == true, let n = l["n"]?.int, againFor != n {
+      againFor = n
+      if canStart, lineupRefusal == nil {
+        Task { @MainActor [weak self] in
+          guard let self, !self.ended, self.stage == .lobby else { return }
+          if let startAgain = self.startAgain {
+            startAgain()
+          } else {
+            _ = try? await self.start(seed: Int.random(in: 1...0x7fffffff), at: MatchClock.start().json)
+          }
+        }
+      }
     }
     if !isHost, members.contains(where: { $0.you && $0.side != nil }) {
       let host = try controller.carried(by: pitch.host)
@@ -778,9 +805,89 @@ public enum LobbyEntry: Identifiable, Equatable {
     changed?()
     return started
   }
+  /// Back to the lobby with the same teams (the host's new match after a match went out
+  /// of step, or a scene this build cannot show).
   public func rematch() async throws {
     guard let n = controller.matchNumber else { return }
     _ = try await controller.reduce("backToLobby", fields: [("n", .int(n))])
+  }
+  /// The winner card's PLAY AGAIN or NEXT GAME (`again`), or LOBBY, any player's since
+  /// engine 1.13.1 (the web's pitch.js `rematch`): back to the lobby with the same teams
+  /// and the side this device's own engine saw win, counted in a series; `again` asks the
+  /// host to start the next match at once (`startAgain`).
+  public func playAgain(_ again: Bool) async throws {
+    guard !observing, let n = controller.matchNumber else { return }
+    var fields: [(String, JS)] = [("n", .int(n))]
+    if let win = winSide { fields.append(("win", .string(win))) }
+    if again { fields.append(("again", .bool(true))) }
+    _ = try await controller.reduce("backToLobby", fields: fields)
+  }
+  /// The side that won the match on screen ("A" or "B"), or nil.
+  private var winSide: String? {
+    guard board.need?.kind == "over", let s = board.need?.winner?.winner, s == "A" || s == "B" else { return nil }
+    return s
+  }
+
+  /// A best-of series' standing (engine 1.13.1 `seriesOf`): nil on a pitch of one game at
+  /// a time. `win` counts the match on screen's result as if recorded (the winner card's).
+  public struct Series: Equatable {
+    public let of, need, played, game: Int
+    public let wins: [String: Int]
+    public let winner: String?, first: String?
+  }
+  public func series(win: String? = nil) -> Series? {
+    var args: [(String, JS)] = [("doc", .raw(pitch.document))]
+    if let win { args.append(("win", .string(win))) }
+    guard let sr = try? controller.pitchCall("seriesOf", args), sr.kind == .object,
+      let of = sr["of"]?.int, let game = sr["game"]?.int
+    else { return nil }
+    return Series(
+      of: of, need: sr["need"]?.int ?? (of + 1) / 2, played: sr["played"]?.int ?? 0, game: game,
+      wins: ["A": sr["wins"]?["A"]?.int ?? 0, "B": sr["wins"]?["B"]?.int ?? 0],
+      winner: sr["winner"]?.string, first: sr["first"]?.string)
+  }
+  /// The series on the winner card (the web's `seriesLine`), with the game just won:
+  /// "Game 2 of 3. Plucky Pine leads 2–0", "Plucky Pine wins the series 2–1", or nil.
+  public var winnerSeries: (line: String, next: Bool)? {
+    guard let sr = series(win: winSide) else { return nil }
+    func score(_ lead: String) -> String { "\(sr.wins[lead] ?? 0)–\(sr.wins[lead == "A" ? "B" : "A"] ?? 0)" }
+    if let w = sr.winner { return ("\(matchSideName(w)) wins the series \(score(w))", false) }
+    let lead = Self.leader(sr)
+    let standing = lead.map { "\(matchSideName($0)) leads \(score($0))" } ?? "Level at \(score("A"))"
+    return ("Game \(sr.game) of \(sr.of). \(standing)", true)
+  }
+  private static func leader(_ sr: Series) -> String? {
+    let a = sr.wins["A"] ?? 0, b = sr.wins["B"] ?? 0
+    return a > b ? "A" : b > a ? "B" : nil
+  }
+  /// A side's name in the match on screen: the winner's as the engine gives it, a side of
+  /// one under its player's name, the computer's side as "Computer", else the team name
+  /// (the web's `sideName`).
+  private func matchSideName(_ side: String) -> String {
+    if let w = board.need?.winner, w.winner == side { return w.winnerName }
+    let m = controller.match
+    let ps = m?["players"]?[side]?.items ?? []
+    if ps.count == 1, let id = ps[0]["id"]?.string {
+      return controller.isSeat(id) ? controller.seatName(id) : controller.nameOf(id)
+    }
+    if m?["cpu"]?.string == side { return "Computer" }
+    return controller.teamNameOf(side)
+  }
+  /// The lobby's line between a series' games (the web's `lobbySeries`).
+  private func lobbySeriesLine() -> String? {
+    guard let sr = series(), sr.played > 0, sr.winner == nil else { return nil }
+    func name(_ side: String) -> String {
+      let e = roster[side] ?? []
+      if e.count == 1, let m = e[0].member { return m.name }
+      return teamNames[side] ?? Names.teamDefault(side)
+    }
+    let a = sr.wins["A"] ?? 0, b = sr.wins["B"] ?? 0
+    let standing = Self.leader(sr).map { lead in
+      lead == "A" ? "\(name("A")) leads \(a)–\(b)" : "\(name("B")) leads \(b)–\(a)"
+    } ?? "level at \(a)–\(b)"
+    // the throw to go, when on, decides who opens (the engine's matchOptions)
+    let opens = options["togo"] == "on" || sr.first == nil ? "" : " \(name(sr.first!)) throws first."
+    return "Best of \(sr.of): game \(sr.game) is next, \(standing).\(opens)"
   }
   static func now() -> Int { Int(Date().timeIntervalSince1970 * 1000) }
   private func clock(_ now: Int) {

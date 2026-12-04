@@ -1163,6 +1163,10 @@ struct MatchScreen: View {
       VStack(alignment: .leading, spacing: 10) {
         Text(n.short ?? "GAME").labelStyle().foregroundStyle(Color.woodMuted)
         Text("\(w.winnerName) wins").cardTitle(40)
+        // a best-of series' standing with the game just won (engine 1.13.1)
+        if let series = model.online?.winnerSeries {
+          Text(series.line).font(bodyFont(17, .bold)).fixedSize(horizontal: false, vertical: true)
+        }
         if let how = n.how { Text(how).font(bodyFont(17)).fixedSize(horizontal: false, vertical: true) }
         // the match's figures as chips, on two lines where one does not hold them
         ViewThatFits(in: .horizontal) {
@@ -1183,6 +1187,7 @@ struct MatchScreen: View {
           HStack(spacing: 12) {
             Button(action: model.showSheet) { Text("SCORE SHEET").frame(maxWidth: .infinity) }
             shareButton
+            lobbyButton
             rematchButton
           }
           .buttonStyle(WoodButton()).lineLimit(1).minimumScaleFactor(0.7)
@@ -1191,8 +1196,13 @@ struct MatchScreen: View {
           HStack(spacing: 12) {
             Button(action: model.showSheet) { Text("SCORE SHEET").frame(maxWidth: .infinity) }
             shareButton
+            lobbyButton
           }
           .buttonStyle(WoodButton()).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        if let online = model.online, online.observing {
+          Text(online.winnerSeries?.next == true ? "The players start the next game." : "The players can play again.")
+            .font(bodyFont(15)).foregroundStyle(Color.woodMuted)
         }
         QuietButton("HOME", action: model.home)
       }
@@ -1203,18 +1213,30 @@ struct MatchScreen: View {
     }
   }
 
-  /// REMATCH, the winner card's go: the host's online, a match against the computer's
-  /// options; none for a sealed pitch opened by its code.
+  /// The winner card's go: online, PLAY AGAIN, or NEXT GAME while a best-of series is
+  /// undecided, every player's since engine 1.13.1 (the host's device starts the match);
+  /// against the computer REMATCH, back to the options; none for a watcher or a sealed
+  /// pitch opened by its code.
   @ViewBuilder private var rematchButton: some View {
     if let online = model.online {
-      if online.isHost {
-        Button { model.runOnline { try await online.rematch() } } label: {
-          Text("REMATCH").frame(maxWidth: .infinity)
+      if !online.observing {
+        Button { model.runOnline { try await online.playAgain(true) } } label: {
+          Text(online.winnerSeries?.next == true ? "NEXT GAME" : "PLAY AGAIN").frame(maxWidth: .infinity)
         }.buttonStyle(WoodButton(accent: true))
       }
     } else if model.sealed == nil {
       Button { model.screen = .options } label: { Text("REMATCH").frame(maxWidth: .infinity) }
         .buttonStyle(WoodButton(accent: true))
+    }
+  }
+
+  /// LOBBY, plain beside SCORE SHEET and SHARE (every player's online, engine 1.13.1):
+  /// back to the pitch's lobby without starting, to change teams or options.
+  @ViewBuilder private var lobbyButton: some View {
+    if let online = model.online, !online.observing {
+      Button { model.runOnline { try await online.playAgain(false) } } label: {
+        Text("LOBBY").frame(maxWidth: .infinity)
+      }
     }
   }
 

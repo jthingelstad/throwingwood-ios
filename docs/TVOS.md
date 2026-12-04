@@ -56,9 +56,12 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
   its knocks heard again at the slower pace. A new throw always cuts a replay short. A
   throw seen in the wide view, a throw to go and any throw under Reduce Motion are never
   replayed.
-- **The winner card.** "<Team> wins" with the engine's line, LEAVE PITCH, and, when this TV
-  is the pitch's host, PLAY AGAIN HERE, which takes the pitch back to its lobby with the
-  same people on the same teams (the lobby's `backToLobby`).
+- **The winner card.** "<Team> wins" with the engine's line, a best-of series' standing
+  under it (engine 1.13.1), LEAVE PITCH, and, when this TV is the pitch's host, PLAY AGAIN
+  HERE (NEXT GAME while a series is undecided), which starts the next match with the same
+  people on the same teams at once (`backToLobby` with `again`, which the TV, the host,
+  answers with its START; docs/ONLINE.md "Play again and best of"). A phone's PLAY AGAIN
+  or NEXT GAME does the same.
 - **Watch an open game.** The pitch server's open games list (`GET /open`, every 30 s while
   it shows), a WATCH row each, and a field for a code that is not listed. The TV joins as
   an observer (`role: "observer"`, a member id of its own), sees the lobby read-only
@@ -180,12 +183,11 @@ there that you can just come up and start playing a game as you wish."
    empty side plays the computer at the lobby's level (Club unless the host picked another),
    and a second person who took the other side plays it instead. Phones may add computer
    players from their lobby where the app allows it.
-6. **After the match.** The winner card, with PLAY AGAIN HERE from the remote as before (the
-   lobby again, with a 30 s countdown since a match has been played). With nobody pressing
-   anything, a minute after the winner card the TV goes back to the screensaver
-   (`KioskWatch`); the line on the card says when. No phone can ask for a rematch today (the
-   web and the iPhone app offer REMATCH to the host only, and the TV is the host), so the
-   rematch countdown is reached only from the remote or by a phone that has become host.
+6. **After the match.** The winner card, with PLAY AGAIN HERE from the remote, and PLAY
+   AGAIN and LOBBY on every player's phone (engine 1.13.1): PLAY AGAIN starts the next match
+   at once, LOBBY goes back to the lobby, where the 30 s rematch countdown runs. With nobody
+   pressing anything, a minute after the winner card the TV goes back to the screensaver
+   (`KioskWatch`); the line on the card says when.
 7. **Everyone leaves.** With no person connected, the TV goes back to the screensaver after
    two minutes mid-match ("Everyone has left. Back to the screensaver in 1:45.") and after
    15 s in the lobby or on the winner card. Going back, the TV leaves that pitch (a phone still
@@ -235,7 +237,8 @@ with no team. That makes it the host, which is what the room needs:
   host's, as for any computer side: the TV makes them, through the kit's controller,
   exactly as an iPhone host does. That and the computer players below are the only acting
   the TV ever does, and they need no input.
-- PLAY AGAIN HERE is the host's `backToLobby`. Computer players stay in their seats.
+- PLAY AGAIN HERE is `backToLobby` with `again`, which the TV answers with START.
+  Computer players stay in their seats.
 
 ## Computer players
 
