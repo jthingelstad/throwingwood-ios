@@ -230,7 +230,7 @@ public struct WoodPaint: Sendable {
 
   /// How the material takes the pictures: `lit` a wood material shaded by the scene,
   /// `unlit` the pictures' colours as they are (Camping's glowing pieces, Black & White),
-  /// `glowing` a dark wood whose glow picture lights it (Techno).
+  /// `glowing` a dark wood whose glow picture (its edges lit) is shown unlit (Techno).
   public let light: Light
   public let roughness: Float
   public let sides: WoodPicture

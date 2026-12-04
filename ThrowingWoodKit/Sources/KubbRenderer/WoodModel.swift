@@ -69,7 +69,7 @@ import UIKit
     return [
       material(p.light, rough: p.roughness, rgb: nil, picture: p.sides, glow: p.glowSides),
       material(p.light, rough: p.roughness, rgb: nil, picture: p.top, glow: p.glowTop),
-      material(p.light, rough: p.roughness, rgb: nil, picture: p.foot, glow: p.glowTop),
+      material(p.light, rough: p.roughness, rgb: nil, picture: p.foot, glow: nil),
     ]
   }
 
@@ -83,15 +83,22 @@ import UIKit
       var m = UnlitMaterial(color: tint)
       if let texture { m.color = .init(tint: .white, texture: .init(texture)) }
       return m
-    case .lit, .glowing:
+    case .glowing:
+      // Techno: the glow picture (the dark wood with its edges lit) shown as it is. An
+      // emissive texture on a lit material washed the whole piece white on visionOS 27.
+      if let g = glow.flatMap(makeTexture) {
+        var m = UnlitMaterial(color: .white)
+        m.color = .init(tint: .white, texture: .init(g))
+        return m
+      }
+      var m = UnlitMaterial(color: tint)
+      if let texture { m.color = .init(tint: .white, texture: .init(texture)) }
+      return m
+    case .lit:
       var m = PhysicallyBasedMaterial()
       m.baseColor = texture.map { .init(tint: .white, texture: .init($0)) } ?? .init(tint: tint)
       m.roughness = .init(floatLiteral: rough)
-      m.metallic = .init(floatLiteral: light == .glowing ? 0.6 : 0)
-      if light == .glowing, let g = glow.flatMap(makeTexture) {
-        m.emissiveColor = .init(color: .white, texture: .init(g))
-        m.emissiveIntensity = 1
-      }
+      m.metallic = .init(floatLiteral: 0)
       return m
     }
   }
