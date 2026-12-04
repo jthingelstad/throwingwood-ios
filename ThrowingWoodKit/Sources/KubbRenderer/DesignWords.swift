@@ -124,7 +124,7 @@ public enum MeterWords {
   /// The prompts the tab stands beside (the web's): WIND BACK and FLICK! on the clock,
   /// DRAW BACK and FLING! on the linear meter.
   public static func showsDistance(_ prompt: String?) -> Bool {
-    ["WIND BACK", "DRAW BACK", "FLICK!", "FLING!"].contains(prompt ?? "")
+    ["WIND BACK", "DRAW BACK", "FLICK!", "FLING!", TimedThrow.idlePrompt].contains(prompt ?? "")
   }
   /// The prompt and the distance, spoken together, the web's words: "Wind back, 8
   /// metres", "Flick, 8 metres" (no "!").
@@ -141,7 +141,7 @@ public enum MeterWords {
     let kind = linear ? "Linear meter" : "Clock meter"
     return watching
       ? "\(kind), shown for watching only."
-      : "\(kind). Draw back to the stripes, then flick and let go on the solid mark."
+      : "\(kind). Pull down to the stripes, let go to swing, and tap on the solid mark."
   }
   /// The minimap as one image, the web's words (its hud.js mapSummary): "Map of the
   /// pitch: Mighty Maple 5 kubbs standing, Computer 4. The target is 8 metres out."

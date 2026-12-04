@@ -223,7 +223,7 @@ import Testing
   /// The meter's own words, the web's stand-ins.
   @Test func theMeterIsReadByItsMarks() {
     #expect(MeterWords.spokenMeter(linear: false, watching: false)
-      == "Clock meter. Draw back to the stripes, then flick and let go on the solid mark.")
+      == "Clock meter. Pull down to the stripes, let go to swing, and tap on the solid mark.")
     #expect(MeterWords.spokenMeter(linear: true, watching: true) == "Linear meter, shown for watching only.")
     #expect(PlanScale.sideAmountText(7.4, kubb: false) == "7 degrees right")
     #expect(PlanScale.sideAmountText(0, kubb: false) == "none")
@@ -238,7 +238,7 @@ import Testing
     #expect(MeterWords.distance(4.5) == "5 M")
     #expect(MeterWords.distance(0.3) == "1 M")
     #expect(MeterWords.distance(nil) == nil && MeterWords.distance(0) == nil && MeterWords.distance(.nan) == nil)
-    for p in ["WIND BACK", "DRAW BACK", "FLICK!", "FLING!"] { #expect(MeterWords.showsDistance(p)) }
+    for p in ["WIND BACK", "DRAW BACK", "FLICK!", "FLING!", "PULL, LET GO, TAP"] { #expect(MeterWords.showsDistance(p)) }
     #expect(!MeterWords.showsDistance("CRANK DOWN") && !MeterWords.showsDistance(nil))
     #expect(MeterWords.spokenPrompt("WIND BACK", metres: 7.6) == "Wind back, 8 metres")
     #expect(MeterWords.spokenPrompt("WIND BACK", metres: 1.2) == "Wind back, 1 metre")

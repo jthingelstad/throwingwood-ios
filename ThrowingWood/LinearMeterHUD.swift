@@ -43,6 +43,14 @@ func linearWords(_ prompt: String?) -> String? {
   }
 }
 
+/// The engine's idle prompt as the timed throw reads it (the web trial's timedDial): its
+/// WIND BACK is the clock's, so the meter says PULL, LET GO, TAP; the rest as each meter
+/// words them.
+func timedWords(_ prompt: String?, linear: Bool) -> String? {
+  if prompt == "WIND BACK" { return TimedThrow.idlePrompt }
+  return linear ? linearWords(prompt) : prompt
+}
+
 extension PracticeHUD {
   /// The linear meter (KubbRenderer `LinearMeter`): the same instrument as the
   /// clock laid out straight. A heavy ink frame with a hard shadow; the lane as
@@ -287,7 +295,7 @@ extension PracticeHUD {
   func linearHint(_ g: LinearMeter, safeBottom: CGFloat) {
     let x = g.side == .right ? (g.left - 10) / 2 : (g.right + g.shadow + 10 + size.width) / 2
     let y = size.height - safeBottom - 22
-    text("Draw back · fling up", at: CGPoint(x: x, y: y), size: 16, color: type, plate: true)
+    text("Pull down · let go · tap", at: CGPoint(x: x, y: y), size: 16, color: type, plate: true)
     text("Tap or drag to aim", at: CGPoint(x: x, y: y - 34), size: 16, color: type, plate: true)
   }
 

@@ -158,7 +158,7 @@ import UIKit
       }
     }
     if showHint {
-      let words = "Tap or drag to aim · Circle dial to throw"
+      let words = "Tap or drag to aim · Pull, let go, tap"
       var at = CGPoint(x: c.x, y: c.y + r + 24)
       if let side = hintBeside {
         let font = UIFont(name: "LondrinaSolid-Black", size: 16) ?? .boldSystemFont(ofSize: 16)

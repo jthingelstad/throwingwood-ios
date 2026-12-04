@@ -17,7 +17,7 @@ import UIKit
     }
   }
   let feedback = GameFeedback()
-  let meter = MeterChoice()
+  let meter = MeterPlace()
   let offline: PitchSession?
   var pitch: PitchSession? { online?.board ?? sealed?.board ?? offline }
   var online: OnlinePitch?

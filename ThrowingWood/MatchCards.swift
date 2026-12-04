@@ -465,9 +465,7 @@ struct HowToCard: View {
     CardScreen(width: 400) {
       VStack(alignment: .leading, spacing: TW.rowGap) {
         Text("How to throw").cardTitle()
-        Text(model.meter.kind == .direct ? DirectHUD.instructions : model.meter.kind == .linear
-          ? "Tap the pitch to aim, or drag anywhere to move the circle. Draw the knob back toward you, fling it up through the middle and let go on the solid mark."
-          : "Tap the pitch to aim, or drag anywhere to move the circle. Wind back on the left of the dial, flick through six and lift on the right.")
+        Text(MeterPlace.howTo)
         .font(bodyFont(17)).fixedSize(horizontal: false, vertical: true)
       }
     } buttons: {

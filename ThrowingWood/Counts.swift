@@ -55,13 +55,7 @@ extension GameModel {
     count(online == nil ? .matchStartedSolo : .matchStartedOnline)
     count(.scene(pitch.scene.look ?? "day"))
     if online == nil { count(.opponent(selections["computer"])) }
-    let control: CountedAction =
-      switch meter.kind {
-      case .clock: .throwClock
-      case .linear: .throwLinear
-      case .direct: .throwDirect
-      }
-    count(control)
+    count(.throwTimed)
   }
 
   /// The winner card shown: once for each match this device played.
