@@ -457,7 +457,7 @@ struct DisplayLobby: View {
               .accessibilityLabel("Join code for pitch \(game.link.code)")
             Text(DisplayWords.spaced(game.link.code)).font(.system(size: 54, weight: .heavy, design: .monospaced))
               .foregroundStyle(Color.displayInk).accessibilityIdentifier("pitch-code").accessibilityLabel(game.link.code)
-            Text("throwingwood.com/p/" + game.link.code).font(bigText(28, .semibold)).foregroundStyle(Color.displayInk)
+            Text("play.throwingwood.com/p/" + game.link.code).font(bigText(28, .semibold)).foregroundStyle(Color.displayInk)
           }
         }
         // under the join card, out of the column the teams need
@@ -784,7 +784,7 @@ struct DisplayBroadcast: View {
         HStack(alignment: .bottom) {
           lowerThird(s)
           Spacer()
-          Text("throwingwood.com/p/" + game.link.code).font(bigText(24, .semibold)).onPitch(paint, shadow: 2)
+          Text("play.throwingwood.com/p/" + game.link.code).font(bigText(24, .semibold)).onPitch(paint, shadow: 2)
         }
       }
       .padding(.horizontal, 80).padding(.vertical, 54)

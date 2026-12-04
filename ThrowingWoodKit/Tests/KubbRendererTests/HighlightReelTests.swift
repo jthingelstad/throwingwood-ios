@@ -103,7 +103,7 @@ import Testing
     #expect(stub.asks == 3)
     #expect(stub.fetched.map(\.absoluteString) == ["https://throwingwood.com/reels/abcdefgh23/4-r1-0.7/tall.mp4"])
     #expect(reel.file(.tall)?.lastPathComponent == "throwing-wood-abcdefgh23-tall.mp4")
-    #expect(reel.link.absoluteString == "https://throwingwood.com/p/abcdefgh23")
+    #expect(reel.link.absoluteString == "https://play.throwingwood.com/p/abcdefgh23")
     #expect(ReelWords.button(reel.phase) == "WATCH THE REEL")
     // a wide window: the wide file too
     reel.want(.wide)
@@ -491,7 +491,7 @@ import Testing
     let shared = HighlightReel(
       code: Self.code, site: URL(string: "https://throwingwood.com")!, cache: cache,
       hooks: .init(ask: { _ in .none(v: 0, why: .unavailable) }, fetch: { _, _ in }, reachable: { false }), linked: true)
-    #expect(shared.linked && shared.link.absoluteString == "https://throwingwood.com/p/" + Self.code)
+    #expect(shared.linked && shared.link.absoluteString == "https://play.throwingwood.com/p/" + Self.code)
   }
 
   @Test func withOnlyACodeThereIsNothingToCompare() async throws {

@@ -3,9 +3,11 @@
 Home → Play online → Start a pitch makes a random code. The lobby displays the
 canonical HTTPS link, Copy and the system share sheet. Join a pitch accepts
 the same link or its code. Both paths pass a PitchLink to the same entry point.
-A pitch link (`https://throwingwood.com/p/<code>`) opens the app where it is installed
-(`applinks:throwingwood.com`, `onOpenURL`; docs/UNIVERSAL-LINKS.md), and the website
-in a browser where it is not.
+A pitch link (`https://play.throwingwood.com/p/<code>`, the game's host since the owner's
+choice of 2026-12-04; `https://play.throwingwood.com/p/<code>`, which earlier builds gave, is
+still read and redirects in a browser) opens the app where it is installed
+(`applinks:play.throwingwood.com` and `applinks:throwingwood.com`, `onOpenURL`;
+docs/UNIVERSAL-LINKS.md), and the web game in a browser where it is not.
 
 ## From lobby to match
 
@@ -580,7 +582,7 @@ The card's title is "Highlight reel" in every state.
 - SHARE gives the system share sheet the tall file, named
   `throwing-wood-<code>-tall.mp4`. Save Video there adds it to Photos, which is
   why Info.plist carries an add-only `NSPhotoLibraryAddUsageDescription`; the app
-  never reads the library. COPY LINK copies `https://throwingwood.com/p/<code>`
+  never reads the library. COPY LINK copies `https://play.throwingwood.com/p/<code>`
   and "Copied the link." shows under it. A success haptic marks the reel
   arriving, when HAPTICS is on.
 - Every other answer is said plainly, in the web's words: no highlights, another
@@ -666,7 +668,7 @@ The web's docs/REEL.md "The share card" is the contract: its words are `ShareWor
   path, when nothing is sent) gives TRY AGAIN as often as pressed. A share is
   idempotent on the server, so TRY AGAIN after a lost answer gives one link.
 - **After the answer** the reel card opens for the returned code with "The link:
-  https://throwingwood.com/p/<code>", COPY LINK and, once the reel is done, SHARE (the
+  https://play.throwingwood.com/p/<code>", COPY LINK and, once the reel is done, SHARE (the
   card's own share sheet). The code is kept in memory for that winner card: the button
   then opens the reel card directly. If the share card was closed while checking, the
   reel is not asked until the card is opened again (nothing is sent off screen), where

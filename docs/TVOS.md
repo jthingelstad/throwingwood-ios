@@ -32,7 +32,7 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
 - **Hosting.** The TV takes the screensaver's pitch when it is live and nobody has joined
   it (it is exactly such a pitch), else makes a fresh pitch (a 12 character code, `PitchLink.fresh`) by
   joining it as a player with `create`, as the other clients make one. It shows the join
-  link as a QR code, the code in fours, and `throwingwood.com/p/<code>`, and the lobby
+  link as a QR code, the code in fours, and `play.throwingwood.com/p/<code>`, and the lobby
   filling in: each team with its players' generated names and its count ("3 of 6"), and
   who else is on the pitch. Each team has ADD COMPUTER ("Computer players", below). START
   MATCH takes the focus as soon as a match can start, and the line beside it says what
@@ -145,7 +145,7 @@ there that you can just come up and start playing a game as you wish."
    makes the kiosk's pitch (below).
 2. **The screensaver.** After 20 s with no press on the remote (`KioskTune.idle`) the menu
    fades out over 0.8 s, and only the match remains, with in the lower left a small paper card:
-   "Play now", the pitch's QR code and `throwingwood.com/p/<code>` under it; the game's name
+   "Play now", the pitch's QR code and `play.throwingwood.com/p/<code>` under it; the game's name
    small in the top right; a quiet REPLAY in the top left while a replay plays; nothing else.
    The card and the name move a few points every three minutes (`KioskTune.drift`), are on
    the paper colour rather than white, and every scene in turn takes the screen. Any press
@@ -166,7 +166,7 @@ there that you can just come up and start playing a game as you wish."
    open game, a pitch by hand) the kiosk pitch's socket is closed and it is joined again as
    the same member on the way back.
 4. **Someone scans.** A phone with the app opens the pitch in the app (the universal link);
-   a phone without it opens the web game at `throwingwood.com/p/<code>` (see "A phone without
+   a phone without it opens the web game at `play.throwingwood.com/p/<code>` (see "A phone without
    the app" below). As soon as a person is on the pitch the TV shows its lobby, the QR code
    still on it for a second player.
 5. **The match starts by itself.** Nobody holds the remote at a kiosk: once a person has

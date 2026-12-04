@@ -161,7 +161,7 @@ import Testing
   @Test func observeLinksOpenWatching() throws {
     let link = try #require(PitchLink("https://throwingwood.com/p/mapkubb2?observe=1"))
     #expect(link.observe && link.code == "mapkubb2")
-    #expect(link.url.absoluteString == "https://throwingwood.com/p/mapkubb2")
+    #expect(link.url.absoluteString == "https://play.throwingwood.com/p/mapkubb2")
     #expect(PitchLink("https://throwingwood.com/p/mapkubb2")?.observe == false)
     #expect(PitchLink("https://throwingwood.com/p/mapkubb2?observe=0")?.observe == false)
     #expect(PitchLink("mapkubb2")?.observing(true).observe == true)

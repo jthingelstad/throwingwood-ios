@@ -59,7 +59,7 @@ final class KioskTests: XCTestCase {
     let code = app.staticTexts["attract-code"]
     XCTAssertTrue(code.waitForExistence(timeout: timeout), "a live code on the screensaver", file: file, line: line)
     let c = code.label
-    XCTAssertEqual(qrOnScreen(), ["https://throwingwood.com/p/\(c)"], "the QR code is the pitch's link", file: file, line: line)
+    XCTAssertEqual(qrOnScreen(), ["https://play.throwingwood.com/p/\(c)"], "the QR code is the pitch's link", file: file, line: line)
     return c
   }
 

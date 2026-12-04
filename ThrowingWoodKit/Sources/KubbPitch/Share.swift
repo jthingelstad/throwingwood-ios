@@ -63,8 +63,8 @@ public enum ShareWords {
     case .tooMany: "Too many matches shared at once. Try again later."
     }
   }
-  /// `https://throwingwood.com/p/` (the web's SHARE_URL).
-  public static let url = "https://throwingwood.com/p/"
+  /// `https://play.throwingwood.com/p/`, the game's host (the web's EMBED_ORIGIN).
+  public static let url = "https://play.throwingwood.com/p/"
 }
 
 /// A refusal: the server's `why` codes, and the error `too-many`. Anything this build
