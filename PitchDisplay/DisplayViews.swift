@@ -180,6 +180,12 @@ struct DisplayRoot: View {
       case .start: DisplayAttract(model: model)
       case .games: DisplayGames(model: model).displayScaled()
       case .pitch: DisplayPitch(model: model)
+      case .play:
+        #if os(tvOS)
+          if let play = model.play { TVPlayScreen(model: model, play: play) }
+        #else
+          EmptyView()
+        #endif
       }
     }
   }

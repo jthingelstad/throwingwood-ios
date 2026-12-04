@@ -1,11 +1,15 @@
 # Throwing Wood on Apple TV
 
-The Apple TV app is a watch-only client of a shared pitch: the TV shows the match, and the
-players throw on their own phones with the iPhone app or the web (the owner, 2026-12-01:
-"The show on tv and throw with your phone is exactly right!" and "don't even try the phone
-as a controller step. Just make it an observer for the pitch and the players play on their
-phone."). The TV has no throw controls of any kind: no remote throwing, no game controller,
-no phone-motion controller. It changes nothing about how the iPhone app throws.
+The Apple TV app does two things. On a shared pitch it shows the match while the players
+throw on their own phones with the iPhone app or the web (the owner, 2026-12-01: "The show
+on tv and throw with your phone is exactly right!" and "don't even try the phone as a
+controller step. Just make it an observer for the pitch and the players play on their
+phone."). That pitch mode, the kiosk and the screensaver's QR code are unchanged: on a
+pitch the TV never throws for a person. And the TV plays on its own: practice, and a match
+against the computer, thrown with the timed throw from the Siri Remote or a game
+controller (the owner, 2026-12-03: "I still want to multiplayer pitch mode (kiosk) but we
+can also play on Apple TV"; "Playing on the TV", below). No phone-motion controller. It
+changes nothing about how the iPhone app throws.
 
 It is the `ThrowingWoodTV` target and scheme in the iPhone project, tvOS 26 and later,
 bundle id `com.throwingwood.app` like the iPhone and visionOS apps (one App Store record).
@@ -19,9 +23,11 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
 
 ## The screens
 
-- **Start.** Two things, big: START A PITCH FOR THIS TV and WATCH AN OPEN GAME, over a match
-  of the computer against the computer, with the kiosk's two settings under them ("Attract
-  mode", below). The remote moves the focus; SELECT presses. After 20 s with no press the menu
+- **Start.** Two things, big: START A PITCH FOR THIS TV and WATCH AN OPEN GAME, then, on a
+  TV only, PRACTICE and PLAY THE COMPUTER side by side ("Playing on the TV", below), over a
+  match of the computer against the computer, with the kiosk's two settings under them
+  ("Attract mode", below) and, on a TV, the COMPUTER level (BEGINNER, CLUB, PRO; kept on the
+  TV, CLUB at first) and CHECK THE REMOTE with the lag it last measured. The remote moves the focus; SELECT presses. After 20 s with no press the menu
   fades to the screensaver.
 - **Hosting.** The TV takes the screensaver's pitch when it is live and nobody has joined
   it (it is exactly such a pitch), else makes a fresh pitch (a 12 character code, `PitchLink.fresh`) by
@@ -62,6 +68,60 @@ Scenes look and sound as the other Apple clients draw them (the renderer's scene
 effects; Black & White one bit). The TV draws no wear, craters or footprints of its own.
 Reduce Motion calms the effects as on the iPhone, holds the end camera through a throw and
 turns replays off.
+
+## Playing on the TV
+
+The TV's own pitch (`ThrowingWoodTV/TVPlay.swift`, `TVPlayViews.swift`; the numbers in the
+kit's `CouchThrow.swift`): a practice, or a solo match against the computer at the start
+menu's COMPUTER level, in the scene the attract match is showing. Both run on the TV's own
+engine through the same `PitchSession` a solo match on the iPhone and the headset plays on
+(`startCouchSolo`, the iPhone's solo options with `raising: "auto"`, so raises and
+punishment kubbs settle by themselves and the remote never picks an end or places a kubb).
+The match is not saved: Menu once says "Press Menu again to leave", a second press within
+3 s goes back to the start. Practice leaves on the first Menu. These screens are the TV's
+alone; an iPad's pitch display has no PRACTICE (an iPad plays the game itself).
+
+**The throw is the timed throw** (`TimedThrow`, the web's numbers: 400 degrees a second,
+the same bands, the same words but for the gesture), drawn with the iPhone's light bar
+(`ThrowHud` through `DialState.timed`) at 1.5 times its size on the right of the screen,
+its words beside it. A faint idle bar stands there on the player's turn.
+
+- **Siri Remote.** Swipe down on the clickpad to pull back: 500 points of the clickpad's
+  travel is a full pull (`CouchTune.remoteFull`), and a swipe starts once it has gone
+  14 points down (`remoteStart`), so a rest on the pad is not a pull. Lift the finger to
+  start the swing. Click as the knob crosses the solid mark to release.
+- **Game controller.** The right trigger's depth is the pull (fully in is a full pull; a
+  pull begins past 0.08 and is let go under 0.04). Letting go starts the swing, at the
+  deepest the trigger was in the last 0.12 s (a trigger springs back faster than a hand
+  lets go). A releases. Its time is the controller's own event time where that is on the
+  system clock, else the time it arrived.
+- **Aiming.** Left and right (the clickpad's edges, the d-pad) move the target to the next
+  standing kubb across the screen, round the ends (the king only when it is the shot; an
+  inkast's ring moves 0.5 m across, `stepTarget`). Up and down change ARC. A click (or A)
+  where nothing is being thrown moves on: past the hand-off card, a throw playing, the
+  computer's turn, or PLAY AGAIN at the end of a match.
+
+**The latency check** (`LatencyCheck`). A TV shows the picture late, and a click judged
+on the meter as it is drawn would always be late by that much. Before the first throw on
+a TV the check runs by itself; CHECK THE REMOTE runs it again from the start menu. The arm
+sweeps past the solid mark 8 times at the throw's 400 degrees a second, and the player
+clicks as it crosses. The correction is the median of the last 6 clicks' lateness (the
+first two are for the feel), never under 0 or over 250 ms. When the clicks' middle spread
+(their median distance from the median) is over 15 ms the card says they were uneven and
+suggests the TV's game mode. A click more than 0.4 s from the mark is not counted; too few
+counted clicks and the check asks again. The correction is stored on this Apple TV only
+(`tv.latency`), and every release is judged at its click's time less the correction,
+before `TimedThrow` makes the throw's samples. The let-go is not corrected: it does not
+depend on what the screen shows. Menu during the check goes back to the start (the check
+comes again before the first throw); on its result Menu measures again and a click plays.
+
+**What only a TV can tell.** The simulator has no clickpad or trigger, and this Mac has no
+tvOS simulator runtime, so these need a real Apple TV: whether 500 points is a natural
+full swipe on the Siri Remote's clickpad; whether the trigger's let-go window catches a
+real controller's spring-back; whether a controller's event time is on the system clock
+(the code falls back to the arrival time); how the check feels and what lag real TVs
+measure (with and without game mode); and that Menu reaches the play screen through its
+focus rather than leaving the app.
 
 ## Attract mode
 

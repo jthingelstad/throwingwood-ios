@@ -137,7 +137,8 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
   (`ThrowGhost`). STAND has no plate: two fingers walk the stance; VoiceOver keeps an
   adjustable Stand element. Clock, Linear and Direct are gone from the iPhone; their
   geometry stays for layout. The Vision Pro throws it too, from a hand's pull
-  (`SpatialPull`, docs/VISIONOS.md); the TV port is moving off its own.
+  (`SpatialPull`, docs/VISIONOS.md), and the Apple TV from the remote or a controller
+  (`CouchThrow`, docs/TVOS.md "Playing on the TV").
   docs/RENDER.md "The meter".
 - **Renderer, layout and input** (`KubbRenderer`, `PitchSession`, `WideLayout`, the tray,
   the minimap, the verdict, a phone on its side, an iPad and its windows, home's
