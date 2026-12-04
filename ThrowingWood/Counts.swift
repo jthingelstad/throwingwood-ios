@@ -55,7 +55,6 @@ extension GameModel {
     count(online == nil ? .matchStartedSolo : .matchStartedOnline)
     count(.scene(pitch.scene.look ?? "day"))
     if online == nil { count(.opponent(selections["computer"])) }
-    count(.throwTimed)
   }
 
   /// The winner card shown: once for each match this device played.

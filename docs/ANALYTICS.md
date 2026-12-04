@@ -8,6 +8,17 @@ list of what is counted. A name not in these tables cannot be sent: the kit take
 members of two fixed lists (`CountedScreen` and `CountedAction` in
 `ThrowingWoodKit/Sources/KubbPitch/AppCounts.swift`), never a string.
 
+**One dashboard for every client** (the owner, 2026-12-04). The web game on
+play.throwingwood.com counts on the same App analytics site with the platform `Web`, and
+the web defines the shared names first: the web's
+[docs/ANALYTICS.md](https://github.com/jthingelstad/kubb.thingelstad.xyz/blob/main/docs/ANALYTICS.md)
+is the list for every client. Tinylytics does not break screens or actions down by
+platform, so a name means the same thing on every device: a match starting or finishing
+is `match_started_*` and `match_finished_*` everywhere (the TV and the pitch display
+included, since 1.11), and a screen that exists on one device only carries the device in
+its name (`/tv/...`, `/display/...`, `/vision/...`). Never reuse a name for another
+meaning.
+
 ## The rules
 
 - **Counts only.** Each request is `{"platform", "app_version", "client_key", "events":
@@ -41,7 +52,7 @@ members of two fixed lists (`CountedScreen` and `CountedAction` in
   scene, level, throw control, resign or feedback.
 - **The collector** is Throwing Wood's App analytics site,
   `https://tinylytics.app/collector/app/kBzN1rZU3w1qyYHdjiFm` (a public site uid, not a
-  secret; no key exists). All four apps count there, told apart by `platform`.
+  secret; no key exists). All four apps and the web game count there, told apart by `platform`.
 - **The Playdate game** has no counts.
 
 A screen is counted when it is shown and is another than the last screen counted, so a
@@ -68,7 +79,6 @@ menu, a sheet or a card over a match and back is the same screen.
 | action | `match_resigned` | RESIGN. |
 | action | `scene_day`, `scene_beach`, `scene_night`, `scene_tournament`, `scene_court`, `scene_snow`, `scene_bw`, `scene_neon`, `scene_mars` | The scene a match starts in, a practice opens in, or the practice menu picks (one name per scene id of the engine's catalogue; any other id is not counted). |
 | action | `opponent_beginner`, `opponent_club`, `opponent_pro` | The computer's level when a solo match starts (Kid is `match_started_kid`). |
-| action | `throw_timed` | A match starts with the timed throw (pull, let go, tap), the one throw control since 2026-12-03; `throw_clock`, `throw_linear` and `throw_direct` went with the Settings choice. |
 | action | `pitch_created` | START A PITCH. |
 | action | `pitch_joined` | Joining a pitch to play. |
 | action | `pitch_watched` | Joining a pitch to watch. |
@@ -87,12 +97,12 @@ menu, a sheet or a card over a match and back is the same screen.
 | screen | `/tv/lobby` | The lobby of a pitch this TV made, the screensaver's kiosk pitch included. |
 | screen | `/tv/match` | A match shown on the TV, its own pitch's or one watched. |
 | action | `pitch_hosted` | Start a pitch for this TV. |
-| action | `tv_match_started` | The TV's START, or a kiosk lobby's countdown, once the match has started. |
-| action | `tv_match_finished` | The winner card of a match on the TV's own pitch. |
+| action | `match_started_online` | The TV's START, or a kiosk lobby's countdown, once the match on the TV's own pitch has started (`tv_match_started` until 1.11). |
+| action | `match_finished_online` | The winner card of a match on the TV's own pitch (`tv_match_finished` until 1.11). |
 | action | `play_again` | PLAY AGAIN HERE. |
 | action | `computer_added` | ADD COMPUTER in the TV's lobby, once it is added. |
 | action | `attract_started` | The start menu fades and the screensaver begins (each time; `KioskEvents`). |
-| action | `match_started_kid`, `match_finished_kid` | In place of `tv_match_started` and `tv_match_finished` when the TV's pitch is a Kid pitch; a Kid match on the TV counts no `/tv/match` and no `play_again`. |
+| action | `match_started_kid`, `match_finished_kid` | In place of `match_started_online` and `match_finished_online` when the TV's pitch is a Kid pitch; a Kid match on the TV counts no `/tv/match` and no `play_again`. |
 | action | `kiosk_joined` | Someone scans the screensaver's code and the TV takes them to the pitch's lobby (`KioskEvents`). |
 | action | `practice_started` | PRACTICE on the TV (docs/TVOS.md "Playing on the TV"). |
 | action | `match_started_solo`, `match_finished_solo` | PLAY THE COMPUTER on the TV starts a match, and it ends (or PLAY AGAIN starts the next); no screen is counted while the TV plays. |
@@ -110,8 +120,8 @@ names (`pitch_hosted`, `play_again`, `computer_added`, `attract_started`, `kiosk
 | screen | `/display/start` | The display's start screen, its menu or the screensaver behind it. |
 | screen | `/display/lobby` | The lobby of a pitch this iPad made, the screensaver's kiosk pitch included. |
 | screen | `/display/match` | A match shown on the display, its own pitch's or one watched. |
-| action | `display_match_started` | The display's START, or a kiosk lobby's countdown, once the match has started. |
-| action | `display_match_finished` | The winner card of a match on the display's own pitch. |
+| action | `match_started_online` | The display's START, or a kiosk lobby's countdown, once the match has started (`display_match_started` until 1.11). |
+| action | `match_finished_online` | The winner card of a match on the display's own pitch (`display_match_finished` until 1.11). |
 
 ## Apple Vision Pro (`ThrowingWoodVision`)
 

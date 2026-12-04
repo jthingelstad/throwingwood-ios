@@ -93,9 +93,6 @@ public enum CountedAction: String, CaseIterable, Sendable {
   case opponentBeginner = "opponent_beginner"
   case opponentClub = "opponent_club"
   case opponentPro = "opponent_pro"
-  // a match started with the timed throw, the one throw control since 2026-12-03 (the
-  // clock, linear and direct counts went with their Settings choice)
-  case throwTimed = "throw_timed"
   // online and sharing (iPhone and iPad)
   case pitchCreated = "pitch_created"
   case pitchJoined = "pitch_joined"
@@ -108,16 +105,12 @@ public enum CountedAction: String, CaseIterable, Sendable {
   case feedbackSent = "feedback_sent"
   // Apple TV
   case pitchHosted = "pitch_hosted"
-  case tvMatchStarted = "tv_match_started"
-  case tvMatchFinished = "tv_match_finished"
   case playAgain = "play_again"
   case computerAdded = "computer_added"
   case attractStarted = "attract_started"
   case kioskJoined = "kiosk_joined"
   // an iPad as the pitch display (with the Apple TV's actions above, told apart by platform)
   case displayOpened = "display_opened"
-  case displayMatchStarted = "display_match_started"
-  case displayMatchFinished = "display_match_finished"
   // Apple Vision Pro
   case throwByHoldingOn = "throw_by_holding_on"
 
