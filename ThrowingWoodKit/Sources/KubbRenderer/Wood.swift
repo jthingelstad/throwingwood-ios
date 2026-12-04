@@ -134,33 +134,22 @@ struct Projected {
 }
 
 extension PitchProjection {
-  /// One fire beside the A-frame left sideline. Both players see the same source.
+  /// One fire beside the A-frame left sideline. Both players see the same source. The
+  /// fire is decoration (Jamie, 2026-12-04; the web's campfire.js): its light is a fixed
+  /// point for the baked warm wash on the ground and the near pines' warm side, and no
+  /// piece casts a shadow from it.
+  func campfireLight() -> V3 {
+    let x = turned ? 3.8 : -3.8
+    return V3(x, 4, height(x, 4) + 0.85)
+  }
+
+  /// The flame's tip, swaying and flickering: drawn only, lighting nothing.
   func campfire(time: Double) -> V3 {
     let sway = 0.055 * sin(time * 3.1) + 0.025 * sin(time * 5.3)
     let height = 0.85 + 0.045 * sin(time * 4.3)
     let x = turned ? 3.8 : -3.8
     let y = turned ? 4 - sway : 4 + sway
     return V3(x, y, self.height(x, y) + height)
-  }
-
-  /// Follow the light ray past a wood corner to the sampled floor. The lowest
-  /// published sample brackets its crossing, even when the ray points downhill.
-  func fireShadow(_ point: V3, light: V3) -> CGPoint {
-    let ray = point - light
-    let floor = height(point.x, point.y)
-    guard point.z > floor, ray.z < 0 else { return CGPoint(x: point.x, y: point.y) }
-    var distance = (point.z - floor) / -ray.z
-    if let terrain, !terrain.flat {
-      var lo = 0.0
-      var hi = (point.z - Double(terrain.bottom) / 1000) / -ray.z
-      for _ in 0..<10 {
-        distance = (lo + hi) / 2
-        let p = point + distance * ray
-        if p.z > height(p.x, p.y) { lo = distance } else { hi = distance }
-      }
-      distance = (lo + hi) / 2
-    }
-    return CGPoint(x: point.x + distance * ray.x, y: point.y + distance * ray.y)
   }
 }
 
@@ -198,12 +187,8 @@ extension Painter {
     for s in solids {
       let item = s.piece
       if item.kind != "stake" && item.kind != "campfire" && drawShadows {
-        // Standing and fallen wood near the ground intercepts the low fire.
-        // Higher pieces keep their moon shadow, including a baton in flight.
-        let litByFire = fire != nil && (item.kind == "kubb" || item.kind == "king")
-          && item.z - projection.height(item.x, item.y) <= s.extents.z + 0.012
+        // every piece keeps the scene's own (moon) shadow: the fire casts none
         let shadow = s.corners.map { v in
-          if litByFire, let fire { return projection.fireShadow(v, light: fire) }
           let h = max(v.z - projection.height(v.x, v.y), 0)
           return CGPoint(x: v.x + pp.shadowX * h, y: v.y + pp.shadowY * h)
         }
