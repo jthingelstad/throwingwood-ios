@@ -247,14 +247,21 @@ and the Pro Max, before committing it.
 
 ## The meter
 
-The throw's meter is the player's choice (Jamie, 2026-11-19: "I'm considering
-a player preference for a circular meter (clock) versus a linear meter ... The
-logic is the same to me. Just a choice if you want to spin your thumb or crank
--- or use a different hand to flick."): Meter, Clock or Linear, and Side, Left
-or Right ("Left and right handed folks may want it on one side or the other"),
-kept on the device. The clock is the default and is never retired. Both feed
-the same arm degrees through `ThrowInput`: never give a meter an engine change
-of its own. The linear meter must keep its room: the straight trial of
+**The timed throw is the one throw** (the owner and Tyler, 2026-12-03: "it is time for us
+to anchor on that and now figure out how to get to a single throwing mechanism (no more
+clock, linear)"; one tempo for every throw level, 2026-12-04). Pull down for distance, let
+go to start the swing (400 degrees a second), tap anywhere to release (`TimedThrow`, the
+web's src/game/timed.js number for number; `BoardView` judges on `UITouch.timestamp`). It
+is drawn on the linear meter's bar at the right (Jamie, 2026-12-04: "the bar to show the
+throw and release visually looks better as a linear bar"), or on the clock where a screen
+has no room for the bar (`MeterLayout.make`). The Meter (Clock, Linear, Direct) and Meter
+side settings are gone, and with them the iPhone's direct stroke and the clock and linear
+drags; the Vision Pro still throws with `DirectStroke` and `SpatialPlay` until its port.
+The hidden meter (summoned under the finger) and the final words follow the web's.
+Below is the bar's and the clock's geometry, which stays; where it speaks of a choice of
+meter or of strokes and drags, that is history.
+
+The meter's geometry once was the player's choice (Jamie, 2026-11-19). The linear meter must keep its room: the straight trial of
 2026-11-18 went because "it was too cramped and visually looked janky", so an
 upright screen that cannot give its track 320 pt shows the clock. The choice
 holds when the phone turns: on a wide screen the track has the whole safe
