@@ -14,14 +14,14 @@ their phones ([Throwing Wood on Apple TV](docs/TVOS.md)).
 ## What's here
 
 Choose **Play online**, **Practice** or **Play the computer**. In practice, pick a scene and tap
-a kubb, or drag anywhere to move the circle onto it. Wind back on the left of the dial, flick through six and
-lift inside the blue release range. The solo match adds the full turn order,
+a kubb, or drag anywhere to move the circle onto it. To throw, pull down for distance,
+let go to start the swing, and tap as it crosses the solid mark. The solo match adds the full turn order,
 plan and stance controls, raising, punishment placement and the computer's throws.
 At the end, open the Planet Kubb Notation score sheet or start a rematch.
 An interrupted solo match resumes on this device. Online, share a pitch link or join
 by link or code. Pick a team or watch from the same lobby as friends playing on the web.
 
-The dial ticks as your arm crosses a target band. Wood knocks on impact and
+Wood knocks on impact and
 the king rings when it falls. Sound follows the silent switch and mixes with
 other audio. Sound and haptics have independent switches in Settings, reached
 from home and from the match and practice menus. Both start on. [Sound and haptics](docs/FEEL.md).
