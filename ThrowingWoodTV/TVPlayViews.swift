@@ -1,0 +1,321 @@
+import KubbRenderer
+import SwiftUI
+import UIKit
+
+// The TV's own pitch on screen (TVPlay.swift): the pitch full screen, the score and the
+// turn's line in a corner, the throw's meter on the right, and the latency check over a
+// plain field. The remote's touches and presses are read by a recognizer on the window,
+// with each one's own timestamp, never a display frame.
+
+struct TVPlayScreen: View {
+  @Bindable var model: DisplayModel
+  let play: TVPlay
+  @FocusState private var focused: Bool
+  var body: some View {
+    ZStack {
+      Group {
+        if play.kind != nil {
+          TVPlayBoard(play: play).ignoresSafeArea()
+        } else {
+          Color(SceneSkin.day.field).ignoresSafeArea()
+        }
+      }
+      // the picture holds the focus, so the remote's Menu comes here and not to the system
+      .focusable()
+      .focusEffectDisabled()
+      .focused($focused)
+      .onAppear { focused = true }
+      .accessibilityLabel(play.kind == nil ? TVPlayWords.checkTitle : "The pitch")
+      if play.check == nil, play.kind != nil {
+        TVPlayHeader(play: play)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .padding(60)
+          .allowsHitTesting(false)
+        TVPlayHud(play: play)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+          .padding(.trailing, 110)
+          .allowsHitTesting(false)
+      }
+      if play.check != nil {
+        TVCheckCard(play: play)
+          .allowsHitTesting(false)
+      }
+    }
+    .background(TVPlayInput(play: play))
+    .onExitCommand { if play.menu() { model.endPlay() } }
+  }
+}
+
+/// The title, the score and the turn's line, and what the remote does now.
+struct TVPlayHeader: View {
+  let play: TVPlay
+  var body: some View {
+    let _ = play.revision
+    VStack(alignment: .leading, spacing: 10) {
+      if !play.title.isEmpty { Text(play.title).font(bigDisplay(48)) }
+      if let counts = play.counts { Text(counts).font(bigText(26, .bold)) }
+      if !play.line.isEmpty { Text(play.line).font(bigText(30, .semibold)) }
+      if !play.help.isEmpty { Text(play.help).font(bigText(24)).opacity(0.85) }
+    }
+    .foregroundStyle(Color.displayInk)
+    .padding(.horizontal, 28)
+    .padding(.vertical, 20)
+    .background(RoundedRectangle(cornerRadius: 14).fill(Color.displayPaper.opacity(0.92)))
+    .frame(maxWidth: 900, alignment: .leading)
+  }
+}
+
+/// The iPhone's light meter (`ThrowHud`) at television size, its words beside it.
+struct TVPlayHud: View {
+  let play: TVPlay
+  static let box = CGRect(x: 0, y: 0, width: LinearMeter.tune.widthMax, height: LinearMeter.tune.heightMax)
+  static let bar = LinearMeter(box: box, side: .right)
+  static let scale: CGFloat = 1.5
+  var body: some View {
+    let _ = play.revision
+    TimelineView(.animation) { context in
+      let _ = context.date
+      if let shown = play.hud(at: TVPlay.now()) {
+        HStack(alignment: .center, spacing: 24) {
+          VStack(alignment: .trailing, spacing: 8) {
+            ForEach(shown.words, id: \.self) { line in
+              Text(line).font(bigDisplay(44)).foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.55), radius: 4, y: 2)
+            }
+          }
+          .opacity(shown.alpha)
+          TVMeter(dial: shown.dial, alpha: shown.alpha)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(shown.words.joined(separator: ", "))
+        .accessibilityIdentifier("tv-meter")
+      }
+    }
+  }
+}
+
+/// One meter drawing, at the HUD's scale.
+struct TVMeter: View {
+  let dial: DialState
+  let alpha: Double
+  var body: some View {
+    Canvas { ctx, _ in
+      ctx.scaleBy(x: TVPlayHud.scale, y: TVPlayHud.scale)
+      ctx.withCGContext { cg in ThrowHud.draw(cg, TVPlayHud.bar, dial, alpha: CGFloat(alpha)) }
+    }
+    .frame(width: TVPlayHud.box.width * TVPlayHud.scale, height: TVPlayHud.box.height * TVPlayHud.scale)
+  }
+}
+
+/// The latency check: what it is, the arm sweeping past the mark eight times, the result.
+struct TVCheckCard: View {
+  let play: TVPlay
+  var body: some View {
+    let _ = play.revision
+    HStack(alignment: .center, spacing: 80) {
+      DisplayPlate {
+        VStack(alignment: .leading, spacing: 20) {
+          Text(TVPlayWords.checkTitle).font(bigDisplay(64))
+          switch play.check {
+          case .intro?:
+            Text(TVPlayWords.checkIntro).font(bigText(30))
+            Text(TVPlayWords.checkStart).font(bigText(30, .bold))
+          case .running(let c)?:
+            Text(TVPlayWords.checkIntro).font(bigText(30))
+            TimelineView(.animation) { context in
+              let _ = context.date
+              let n = (c.pass(at: TVPlay.now()) ?? (LatencyCheck.tune.passes - 1)) + 1
+              Text(TVPlayWords.checkPass(n, of: LatencyCheck.tune.passes)).font(bigDisplay(40))
+            }
+          case .done(let r)?:
+            Text(TVPlayWords.checkDone(r.correction)).font(bigText(34, .bold))
+            if r.wide { Text(TVPlayWords.checkWide).font(bigText(28)) }
+            Text(play.kind == nil ? TVPlayWords.checkAgainBack : TVPlayWords.checkAgain).font(bigText(28))
+          case .failed?:
+            Text(TVPlayWords.checkFailed).font(bigText(30, .bold))
+          case nil:
+            EmptyView()
+          }
+        }
+        .foregroundStyle(Color.displayInk)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 820, alignment: .leading)
+      }
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("latency-check")
+      VStack(spacing: 24) {
+        TimelineView(.animation) { context in
+          let _ = context.date
+          TVMeter(dial: play.checkDial(at: TVPlay.now()) ?? LatencyCheck.dial(arm: LatencyCheck.tune.from), alpha: 1)
+        }
+        Text(TVPlayWords.checkClick).font(bigDisplay(36)).foregroundStyle(.white)
+          .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+      }
+    }
+    .padding(80)
+  }
+}
+
+// MARK: - The pitch
+
+struct TVPlayBoard: UIViewRepresentable {
+  let play: TVPlay
+  func makeUIView(context: Context) -> TVPlayBoardView { TVPlayBoardView(play: play) }
+  func updateUIView(_ view: TVPlayBoardView, context: Context) { view.setNeedsDisplay() }
+}
+
+/// The TV's own pitch, drawn by the kit's renderer as a watched pitch is (TVBoardView): a
+/// display link moves the match on and draws it again when something changed.
+@MainActor final class TVPlayBoardView: UIView {
+  private let play: TVPlay
+  private var link: CADisplayLink?
+  private var previous: CFTimeInterval?
+
+  init(play: TVPlay) {
+    self.play = play
+    super.init(frame: .zero)
+    isOpaque = true
+    backgroundColor = UIColor(Color(SceneSkin.day.field))
+    contentMode = .redraw
+    contentScaleFactor = 1
+    isUserInteractionEnabled = false
+  }
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    contentScaleFactor = 1
+    link?.invalidate()
+    link = nil
+    previous = nil
+    guard window != nil else { return }
+    let l = CADisplayLink(target: self, selector: #selector(step(_:)))
+    l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+    l.add(to: .main, forMode: .common)
+    link = l
+  }
+
+  @objc private func step(_ link: CADisplayLink) {
+    let now = link.timestamp
+    let dt = min(0.1, previous.map { now - $0 } ?? 1.0 / 60)
+    previous = now
+    if play.frame(dt, size: bounds.size) { setNeedsDisplay() }
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    setNeedsDisplay()
+  }
+
+  override func draw(_ rect: CGRect) {
+    guard let ctx = UIGraphicsGetCurrentContext(), let board = play.session
+    else { return }
+    let reduced = UIAccessibility.isReduceMotionEnabled
+    let look = board.scene.look ?? "day"
+    let filter: CALayerContentsFilter = SceneID.shown(look) == "bw" ? .nearest : .linear
+    if layer.magnificationFilter != filter { layer.magnificationFilter = filter }
+    board.useLook(look, reduced: reduced)
+    PitchRenderer.draw(
+      in: ctx, size: bounds.size, camera: board.shownCamera, scene: board.scene, look: look,
+      effects: board.effects, time: board.lookTime, reduced: reduced)
+  }
+}
+
+// MARK: - The remote's input
+
+/// Reads the Siri Remote's clickpad touches and the presses (a game controller's A and
+/// d-pad come as the same presses) on the window, with their own timestamps, while the
+/// play screen shows. It never recognizes, so the focused view still gets Menu.
+struct TVPlayInput: UIViewRepresentable {
+  let play: TVPlay
+  func makeUIView(context: Context) -> Host { Host(play: play) }
+  func updateUIView(_ view: Host, context: Context) {}
+  static func dismantleUIView(_ view: Host, coordinator: ()) { view.detach() }
+
+  final class Host: UIView {
+    let play: TVPlay
+    private var recognizer: Recognizer?
+    init(play: TVPlay) {
+      self.play = play
+      super.init(frame: .zero)
+      isUserInteractionEnabled = false
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      detach()
+      guard let window else { return }
+      let r = Recognizer(target: nil, action: nil)
+      r.play = play
+      window.addGestureRecognizer(r)
+      recognizer = r
+    }
+    func detach() {
+      if let r = recognizer { r.view?.removeGestureRecognizer(r) }
+      recognizer = nil
+    }
+  }
+
+  final class Recognizer: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    weak var play: TVPlay?
+    private var live = Set<UITouch>()
+    override init(target: Any?, action: Selector?) {
+      super.init(target: target, action: action)
+      cancelsTouchesInView = false
+      delaysTouchesBegan = false
+      delaysTouchesEnded = false
+      delegate = self
+    }
+    private func y(_ t: UITouch) -> Double { Double(t.location(in: view).y) }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+      for t in touches {
+        live.insert(t)
+        play?.touch(.began, y: y(t), at: t.timestamp)
+      }
+    }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+      for t in touches { play?.touch(.moved, y: y(t), at: t.timestamp) }
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+      for t in touches {
+        live.remove(t)
+        play?.touch(.ended, y: y(t), at: t.timestamp)
+      }
+      if live.isEmpty { state = .failed }
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+      for t in touches {
+        live.remove(t)
+        play?.touch(.cancelled, y: y(t), at: t.timestamp)
+      }
+      if live.isEmpty { state = .failed }
+    }
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent) {
+      for p in presses {
+        let kind: TVPress? =
+          switch p.type {
+          case .select: .select
+          case .leftArrow: .left
+          case .rightArrow: .right
+          case .upArrow: .up
+          case .downArrow: .down
+          default: nil
+          }
+        if let kind { play?.press(kind, at: p.timestamp) }
+      }
+    }
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent) {
+      if live.isEmpty { state = .failed }
+    }
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent) {
+      if live.isEmpty { state = .failed }
+    }
+    override func reset() {
+      super.reset()
+      live.removeAll()
+    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+      true
+    }
+  }
+}

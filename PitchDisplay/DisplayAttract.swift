@@ -69,6 +69,9 @@ struct DisplayStart: View {
           Text("Throwing Wood").font(bigDisplay(104)).foregroundStyle(Color.displayInk)
             .lineLimit(1).minimumScaleFactor(0.8)
           Text("Show the match on the \(DisplayDevice.word). Throw with your phone.").font(bigText(30)).foregroundStyle(Color.displayInk)
+          #if os(tvOS)
+            Text(TVPlayWords.startLine).font(bigText(30)).foregroundStyle(Color.displayInk)
+          #endif
           if !model.notice.isEmpty { Text(model.notice).font(bigText(28, .bold)).foregroundStyle(Color.displayInk) }
         }
         .frame(width: 680, alignment: .leading)
@@ -78,6 +81,16 @@ struct DisplayStart: View {
           .focused($hostFocused)
           .remoteDefaultFocus(in: namespace)
         DisplayButton(title: DisplayWords.watch, line: DisplayWords.watchLine) { model.openGames() }
+        #if os(tvOS)
+          // the TV's own pitch, thrown with the remote (docs/TVOS.md "Playing on the TV")
+          HStack(spacing: 28) {
+            DisplayButton(title: TVPlayWords.practice) { model.practice() }
+              .accessibilityIdentifier("tv-practice")
+            DisplayButton(title: TVPlayWords.playComputer) { model.playComputer() }
+              .accessibilityIdentifier("tv-play-computer")
+          }
+          .remoteSection()
+        #endif
         if !DisplayDevice.isTV {
           // the iPad's way back to the game (a TV's display is the whole app)
           DisplayButton(title: DisplayWords.home) { model.home() }
@@ -93,6 +106,18 @@ struct DisplayStart: View {
             setting(KioskWords.sound, [("quiet", KioskWords.quiet), ("off", KioskWords.off)], model.attractSound ? "quiet" : "off") {
               model.attractSound = $0 == "quiet"
             }
+            #if os(tvOS)
+              setting(TVPlayWords.computer, SeatWords.seatLevels.map { ($0, SeatWords.level($0).uppercased()) }, model.playLevel) {
+                model.playLevel = $0
+              }
+              HStack(spacing: 20) {
+                DisplayButton(title: TVPlayWords.calibrate, small: true) { model.calibrate() }
+                  .accessibilityIdentifier("tv-check-remote")
+                Text(TVLatency.stored.map(TVPlayWords.lagNow) ?? TVPlayWords.lagNever).font(bigText(22))
+                  .foregroundStyle(Color.displayInk)
+              }
+              .remoteSection()
+            #endif
           }
         }
       }
@@ -113,6 +138,14 @@ struct DisplayStart: View {
   }
   @Namespace private var namespace
 
+  private static func settingID(_ label: String) -> String {
+    switch label {
+    case KioskWords.stayOn: "kiosk"
+    case KioskWords.sound: "sound"
+    default: "level"
+    }
+  }
+
   private func setting(
     _ label: String, _ choices: [(String, String)], _ value: String, pick: @escaping (String) -> Void
   ) -> some View {
@@ -127,7 +160,7 @@ struct DisplayStart: View {
         } label: { SceneChip(name: choice.1, picked: on) }
           .buttonStyle(.plain)
           .accessibilityLabel(label.capitalized + ", " + choice.1.lowercased() + (on ? ", selected" : ""))
-          .accessibilityIdentifier("setting-\(label == KioskWords.stayOn ? "kiosk" : "sound")-\(choice.0)")
+          .accessibilityIdentifier("setting-\(Self.settingID(label))-\(choice.0)")
       }
     }
     .remoteSection()

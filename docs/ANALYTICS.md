@@ -94,6 +94,8 @@ menu, a sheet or a card over a match and back is the same screen.
 | action | `attract_started` | The start menu fades and the screensaver begins (each time; `KioskEvents`). |
 | action | `match_started_kid`, `match_finished_kid` | In place of `tv_match_started` and `tv_match_finished` when the TV's pitch is a Kid pitch; a Kid match on the TV counts no `/tv/match` and no `play_again`. |
 | action | `kiosk_joined` | Someone scans the screensaver's code and the TV takes them to the pitch's lobby (`KioskEvents`). |
+| action | `practice_started` | PRACTICE on the TV (docs/TVOS.md "Playing on the TV"). |
+| action | `match_started_solo`, `match_finished_solo` | PLAY THE COMPUTER on the TV starts a match, and it ends (or PLAY AGAIN starts the next); no screen is counted while the TV plays. |
 
 ## An iPad as the pitch display (`PitchDisplay`, in `ThrowingWood`)
 

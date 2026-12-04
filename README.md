@@ -8,8 +8,9 @@ iPhone version, which plays on an iPad too: the same game on a bigger screen.
 Two more apps share this package, each with its own Xcode scheme: the Apple Vision Pro
 app (`ThrowingWoodVision`), a full solo game against the computer with practice and a set
 and position inspector, and no online play ([Throwing Wood on Apple Vision Pro](docs/VISIONOS.md));
-and the Apple TV app (`ThrowingWoodTV`), which watches a pitch while the players throw on
-their phones ([Throwing Wood on Apple TV](docs/TVOS.md)).
+and the Apple TV app (`ThrowingWoodTV`), which shows a pitch while the players throw on
+their phones, and plays practice and matches against the computer with the Siri Remote or
+a game controller ([Throwing Wood on Apple TV](docs/TVOS.md)).
 
 ## What's here
 

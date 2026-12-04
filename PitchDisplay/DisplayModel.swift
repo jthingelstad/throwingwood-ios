@@ -5,13 +5,15 @@ import Observation
 import SwiftUI
 
 /// The pitch display's state: the Apple TV app's (docs/TVOS.md), and an iPad's opened from
-/// Play online (docs/ONLINE.md "An iPad as the pitch display"). A watch-only client of one
-/// shared pitch: the display never throws for a person. It either makes a pitch for the room (a player of the pitch with no
+/// Play online (docs/ONLINE.md "An iPad as the pitch display"). On a pitch it is a watch-only
+/// client: the display never throws for a person (a TV's own practice and match, `play`,
+/// are off every pitch: docs/TVOS.md "Playing on the TV"). It either makes a pitch for the room (a player of the pitch with no
 /// side, so the pitch makes it host and the people on their phones play), or watches an
 /// open game as an observer. Everything about the pitch is the kit's `OnlinePitch`, as on
 /// the iPhone and the headset.
 @MainActor @Observable final class DisplayModel {
-  enum Screen: Equatable { case start, games, pitch }
+  /// `play`: the TV's own practice or match against the computer (TVPlay.swift), on a TV only.
+  enum Screen: Equatable { case start, games, pitch, play }
   enum GamesState: Equatable { case looking, shown, failed }
 
   static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
@@ -123,7 +125,57 @@ import SwiftUI
     let d = UserDefaults.standard
     kioskOn = d.object(forKey: Self.kioskKey) as? Bool ?? true
     attractSound = d.object(forKey: Self.attractSoundKey) as? Bool ?? true
+    #if os(tvOS)
+      playLevel = d.string(forKey: Self.playLevelKey).flatMap { SeatWords.seatLevels.contains($0) ? $0 : nil } ?? "club"
+    #endif
   }
+
+  #if os(tvOS)
+    // MARK: - Playing on the TV (docs/TVOS.md "Playing on the TV")
+
+    /// The TV's own practice or match, or the latency check alone, while `screen` is `.play`.
+    private(set) var play: TVPlay?
+    /// The computer's level for PLAY THE COMPUTER, kept on this TV.
+    var playLevel: String {
+      didSet { UserDefaults.standard.set(playLevel, forKey: Self.playLevelKey) }
+    }
+    static let playLevelKey = "tv.level"
+
+    /// PRACTICE: throws at the kubbs alone, in the scene the attract match shows.
+    func practice() { startPlay(.practice(scene: attract?.scene ?? "day")) }
+    /// PLAY THE COMPUTER: a match against the computer at `playLevel`.
+    func playComputer() { startPlay(.match(scene: attract?.scene ?? "day", level: playLevel)) }
+    /// CHECK THE REMOTE: the latency check on its own, then the start again.
+    func calibrate() { startPlay(nil) }
+
+    private func startPlay(_ kind: TVPlay.Kind?) {
+      remote()
+      notice = ""
+      var session: PitchSession?
+      if kind != nil {
+        do {
+          session = try PitchSession(appVersion: Self.version)
+        } catch {
+          notice = error.localizedDescription
+          return
+        }
+      }
+      let p = TVPlay(kind: kind, session: session) { [weak self] in self?.endPlay() }
+      if let session {
+        attachSound(session)
+        p.begin(name: PlayerName.load(.standard, names: session.names))
+      }
+      play = p
+      screen = .play
+    }
+
+    /// Back to the start menu from the TV's own pitch: the match is not kept.
+    func endPlay() {
+      play?.end()
+      play = nil
+      if screen == .play { backToStart() }
+    }
+  #endif
 
   /// The kiosk's clock: seconds since the system started, never set back.
   static func now() -> Double { ProcessInfo.processInfo.systemUptime }
@@ -412,6 +464,9 @@ import SwiftUI
     if active { countScreen() }
     if phase == .background {
       online?.background()
+      #if os(tvOS)
+        play?.background()
+      #endif
       if let p = kioskPitch, !kioskSuspended {
         p.background()
         kioskSuspended = true
@@ -431,7 +486,7 @@ import SwiftUI
   /// touched), nor on the start screen while the TV stays on as a kiosk.
   private func syncIdle() {
     guard !closed else { return }
-    UIApplication.shared.isIdleTimerDisabled = active && (screen == .pitch || (screen == .start && kioskOn))
+    UIApplication.shared.isIdleTimerDisabled = active && (screen == .pitch || screen == .play || (screen == .start && kioskOn))
   }
 
   /// The mix's level: the attract match's quiet (or silent) sound on the start screen, a
@@ -767,7 +822,7 @@ import SwiftUI
     let shown: CountedScreen? =
       switch screen {
       case .start: DisplayDevice.startScreen
-      case .games: nil
+      case .games, .play: nil
       case .pitch:
         // nothing from inside a Kid match but its start and finish (docs/ANALYTICS.md)
         online?.stage == .match

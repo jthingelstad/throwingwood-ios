@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Kubb: Throwing Wood for Apple TV, a watch-only client of a shared pitch: the TV shows
-/// the match and the players throw on their own phones (docs/TVOS.md).
+/// Kubb: Throwing Wood for Apple TV: on a shared pitch the TV shows the match and the
+/// players throw on their own phones; off one it plays practice and matches against the
+/// computer with the remote (docs/TVOS.md).
 @main
 struct ThrowingWoodTVApp: App {
   @State private var model = DisplayModel()
