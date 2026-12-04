@@ -87,6 +87,64 @@ public struct RemotePull: Equatable, Sendable {
   }
 }
 
+/// The Siri Remote's clickpad read through GameController (the remote's `microGamepad`, its
+/// dpad in absolute values, -1 to 1 across the pad, up positive), as the touch phases and
+/// points `RemotePull` takes. tvOS does not always hand a SwiftUI screen the remote's
+/// touches (the TV's match sat on its first throw, 2026-12-04), and GameController reads the
+/// pad whatever holds the focus. A finger is down while the touch surface says so, or, on a
+/// remote with no touch report, while the dpad is off its rest at (0, 0).
+public struct PadTouch: Equatable, Sendable {
+  public enum Event: Equatable, Sendable {
+    case began(y: Double)
+    case moved(y: Double)
+    case ended(y: Double)
+  }
+  /// Points of `RemotePull` travel for one unit of the pad's -1 to 1 (the whole pad is two):
+  /// `CouchTune.remoteFull` is about two thirds of a swipe down the pad, as on the touch path.
+  public static let pointsPerUnit = CouchTune.remoteFull / (2 * 2 / 3)
+
+  public private(set) var down = false
+  private var last = 0.0
+
+  public init() {}
+
+  /// The pad's y (up positive) as RemotePull's y (points, down positive).
+  public static func y(_ padY: Double) -> Double { -padY * pointsPerUnit }
+
+  /// The dpad moved to (x, y); `touched` is the touch surface's report, nil where the remote
+  /// gives none.
+  public mutating func dpad(x: Double, y: Double, touched: Bool?) -> Event? {
+    guard x.isFinite, y.isFinite else { return nil }
+    let on = touched ?? (x != 0 || y != 0)
+    let p = Self.y(y)
+    if on && !down {
+      down = true
+      last = p
+      return .began(y: p)
+    }
+    if !on && down {
+      down = false
+      // a remote with no touch report springs to (0, 0) as the finger lifts: the lift is
+      // where the finger last was, not the rest
+      return .ended(y: touched == nil ? last : p)
+    }
+    guard down else { return nil }
+    last = p
+    return .moved(y: p)
+  }
+
+  /// The touch surface's own report changed (a remote that has one). A touch begins at the
+  /// pad's first position under the finger (`dpad`), never at the last finger's: only the
+  /// lift is taken from here, for a finger that leaves without moving the dpad.
+  public mutating func touched(_ on: Bool) -> Event? {
+    guard !on, down else { return nil }
+    down = false
+    return .ended(y: last)
+  }
+
+  public mutating func cancel() { down = false }
+}
+
 /// A pull on a game controller's right trigger: its depth winds the arm back, a full press
 /// the whole pull.
 public struct TriggerPull: Equatable, Sendable {

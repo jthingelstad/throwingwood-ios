@@ -86,6 +86,10 @@ The match is not saved: Menu once says "Press Menu again to leave", a second pre
 3 s goes back to the start. Practice leaves on the first Menu. These screens are the TV's
 alone; an iPad's pitch display has no PRACTICE (an iPad plays the game itself).
 
+Between throws the pitch is drawn on at the iPhone board's calm 30 a second, so the
+scene lives (its scenery, the stars, the fire); under Reduce Motion it is drawn only when
+something changes.
+
 **The throw is the timed throw** (`TimedThrow`, the web's numbers: 400 degrees a second,
 the same bands, the same words but for the gesture), drawn with the iPhone's light bar
 (`ThrowHud` through `DialState.timed`) at 1.5 times its size on the right of the screen,
@@ -94,7 +98,12 @@ its words beside it. A faint idle bar stands there on the player's turn.
 - **Siri Remote.** Swipe down on the clickpad to pull back: 500 points of the clickpad's
   travel is a full pull (`CouchTune.remoteFull`), and a swipe starts once it has gone
   14 points down (`remoteStart`), so a rest on the pad is not a pull. Lift the finger to
-  start the swing. Click as the knob crosses the solid mark to release.
+  start the swing. Click as the knob crosses the solid mark to release. The pad is read two
+  ways: UIKit's touches on the window, and the remote itself through GameController
+  (`PadTouch`: its dpad in absolute values, two thirds of the pad a full pull, the touch
+  surface's report for the lift). Build 526 read only the touches, and on a real Apple TV
+  the match sat on its first throw with no swipe taken (2026-12-04). The first source to
+  begin a pull owns it until it lifts, and a click both report is taken once (0.12 s).
 - **Game controller.** The right trigger's depth is the pull (fully in is a full pull; a
   pull begins past 0.08 and is let go under 0.04). Letting go starts the swing, at the
   deepest the trigger was in the last 0.12 s (a trigger springs back faster than a hand
