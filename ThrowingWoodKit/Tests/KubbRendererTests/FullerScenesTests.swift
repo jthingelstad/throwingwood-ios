@@ -120,7 +120,9 @@ struct FullerScenesTests {
   @Test(arguments: ["day", "neon", "night"])
   func itMovesAndIsStillUnderReduceMotion(_ look: String) throws {
     let scene = try campingScene()
-    let moved = draw(scene, look, scenery: true, time: 1.5) != draw(scene, look, scenery: true, time: 9.5)
+    // as recorded drawing, not pixels: Camping's still woods drawn twice came out a few
+    // pixels apart while other tests drew (recording's note)
+    let moved = recording(scene, look, scenery: true, time: 1.5) != recording(scene, look, scenery: true, time: 9.5)
     #expect(moved == PitchRenderer.sceneryMoves(look), "\(look)")
     let still = recording(scene, look, scenery: true, time: 1.5, reduced: true)
     #expect(!still.isEmpty && still == recording(scene, look, scenery: true, time: 9.5, reduced: true))
