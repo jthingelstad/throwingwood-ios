@@ -114,6 +114,11 @@ moved (the advantage line, a punishment stance) or the person walked off to look
 out, moves so the spot is at their feet, and fades back in (0.6 s). It never turns: the yaw is the way the person
 faced when the space opened (`PitchAnchor`). It never moves while they watch the computer.
 
+**No watch camera.** Engine 1.13.2's TV camera for the other side's throws (docs/MATCH.md) is the iPhone's and the
+Apple TV's, never the headset's (the owner, 2026-12-04: "Vision Pro is a wait and see... it could be jarring in there.
+I think in there your view is just where you are"): `Game` sets its `PitchSession.watchCamera` to nil, so a `setView`
+would carry no `watch`.
+
 ### Replay
 
 **Replay** on the board plays the last throw again on its own clock (never the match's): quarter speed by default,

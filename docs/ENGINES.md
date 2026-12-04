@@ -5,11 +5,12 @@
 The app carries the newest engine only (the owner, 2026-12-01: "No person other than me
 has played any of these. Just drop backward compatibility and playing saved games as a
 requirement until we get further along."). App 1.9.0 carries engine 1.13.0 and nothing
-else: every solo match, practice and pitch plays on it.
+else: every solo match, practice and pitch plays on it. Main carries 1.13.2 (the same matches: every hash
+holds), which adds best of N on a pitch (1.13.1, not yet offered by the app) and the TV camera (docs/MATCH.md).
 
 | Engine | Reference corpus | Why the app carries it |
 | --- | --- | --- |
-| 1.13.0 | 1.13.0, 34 matches / 1,289 actions | Every match. Default aims that keep the king out of the line (a person's kubbs thrown in start to one side; a baton's circle and an unset stance avoid a line through the king) and `aim.kingInLine` for the warning, the inkast aimed by the re-measured tables, the computer's baton to go thrown with its current hand, every pitch flat, the pitch does not change during a match, the Court is a foam mat, Black & White is grass alone. |
+| 1.13.2 | 1.13.0, 34 matches / 1,289 actions (a hash-neutral patch keeps 1.13.0's corpus) | Every match. 1.13.2: watch cameras for the other side's throws (`setView`'s `watch`). 1.13.1: best of N on a pitch. 1.13.0: Default aims that keep the king out of the line (a person's kubbs thrown in start to one side; a baton's circle and an unset stance avoid a line through the king) and `aim.kingInLine` for the warning, the inkast aimed by the re-measured tables, the computer's baton to go thrown with its current hand, every pitch flat, the pitch does not change during a match, the Court is a foam mat, Black & White is grass alone. |
 
 The decision lives in `TAG` in `scripts/vendor-engine.sh`, which vendors that release
 byte for byte into `ThrowingWoodKit/Sources/KubbEngine/Engine/` and its golden driver and

@@ -63,16 +63,74 @@ import Testing
     #expect(watcher.camera.kind != "end")
   }
 
+  /// The TV camera (engine 1.13.2 `setView`'s `watch`; the owner, 2026-12-04: "TV is great!
+  /// iPhone and TV for sure should get it"): `setView` carries `watch: "tv"` by default, and
+  /// the computer's throw comes from a watch camera that moves with it. Reduce Motion sends
+  /// no `watch` (the held end camera), nor does a session without one (the Vision Pro's).
+  @Test func theComputersThrowComesFromTheTVCameraUnlessReducedOrOff() throws {
+    let size = CGSize(width: 402, height: 874), safe = ScreenInsets(top: 62, bottom: 34)
+    for (watch, reduced) in [("tv" as String?, false), ("tv", true), (nil, false)] {
+      let app = try PitchSession(appVersion: "test")
+      #expect(app.watchCamera == "tv", "the TV camera by default")
+      app.watchCamera = watch
+      try app.restore(fixture("computer"), save: nil)
+      app.reduceMotion = reduced
+      let sent = app.watchArg.map { "\($0.0)=\(ASCIIJSON.encode($0.1))" }
+      #expect(sent == (watch != nil && !reduced ? [#"watch="tv""#] : []), "\(watch ?? "nil") reduced \(reduced)")
+      app.sideView(size: size, safe: safe)
+      app.dismissHandoff()
+      for _ in 0..<3000 where !app.playing {
+        try app.tick(1.0 / 60)
+        app.dismissHandoff()
+      }
+      try #require(app.playing)
+      let tv = watch != nil && !reduced
+      var kinds = Set<String>(), eyes = Set<String>()
+      while app.playing {
+        kinds.insert(app.camera.kind ?? "")
+        #expect(app.camera.fitted, "drawn in the letterbox fit to the side view's box")
+        let c = app.camera
+        eyes.insert(String(format: "%.3f %.3f %.3f %.4f %.4f %.4f", c.px, c.py, c.pz, c.fx, c.fy, c.fz))
+        try app.tick(1.0 / 60)
+      }
+      if tv {
+        // the end camera only while the throw is still being computed (a sliced flight)
+        #expect(kinds.contains("watch") && kinds.isSubset(of: ["watch", "end"]), "\(kinds)")
+        #expect(eyes.count > 5, "the TV camera follows the throw")
+      } else {
+        #expect(kinds == ["end"], "\(kinds)")
+        if reduced { #expect(eyes.count == 1, "Reduce Motion holds the end camera") }
+      }
+    }
+  }
+
+  /// A change of Reduce Motion or of the watch camera is sent to the engine at once.
+  @Test func reduceMotionAndTheWatchCameraResendTheSideView() throws {
+    let size = CGSize(width: 402, height: 874), safe = ScreenInsets(top: 62, bottom: 34)
+    let app = try PitchSession(appVersion: "test")
+    try app.restore(fixture("computer"), save: nil)
+    app.sideView(size: size, safe: safe)
+    let sent = { app.sentSideView ?? "" }
+    #expect(app.sideViewOn && sent().contains(#""watch":"tv""#))
+    app.reduceMotion = true
+    #expect(app.sideViewOn && !sent().contains("watch"))
+    app.reduceMotion = false
+    #expect(sent().contains(#""watch":"tv""#))
+    app.watchCamera = nil
+    #expect(app.sideViewOn && !sent().contains("watch"))
+  }
+
   /// The computer's throw is watched from a person's eyes on the player's baseline, turning
   /// with the throw (engine 1.4.1; the owner, 2026-11-27: "our view should be from the
   /// baseline ... we should be 'watching' the throw"), and Reduce Motion holds the first
   /// frame's camera. Then the player's own raise by hand after the computer's inkast takes
   /// the engine's held raise camera, close enough to see each kubb ("This POV doesn't work
-  /// for raising the Kubbs").
+  /// for raising the Kubbs"). Without the watch camera (the Vision Pro's, engine 1.13.2).
   @Test func theComputersThrowIsWatchedFromTheBaselineAndTheRaiseAfterItSeesTheKubbs() throws {
     let size = CGSize(width: 402, height: 874), safe = ScreenInsets(top: 62, bottom: 34)
     for reduced in [false, true] {
       let app = try PitchSession(appVersion: "test")
+      app.watchCamera = nil
       try app.restore(fixture("computer"), save: nil)
       app.reduceMotion = reduced
       app.sideView(size: size, safe: safe)

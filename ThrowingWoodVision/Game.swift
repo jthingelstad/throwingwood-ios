@@ -167,6 +167,9 @@ import simd
   private func ensureSession() throws -> PitchSession {
     if let session { return session }
     let s = try PitchSession(appVersion: Self.version)
+    // the end camera, never the watch camera (the owner, 2026-12-04: "I think in there your
+    // view is just where you are"; docs/VISIONOS.md)
+    s.watchCamera = nil
     s.onFeedback = { [weak self] cue in self?.cue(cue) }
     session = s
     return s

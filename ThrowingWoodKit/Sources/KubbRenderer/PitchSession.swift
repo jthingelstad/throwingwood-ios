@@ -229,8 +229,20 @@ public final class PitchSession {
   /// stood up with the last throw being watched before the next view.
   var raiseShow: RaiseShow?
   var stoodShow: StoodShow?
-  /// Reduce Motion (the app sets it): a watched raise stands each kubb with no tip.
-  public var reduceMotion = false
+  /// Reduce Motion (the app sets it): a watched raise stands each kubb with no tip, and the
+  /// other side's throws keep the end camera (no `watch`, `sideView`).
+  public var reduceMotion = false {
+    didSet { if reduceMotion != oldValue { carrySideView() } }
+  }
+  /// The watch camera for the other side's throws in the side view (engine 1.13.2
+  /// `setView`'s `watch`): "tv", a director that cuts once a throw between the near, side
+  /// and target angles, is the iPhone's, iPad's and Apple TV's (the owner, 2026-12-04: "TV
+  /// is great! iPhone and TV for sure should get it"). nil keeps the end camera: the Vision
+  /// Pro's ("I think in there your view is just where you are"). Never sent under Reduce
+  /// Motion.
+  public var watchCamera: String? = "tv" {
+    didSet { if watchCamera != oldValue { carrySideView() } }
+  }
   /// A line for VoiceOver to say once (a watched raise's summary), numbered so the same
   /// words twice are said twice.
   public internal(set) var raiseNews: (id: Int, text: String)?
@@ -356,6 +368,8 @@ public final class PitchSession {
   private var sideArgs: [String: String] = [:]
   /// The engine this match is on has the player's side view on (`setView` with a side).
   var sideViewOn: Bool { (sideArgs[engine.minor] ?? "{}") != "{}" }
+  /// What this match's engine was last told by `setView` (tests).
+  var sentSideView: String? { sideArgs[engine.minor] }
   private var sideScreen: (size: CGSize, safe: ScreenInsets)?
   /// The watcher's wide view is on (`watchWide`).
   public var wideOn: Bool { scene.wide }
@@ -543,7 +557,8 @@ public final class PitchSession {
   /// device aims for the other side (standing in), seen from that thrower's end. Its own throws keep the
   /// thrower's camera; the other side's throws, inkasts and raises come from the camera at
   /// its own end (kind "end"), fitted to the box `SideView.box` gives, clear of the header
-  /// and the meter. Off in practice and for a watcher (who keeps the wide view, which wins
+  /// and the meter. With `watchCamera` (engine 1.13.2, not under Reduce Motion) the other
+  /// side's recordings come from the watch camera instead (kind "watch"). Off in practice and for a watcher (who keeps the wide view, which wins
   /// over it in the engine too). An engine before 1.4 has no side view: its match is drawn
   /// as it always was. Sent again only when the side or the box changes, never mid-throw.
   public func sideView(size: CGSize, safe: ScreenInsets) {
@@ -570,7 +585,7 @@ public final class PitchSession {
       args = JS.object([
         ("side", .string(side)),
         ("box", .object([("left", .number(b.left)), ("top", .number(b.top)), ("right", .number(b.right)), ("bottom", .number(b.bottom))])),
-      ]).ascii
+      ] + watchArg).ascii
     } else {
       args = "{}"
     }
@@ -581,6 +596,12 @@ public final class PitchSession {
     // only the camera moved: the card already put away stays away, and a punishment
     // kubb's cursor stays where the player left it
     try? reread(keep: true)
+  }
+
+  /// `setView`'s `watch` (engine 1.13.2): the watch camera, unless Reduce Motion is on.
+  var watchArg: [(String, JS)] {
+    guard let w = watchCamera, !reduceMotion else { return [] }
+    return [("watch", .string(w))]
   }
 
   /// The side view on the engine a match moved to (`useEngine`), as this screen has it.
