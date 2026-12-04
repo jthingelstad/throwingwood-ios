@@ -40,7 +40,7 @@ which only engines before 0.13 needed).
 
 | What | Production | Debug override | Simulator default |
 | --- | --- | --- | --- |
-| Pitch server | `wss://throwingwood-pitches.throwingwood.workers.dev` | `PITCH_SERVER_URL` | `ws://127.0.0.1:8797` |
+| Pitch server | `wss://pitch.throwingwood.workers.dev` | `PITCH_SERVER_URL` | `ws://127.0.0.1:8797` |
 | API | `https://throwingwood.com/api/` | `PITCH_API_URL` | `http://127.0.0.1:8798/api/` |
 | Site (links, reels) | `https://throwingwood.com` | `REELS_URL` | `http://127.0.0.1:4322` |
 

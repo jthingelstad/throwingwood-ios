@@ -860,7 +860,7 @@ such state offers Home.
 ## Scope and verification
 
 The addresses live in `PitchConfiguration`, one value each: the pitch server
-(`wss://throwingwood-pitches.throwingwood.workers.dev`), the API
+(`wss://pitch.throwingwood.workers.dev`), the API
 (`https://throwingwood.com/api/`) and the site. A Debug build takes
 `PITCH_SERVER_URL`, `PITCH_API_URL` and `REELS_URL` from the environment, and a
 simulator build defaults to 127.0.0.1 (the pitch server's `wrangler dev` on 8797, the

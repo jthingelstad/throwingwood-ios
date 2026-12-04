@@ -323,7 +323,7 @@ other name it is sent and refuses a document or a start that names one.
   code, else the device's persistent one), the key the pitch gave that member (kept in the
   Keychain for that pitch and sent only to it), the device's generated name, the
   connection presence and the engines carried travel to the pitch server
-  (`throwingwood-pitches`, first party). No level is sent. People on the pitch see the
+  (`pitch.throwingwood.workers.dev`, first party; builds up to 1.11 use `throwingwood-pitches`, the same server). No level is sent. People on the pitch see the
   generated names, teams and connection state.
 - Team choices, generated team names, match options, throw, raise and placement
   actions, scores, snapshots and game history travel in the shared document and
