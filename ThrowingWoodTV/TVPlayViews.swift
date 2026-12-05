@@ -98,7 +98,7 @@ struct TVSetupList: View {
               .frame(width: 16)
             Text(row.name).font(bigDisplay(22)).frame(width: 110, alignment: .leading)
             Text(row.value).font(bigText(20, .semibold)).lineLimit(1).minimumScaleFactor(0.6)
-              .frame(width: 330, alignment: .leading)
+              .frame(width: 300, alignment: .leading)
             Image(systemName: "chevron.right").font(.system(size: 18, weight: .heavy)).opacity(on ? 1 : 0)
               .frame(width: 16)
           }
@@ -110,10 +110,12 @@ struct TVSetupList: View {
           .accessibilityAddTraits(on ? .isSelected : [])
           .accessibilityIdentifier("tv-setup-\(r)")
         }
-        Text(TVPlayWords.aimHelp + "  ·  " + TVPlayWords.setupHelp).font(bigText(17))
+        Text(TVPlayWords.aimHelp + " · " + TVPlayWords.setupHelp).font(bigText(16)).lineLimit(1)
+          .minimumScaleFactor(0.7)
           .foregroundStyle(Color.displayInk).opacity(0.85)
           .padding(.horizontal, 14).padding(.vertical, 8)
       }
+      .frame(width: 520, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: 10).fill(Color.displayPaper.opacity(0.88)))
       .clipShape(RoundedRectangle(cornerRadius: 10))
       .accessibilityElement(children: .contain)

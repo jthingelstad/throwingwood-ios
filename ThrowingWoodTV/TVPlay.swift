@@ -64,6 +64,7 @@ import SwiftUI
   static let stand = "STAND"
   static let aimKubb = "next kubb"
   static let aimRing = "the ring"
+  static let aimKing = "the king"
   static let selectSkip = "Click to skip ahead"
   static let selectAgain = "Click to play again · Menu for the start"
 
@@ -361,7 +362,11 @@ enum TVTouchSource { case window, pad }
     guard let s = session else { return ("", "") }
     switch r {
     case .aim:
-      return (TVPlayWords.aim, s.need?.setup?.projectile == "kubb" ? TVPlayWords.aimRing : TVPlayWords.aimKubb)
+      let king = s.need?.setup?.kingShot == true || s.need?.kind == "togo"
+      return (
+        TVPlayWords.aim,
+        s.need?.setup?.projectile == "kubb" ? TVPlayWords.aimRing : (king ? TVPlayWords.aimKing : TVPlayWords.aimKubb)
+      )
     case .arc:
       let words = s.arcTitle.split(separator: " ", maxSplits: 1).map(String.init)
       return (words.first ?? "ARC", words.count > 1 ? words[1] : "")
