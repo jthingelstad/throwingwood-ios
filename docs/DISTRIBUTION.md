@@ -10,7 +10,10 @@
   `--external`, is in the Beta group for all three (Jamie, 2026-12-05). Apple TV and Vision
   Pro 549 were submitted for Beta App Review at 1:45 AM Central. iPhone and iPad 549 had to
   wait (Apple takes one build per train in Beta App Review and 528 was still waiting):
-  Jamie removed 528 from review, and 549 was submitted at 7:05 AM Central. The private `throwingwood`
+  Jamie removed 528 from review, and 549 was submitted at 7:05 AM Central. Apple TV 1.11.0
+  (557), from `6abf1b1`, is in the Internal group (the remote fixes, PRs 179 and 180), and
+  the Apple TV build after it, from the commit that adds this line, goes to the Beta group
+  (Jamie, 2026-12-05: "Push a build to beta for Apple TV."). The private `throwingwood`
   repo's STATE.md is the live record of what is where.
 - **The next App Store release is 2.0** (Jamie, 2026-12-05): the timed throw, best of and
   play again, the online games list and the fuller scenes. `VERSION` and
@@ -120,6 +123,20 @@ uploaded with `--external` for the Beta group, all three apps, with this What to
 > match, everyone can tap PLAY AGAIN, and the host can pick best of 3, 5 or 7. Your online
 > games show in a list. Try the nine scenes. To play together online, both players need
 > this build or the web game at play.throwingwood.com.
+
+Apple TV 1.11.0, build 557, was uploaded for the Internal group on 2026-12-05 at 12:57 PM
+Central from `6abf1b1`, tvOS only, after the full release suite. It fixes the Siri Remote
+on a real Apple TV (tvOS 27): a swipe on the clickpad pulls with no click (PR 179), and the
+ring's edges and Play/Pause reach the TV's match, with a set-up list for aim, arc, tilt or
+spin and stance (PR 180). Jamie then asked for it in the Beta group ("Push a build to beta
+for Apple TV."): the commit that adds this paragraph is uploaded with `--tvos --external`,
+with this What to Test:
+
+> The Siri Remote now works in PLAY THE COMPUTER and PRACTICE. To throw, swipe down on the
+> clickpad (no click), lift your thumb, and click as the knob crosses the solid mark. Before
+> the throw, the list in the corner sets AIM, ARC, TILT (SPIN with a kubb) and STAND: click
+> the ring's top or bottom to choose a row and its left or right to change it; Play/Pause
+> goes to the next row.
 
 Version 1.4.0, build 350, was uploaded to TestFlight on 2026-11-29 at 6:41 PM
 Central from `29fdfb1` with `scripts/testflight.sh --external`. Its newest engine
