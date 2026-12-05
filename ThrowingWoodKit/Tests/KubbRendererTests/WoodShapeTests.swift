@@ -155,6 +155,8 @@ struct WoodShapeTests {
     let adv = PitchField.field(advantageY: 2, kidY: nil)
     #expect(adv.lines.contains { $0.y0 == 2 } && adv.lines.count > plain.lines.count)
     #expect(Paint.order.first == "classic")
+    // the flat king's notches are measured from the engine's king (wood.crownCut 0.073)
+    #expect(abs(kingNotch - (1 - 0.073)) < 1e-4)
     #expect(SpatialPalette.setName("usa") == "USA" && SpatialPalette.setName("nasa") == "NASA")
     #expect(SpatialPalette.setName("unknown") == "unknown")
   }

@@ -168,8 +168,8 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
   and paint, the stake's too (`wood.piece`, the Vision Pro), a kubb set's paint, the sets'
   order and names (`wood.sets`, `Wood.swift`), the pitch's lines and stakes (`wood.field`,
   `PitchField.swift`), each scene's ground colours (`wood.palette`, `ScenePalette.swift`),
-  the web's values (Jamie, 2026-12-05), and the king's crown depth (`kingNotch`, the engine's
-  `wood.crownCut`). Never keep a copy in Swift: a colour, line or model changes in kubb-engine.
+  the web's values (Jamie, 2026-12-05), and the king's crown depth (`kingNotch`, measured from the
+  engine's king). Never keep a copy in Swift: a colour, line or model changes in kubb-engine.
 - **The 1.0 design** (`ThrowingWood/Design.swift`, the day's `SceneSkin`): ink `#16130f`,
   paper, marigold the one go colour per screen, violet Team B; 3 pt ink lines, radius 6
   on controls and 8 on cards; Londrina Solid for titles, buttons and flags, Inter for the
