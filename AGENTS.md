@@ -24,6 +24,10 @@ this file. The workstream's state is `STATE.md` in the private `throwingwood` re
   docs/DISTRIBUTION.md is the record.
 - **Where it runs.** Xcode, simulators and Swift tests need a Mac: use Otto through Remote
   Control. A cloud session can edit, read and run the shell checks only.
+- **Worktrees go beside the checkout, never inside it.** On Otto make a side worktree in a
+  folder of its own outside `throwingwood-ios/` (never a `.wt/` in it):
+  `scripts/testflight.sh` refuses a checkout with any untracked file, and a `.wt/` folder
+  inside it once stopped an upload. Remove the worktree when its pull request merges.
 - No third-party Swift packages. No `withTaskGroup` (the optimizer has broken one in a
   sibling app).
 - **Counts, not analytics of people.** The apps send only anonymous counts of screens and
@@ -40,12 +44,14 @@ this file. The workstream's state is `STATE.md` in the private `throwingwood` re
 
 ## The version a player sees
 
-`<app version> (<engine version>)`, e.g. `1.10.0 (1.13.0)`, built in one place,
+`<app version> (<engine version>)`, e.g. `1.11.0 (1.13.7)`, built in one place,
 `VersionLabel` (KubbRenderer), from `VERSION` and the carried engine's `engineVersion`
 (read from the engine, never typed). The build number is a detail line (`build 496`). It is
 at the foot of the menus and in a feedback report's `build.label`, never on the pitch wire,
 a kept match or a shared replay. All Apple apps share one version: bump `VERSION` and
-`MARKETING_VERSION` together; the build number is the TestFlight script's.
+`MARKETING_VERSION` together; the build number is the TestFlight script's. The next App
+Store release is 2.0 (Jamie, 2026-12-05); docs/DISTRIBUTION.md "Where it stands" says what
+must change before it is submitted.
 
 ## The engine must match the web's, bit for bit
 
@@ -137,7 +143,8 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
   (`ThrowGhost`). STAND has no plate: two fingers walk the stance; VoiceOver keeps an
   adjustable Stand element. Clock, Linear and Direct are gone from the iPhone; their
   geometry stays for layout. The Vision Pro throws it too, from a hand's pull
-  (`SpatialPull`, docs/VISIONOS.md), and the Apple TV from the remote or a controller
+  (`SpatialPull`), or without hand tracking on three presses of the board's THROW, on a
+  larger see-through plate (`TimedHud`; docs/VISIONOS.md; Throw by holding is gone), and the Apple TV from the remote or a controller
   (`CouchThrow`, docs/TVOS.md "Playing on the TV").
   docs/RENDER.md "The meter".
 - **Renderer, layout and input** (`KubbRenderer`, `PitchSession`, `WideLayout`, the tray,
@@ -157,6 +164,10 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
   feel needs a physical phone.
 - **Apple TV and iPad pitch display**: docs/TVOS.md; the screens are `PitchDisplay/`,
   built by both apps, never forked per app.
+- **The pieces and the scenes' colours are the engine's**: the 3D pieces' models and paint
+  (`wood.piece`, the Vision Pro), a kubb set's paint (`wood.sets`, `Wood.swift`) and each
+  scene's ground colours (`wood.palette`, `ScenePalette.swift`), the web's values (Jamie,
+  2026-12-05). Never keep a copy in Swift: a colour or model changes in kubb-engine.
 - **The 1.0 design** (`ThrowingWood/Design.swift`, the day's `SceneSkin`): ink `#16130f`,
   paper, marigold the one go colour per screen, violet Team B; 3 pt ink lines, radius 6
   on controls and 8 on cards; Londrina Solid for titles, buttons and flags, Inter for the
