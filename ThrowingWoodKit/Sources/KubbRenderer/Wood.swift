@@ -44,11 +44,15 @@ struct Paint {
   }
 
   /// Read once from the engine (`wood.sets`); a failure is a bug, drawn as plain wood.
-  static let sets: [String: Paint] = {
-    guard let json = try? WoodEngine.shared.call("wood.sets", [:]),
-      let wire = try? JSONDecoder().decode(Wire.self, from: Data(json.utf8))
-    else { return [:] }
-    return wire.sets.mapValues(Paint.init).filter { !$0.value.bands.isEmpty }
+  static let sets: [String: Paint] = wire?.sets.mapValues(Paint.init).filter { !$0.value.bands.isEmpty } ?? [:]
+  /// Every set's id, classic (plain wood) first, and the name each is shown by (engine
+  /// 1.13.8: "USA", "NASA").
+  static let order: [String] = wire?.order ?? []
+  static let names: [String: String] = wire?.names ?? [:]
+
+  private static let wire: Wire? = {
+    guard let json = try? WoodEngine.shared.call("wood.sets", [:]) else { return nil }
+    return try? JSONDecoder().decode(Wire.self, from: Data(json.utf8))
   }()
 
   private struct Wire: Decodable {
@@ -58,6 +62,8 @@ struct Paint {
       let detail, emblem: String
     }
     let sets: [String: Set]
+    let order: [String]?
+    let names: [String: String]?
   }
 }
 
@@ -154,6 +160,11 @@ struct Projected {
     solid = s
   }
 }
+
+/// The king's notches, as a fraction of its height from the foot: the engine's
+/// `wood.crownCut` (0.073 since 1.13.8, Jamie 2026-12-05: "a bit too pointy"), so the flat
+/// king's crown is as deep as the model's.
+let kingNotch = 1 - 0.073
 
 extension PitchProjection {
   /// One fire beside the A-frame left sideline. Both players see the same source. The
@@ -290,7 +301,7 @@ extension Painter {
     let eye = projection.c.eye - item.center
     // The far walls and the recessed floor show through the crown's V cuts.
     if king && dot(eye, s.axes[2]) > 0 {
-      let floor = (0..<4).map { CGPoint.between(p[$0], p[$0 + 4], 0.89) }
+      let floor = (0..<4).map { CGPoint.between(p[$0], p[$0 + 4], kingNotch) }
       for i in 0..<4 {
         let n = s.axes[i / 2] * (i.isMultiple(of: 2) ? -1.0 : 1)
         if dot(eye, n) > s.extents[i / 2] { continue }
@@ -343,7 +354,7 @@ extension Painter {
       }
       func teeth(_ base: Double) -> CGPath {
         path([
-          at(0, base), at(1, base), at(1, 1), at(0.75, 0.89), at(0.5, 1), at(0.25, 0.89), at(0, 1),
+          at(0, base), at(1, base), at(1, 1), at(0.75, kingNotch), at(0.5, 1), at(0.25, kingNotch), at(0, 1),
         ])
       }
       let dark = dot(n, light) <= pp.awayBelow
@@ -403,7 +414,7 @@ extension Painter {
           if !narrow, let paint, tall >= (king ? 40 : 34), !king || !dark {
             let b = paint.bands[0]
             let lo = king ? 0.73 : b.lo
-            let hi = king ? 0.89 : b.hi
+            let hi = king ? kingNotch : b.hi
             let mid = (hi + lo) / 2
             let h = at(0.5, lo).distance(to: at(0.5, hi))
             let detail = pigment(king ? paint.emblemRgb : paint.detailRgb)

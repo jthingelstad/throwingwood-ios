@@ -13,14 +13,15 @@ import UIKit
   private static var meshes: [String: MeshResource] = [:]
   private static var materials: [String: [any RealityKit.Material]] = [:]
 
-  /// A kubb, the king or a baton, painted for the scene `look` and kubb `set`; `team`
-  /// lights Techno's kubbs. Each call makes a new entity over shared meshes and materials.
+  /// A kubb, the king, a baton or a stake (1.13.8), painted for the scene `look` and kubb
+  /// `set` (a stake takes the scene's stake tones whatever the set); `team` lights Techno's
+  /// kubbs. Each call makes a new entity over shared meshes and materials.
   public static func make(kind: String, team: String?, set: String, look: String) -> ModelEntity {
     let key = "\(kind) \(set) \(look) \(team ?? "-")"
     if let mesh = meshes[kind], let paint = materials[key] { return entity(kind, mesh, paint) }
     guard let piece = try? WoodPiece.load(kind: kind, set: set, look: look, team: team) else {
       // the engine always has these models: a failure is a bug, drawn as a plain block
-      let box: SIMD3<Float> = kind == "baton" ? [0.044, 0.30, 0.044] : kind == "king" ? [0.09, 0.30, 0.09] : [0.07, 0.15, 0.07]
+      let box: SIMD3<Float> = kind == "stake" ? [0.02, 0.15, 0.02] : kind == "baton" ? [0.044, 0.30, 0.044] : kind == "king" ? [0.09, 0.30, 0.09] : [0.07, 0.15, 0.07]
       return entity(kind, .generateBox(size: box), [SimpleMaterial(color: .brown, isMetallic: false)])
     }
     let mesh = meshes[kind] ?? makeMesh(piece)

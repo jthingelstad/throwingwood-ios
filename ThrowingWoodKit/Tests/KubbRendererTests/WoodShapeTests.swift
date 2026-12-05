@@ -123,16 +123,40 @@ struct WoodShapeTests {
     let king = try piece("king", "classic", "day", nil)
     let specs = try PieceSpecs.load()
     let h = Float(2 * specs.king.hz)
-    // carved: its points reach the top, its notches are cut down 0.11 of its height
+    // carved: its points reach the top, its notches are cut down 0.073 of its height (1.13.8)
     let top = king.mesh.positions.filter { $0.y > h / 2 - 0.2 * h }.map(\.y)
     #expect(abs((top.max() ?? 0) - h / 2) < 1e-6)
-    #expect(abs((top.min() ?? 0) - (h / 2 - 0.11 * h)) < 1e-4)
+    #expect(abs((top.min() ?? 0) - (h / 2 - 0.073 * h)) < 1e-4)
     // painted gold from the notches' bottom up, the carved top gold, the rest wood
     let gold = 0xc9a227
     #expect(king.sides.at(u: 0.3, v: 0.95) == gold)
     #expect(king.sides.at(u: 0.3, v: 0.8) == 0xdcb47e)
     #expect(king.top?.at(u: 0.5, v: 0.5) == gold)
     #expect(king.foot?.at(u: 0.05, v: 0.05) == 0xdcb47e)
+  }
+
+  /// The stake is the engine's too (1.13.8): a turned post as tall as it stands, in the
+  /// scene's stake tones.
+  @Test func theStakeIsTheEngines() throws {
+    let stake = try WoodPiece.load(kind: "stake", set: "classic", look: "day", team: nil)
+    #expect(stake.kind == "stake")
+    let ys = stake.mesh.positions.map(\.y)
+    #expect(abs(((ys.max() ?? 0) - (ys.min() ?? 0)) - 0.15) < 1e-3)
+    #expect(stake.top == nil)
+  }
+
+  /// The pitch's lines (`wood.field`) and the sets' names (`wood.sets`) are read, not typed.
+  @Test func theLinesAndTheNamesAreTheEngines() {
+    let plain = PitchField.plain
+    #expect(plain.halfWidth == 2.5 && plain.length == 8 && plain.center == 4)
+    #expect(plain.stakes.count == 6)
+    // the outline, then the centre line's dashes
+    #expect(plain.lines.count > 4 && plain.lines.dropFirst(4).allSatisfy { $0.y0 == 4 && $0.y1 == 4 })
+    let adv = PitchField.field(advantageY: 2, kidY: nil)
+    #expect(adv.lines.contains { $0.y0 == 2 } && adv.lines.count > plain.lines.count)
+    #expect(Paint.order.first == "classic")
+    #expect(SpatialPalette.setName("usa") == "USA" && SpatialPalette.setName("nasa") == "NASA")
+    #expect(SpatialPalette.setName("unknown") == "unknown")
   }
 
   @Test func scenesPaintTheirEdgesOnTheChamfers() throws {

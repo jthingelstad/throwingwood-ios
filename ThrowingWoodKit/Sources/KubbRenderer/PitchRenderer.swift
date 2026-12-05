@@ -331,19 +331,21 @@ extension Painter {
       for x in [-2.5, -0.5, 1.5] { fill(quad(x, 0, x + 1, 8), g.stripe) }
     }
     terrainPatches()
+    // the lines are the engine's (`wood.field`, 1.13.8): the sidelines, the baselines, the
+    // centre line's dashes, the advantage line's and a Kid match's
+    let field = PitchField.field(advantageY: scene.advantageY, kidY: scene.shownKidY)
+    let w = field.lineWidth / 2
     func stripe(_ x: Double, _ y: Double, _ X: Double, _ Y: Double) {
-      let w = 0.006
       fill(quad(x - w, y - w, X + w, Y + w), g.line)
       stroke(groundLine(V3(x, y, 0), V3(X, Y, 0)), g.line, 0.6 * projection.k)
     }
-    for x in [-2.5, 2.5] { stripe(x, 0, x, 8) }
-    for y in [0.0, 8.0] { stripe(-2.5, y, 2.5, y) }
-    func dashed(_ y: Double, _ on: Double, _ off: Double) {
-      for x in stride(from: -2.5, to: 2.5, by: on + off) { stripe(x, y, min(x + on, 2.5), y) }
+    let plain = PitchField.plain.lines.count
+    for (i, l) in field.lines.enumerated() {
+      // the Court's mat has its centre line painted whole (the pitch's own lines come first)
+      if scene.surface == .foam && i < plain && l.y0 == field.center && l.y1 == field.center { continue }
+      stripe(l.x0, l.y0, l.x1, l.y1)
     }
-    if scene.surface == .foam { stripe(-2.5, 4, 2.5, 4) } else { dashed(4, 0.24, 0.16) }
-    if let adv = scene.advantageY { dashed(adv, 0.1, 0.1) }
-    if let kid = scene.shownKidY { dashed(kid, KidLine.dot, KidLine.gap) }
+    if scene.surface == .foam { stripe(-field.halfWidth, field.center, field.halfWidth, field.center) }
   }
 
   /// The rough's texture: tufts on grass, grains on sand and snow; `inside`: only

@@ -8,13 +8,10 @@ import UIKit
 /// axis is its local y (the spatial frame's up for a standing piece).
 @MainActor enum Wood {
   static func make(kind: String, team: String?, set: String, look: String) -> ModelEntity {
-    switch kind {
-    case "stake": return stake(look: look)
-    default: return piece(kind, team: team, set: set, look: look)
-    }
+    piece(kind, team: team, set: set, look: look)
   }
 
-  /// A kubb, the king or a baton: one block of wood with its paint as a picture on it
+  /// A kubb, the king, a baton or a stake (the engine's since 1.13.8): one piece of wood with its paint as a picture on it
   /// (`WoodModel`, shared with the Tournament's neighbours), and a generous hit box for
   /// the hand.
   private static func piece(_ kind: String, team: String?, set: String, look: String) -> ModelEntity {
@@ -22,21 +19,11 @@ import UIKit
     let hit: SIMD3<Float> = switch kind {
     case "baton": [0.07, 0.32, 0.07]
     case "king": [0.12, 0.32, 0.12]
+    case "stake": [0.04, 0.17, 0.04]
     default: [0.10, 0.17, 0.10]
     }
     e.components.set(CollisionComponent(shapes: [.generateBox(size: hit)]))
     return e
-  }
-
-  private static func stake(look: String) -> ModelEntity {
-    let tint: any RealityKit.Material
-    switch look {
-    case "neon": tint = UnlitMaterial(color: color(0xe9fbff))
-    case "night": tint = UnlitMaterial(color: color(SpatialPalette.campingGlow.stake))
-    case "bw": tint = UnlitMaterial(color: .black)
-    default: tint = mat(0xe9e4d8, rough: 0.6)
-    }
-    return ModelEntity(mesh: .generateCylinder(height: 0.15, radius: 0.0095), materials: [tint])
   }
 
   /// Twelve thin bars along a box's edges.

@@ -463,12 +463,9 @@ public enum SpatialPalette {
     return [-2.5, -0.5, 1.5].contains { x >= $0 && x < $0 + 1 }
   }
 
-  /// A kubb set's name as the engine words it (core/scenes.lua `setName`: "USA", "NASA"),
+  /// A kubb set's name as the engine words it (`wood.sets`' names, 1.13.8: "USA", "NASA"),
   /// for the headset's labels; an id it does not know is shown as it is.
-  public static func setName(_ id: String) -> String {
-    ["classic": "Classic", "usa": "USA", "sweden": "Sweden", "minnesota": "Minnesota",
-     "wisconsin": "Wisconsin", "nasa": "NASA"][id] ?? id
-  }
+  public static func setName(_ id: String) -> String { Paint.names[id] ?? id }
 
   /// A set's painted bands on a kubb or the king: (from, to) as fractions of its height
   /// from the foot, and the colour. Classic wood is plain.

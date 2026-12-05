@@ -704,15 +704,9 @@ extension Painter {
     // the lines: 2 Playdate pixels, the centre line 6 on 4 off, the advantage line 2 on 2 off
     let lw = max(1, 2 * pd)
     let lines = CGMutablePath()
-    for (a, b) in [((-2.5, 0.0), (-2.5, 8.0)), ((2.5, 0), (2.5, 8)), ((-2.5, 0), (2.5, 0)), ((-2.5, 8), (2.5, 8))] {
-      lines.addPath(groundLine(V3(a.0, a.1, 0), V3(b.0, b.1, 0)))
+    for l in PitchField.field(advantageY: scene.advantageY, kidY: scene.shownKidY).lines {
+      lines.addPath(groundLine(V3(l.x0, l.y0, 0), V3(l.x1, l.y1, 0)))
     }
-    func dashed(_ y: Double, _ on: Double, _ off: Double) {
-      for x in stride(from: -2.5, to: 2.5, by: on + off) { lines.addPath(groundLine(V3(x, y, 0), V3(min(2.5, x + on), y, 0))) }
-    }
-    dashed(4, 0.24, 0.16)
-    if let adv = scene.advantageY { dashed(adv, 0.1, 0.1) }
-    if let kid = scene.shownKidY { dashed(kid, KidLine.dot, KidLine.gap) }
     ctx.setLineCap(.butt)
     stroke(lines, 0x000000, lw)
     ctx.setLineCap(.round)
@@ -723,13 +717,11 @@ extension Painter {
   }
 }
 
-/// The Kid line (a Kid match, engine 0.15): short dots across the pitch, told apart from
-/// the advantage line's dashes and the centre line's, with a traffic cone just off each
-/// sideline, so a child sees where to stand (the web's world.js `kidDot`, `kidGap`,
-/// `kidConeX`).
+/// The Kid line (a Kid match, engine 0.15): short dots across the pitch (the engine's,
+/// `wood.field` since 1.13.8), told apart from the advantage line's dashes and the centre
+/// line's, with a traffic cone just off each sideline, so a child sees where to stand (the
+/// web's world.js `kidConeX`).
 enum KidLine {
-  /// m: a dot and the gap after it.
-  static let dot = 0.05, gap = 0.09
   /// m from the middle: each cone, just off its sideline.
   static let coneX = 2.85
   /// m: a cone's height.
