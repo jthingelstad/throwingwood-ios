@@ -73,10 +73,15 @@ struct WoodShapeTests {
       let c = Float(k.bevel)
       #expect(c > 0)
       #expect(m.positions.allSatisfy { abs($0.x) + abs($0.z) <= w - c + 1e-6 })
-      // one top, one foot: every end triangle's normal points straight along y, the top up
+      // one foot, flat; a kubb's top flat too, the king's carved into its crown (1.13.6),
+      // every facet of it facing up
       for i in stride(from: 0, to: m.indices.count, by: 3) where m.parts[i / 3] != 0 {
         let n = m.normals[Int(m.indices[i])]
-        #expect(abs(n.y - (m.parts[i / 3] == 1 ? 1 : -1)) < 1e-6)
+        if m.parts[i / 3] == 1 && name == "king" {
+          #expect(n.y > 0)
+        } else {
+          #expect(abs(n.y - (m.parts[i / 3] == 1 ? 1 : -1)) < 1e-6)
+        }
       }
     }
   }
@@ -114,15 +119,19 @@ struct WoodShapeTests {
     #expect(try piece("kubb", "classic").sides.at(u: 0.1, v: 0.9) == 0xdcb47e)
   }
 
-  @Test func theKingsCrownIsPaintedAtItsCorners() throws {
+  @Test func theKingsCrownIsCarvedAndPainted() throws {
     let king = try piece("king", "classic", "day", nil)
-    let (chamfer, face) = corner(king)
+    let specs = try PieceSpecs.load()
+    let h = Float(2 * specs.king.hz)
+    // carved: its points reach the top, its notches are cut down 0.11 of its height
+    let top = king.mesh.positions.filter { $0.y > h / 2 - 0.2 * h }.map(\.y)
+    #expect(abs((top.max() ?? 0) - h / 2) < 1e-6)
+    #expect(abs((top.min() ?? 0) - (h / 2 - 0.11 * h)) < 1e-4)
+    // painted gold from the notches' bottom up, the carved top gold, the rest wood
     let gold = 0xc9a227
-    #expect(king.sides.at(u: chamfer, v: 0.99) == gold)
-    #expect(king.sides.at(u: face, v: 0.99) == 0xdcb47e)
-    #expect(king.sides.at(u: chamfer, v: 0.8) == 0xdcb47e)
-    #expect(king.top?.at(u: 0.05, v: 0.05) == gold)
-    #expect(king.top?.at(u: 0.5, v: 0.5) == 0xdcb47e)
+    #expect(king.sides.at(u: 0.3, v: 0.95) == gold)
+    #expect(king.sides.at(u: 0.3, v: 0.8) == 0xdcb47e)
+    #expect(king.top?.at(u: 0.5, v: 0.5) == gold)
     #expect(king.foot?.at(u: 0.05, v: 0.05) == 0xdcb47e)
   }
 
