@@ -33,7 +33,7 @@ struct MeterReader: View {
             .accessibilitySortPriority(2)
         }
         element(frames.meter)
-          .accessibilityLabel(MeterWords.spokenMeter(linear: linear, watching: watching))
+          .accessibilityLabel(MeterWords.spokenMeter(watching: watching))
           .accessibilitySortPriority(1)
       }
     }

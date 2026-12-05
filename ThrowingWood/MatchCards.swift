@@ -683,7 +683,7 @@ struct MatchScreen: View {
     let watching = (n.cpu == true || (online && !pitch.acceptsInput)) && (n.kind != "throw" || pitch.wideOn)
     return HStack(spacing: 10) {
       VStack(alignment: .leading, spacing: 0) {
-        Text(
+        Text(HeaderWords.wrapped(
           n.kind == "togo"
             ? (pitch.togoToThrow && pitch.acceptsInput ? TogoWords.yours : TogoWords.header)
             : pitch.engineRaising.map { HeaderWords.engineRaise(turn: n.turn ?? 1, k: $0.k, of: $0.of, placed: $0.placed) }
@@ -691,8 +691,8 @@ struct MatchScreen: View {
             ?? HeaderWords.line(
               turn: n.turn ?? 1, n: n.setup?.n, of: n.setup?.of, projectile: n.setup?.projectile, watching: watching,
               at: n.kind == "throw" ? pitch.railAt : nil, thrower: n.kind == "throw" ? n.setup?.thrower : nil)
-        )
-        // upright the line may take two lines at the larger text sizes; on its side
+        ))
+        // upright the line may take two lines, broken between its parts (wrapped); on its side
         // the header's plate has a fixed height
         .labelStyle().foregroundStyle(Color.woodMuted).lineLimit(fills ? 1 : 2).minimumScaleFactor(0.7)
         Text(headerName(n, online: online))
