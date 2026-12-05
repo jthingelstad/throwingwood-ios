@@ -11,25 +11,28 @@ import simd
 enum Daylit {
   static let looks: Set<String> = ["beach", "minnesota", "snow", "tournament"]
 
-  /// The ground in each: Beach's raked sand pitch by pale dry sand, its lines a navy rope
-  /// (white on sand is 1.4:1); Minnesota's packed snow by drifts, blue lines; the
-  /// Tournament's mown grass, the day's lines.
+  /// The ground in each, from the engine's palette (ScenePalette: the web's colours, Jamie
+  /// 2026-12-04): Beach's sand, Snow's packed snow with blue lines, the Tournament's mown
+  /// grass with its stripes. A daylight scene on sand or snow takes that scene's ground.
+  /// The values below are only what the engine does not answer (the stripes, a missing
+  /// engine).
   static func ground(_ look: String, _ s: Surface) -> GroundColors {
-    switch (look, s) {
-    case ("beach", _), (_, .sand):
-      GroundColors(
-        pitch: 0xe6c88c, stripe: 0xedd39c, rough: 0xf4e3b9, speck: 0xcfae72, sky: 0x9fd8f0, haze: 0xdff1f6,
-        line: 0x24507a)
-    case ("minnesota", _), ("snow", _), (_, .snow):
-      GroundColors(
-        pitch: 0xf2f6fb, stripe: 0xfbfdff, rough: 0xdce6f1, speck: 0xb4c5da, sky: 0xc9d7e6, haze: 0xe8eff6,
-        line: 0x2f6db5)
-    default:
-      // a shade deeper than the park's, so its white lines hold 3:1 on the stripes too
-      GroundColors(
-        pitch: 0x579a35, stripe: 0x5fa43c, rough: 0x4c8c30, speck: 0x3a7124, sky: 0xa9d6f2, haze: 0xcfe6d4,
-        line: 0xffffff)
-    }
+    let (id, own): (String, GroundColors) =
+      switch (look, s) {
+      case ("beach", _), (_, .sand):
+        ("beach", GroundColors(
+          pitch: 0xe6c88c, stripe: 0xedd39c, rough: 0xf4e3b9, speck: 0xcfae72, sky: 0x9fd8f0, haze: 0xdff1f6,
+          line: 0x24507a))
+      case ("minnesota", _), ("snow", _), (_, .snow):
+        ("snow", GroundColors(
+          pitch: 0xf2f6fb, stripe: 0xfbfdff, rough: 0xdce6f1, speck: 0xb4c5da, sky: 0xc9d7e6, haze: 0xe8eff6,
+          line: 0x2f6db5))
+      default:
+        ("tournament", GroundColors(
+          pitch: 0x579a35, stripe: 0x5fa43c, rough: 0x4c8c30, speck: 0x3a7124, sky: 0xa9d6f2, haze: 0xcfe6d4,
+          line: 0xffffff))
+      }
+    return ScenePalette.ground(id, fallback: own) ?? own
   }
 
   /// The sky's gradient, top to the horizon.

@@ -6,7 +6,7 @@ The app carries the newest engine only (the owner, 2026-12-01: "No person other 
 has played any of these. Just drop backward compatibility and playing saved games as a
 requirement until we get further along."). App 1.9.0 carries engine 1.13.0 and nothing
 else: every solo match, practice and pitch plays on it. Main carries 1.13.7 (the same matches: every hash
-holds), which adds best of N on a pitch (1.13.1, not yet offered by the app), the TV camera (1.13.2, docs/MATCH.md) the Court's live neighbours playing inside their boards (1.13.4) the pieces as 3D models (1.13.5, which the Vision Pro draws) the king's carved crown (1.13.6) and the scenes' colours (1.13.7, `wood.palette`, not read yet).
+holds), which adds best of N on a pitch (1.13.1, not yet offered by the app), the TV camera (1.13.2, docs/MATCH.md) the Court's live neighbours playing inside their boards (1.13.4) the pieces as 3D models (1.13.5, which the Vision Pro draws) the king's carved crown (1.13.6) and the scenes' colours (1.13.7, `wood.palette`: every scene's ground on the iPhone, TV and Vision Pro, ScenePalette.swift).
 
 | Engine | Reference corpus | Why the app carries it |
 | --- | --- | --- |
