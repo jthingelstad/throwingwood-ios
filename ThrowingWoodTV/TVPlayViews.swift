@@ -372,7 +372,7 @@ struct TVPlayInput: UIViewRepresentable {
           case .playPause: .next
           default: nil
           }
-        if let kind { play?.press(kind, at: p.timestamp) }
+        if let kind { play?.press(kind, at: p.timestamp, from: .window) }
       }
     }
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent) {

@@ -99,6 +99,11 @@ enum TVSetting: CaseIterable, Equatable {
 /// it ends, so a remote both report is one pull, not two.
 enum TVTouchSource { case window, pad }
 
+/// Who reported a press: one click can come from two of them (the remote itself through
+/// GameController, UIKit's press on the window, SwiftUI's command on the focused picture),
+/// and only a second report from another source is the same click.
+enum TVPressSource { case controller, window, command }
+
 /// The TV's own match or practice, and the latency check.
 @MainActor @Observable final class TVPlay {
   enum Kind: Equatable {
@@ -144,7 +149,7 @@ enum TVTouchSource { case window, pad }
   @ObservationIgnored private var strokeFrom: TVTouchSource?
   /// The last press used: UIKit's press and the remote's own (GameController) report the
   /// same click, so a second report this close is dropped, whatever it says it was.
-  @ObservationIgnored private var lastPress: (at: TimeInterval, kind: TVPress)?
+  @ObservationIgnored private var lastPress: (at: TimeInterval, kind: TVPress, from: TVPressSource)?
   @ObservationIgnored private var triggerPull = TriggerPull()
   @ObservationIgnored private var size = CGSize(width: 1920, height: 1080)
   /// The header's words as last shown (`frame` bumps `revision` when they change).
@@ -307,14 +312,17 @@ enum TVTouchSource { case window, pad }
   }
 
   /// A press, at its own time. True when the play screen used it.
-  @discardableResult func press(_ p: TVPress, at t: TimeInterval) -> Bool {
-    // the remote's click arrives twice where both UIKit and GameController report it: the
-    // second is dropped, unless the first took a click on the ring for the middle (a
-    // finger off the pad reads as its middle) and this one names the direction
-    if let last = lastPress, abs(t - last.at) < Self.sameClick {
-      guard last.kind == .select, p != .select, p != .next, p != .previous else { return true }
+  @discardableResult func press(_ p: TVPress, at t: TimeInterval, from source: TVPressSource = .command) -> Bool {
+    // one click arrives twice where two sources report it: the second report is dropped,
+    // unless the first took a click on the ring for the middle (a finger off the pad reads
+    // as its middle) and this one names the direction. Presses from one source all count,
+    // however quick.
+    if let last = lastPress, last.from != source, abs(t - last.at) < Self.sameClick {
+      if p == last.kind { return true }
+      let direction: Set<TVPress> = [.left, .right, .up, .down]
+      if direction.contains(last.kind), p == .select { return true }
     }
-    lastPress = (t, p)
+    lastPress = (t, p, source)
     leaveAsked = nil
     if let check { return checkPress(p, check, at: t) }
     // while the swing sweeps, any click is the release
@@ -693,13 +701,13 @@ enum TVTouchSource { case window, pad }
       pad.rightShoulder.pressedChangedHandler = { [weak self, weak c] _, _, pressed in
         MainActor.assumeIsolated {
           guard let self, pressed else { return }
-          self.press(.next, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+          self.press(.next, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp), from: .controller)
         }
       }
       pad.leftShoulder.pressedChangedHandler = { [weak self, weak c] _, _, pressed in
         MainActor.assumeIsolated {
           guard let self, pressed else { return }
-          self.press(.previous, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+          self.press(.previous, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp), from: .controller)
         }
       }
       pad.rightTrigger.valueChangedHandler = { [weak self, weak c] _, value, _ in
@@ -727,13 +735,13 @@ enum TVTouchSource { case window, pad }
           guard let self, pressed else { return }
           // the clickpad clicks as one button: where the finger is says which part of it
           let kind = Self.click(x: Double(micro?.dpad.xAxis.value ?? 0), y: Double(micro?.dpad.yAxis.value ?? 0))
-          self.press(kind, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+          self.press(kind, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp), from: .controller)
         }
       }
       micro.buttonX.pressedChangedHandler = { [weak self, weak c] _, _, pressed in
         MainActor.assumeIsolated {
           guard let self, pressed else { return }
-          self.press(.next, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+          self.press(.next, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp), from: .controller)
         }
       }
     }
