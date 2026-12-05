@@ -8,9 +8,9 @@
 - **TestFlight**: 1.11.0 (548) in the Internal group for all three apps, uploaded
   2026-12-05 from `be43d60` after the 2.0 QA fixes. 1.11.0 (549), from `7305ec8` with
   `--external`, is in the Beta group for all three (Jamie, 2026-12-05). Apple TV and Vision
-  Pro 549 were submitted for Beta App Review at 1:45 AM Central. iPhone and iPad 549 waits:
-  Apple takes one build per train in Beta App Review and 528 (submitted 2026-12-04) was
-  still waiting, so 549 is submitted once 528's review ends. The private `throwingwood`
+  Pro 549 were submitted for Beta App Review at 1:45 AM Central. iPhone and iPad 549 had to
+  wait (Apple takes one build per train in Beta App Review and 528 was still waiting):
+  Jamie removed 528 from review, and 549 was submitted at 7:05 AM Central. The private `throwingwood`
   repo's STATE.md is the live record of what is where.
 - **The next App Store release is 2.0** (Jamie, 2026-12-05): the timed throw, best of and
   play again, the online games list and the fuller scenes. `VERSION` and
