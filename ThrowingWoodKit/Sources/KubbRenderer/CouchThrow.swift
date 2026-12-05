@@ -57,15 +57,22 @@ public struct RemotePull: Equatable, Sendable {
     origin = (y, t)
   }
 
-  /// The finger at `y`: the pull begins once it has come `remoteStart` down, from where it
-  /// touched (so the pull counts all its travel). True when this sample began the pull.
+  /// The finger at `y`: the pull begins once it has come `remoteStart` down, from the
+  /// highest it has been since it touched (so the pull counts all its travel, and a finger
+  /// that lands and first goes up, or a first report from the Siri Remote's pad that has only
+  /// its x yet, starts no shorter pull). True when this sample began the pull.
   @discardableResult public mutating func moved(y: Double, at t: TimeInterval) -> Bool {
     if var s = stroke {
       s.track(y: y)
       stroke = s
       return false
     }
-    guard let o = origin, y - o.y >= CouchTune.remoteStart else { return false }
+    guard var o = origin else { return false }
+    if y < o.y {
+      o = (y, t)
+      origin = o
+    }
+    guard y - o.y >= CouchTune.remoteStart else { return false }
     var s = TimedThrow(y: o.y, time: o.t, unit: Self.unit)
     s.track(y: y)
     stroke = s
@@ -91,8 +98,12 @@ public struct RemotePull: Equatable, Sendable {
 /// dpad in absolute values, -1 to 1 across the pad, up positive), as the touch phases and
 /// points `RemotePull` takes. tvOS does not always hand a SwiftUI screen the remote's
 /// touches (the TV's match sat on its first throw, 2026-12-04), and GameController reads the
-/// pad whatever holds the focus. A finger is down while the touch surface says so, or, on a
-/// remote with no touch report, while the dpad is off its rest at (0, 0).
+/// pad whatever holds the focus. A finger is down while the dpad is off its rest at (0, 0)
+/// (`touched` nil, as the TV passes it), or while a touch report says so. On a real Siri
+/// Remote under tvOS 27 the touch surface's button is not the finger: it turns on and off
+/// with the click, so the TV does not read it (2026-12-05: a pull began only when the pad was
+/// clicked and then swiped, and a swipe alone did nothing; the TV never gets UIKit's touches
+/// either).
 public struct PadTouch: Equatable, Sendable {
   public enum Event: Equatable, Sendable {
     case began(y: Double)

@@ -35,6 +35,39 @@ import Testing
     #expect(none == nil)
   }
 
+  /// A real Siri Remote (2026-12-05, tvOS 27): the pad's first report has only its x, so the
+  /// touch begins at y 0 before the finger's own y arrives, here higher up the pad. The pull
+  /// counts from the highest point, not that first half report.
+  @Test func aPullCountsFromTheHighestPointSinceTheTouch() throws {
+    var pad = PadTouch()
+    var pull = RemotePull()
+    var t = 1.0
+    func feed(_ e: PadTouch.Event?) {
+      switch e {
+      case .began(let y)?: pull.began(y: y, at: t)
+      case .moved(let y)?: pull.moved(y: y, at: t)
+      case .ended(let y)?: pull.moved(y: y, at: t)
+      case nil: break
+      }
+    }
+    feed(pad.dpad(x: -0.25, y: 0, touched: nil))
+    feed(pad.dpad(x: -0.25, y: 0.36, touched: nil))
+    for y in stride(from: 0.27, through: -0.62, by: -0.1) {
+      t += 0.015
+      feed(pad.dpad(x: -0.2, y: y, touched: nil))
+    }
+    let last = -0.53
+    feed(pad.dpad(x: 0, y: last, touched: nil))
+    t += 0.015
+    let lift = pad.dpad(x: 0, y: 0, touched: nil)
+    #expect(lift == .ended(y: PadTouch.y(last)), "the rest at (0, 0) is the lift where the finger was")
+    feed(lift)
+    let up = pull.lifted()
+    let stroke = try #require(up)
+    let travel = PadTouch.y(last) - PadTouch.y(0.36)
+    #expect(abs(stroke.back - min(1, travel / CouchTune.remoteFull) * TimedThrow.tune.maxBack) < 1e-6)
+  }
+
   @Test func theTriggersDepthIsThePullAndLettingGoKeepsItsDeepest() throws {
     var t = TriggerPull()
     do { let e = t.update(CouchTune.triggerOn / 2, at: 0); #expect(e == nil) }

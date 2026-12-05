@@ -104,10 +104,15 @@ its words beside it. A faint idle bar stands there on the player's turn.
   14 points down (`remoteStart`), so a rest on the pad is not a pull. Lift the finger to
   start the swing. Click as the knob crosses the solid mark to release. The pad is read two
   ways: UIKit's touches on the window, and the remote itself through GameController
-  (`PadTouch`: its dpad in absolute values, two thirds of the pad a full pull, the touch
-  surface's report for the lift). Build 526 read only the touches, and on a real Apple TV
-  the match sat on its first throw with no swipe taken (2026-12-04). The first source to
-  begin a pull owns it until it lifts, and a click both report is taken once (0.12 s).
+  (`PadTouch`: its dpad in absolute values, two thirds of the pad a full pull). A finger is on
+  the pad while the dpad is off its rest at (0, 0), and the lift is its return there. The
+  touch surface's own report is not read: on a real Siri Remote under tvOS 27 it turns on and
+  off with the click, not the finger, so build 549 began a pull only on a click and drag
+  (2026-12-05, logged on the owner's Apple TV). That TV got none of UIKit's touches either; build
+  526 read only those, and its match sat on its first throw (2026-12-04). A pull counts from
+  the highest point the finger has been since it touched (the pad's first report has its x
+  alone). The first source to begin a pull owns it until it lifts, and a click both report
+  is taken once (0.12 s).
 - **Game controller.** The right trigger's depth is the pull (fully in is a full pull; a
   pull begins past 0.08 and is let go under 0.04). Letting go starts the swing, at the
   deepest the trigger was in the last 0.12 s (a trigger springs back faster than a hand

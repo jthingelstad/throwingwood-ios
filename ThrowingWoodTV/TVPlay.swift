@@ -179,7 +179,6 @@ enum TVTouchSource { case window, pad }
       c.microGamepad?.dpad.valueChangedHandler = nil
       c.microGamepad?.reportsAbsoluteDpadValues = false
       c.microGamepad?.buttonA.pressedChangedHandler = nil
-      Self.touchSurface(c)?.touchedChangedHandler = nil
     }
     controllers = []
     if let connectObserver { NotificationCenter.default.removeObserver(connectObserver) }
@@ -627,23 +626,17 @@ enum TVTouchSource { case window, pad }
         }
       }
     } else if let micro = c.microGamepad {
-      // the Siri Remote: its clickpad as absolute positions, and its click
+      // the Siri Remote: its clickpad as absolute positions, and its click. A finger is on
+      // the pad while the dpad is off (0, 0): the touch surface's own report is the click on
+      // a real remote, not the finger (PadTouch), so it is not read.
       controllers.append(c)
       micro.reportsAbsoluteDpadValues = true
       micro.allowsRotation = false
-      let surface = Self.touchSurface(c)
       micro.dpad.valueChangedHandler = { [weak self, weak c] _, x, y in
         MainActor.assumeIsolated {
           guard let self else { return }
           let t = Self.eventTime(c?.physicalInputProfile.lastEventTimestamp)
-          self.padEvent(self.pad.dpad(x: Double(x), y: Double(y), touched: surface?.isTouched), at: t)
-        }
-      }
-      surface?.touchedChangedHandler = { [weak self, weak c] _, _, _, touched in
-        MainActor.assumeIsolated {
-          guard let self else { return }
-          let t = Self.eventTime(c?.physicalInputProfile.lastEventTimestamp)
-          self.padEvent(self.pad.touched(touched), at: t)
+          self.padEvent(self.pad.dpad(x: Double(x), y: Double(y), touched: nil), at: t)
         }
       }
       micro.buttonA.pressedChangedHandler = { [weak self, weak c] _, _, pressed in
@@ -653,12 +646,6 @@ enum TVTouchSource { case window, pad }
         }
       }
     }
-  }
-
-  /// The remote's touch surface, where it reports a finger on it (the second generation
-  /// Siri Remote and later).
-  static func touchSurface(_ c: GCController) -> GCControllerButtonInput? {
-    c.physicalInputProfile.buttons[GCInputDirectionalTouchSurfaceButton]
   }
 
   private func padEvent(_ e: PadTouch.Event?, at t: TimeInterval) {
