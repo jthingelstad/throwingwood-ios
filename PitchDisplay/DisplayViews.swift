@@ -33,8 +33,8 @@ import SwiftUI
   /// The remote's Menu on a pitch the TV hosts or a match being played (QA tvos 2): asked
   /// first, with STAY focused, since leaving hands the pitch to a phone for good.
   static let leaveTitle = "Leave this pitch?"
-  static let leaveHosting = "The pitch goes on on the phones, and one of them becomes its host. This \(DisplayDevice.word) cannot host it again."
-  static let leaveWatching = "The match goes on on the phones."
+  static let leaveHosting = "The pitch keeps going on the phones, and one of them becomes its host. This \(DisplayDevice.word) cannot host it again."
+  static let leaveWatching = "The match keeps going on the phones."
   static let stay = "STAY"
   /// The iPad's: back to the game from the start screen, and the match's two controls a
   /// tap on the pitch shows (a TV has the remote's Menu and Play/Pause for them).

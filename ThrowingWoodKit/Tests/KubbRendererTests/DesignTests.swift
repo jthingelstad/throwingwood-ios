@@ -65,6 +65,20 @@ import Testing
     #expect(HeaderWords.menu == "MENU" && HeaderWords.menuLabel == "Menu")
   }
 
+  /// A long header line breaks between its parts on a phone, never inside one, and no
+  /// line starts with "·" (QA 2.0: "baton 2 of 4 · 1 / field kubb", "/ · computer").
+  @Test func theHeaderLineBreaksOnlyBetweenItsParts() {
+    let nb = "\u{00A0}"
+    let line = HeaderWords.line(turn: 2, n: 2, of: 4, projectile: "baton", watching: false, at: "FIELD 1")
+    let shown = HeaderWords.wrapped(line)
+    #expect(shown.replacingOccurrences(of: nb, with: " ") == line)
+    // the only ordinary spaces are the ones after a "·"
+    #expect(shown.components(separatedBy: " ").dropFirst().allSatisfy { !$0.isEmpty })
+    #expect(shown.components(separatedBy: " ").count == line.components(separatedBy: " · ").count)
+    #expect(!shown.contains(" ·"))
+    #expect(HeaderWords.wrapped("Turn 1") == "Turn" + nb + "1")
+  }
+
   /// Raising by hand (QA ios 5): "Turn 2 · raise 1 of 1" over the raising side's name as
   /// the score shows it, never "TURN 2" over the need's capitals; a punishment kubb likewise.
   @Test func aRaiseByHandSaysWhichRaiseOverTheSidesName() throws {

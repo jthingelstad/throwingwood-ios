@@ -48,6 +48,17 @@ public enum HeaderWords {
     return line
   }
 
+  /// The header's line as the header shows it: a long line on a phone breaks only
+  /// between its parts, never inside one ("baton 2 of 4 · 1 / field kubb", QA 2.0), and a
+  /// second line never starts with "·". Spaces inside a part and before each "·" are
+  /// no-break; the space after a "·" is the only place to wrap.
+  public static func wrapped(_ line: String) -> String {
+    let nb = "\u{00A0}"
+    return line.components(separatedBy: " · ")
+      .map { $0.replacingOccurrences(of: " ", with: nb) }
+      .joined(separator: nb + "· ")
+  }
+
   /// The header's line while the engine's own raise is watched (engine 0.16.0's
   /// `setup.settled`): "Turn 3 · raise 1 of 2", "Turn 3 · punishment kubb", over the
   /// raising side's name.
@@ -136,12 +147,12 @@ public enum MeterWords {
   }
   /// The WATCH tab on the computer's or another player's turn.
   public static let watch = "WATCH"
-  /// The meter, spoken (its marks by shape, as the coach names them), the web's words.
-  public static func spokenMeter(linear: Bool, watching: Bool) -> String {
-    let kind = linear ? "Linear meter" : "Clock meter"
-    return watching
-      ? "\(kind), shown for watching only."
-      : "\(kind). Pull down to the stripes, let go to swing, and tap on the solid mark."
+  /// The meter, spoken (its marks by shape, as the coach names them), the web's words
+  /// (its hud.js `words.meter`): one throw meter since the timed throw, no clock or linear.
+  public static func spokenMeter(watching: Bool) -> String {
+    watching
+      ? "Throw meter, shown for watching only."
+      : "Throw meter. Pull back into the stripes, let go to swing, and tap as the knob crosses the solid mark."
   }
   /// The minimap as one image, the web's words (its hud.js mapSummary): "Map of the
   /// pitch: Mighty Maple 5 kubbs standing, Computer 4. The target is 8 metres out."
