@@ -68,6 +68,21 @@ import Testing
     #expect(abs(stroke.back - min(1, travel / CouchTune.remoteFull) * TimedThrow.tune.maxBack) < 1e-6)
   }
 
+  /// The same on the lower half: a finger that lands low and stays (or clicks the ring's
+  /// bottom edge) is no pull, though its y arrives after an x-only report at y 0.
+  @Test func aTouchdownLowOnThePadIsNoPull() {
+    var pad = PadTouch()
+    #expect(pad.dpad(x: -0.25, y: 0, touched: nil) == nil, "half a position begins nothing")
+    #expect(pad.dpad(x: -0.25, y: -0.5, touched: nil) == .began(y: PadTouch.y(-0.5)))
+    #expect(pad.dpad(x: -0.25, y: -0.5, touched: nil) == .moved(y: PadTouch.y(-0.5)))
+    #expect(pad.dpad(x: 0, y: -0.5, touched: nil) == .moved(y: PadTouch.y(-0.5)))
+    #expect(pad.dpad(x: 0, y: 0, touched: nil) == .ended(y: PadTouch.y(-0.5)))
+    var pull = RemotePull()
+    pull.began(y: PadTouch.y(-0.5), at: 0)
+    pull.moved(y: PadTouch.y(-0.5), at: 0.1)
+    #expect(pull.lifted() == nil, "a finger that did not move is no pull")
+  }
+
   @Test func theTriggersDepthIsThePullAndLettingGoKeepsItsDeepest() throws {
     var t = TriggerPull()
     do { let e = t.update(CouchTune.triggerOn / 2, at: 0); #expect(e == nil) }
