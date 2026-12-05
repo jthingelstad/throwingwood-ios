@@ -23,6 +23,7 @@ import "session/record"
 import "session/trust"
 import "session/slice"
 import "core/wood"
+import "core/palette"
 import "pitch/api"
 
 local json, session, wide, replay, check = tw.web.json, tw.web.session, tw.web.wide, tw.web.replay, tw.web.check
@@ -663,7 +664,10 @@ function M.ground(a)
 end
 
 -- wood.piece { kind, set, look, team } -> { kind, size, mesh, paint } (core/wood.lua);
--- wood.sets {} -> { sets = { id = { bands, head, detail, ... } } }.
+-- wood.sets {} -> { sets = { id = { bands, head, detail, ... } } };
+-- wood.palette { scene } -> { scene, palette = { ground, wood, stake, ink, ... } } (1.13.7,
+-- core/palette.lua; an id the catalogue does not have is Park's), and with no scene
+-- -> { scenes = { id = palette } }.
 local function woodCall(name, arg)
 	local a = (arg and arg ~= "") and json.decode(arg) or {}
 	if name == "piece" then
@@ -674,6 +678,10 @@ local function woodCall(name, arg)
 		return json.encode(tw.wood.piece(kind, a.set, a.look, a.team))
 	elseif name == "sets" then
 		return json.encode { sets = json.object(tw.wood.sets) }
+	elseif name == "palette" then
+		if a.scene == nil then return json.encode { scenes = json.object(tw.palette.scenes) } end
+		local id = tw.palette.scenes[a.scene] and a.scene or "day"
+		return json.encode { scene = id, palette = tw.palette.of(id) }
 	end
 	error("unknown call wood." .. tostring(name), 0)
 end

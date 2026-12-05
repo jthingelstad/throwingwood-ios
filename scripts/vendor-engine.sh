@@ -32,7 +32,7 @@
 set -euo pipefail
 
 # The engine every match plays on, decided here and nowhere else (docs/ENGINES.md).
-TAG=v1.13.6
+TAG=v1.13.7
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 source_dir=${KUBB_ENGINE_SOURCE:-$root/../kubb-engine}
@@ -115,7 +115,7 @@ check_engine() {
     # corpora are not accepted when moving to another release.
     case $version in
       1.9.1) expected=1.9.0 ;;
-      1.13.1 | 1.13.2 | 1.13.3 | 1.13.4 | 1.13.5 | 1.13.6) expected=1.13.0 ;;
+      1.13.1 | 1.13.2 | 1.13.3 | 1.13.4 | 1.13.5 | 1.13.6 | 1.13.7) expected=1.13.0 ;;
       *) expected=$version ;;
     esac
     [[ $corpus == "$expected" ]] || fail "golden corpus is $corpus, expected $expected; run sync"
