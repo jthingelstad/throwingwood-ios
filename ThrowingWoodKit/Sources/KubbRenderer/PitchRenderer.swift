@@ -193,7 +193,23 @@ struct GroundColors {
       pitch, stripe, rough, speck, sky, haze, line
     )
   }
+  /// A surface's ground in the scene that owns it (grass the Park's, sand the Beach's, snow
+  /// Snow's, foam the Court's, regolith Mars's), from the engine's palette (ScenePalette);
+  /// the colours below are only the stripe and what the engine does not answer.
   init(_ s: Surface) {
+    let own = GroundColors(own: s)
+    let scene: String? =
+      switch s {
+      case .grass: "day"
+      case .sand: "beach"
+      case .snow: "snow"
+      case .foam: "court"
+      case .regolith: "mars"
+      case .grid: nil
+      }
+    self = scene.flatMap { ScenePalette.ground($0, fallback: own) } ?? own
+  }
+  private init(own s: Surface) {
     switch s {
     case .grass:
       (pitch, stripe, rough, speck, sky, haze, line) = (

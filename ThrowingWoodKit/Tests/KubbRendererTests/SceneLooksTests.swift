@@ -210,18 +210,29 @@ import Testing
     #expect(grey == 0, "\(grey) pixels neither black nor white")
   }
 
-  /// The pitch's lines hold 3:1 (WCAG's for a graphical object) on the pitch and its
-  /// stripes in every daylight scene: Beach's navy rope 5.2:1 on the sand, Minnesota's blue
-  /// 4.9:1 on the snow, the Tournament's white 3.1:1 on its deeper grass.
-  @Test func theLinesHoldTheirContrast() {
+  /// Every daylight scene's ground is the engine's (`wood.palette`, the web's colours:
+  /// Jamie, 2026-12-04, "engine keeps the web's colours for every scene"), so the lines
+  /// are the web's too: Beach's white on the sand (1.4:1), Snow's blue on the snow (4.1:1),
+  /// the Tournament's white on its grass (3.1:1, 2.6:1 on the stripes). Before 1.13.7 this
+  /// app kept its own, with every line at 3:1 or more.
+  @Test func theGroundIsTheEnginesPalette() throws {
     for look in Daylit.looks.sorted() {
       let e = SceneID.entry(look)
       let g = Daylit.ground(look, e.surface)
-      for (name, bg) in [("pitch", g.pitch), ("stripe", g.stripe)] {
-        let r = SkinPaint.contrast(SkinPaint(g.line), SkinPaint(bg))
-        #expect(r >= 3, "\(look) line on \(name): \(r)")
+      let id = ScenePalette.id(look)
+      let p = try #require(ScenePalette.grounds[id], "\(id) not in wood.palette")
+      for (key, value) in [
+        ("pitch", g.pitch), ("rough", g.rough), ("speck", g.speck), ("sky", g.sky), ("haze", g.haze),
+        ("line", g.line),
+      ] {
+        #expect(p[key] == value, "\(look) \(key)")
       }
     }
+    #expect(ScenePalette.grounds["tournament"]?["stripe"] == Daylit.ground("tournament", .grass).stripe)
+    // the plain surfaces read the scene that owns them
+    #expect(GroundColors(.grass).pitch == ScenePalette.grounds["day"]?["pitch"])
+    #expect(GroundColors(.foam).rough == ScenePalette.grounds["court"]?["rough"])
+    #expect(GroundColors(.regolith).sky == ScenePalette.grounds["mars"]?["sky"])
   }
 
   /// The tournament's neighbours are drawn from their data alone: other pieces, another
