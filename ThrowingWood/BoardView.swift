@@ -31,6 +31,9 @@ import UIKit
   /// two pinch, twist and slide).
   private var freeTouches: [(touch: UITouch, at: CGPoint)] = []
   private var startPoint = CGPoint.zero, moved = false
+  /// The press landed on the target's ring and has not yet moved past the slop: a pull
+  /// mostly down from it is the throw, a tap or any other drag aims (`PressMove`).
+  private var ringPull = false
   private var lastAimPoint = CGPoint.zero
   /// The lying kubb as drawn when a press landed on it: the press may tip it up (RaiseTouch).
   private var raiseShape: RaiseTouch.Geometry?
@@ -776,6 +779,7 @@ import UIKit
     startPoint = p
     startTime = t.timestamp
     moved = false
+    ringPull = false
     stepNudge()
     nudge.input()
     if pitch.need?.kind == "raise" {
@@ -809,8 +813,10 @@ import UIKit
       case .stance:
         gesture = .stance
       case .aim where pitch.targetRing(in: size)?.contains(p) == true:
-        // A tap puts the circle there; a drag anywhere moves it from where it is (AimDrag).
+        // A tap puts the circle there; a drag anywhere moves it from where it is (AimDrag);
+        // a pull mostly down from it is the throw (PressMove, the owner 2026-12-05).
         gesture = .aim
+        ringPull = true
         lastAimPoint = p
       case .meter, .aim:
         gesture = .summon
@@ -1028,20 +1034,25 @@ import UIKit
       return
     }
     let p = t.location(in: self)
-    if gesture == .summon {
+    if gesture == .summon || (gesture == .aim && ringPull) {
       // past the slop: mostly downward is the pull, from the press and its time; any
-      // other drag moves the aim, as a drag on the pitch does (the web's summon)
-      let dx = p.x - startPoint.x, dy = p.y - startPoint.y
-      guard hypot(dx, dy) > MeterLayout.tapSlop else { return }
-      if dy > abs(dx) * 0.6, pitch.canAim, beginPull(at: startPoint, time: startTime) {
+      // other drag moves the aim, as a drag on the pitch does (the web's summon). From
+      // the ring, the other drag is the ring's own (the web's ringPull).
+      let way = PressMove.of(dx: p.x - startPoint.x, dy: p.y - startPoint.y)
+      if way == .undecided { return }
+      let fromRing = gesture == .aim
+      ringPull = false
+      if way == .pull, pitch.canAim, beginPull(at: startPoint, time: startTime) {
         moved = true
         trackPull(t, event: event)
         return
       }
-      gesture = .aim
-      moved = true
-      lastAimPoint = p
-      return
+      if !fromRing {
+        gesture = .aim
+        moved = true
+        lastAimPoint = p
+        return
+      }
     }
     let slop = gesture == .aim ? AimDrag.slop : MeterLayout.tapSlop
     let crossed = !moved && hypot(p.x - startPoint.x, p.y - startPoint.y) > slop
