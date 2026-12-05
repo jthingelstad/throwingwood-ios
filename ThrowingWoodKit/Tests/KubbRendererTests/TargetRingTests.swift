@@ -203,6 +203,37 @@ import Testing
     }
   }
 
+  /// A pull mostly down from the ring is the throw; a sideways drag from it still aims
+  /// (the owner, 2026-12-05, of QA 2.0: on its side the ring sits low in the centre, where
+  /// HOW TO THROW says to pull, and a new player aimed when they meant to throw; the web's
+  /// 1.42.0, target-ring-client.test.mjs). BoardView takes the press as the ring's (`.aim`)
+  /// and lets `PressMove` decide at the first move past the slop, as the summon does.
+  @Test func aPullDownFromTheRingThrowsAndASidewaysDragAims() throws {
+    for w in WideLayoutTests.iPads + WideLayoutTests.phones {
+      let meter = MeterLayout.make(
+        kind: .linear, side: .right, bounds: CGRect(origin: .zero, size: w.size), safeTop: w.safe.top,
+        safeBottom: w.safe.bottom, safeLeft: w.safe.left, safeRight: w.safe.right)
+      // the ring low in the centre, as on its side
+      let low = CGPoint(x: w.size.width / 2, y: w.size.height * 0.78)
+      let ring = TargetRing(center: low, outline: [])
+      #expect(meter.start(low, in: w.size, ring: ring, stance: nil, aimable: true) == .aim, "\(w.name)")
+    }
+    // still within the tap's slop: a tap, or not yet decided
+    #expect(PressMove.of(dx: 0, dy: 0) == .undecided)
+    #expect(PressMove.of(dx: 3, dy: 6) == .undecided)
+    // the web test's paths: across (12, 2) three times aims; down (0, 12) and on pulls
+    #expect(PressMove.of(dx: 12, dy: 2) == .drag)
+    #expect(PressMove.of(dx: 36, dy: 6) == .drag)
+    #expect(PressMove.of(dx: 0, dy: 12) == .pull)
+    #expect(PressMove.of(dx: 1, dy: 24) == .pull)
+    // the summon's own line: down more than 0.6 of across
+    #expect(PressMove.of(dx: 20, dy: 13) == .pull)
+    #expect(PressMove.of(dx: 20, dy: 11) == .drag)
+    #expect(PressMove.of(dx: -20, dy: 13) == .pull)
+    // up is never the throw
+    #expect(PressMove.of(dx: 0, dy: -24) == .drag)
+  }
+
   /// While the zone is the meter's half, the nudge's fingertip strokes there.
   @Test func theNudgeStrokesInTheNarrowedZone() throws {
     let swing = NudgeSwing(back: NudgeTune().defaultBack, release: NudgeTune().defaultRelease)
