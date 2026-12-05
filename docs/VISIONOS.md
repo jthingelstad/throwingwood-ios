@@ -3,8 +3,8 @@
 The **ThrowingWoodVision** scheme in the iPhone Xcode project builds the headset app (visionOS 26, bundle
 `com.throwingwood.app`, the same kit and the same engine as the iPhone). The game is the engine's session: every
 rule, throw, raise, verdict and the computer's play come from the vendored kubb-engine through `PitchSession`. The
-headset app draws it in RealityKit and turns a hand's swing into the same throw action the iPhone's Direct control
-sends. Nothing in the app decides a rule or a throw.
+headset app draws it in RealityKit and turns a hand's pull, or three presses of the board's THROW, into the same
+touch throw the iPhone's timed throw sends. Nothing in the app decides a rule or a throw.
 
 ## What a player sees
 

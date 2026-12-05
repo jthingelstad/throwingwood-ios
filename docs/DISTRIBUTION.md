@@ -1,5 +1,25 @@
 # Distribution
 
+## Where it stands (2026-12-05)
+
+- **App Store**: iPhone and iPad 1.9.0 (build 481), released 2026-12-03 (the web
+  repository's src/site/versions.mjs `appStore`). Apple TV and Vision Pro 1.9.0 (481) were
+  submitted for App Review on 2026-12-02, each to release on approval.
+- **TestFlight**: 1.11.0 builds in the Internal group for all three apps (the newest, 535
+  for Apple TV and Vision Pro, 526 for iPhone and iPad); the Beta group's iPhone build is
+  1.11.0 (528), submitted for Beta App Review on 2026-12-04. The private `throwingwood`
+  repo's STATE.md is the live record of what is where.
+- **The next App Store release is 2.0** (Jamie, 2026-12-05): the timed throw, best of and
+  play again, the online games list and the fuller scenes. `VERSION` and
+  `MARKETING_VERSION` say 1.11.0 until the release is cut. Before it is submitted the
+  listing (`docs/store/LISTING.md`), the review notes (`docs/store/REVIEW-NOTES.md`), the
+  screenshots ("Screenshots" below: the `*-1-meter.png` set shows the clock, which 1.10
+  removed) and the app previews (still 1.4.0's) must be redone for the timed throw.
+
+## History, to 1.11.0
+
+The dated record of each upload and submission, kept as it was written.
+
 Throwing Wood is in the App Store (1.4.0, the web repository's src/site/versions.mjs
 `appStore`; 1.1.0 and 1.0.0 of 2026-11-24 before it) and in TestFlight: build 20 (0.1) went to the Internal group on
 2026-11-18, and the Beta group takes external builds once Apple's Beta App
@@ -534,7 +554,7 @@ Every one is play on a pitch (the owner, 2026-11-22: "i want to make sure we hig
 some of the different scenes in the screenshots. no scoresheet -- show gameplay."): no
 menu, no scene tiles, no winner card and no score sheet, every pitch flat and unmarked, and
 never "The king is in the way". The first three are the ones a search result shows, so they
-sell the game: the throw on the clock, a double falling, a match online. Then the scenes
+sell the game: the throw on the clock, a double falling, a match online. (This is the 1.4.0 to 1.9.0 set; the clock is gone since 1.10, so the first and third pictures must be retaken on the timed throw before 2.0 is submitted.) Then the scenes
 that look most different. In order:
 
 1. `1-meter`: Park. The clock wound back to its band, FLICK!, the circle on a group of field kubbs 4 m off.
