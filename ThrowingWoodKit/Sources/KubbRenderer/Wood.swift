@@ -161,10 +161,24 @@ struct Projected {
   }
 }
 
-/// The king's notches, as a fraction of its height from the foot: the engine's
-/// `wood.crownCut` (0.073 since 1.13.8, Jamie 2026-12-05: "a bit too pointy"), so the flat
-/// king's crown is as deep as the model's.
-let kingNotch = 1 - 0.073
+/// The king's notches, as a fraction of its height from the foot, measured from the
+/// engine's model of the king (`wood.piece`: the lowest point of its carved top, the
+/// engine's `wood.crownCut` below the points; 0.073 of its height since 1.13.8, Jamie
+/// 2026-12-05: "a bit too pointy"), so the flat king's crown is as deep as the model's.
+let kingNotch: Double = {
+  guard let king = try? WoodPiece.load(kind: "king", set: "classic", look: "day", team: nil) else {
+    return 1 - 0.073  // only if the engine cannot answer (a bug)
+  }
+  let m = king.mesh
+  let ys = m.positions.map(\.y)
+  guard let lo = ys.min(), let hi = ys.max(), hi > lo else { return 1 - 0.073 }
+  // the carved top's lowest vertex: the bottom of the notches
+  var notch = hi
+  for (t, part) in m.parts.enumerated() where part == 1 {
+    for k in 0..<3 { notch = min(notch, m.positions[Int(m.indices[t * 3 + k])].y) }
+  }
+  return Double((notch - lo) / (hi - lo))
+}()
 
 extension PitchProjection {
   /// One fire beside the A-frame left sideline. Both players see the same source. The
