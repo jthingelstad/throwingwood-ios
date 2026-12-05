@@ -11,10 +11,12 @@ import SwiftUI
 // (TimedThrow.swift) from the Siri Remote or a game controller (CouchThrow.swift).
 //
 // - Siri Remote: swipe down on the clickpad to pull, lift to start the swing, click to
-//   release. Left and right (the clickpad's edges) move between targets, up and down
-//   change the arc, and a click moves on wherever nothing is being thrown.
+//   release. Before the throw the set-up list (AIM, ARC, TILT or SPIN, STAND) is worked
+//   with the ring: up and down choose a row, left and right change it, Play/Pause goes to
+//   the next row. A click moves on wherever nothing is being thrown.
 // - A game controller: the right trigger's depth is the pull, letting go starts the swing,
-//   A releases; the d-pad aims as the clickpad's edges do.
+//   A releases; the d-pad works the set-up list as the ring does, the shoulders step
+//   through its rows.
 //
 // Every release is judged at its own time less this TV's lag (`TVLatency`), measured with
 // the remote before the first throw on the TV and again from the start menu.
@@ -56,7 +58,12 @@ import SwiftUI
   static let menuAgain = "Press Menu again to leave."
   static let swipe = "Swipe down on the clickpad to pull back."
   static let squeeze = "Squeeze the right trigger to pull back."
-  static let aimHelp = "Left and right: the target · Up and down: the arc"
+  static let aimHelp = "Swipe down to throw"
+  static let setupHelp = "Up and down: choose · Left and right: change"
+  static let aim = "AIM"
+  static let stand = "STAND"
+  static let aimKubb = "next kubb"
+  static let aimRing = "the ring"
   static let selectSkip = "Click to skip ahead"
   static let selectAgain = "Click to play again · Menu for the start"
 
@@ -76,8 +83,15 @@ import SwiftUI
   }
 }
 
-/// A press the play screen reads: the clickpad's centre (or A), its edges (or the d-pad).
-enum TVPress { case select, left, right, up, down }
+/// A press the play screen reads: the clickpad's centre (or A), its ring's edges (or the
+/// d-pad), Play/Pause (or a shoulder: `.next` and `.previous`).
+enum TVPress { case select, left, right, up, down, next, previous }
+
+/// The throw's set-up, a row each on the TV's list: the ring's up and down choose a row,
+/// left and right change it (docs/TVOS.md "Playing on the TV").
+enum TVSetting: CaseIterable, Equatable {
+  case aim, arc, side, stand
+}
 
 /// Where a clickpad touch came from: UIKit's touches on the window, or the remote read
 /// through GameController (`PadTouch`). Either may start a pull; the other is ignored until
@@ -116,6 +130,10 @@ enum TVTouchSource { case window, pad }
   private(set) var leaveAsked: TimeInterval?
   /// Something went wrong with the engine: said on the screen.
   private(set) var message: String?
+  /// The set-up row the ring's left and right change.
+  private(set) var setting: TVSetting = .aim
+  /// Each set-up row's name and value as last shown (`bump` keeps them).
+  private(set) var setupRows: [(name: String, value: String)] = []
 
   @ObservationIgnored private var remote = RemotePull()
   /// The same clickpad through GameController (`PadTouch`), its own pull.
@@ -123,8 +141,9 @@ enum TVTouchSource { case window, pad }
   @ObservationIgnored private var pad = PadTouch()
   /// The source whose pull is the stroke now.
   @ObservationIgnored private var strokeFrom: TVTouchSource?
-  /// The last click used (UIKit's press or the pad's button A, which report the same click).
-  @ObservationIgnored private var lastSelect: TimeInterval?
+  /// The last press used: UIKit's press and the remote's own (GameController) report the
+  /// same click, so a second report this close is dropped, whatever it says it was.
+  @ObservationIgnored private var lastPress: (at: TimeInterval, kind: TVPress)?
   @ObservationIgnored private var triggerPull = TriggerPull()
   @ObservationIgnored private var size = CGSize(width: 1920, height: 1080)
   /// The header's words as last shown (`frame` bumps `revision` when they change).
@@ -176,6 +195,9 @@ enum TVTouchSource { case window, pad }
     timed = nil
     for c in controllers {
       c.extendedGamepad?.rightTrigger.valueChangedHandler = nil
+      c.extendedGamepad?.rightShoulder.pressedChangedHandler = nil
+      c.extendedGamepad?.leftShoulder.pressedChangedHandler = nil
+      c.microGamepad?.buttonX.pressedChangedHandler = nil
       c.microGamepad?.dpad.valueChangedHandler = nil
       c.microGamepad?.reportsAbsoluteDpadValues = false
       c.microGamepad?.buttonA.pressedChangedHandler = nil
@@ -201,6 +223,8 @@ enum TVTouchSource { case window, pad }
   private func bump() {
     revision &+= 1
     boardChanged = true
+    let rows = TVSetting.allCases.map { row($0) }
+    if rows.map({ $0.name + $0.value }) != setupRows.map({ $0.name + $0.value }) { setupRows = rows }
   }
 
   // MARK: - The remote and the controller
@@ -283,11 +307,13 @@ enum TVTouchSource { case window, pad }
 
   /// A press, at its own time. True when the play screen used it.
   @discardableResult func press(_ p: TVPress, at t: TimeInterval) -> Bool {
-    if p == .select {
-      // the remote's click arrives twice where both UIKit and GameController report it
-      if let last = lastSelect, abs(t - last) < Self.sameClick { return true }
-      lastSelect = t
+    // the remote's click arrives twice where both UIKit and GameController report it: the
+    // second is dropped, unless the first took a click on the ring for the middle (a
+    // finger off the pad reads as its middle) and this one names the direction
+    if let last = lastPress, abs(t - last.at) < Self.sameClick {
+      guard last.kind == .select, p != .select, p != .next, p != .previous else { return true }
     }
+    lastPress = (t, p)
     leaveAsked = nil
     if let check { return checkPress(p, check, at: t) }
     // while the swing sweeps, any click is the release
@@ -300,10 +326,17 @@ enum TVTouchSource { case window, pad }
       switch p {
       case .left, .right:
         guard canThrow, timed == nil else { return false }
-        try s.stepTarget(p == .right ? 1 : -1, size: size)
-      case .up, .down:
+        try change(setting, by: p == .right ? 1 : -1, s)
+      case .up, .down, .next, .previous:
         guard canThrow, timed == nil else { return false }
-        try s.adjustPlan(arc: true, step: p == .up ? 1 : -1)
+        let all = TVSetting.allCases
+        let i = all.firstIndex(of: setting) ?? 0
+        let step = (p == .down || p == .next) ? 1 : -1
+        // up and down stop at the list's ends; Play/Pause goes round
+        setting =
+          (p == .next || p == .previous)
+          ? all[(i + step + all.count) % all.count] : all[max(0, min(all.count - 1, i + step))]
+        hint = ""
       case .select:
         try moveOn(s)
       }
@@ -311,6 +344,39 @@ enum TVTouchSource { case window, pad }
     bump()
     return true
   }
+
+  /// Left or right on a set-up row: the next target across the screen, the arc lower or
+  /// higher, the tilt or spin left or right, the stance along the line.
+  private func change(_ row: TVSetting, by step: Int, _ s: PitchSession) throws {
+    switch row {
+    case .aim: try s.stepTarget(step, size: size)
+    case .arc: try s.adjustPlan(arc: true, step: step)
+    case .side: try s.adjustPlan(arc: false, step: step)
+    case .stand: try s.standStep(dx: Double(step) * StandPad.keyStep, dy: 0)
+    }
+  }
+
+  /// A set-up row's name and value as the list shows them.
+  func row(_ r: TVSetting) -> (name: String, value: String) {
+    guard let s = session else { return ("", "") }
+    switch r {
+    case .aim:
+      return (TVPlayWords.aim, s.need?.setup?.projectile == "kubb" ? TVPlayWords.aimRing : TVPlayWords.aimKubb)
+    case .arc:
+      let words = s.arcTitle.split(separator: " ", maxSplits: 1).map(String.init)
+      return (words.first ?? "ARC", words.count > 1 ? words[1] : "")
+    case .side:
+      let words = PlanScale.sideLabel(s.sideStep ?? 0, kubb: s.throwsKubb).split(separator: " ", maxSplits: 1)
+        .map(String.init)
+      return (words.first ?? "TILT", words.count > 1 ? words[1] : "0")
+    case .stand:
+      let p = s.standPoint
+      return (TVPlayWords.stand, StandPad.text(x: p.x, y: p.y, aim: s.standAim))
+    }
+  }
+
+  /// The set-up list shows: the person's turn with nothing being thrown.
+  var showsSetup: Bool { check == nil && canThrow && timed == nil && session?.playing == false }
 
   /// SELECT where nothing is being thrown: a throw in the air comes down, the computer's
   /// turn is skipped, a finished match plays again. (The turn's hand-off is a cue that
@@ -487,7 +553,7 @@ enum TVTouchSource { case window, pad }
     }
     // the session is not observable: the overlay is told when what it shows has moved on
     // (the computer's throws, the score, the turn), not every frame
-    let shown = [title, counts ?? "", line, help].joined(separator: "\n")
+    let shown = ([title, counts ?? "", line, help] + TVSetting.allCases.map { "\(row($0))" }).joined(separator: "\n")
     if shown != overlayShown {
       overlayShown = shown
       bump()
@@ -595,7 +661,7 @@ enum TVTouchSource { case window, pad }
     if leaveAsked != nil { return TVPlayWords.menuAgain }
     if !hint.isEmpty { return hint }
     if s.need?.kind == "over" { return TVPlayWords.selectAgain }
-    if canThrow, timed == nil { return TVPlayWords.aimHelp }
+    if canThrow, timed == nil { return "" }
     if s.computerTurn || s.need?.cpu == true || s.playing { return TVPlayWords.selectSkip }
     return ""
   }
@@ -619,6 +685,18 @@ enum TVTouchSource { case window, pad }
     guard !controllers.contains(where: { $0 === c }) else { return }
     if let pad = c.extendedGamepad {
       controllers.append(c)
+      pad.rightShoulder.pressedChangedHandler = { [weak self, weak c] _, _, pressed in
+        MainActor.assumeIsolated {
+          guard let self, pressed else { return }
+          self.press(.next, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+        }
+      }
+      pad.leftShoulder.pressedChangedHandler = { [weak self, weak c] _, _, pressed in
+        MainActor.assumeIsolated {
+          guard let self, pressed else { return }
+          self.press(.previous, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+        }
+      }
       pad.rightTrigger.valueChangedHandler = { [weak self, weak c] _, value, _ in
         MainActor.assumeIsolated {
           guard let self else { return }
@@ -639,14 +717,32 @@ enum TVTouchSource { case window, pad }
           self.padEvent(self.pad.dpad(x: Double(x), y: Double(y), touched: nil), at: t)
         }
       }
-      micro.buttonA.pressedChangedHandler = { [weak self, weak c] _, _, pressed in
+      micro.buttonA.pressedChangedHandler = { [weak self, weak c, weak micro] _, _, pressed in
         MainActor.assumeIsolated {
           guard let self, pressed else { return }
-          self.press(.select, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+          // the clickpad clicks as one button: where the finger is says which part of it
+          let kind = Self.click(x: Double(micro?.dpad.xAxis.value ?? 0), y: Double(micro?.dpad.yAxis.value ?? 0))
+          self.press(kind, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
+        }
+      }
+      micro.buttonX.pressedChangedHandler = { [weak self, weak c] _, _, pressed in
+        MainActor.assumeIsolated {
+          guard let self, pressed else { return }
+          self.press(.next, at: Self.eventTime(c?.physicalInputProfile.lastEventTimestamp))
         }
       }
     }
   }
+
+  /// A click on the Siri Remote's clickpad where the finger is (the pad's absolute dpad, -1
+  /// to 1, up positive): its ring's edges are directions, its middle the select.
+  nonisolated static func click(x: Double, y: Double) -> TVPress {
+    guard max(abs(x), abs(y)) >= edge else { return .select }
+    if abs(x) >= abs(y) { return x > 0 ? .right : .left }
+    return y > 0 ? .up : .down
+  }
+  /// How far out on the pad a click is the ring's, not the middle's.
+  nonisolated static let edge = 0.6
 
   private func padEvent(_ e: PadTouch.Event?, at t: TimeInterval) {
     switch e {
