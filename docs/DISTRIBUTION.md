@@ -5,10 +5,11 @@
 - **App Store**: iPhone and iPad 1.9.0 (build 481), released 2026-12-03 (the web
   repository's src/site/versions.mjs `appStore`). Apple TV and Vision Pro 1.9.0 (481) were
   submitted for App Review on 2026-12-02, each to release on approval.
-- **TestFlight**: 1.11.0 builds in the Internal group for all three apps (the newest, 535
-  for Apple TV and Vision Pro, 526 for iPhone and iPad); the Beta group's iPhone build is
-  1.11.0 (528), submitted for Beta App Review on 2026-12-04. The private `throwingwood`
-  repo's STATE.md is the live record of what is where.
+- **TestFlight**: 1.11.0 (548) in the Internal group for all three apps, uploaded
+  2026-12-05 from `be43d60` after the 2.0 QA fixes. The Beta group's builds for all three
+  come from the next commit on main, uploaded with `--external` and submitted for Beta App
+  Review (Jamie, 2026-12-05). The private `throwingwood` repo's STATE.md is the live record
+  of what is where.
 - **The next App Store release is 2.0** (Jamie, 2026-12-05): the timed throw, best of and
   play again, the online games list and the fuller scenes. `VERSION` and
   `MARKETING_VERSION` say 1.11.0 until the release is cut. Before it is submitted the
@@ -104,6 +105,19 @@ to the Beta group and submitted for Beta App Review, iOS only. Its What to Test:
 > can tap PLAY AGAIN, and the host can pick best of 3, 5 or 7 in the lobby. Your online
 > games now show in a list. Try the nine scenes. To play together online, both players
 > need this build or the web game at play.throwingwood.com.
+
+Version 1.11.0, build 548, was uploaded for the Internal group on 2026-12-05 from
+`be43d60` for iPhone and iPad, Apple TV and Vision Pro, each after the full release suite
+(Jamie: "upload Throwing Wood 1.11.0 from throwingwood-ios main after tonight's QA fixes
+merge ... for all three apps ..., each once for internal testers and once with --external
+for the Beta group, and submit the Beta builds for Beta App Review"). It carries engine
+1.13.8 and the 2.0 QA fixes (PR 174). The commit that adds this paragraph is the one
+uploaded with `--external` for the Beta group, all three apps, with this What to Test:
+
+> The timed throw: pull back, let go to swing, and tap on the solid mark. Online, after a
+> match, everyone can tap PLAY AGAIN, and the host can pick best of 3, 5 or 7. Your online
+> games show in a list. Try the nine scenes. To play together online, both players need
+> this build or the web game at play.throwingwood.com.
 
 Version 1.4.0, build 350, was uploaded to TestFlight on 2026-11-29 at 6:41 PM
 Central from `29fdfb1` with `scripts/testflight.sh --external`. Its newest engine
