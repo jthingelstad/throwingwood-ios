@@ -118,12 +118,27 @@ its words beside it. A faint idle bar stands there on the player's turn.
   deepest the trigger was in the last 0.12 s (a trigger springs back faster than a hand
   lets go). A releases. Its time is the controller's own event time where that is on the
   system clock, else the time it arrived.
-- **Aiming.** Left and right (the clickpad's edges, the d-pad) move the target to the next
-  standing kubb across the screen, round the ends (the king only when it is the shot; an
-  inkast's ring moves 0.5 m across, `stepTarget`). Up and down change ARC. A click (or A)
-  where nothing is being thrown moves on: a throw playing, the computer's turn, or PLAY
-  AGAIN at the end of a match. The hand-off is a status line for 2.5 s that asks for
-  nothing (`PitchSession.handoffCues`, the web's 1.33.0).
+- **The set-up list** (the owner, 2026-12-05: "You cannot change your aim ... No way to set
+  spin"). On the player's turn, in the bottom corner, four rows: AIM, ARC, TILT (SPIN when the
+  throw is a kubb) and STAND, each with its value, the chosen row inked. The ring's top and
+  bottom (the d-pad's) choose a row, and stop at the ends; its left and right change it:
+  AIM to the next standing kubb across the screen, round the ends (the king only when it is
+  the shot; an inkast's ring moves 0.5 m across, `stepTarget`), ARC a step lower or higher,
+  TILT or SPIN a step either way (`adjustPlan`), STAND 0.25 m along the line (`standStep`).
+  Play/Pause (a controller's right shoulder; the left goes back) goes to the next row,
+  round from STAND to AIM. The list shows only while nothing is being thrown.
+- **Which part of the pad clicked.** The clickpad clicks as one button through
+  GameController; the dpad's place at the click says which: 0.6 or more out from the middle
+  is the ring's edge on that side (`TVPlay.click`), nearer is SELECT. The focused picture
+  also gets the ring's directions and Play/Pause as SwiftUI commands (the window's
+  recognizer never sees them: the focus engine takes them first). One click reported both
+  ways is taken once (0.12 s), unless the first read a click on the ring as the middle and
+  the second names the direction.
+- **Clicks.** A click (or A) where nothing is being thrown moves on: a throw playing, the
+  computer's turn, or PLAY AGAIN at the end of a match. The hand-off is a status line for
+  2.5 s that asks for nothing (`PitchSession.handoffCues`, the web's 1.33.0).
+- **The score box** is small in the top corner (the turn, the kubbs standing, the turn's
+  line), so the pitch stays the picture.
 
 **The latency check** (`LatencyCheck`). A TV shows the picture late, and a click judged
 on the meter as it is drawn would always be late by that much. Before the first throw on

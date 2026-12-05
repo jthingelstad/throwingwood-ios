@@ -25,7 +25,11 @@ struct TVPlayScreen: View {
       if play.check == nil, play.kind != nil {
         TVPlayHeader(play: play)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .padding(60)
+          .padding(.top, TVPlay.safe.top).padding(.leading, TVPlay.safe.left)
+          .allowsHitTesting(false)
+        TVSetupList(play: play)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+          .padding(.bottom, TVPlay.safe.bottom).padding(.leading, TVPlay.safe.left)
           .allowsHitTesting(false)
         TVPlayHud(play: play)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -39,25 +43,82 @@ struct TVPlayScreen: View {
     }
     .background(TVPlayInput(play: play))
     .onExitCommand { if play.menu() { model.endPlay() } }
+    // the ring's directions and Play/Pause go to the focused picture as commands (the
+    // focus engine takes the presses before the window's recognizer sees them)
+    .onMoveCommand { d in
+      let p: TVPress? =
+        switch d {
+        case .left: .left
+        case .right: .right
+        case .up: .up
+        case .down: .down
+        @unknown default: nil
+        }
+      if let p { play.press(p, at: TVPlay.now()) }
+    }
+    .onPlayPauseCommand { play.press(.next, at: TVPlay.now()) }
   }
 }
 
-/// The title, the score and the turn's line, and what the remote does now.
+/// The score bug in the top corner: the turn, the kubbs standing, the turn's line, and
+/// what the remote does now when that is not the set-up list's to say. Small, so the
+/// pitch stays the picture.
 struct TVPlayHeader: View {
   let play: TVPlay
   var body: some View {
     let _ = play.revision
-    VStack(alignment: .leading, spacing: 10) {
-      if !play.title.isEmpty { Text(play.title).font(bigDisplay(48)) }
-      if let counts = play.counts { Text(counts).font(bigText(26, .bold)) }
-      if !play.line.isEmpty { Text(play.line).font(bigText(30, .semibold)) }
-      if !play.help.isEmpty { Text(play.help).font(bigText(24)).opacity(0.85) }
+    VStack(alignment: .leading, spacing: 4) {
+      if !play.title.isEmpty { Text(play.title).font(bigDisplay(30)) }
+      if let counts = play.counts { Text(counts).font(bigText(20, .bold)) }
+      if !play.line.isEmpty { Text(play.line).font(bigText(22, .semibold)) }
+      if !play.help.isEmpty { Text(play.help).font(bigText(20)).opacity(0.85) }
     }
     .foregroundStyle(Color.displayInk)
-    .padding(.horizontal, 28)
-    .padding(.vertical, 20)
-    .background(RoundedRectangle(cornerRadius: 14).fill(Color.displayPaper.opacity(0.92)))
-    .frame(maxWidth: 900, alignment: .leading)
+    .padding(.horizontal, 18)
+    .padding(.vertical, 12)
+    .background(RoundedRectangle(cornerRadius: 10).fill(Color.displayPaper.opacity(0.88)))
+    .frame(maxWidth: 620, alignment: .leading)
+  }
+}
+
+/// The throw's set-up on the person's turn, in the bottom corner: AIM, ARC, TILT or SPIN,
+/// STAND, the chosen row inked. The ring's up and down choose, left and right change.
+struct TVSetupList: View {
+  let play: TVPlay
+  var body: some View {
+    let _ = play.revision
+    if play.showsSetup {
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(TVSetting.allCases, id: \.self) { r in
+          let on = r == play.setting
+          let i = TVSetting.allCases.firstIndex(of: r) ?? 0
+          let row = i < play.setupRows.count ? play.setupRows[i] : play.row(r)
+          HStack(spacing: 12) {
+            Image(systemName: "chevron.left").font(.system(size: 18, weight: .heavy)).opacity(on ? 1 : 0)
+              .frame(width: 16)
+            Text(row.name).font(bigDisplay(22)).frame(width: 110, alignment: .leading)
+            Text(row.value).font(bigText(20, .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+              .frame(width: 330, alignment: .leading)
+            Image(systemName: "chevron.right").font(.system(size: 18, weight: .heavy)).opacity(on ? 1 : 0)
+              .frame(width: 16)
+          }
+          .padding(.horizontal, 14).padding(.vertical, 7)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .foregroundStyle(on ? Color.displayPaper : Color.displayInk)
+          .background(on ? Color.displayInk : Color.clear)
+          .accessibilityElement(children: .combine)
+          .accessibilityAddTraits(on ? .isSelected : [])
+          .accessibilityIdentifier("tv-setup-\(r)")
+        }
+        Text(TVPlayWords.aimHelp + "  ·  " + TVPlayWords.setupHelp).font(bigText(17))
+          .foregroundStyle(Color.displayInk).opacity(0.85)
+          .padding(.horizontal, 14).padding(.vertical, 8)
+      }
+      .background(RoundedRectangle(cornerRadius: 10).fill(Color.displayPaper.opacity(0.88)))
+      .clipShape(RoundedRectangle(cornerRadius: 10))
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("tv-setup")
+    }
   }
 }
 
@@ -306,6 +367,7 @@ struct TVPlayInput: UIViewRepresentable {
           case .rightArrow: .right
           case .upArrow: .up
           case .downArrow: .down
+          case .playPause: .next
           default: nil
           }
         if let kind { play?.press(kind, at: p.timestamp) }
