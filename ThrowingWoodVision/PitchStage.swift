@@ -461,10 +461,10 @@ import UIKit
   }
 
   private func buildLines(_ terrain: PitchGround?, palette: (pitch: Int, stripe: Int, rough: Int, line: Int)) {
-    var segments: [(SIMD2<Double>, SIMD2<Double>)] = [
-      ([-2.5, 0], [2.5, 0]), ([-2.5, 8], [2.5, 8]), ([-2.5, 4], [2.5, 4]),
-      ([-2.5, 0], [-2.5, 8]), ([2.5, 0], [2.5, 8]),
-    ]
+    // the pitch's lines are the engine's (`wood.field`, 1.13.8: the outline and the centre
+    // line's dashes); drawn wider than the web's 12 mm so they read in the headset
+    var segments: [(SIMD2<Double>, SIMD2<Double>)] = PitchField.plain.lines.map { ([$0.x0, $0.y0], [$0.x1, $0.y1]) }
+    let painted = segments.count
     if look == "neon" {
       // Techno's floor grid, a metre apart, beyond the pitch too
       for x in stride(from: -3.0, through: 3.0, by: 1.0) where abs(x) != 2.5 { segments.append(([x, -1.5], [x, 9.5])) }
@@ -474,7 +474,7 @@ import UIKit
     var indices: [UInt32] = []
     var faces: [UInt32] = []
     for (k, s) in segments.enumerated() {
-      let grid = k >= 5
+      let grid = k >= painted
       let width = (grid ? 0.012 : 0.04) * (tabletop ? 1.6 : 1)
       let length = simd_length(s.1 - s.0)
       let n = max(1, Int(length / 0.2))

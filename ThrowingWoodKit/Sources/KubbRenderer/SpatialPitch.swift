@@ -150,14 +150,9 @@ import UIKit
   }
 
   static func makeWood(_ item: Piece, set: String, look: String?) -> ModelEntity {
-    // a kubb, the king or a baton: one block of wood, its paint a picture on it
-    guard item.kind == "stake" else {
-      let entity = WoodModel.make(kind: item.kind, team: item.team, set: set, look: look ?? "day")
-      entity.name = item.id
-      return entity
-    }
-    let entity = ModelEntity(mesh: .generateCylinder(height: 0.15, radius: 0.01),
-                             materials: [Self.woodMaterial(kind: item.kind, look: look)])
+    // a kubb, the king, a baton or a stake (engine 1.13.8): one piece of wood, its paint a
+    // picture on it
+    let entity = WoodModel.make(kind: item.kind, team: item.team, set: set, look: look ?? "day")
     entity.name = item.id
     return entity
   }
@@ -177,15 +172,6 @@ import UIKit
   public func closeTournament() {
     tournament?.close()
     tournament = nil
-  }
-
-  public static func woodMaterial(kind: String, look: String?) -> any Material {
-    if look == "night" && kind != "baton" {
-      let rgb = kind == "king" ? Night.halo.king : (kind == "stake" ? Night.halo.stake : Night.halo.kubb)
-      return UnlitMaterial(color: UIColor(cgColor: color(rgb)))
-    }
-    let timber = look == "night" ? UIColor(cgColor: color(0xc8d2da)) : UIColor(red: 0.87, green: 0.67, blue: 0.41, alpha: 1)
-    return SimpleMaterial(color: timber, isMetallic: false)
   }
 
   private func rebuildGround(_ scene: PitchScene) throws {

@@ -19,14 +19,8 @@ private func mix(_ a: Int, _ b: Int, _ t: Double) -> Int {
 private typealias Segment = (x0: Double, y0: Double, x1: Double, y1: Double)
 
 private func segments(_ scene: PitchScene) -> [Segment] {
-  var segs: [Segment] = [(-2.5, 0, -2.5, 8), (2.5, 0, 2.5, 8), (-2.5, 0, 2.5, 0), (-2.5, 8, 2.5, 8)]
-  func dashed(_ y: Double, _ on: Double, _ off: Double) {
-    for x in stride(from: -2.5, to: 2.5, by: on + off) { segs.append((x, y, min(2.5, x + on), y)) }
-  }
-  dashed(4, 0.24, 0.16)
-  if let adv = scene.advantageY { dashed(adv, 0.1, 0.1) }
-  if let kid = scene.shownKidY { dashed(kid, KidLine.dot, KidLine.gap) }
-  return segs
+  // the engine's lines (`wood.field`, 1.13.8)
+  PitchField.field(advantageY: scene.advantageY, kidY: scene.shownKidY).lines.map { ($0.x0, $0.y0, $0.x1, $0.y1) }
 }
 
 // ---------- the night's sky (made once) ----------
