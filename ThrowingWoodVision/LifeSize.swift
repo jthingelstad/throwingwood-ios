@@ -122,22 +122,13 @@ struct LifeSizeView: View {
       .updating($pinching) { _, state, _ in state = true }
       .onChanged { v in
         if rig.pinch == nil {
-          if game.releasing {
-            // the release, judged on the pinch's own time; never an aim (a tracked hand's
-            // pinch may have released it a moment before this gesture arrived)
-            rig.pinch = .other
-            game.tap(at: Game.uptime(of: v.time))
-          } else if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
-            rig.pinch = .wood
-          } else if let id = rig.stage.pieceID(of: v.entity) {
-            // a look at a piece: aim at it (or pick it to raise, or select it to inspect)
-            rig.tapped(piece: id, game: game)
-            rig.pinch = .other
-          } else if v.entity === rig.stage.ground {
-            rig.pinch = .ground
-            game.aim(at: v.convert(v.startLocation3D, from: .local, to: rig.stage.root))
-          } else {
-            rig.pinch = .other
+          let target = rig.stage.pinchTarget(of: v.entity, releasing: game.releasing)
+          rig.pinch = target
+          switch target {
+          case .release: game.tap(at: Game.uptime(of: v.time))
+          case let .piece(id): rig.tapped(piece: id, game: game)
+          case .ground: game.aim(at: v.convert(v.startLocation3D, from: .local, to: rig.stage.root))
+          case .wood, .other: break
           }
         }
         if rig.pinch == .wood {
@@ -172,8 +163,7 @@ struct WoodComponent: Component {}
   var coach: Entity?
   /// The timed throw's heads-up display, beside the wood.
   var hud: Entity?
-  enum Pinch { case wood, ground, other }
-  var pinch: Pinch?
+  var pinch: SpatialPinchTarget?
 
   private var anchor = PitchAnchor(yaw: 0, translation: .zero)
   /// The yaw the space opened with: the way the person faced.

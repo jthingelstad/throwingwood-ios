@@ -18,6 +18,34 @@ import Testing
     return s
   }
 
+  /// Pinned copy of the reference web client's tests/fixtures/timed-throw.csv.
+  @Test func sharedTimedThrows() throws {
+    let url = try #require(Bundle.module.url(forResource: "Fixtures/timed-throw", withExtension: "csv"))
+    let rows = try String(contentsOf: url, encoding: .utf8).split(whereSeparator: \.isNewline)
+    try #require(rows.first == "case,backDegrees,elapsedSeconds,outcome,stopDegrees" && rows.count > 1)
+    for row in rows.dropFirst() {
+      let fields = row.split(separator: ",", omittingEmptySubsequences: false)
+      try #require(fields.count == 5)
+      let back = try #require(Double(fields[1]))
+      let elapsed = try #require(Double(fields[2]))
+      var stroke = TimedThrow(y: 0, time: -0.5, unit: 400)
+      stroke.track(y: back)
+      let started = stroke.start(at: 0)
+      #expect(started == (fields[3] != "pull"), "case \(fields[0])")
+      let expected: TimedThrow.Release
+      switch fields[3] {
+      case "pull": expected = .pull
+      case "early": expected = .early
+      case "late": expected = .late
+      case "release": expected = .thrown(back: back, stop: try #require(Double(fields[4])))
+      default:
+        Issue.record("Unknown timed throw outcome in \(row)")
+        continue
+      }
+      #expect(stroke.release(at: elapsed) == expected, "case \(fields[0])")
+    }
+  }
+
   @Test func thePullFollowsTheFingerAndIsCapped() {
     var s = TimedThrow(y: 500, time: 0, unit: unit)
     #expect(s.phase == .pull && s.back == 0)

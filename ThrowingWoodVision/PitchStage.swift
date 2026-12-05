@@ -234,6 +234,12 @@ import UIKit
     }
   }
 
+  func pinchTarget(of entity: Entity, releasing: Bool) -> SpatialPinchTarget {
+    .resolve(releasing: releasing,
+             wood: entity.components.has(WoodComponent.self) || entity.parent?.components.has(WoodComponent.self) == true,
+             piece: pieceID(of: entity), ground: entity === ground)
+  }
+
   /// The piece an entity belongs to (its model or one of the model's bands, edges or crown):
   /// the id of the model that hangs from the pieces' container, or nil for anything else.
   func pieceID(of entity: Entity) -> String? {

@@ -15,12 +15,12 @@ holds), which adds best of N on a pitch (1.13.1, not yet offered by the app), th
 The decision lives in `TAG` in `scripts/vendor-engine.sh`, which vendors that release
 byte for byte into `ThrowingWoodKit/Sources/KubbEngine/Engine/` and its golden driver and
 corpus into `ThrowingWoodKit/Tests/KubbEngineTests/Fixtures/golden/`. `check` (in CI)
-verifies every file against the engine's own `engine.json` and the corpus against the
-tag, and fails on any older engine left behind: an `Engines/` folder, a
-`Supported.swift`, a `.copy("Engines")` resource in `Package.swift`, or a stale built
-bundle that still holds one (SwiftPM never removes a resource folder Package.swift
-stopped copying; `GoldenTests.theBundleHoldsOnlyTheSupportedEngines` says so in a test
-run too). A new release: set `TAG`, `scripts/vendor-engine.sh sync`, run the tests
+verifies every source file against the engine manifest. Sync records the tag, corpus
+version, match count and both golden file digests in `golden/pin.json`. The Swift tests
+play each pinned match. After a build, `scripts/vendor-engine.sh check-artifact <app>`
+checks the engine in that app against the vendored files and rejects a stale `Engines/`
+resource. TestFlight runs this on the archived app before export. To take a new release,
+set `TAG`, run `scripts/vendor-engine.sh sync`, then run the tests
 (AGENTS.md); the old one goes with it.
 
 Engines 1.9, 1.8, 1.7, 1.5 and 1.4 went with app 1.7.0 on 2026-12-01. Engine 1.10 shares
