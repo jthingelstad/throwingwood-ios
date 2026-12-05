@@ -116,6 +116,8 @@ public struct PadTouch: Equatable, Sendable {
 
   public private(set) var down = false
   private var last = 0.0
+  /// A touch's first report had its x alone (y exactly 0): the touch begins at the next.
+  private var firstHalf = false
 
   public init() {}
 
@@ -128,7 +130,15 @@ public struct PadTouch: Equatable, Sendable {
     guard x.isFinite, y.isFinite else { return nil }
     let on = touched ?? (x != 0 || y != 0)
     let p = Self.y(y)
+    if !on { firstHalf = false }
     if on && !down {
+      // the Siri Remote reports a touchdown's x and then its y: a first report at y 0 is
+      // half a position, and beginning there would make the y that follows a swipe
+      if touched == nil, y == 0, !firstHalf {
+        firstHalf = true
+        return nil
+      }
+      firstHalf = false
       down = true
       last = p
       return .began(y: p)
@@ -153,7 +163,10 @@ public struct PadTouch: Equatable, Sendable {
     return .ended(y: last)
   }
 
-  public mutating func cancel() { down = false }
+  public mutating func cancel() {
+    down = false
+    firstHalf = false
+  }
 }
 
 /// A pull on a game controller's right trigger: its depth winds the arm back, a full press
