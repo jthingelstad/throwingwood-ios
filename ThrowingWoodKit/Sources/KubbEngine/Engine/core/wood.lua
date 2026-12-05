@@ -9,7 +9,8 @@
 --
 --   wood.EASE                        m: how much the two ends' edges are eased (drawn only:
 --                                    the engine's box keeps square ends)
---   wood.block(w, h, bevel)          a kubb or the king standing on its foot, centred
+--   wood.block(w, h, bevel)          a kubb standing on its foot, centred
+--   wood.king(w, h, bevel)           the king: a block whose top is carved into its crown
 --   wood.baton(length, r, rim, n, k) a baton along its axis, centred, its ends' rims rounded
 --   wood.layout(w, bevel)            where each of a block's eight sides falls in u
 --   wood.sets[id]                    a kubb set's paint, or nil for plain wood (classic)
@@ -195,6 +196,154 @@ function wood.baton(length, r, rim, n, k)
 	return m
 end
 
+-- The king's crown, carved (Jamie, 2026-12-04: "is it possible to get the crown of the
+-- king 3D correct?"): two V grooves sawn across the top each way, `wood.crownCut` of its
+-- height deep at the bottom of each groove, so its top is points at the corners, the
+-- middle of each side and the centre, and each side's top edge rises and falls
+-- point, notch, point, notch, point (the web's drawn king: world.js drawKing, kingCrown
+-- 0.11). Drawn only: the engine plays the king as its flat-topped box, which the points
+-- still reach.
+wood.crownCut = 0.11
+
+-- How far the crown is cut down at (x, y) on a king `w` across: each groove is a V
+-- whose bottom lies a quarter of the way in from a side, so across one side the cut is a
+-- triangle wave, 0 at the corners and the middle; the deeper of the two ways wins.
+local function crownDepth(x, y, w, d)
+	local function v(q)
+		local t = (q / w + 0.5) * 4   -- 0 .. 4 across
+		local f = t - 2 * math.floor(t / 2) -- 0 .. 2 within each half
+		return d * (1 - abs(f - 1))
+	end
+	return max(v(x), v(y))
+end
+
+-- A convex polygon (corners { x, y, z }) fanned round its centre, so corners in a line
+-- make no sliver; normal (ox, oy, oz).
+local function fan(m, corners, uv, ox, oy, oz, part)
+	local n = #corners
+	local cx, cy, cz, cu, cv = 0, 0, 0, 0, 0
+	for i = 1, n do
+		cx, cy, cz = cx + corners[i][1], cy + corners[i][2], cz + corners[i][3]
+		cu, cv = cu + uv[i][1], cv + uv[i][2]
+	end
+	local c, cuv = { cx / n, cy / n, cz / n }, { cu / n, cv / n }
+	for i = 1, n do
+		local j = i % n + 1
+		face(m, { c, corners[i], corners[j] }, { cuv, uv[i], uv[j] }, ox, oy, oz, part)
+	end
+end
+
+-- The king: wood.block's octagon and eased foot, its top carved into the crown (no ease
+-- on the carved top; its points are the wood's own edges).
+function wood.king(w, h, bevel)
+	local a, e = w / 2, min(wood.EASE, h / 4)
+	local c = cut(w, bevel)
+	local L = wood.layout(w, c)
+	local d = wood.crownCut * h
+	local z0, z1 = -h / 2, h / 2
+	local ci = max(c - e * (2 - sqrt(2)), 0.0002)
+	local m = newMesh()
+	local function top(x, y) return z1 - crownDepth(x, y, w, d) end
+	-- each of the eight sides as a run of points along it: a face's own breaks (the
+	-- grooves' bottoms and its middle) and a chamfer's middle, where the cut's two ways meet
+	local outer, inner = octagon(a, c), octagon(a - e, ci)
+	local footRing = {}
+	for i = 1, 8 do
+		local j = i % 8 + 1
+		local P, Q, Pi, Qi = outer[i], outer[j], inner[i], inner[j]
+		local ts = { 0 }
+		if i % 2 == 1 then
+			-- a face: where it crosses x or y = -w/4, 0, w/4 (the side's run is along one axis)
+			local ax = (abs(P[1] - Q[1]) > abs(P[2] - Q[2])) and 1 or 2
+			local list = {}
+			for _, q in ipairs { -w / 4, 0, w / 4 } do
+				local t = (q - P[ax]) / (Q[ax] - P[ax])
+				if t > 1e-9 and t < 1 - 1e-9 then list[#list + 1] = t end
+			end
+			table.sort(list)
+			for _, t in ipairs(list) do ts[#ts + 1] = t end
+		else
+			ts[#ts + 1] = 0.5
+		end
+		ts[#ts + 1] = 1
+		local u0, u1 = L.edges[i], L.edges[i + 1]
+		local ox, oy = normalize((P[1] + Q[1]) / 2, (P[2] + Q[2]) / 2, 0)
+		for k = 1, #ts - 1 do
+			local t0, t1 = ts[k], ts[k + 1]
+			local A = { P[1] + (Q[1] - P[1]) * t0, P[2] + (Q[2] - P[2]) * t0 }
+			local B = { P[1] + (Q[1] - P[1]) * t1, P[2] + (Q[2] - P[2]) * t1 }
+			local Ai = { Pi[1] + (Qi[1] - Pi[1]) * t0, Pi[2] + (Qi[2] - Pi[2]) * t0 }
+			local Bi = { Pi[1] + (Qi[1] - Pi[1]) * t1, Pi[2] + (Qi[2] - Pi[2]) * t1 }
+			local ua, ub = u0 + (u1 - u0) * t0, u0 + (u1 - u0) * t1
+			local za, zb = top(A[1], A[2]), top(B[1], B[2])
+			face(m, { { A[1], A[2], z0 + e }, { B[1], B[2], z0 + e }, { B[1], B[2], zb }, { A[1], A[2], za } },
+				{ { ua, e / h }, { ub, e / h }, { ub, (zb - z0) / h }, { ua, (za - z0) / h } }, ox, oy, 0, 0)
+			face(m, { { A[1], A[2], z0 + e }, { B[1], B[2], z0 + e }, { Bi[1], Bi[2], z0 }, { Ai[1], Ai[2], z0 } },
+				{ { ua, e / h }, { ub, e / h }, { ub, 0 }, { ua, 0 } }, ox, oy, -1, 0)
+			footRing[#footRing + 1] = { Ai[1], Ai[2], z0 }
+		end
+	end
+	local fuv = {}
+	for i, p in ipairs(footRing) do fuv[i] = { p[1] / w + 0.5, p[2] / w + 0.5 } end
+	fan(m, footRing, fuv, 0, 0, -1, 2)
+	-- the carved top: a 4 by 4 grid (the grooves' bottoms and the middle), each cell two
+	-- flat triangles split where the two ways' cuts are equal, clipped to the octagon
+	local xs = { -a, -w / 4, 0, w / 4, a }
+	local lim = 2 * a - c
+	local function clip(poly)
+		-- keep |x| + |y| <= 2a - c (the four chamfers)
+		for _, sx in ipairs { 1, -1 } do
+			for _, sy in ipairs { 1, -1 } do
+				local out = {}
+				for i = 1, #poly do
+					local p, q = poly[i], poly[i % #poly + 1]
+					local fp, fq = sx * p[1] + sy * p[2] - lim, sx * q[1] + sy * q[2] - lim
+					if fp <= 1e-12 then out[#out + 1] = p end
+					if (fp < -1e-12 and fq > 1e-12) or (fp > 1e-12 and fq < -1e-12) then
+						local t = fp / (fp - fq)
+						out[#out + 1] = { p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t }
+					end
+				end
+				poly = out
+				if #poly < 3 then return poly end
+			end
+		end
+		return poly
+	end
+	for ix = 1, 4 do
+		for iy = 1, 4 do
+			local x0, x1, y0, y1 = xs[ix], xs[ix + 1], xs[iy], xs[iy + 1]
+			local mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+			-- the diagonal that matches the true cut at the cell's middle
+			local diagA = (top(x0, y0) + top(x1, y1)) / 2
+			local tris
+			if abs(diagA - top(mx, my)) < 1e-12 then
+				tris = { { { x0, y0 }, { x1, y0 }, { x1, y1 } }, { { x0, y0 }, { x1, y1 }, { x0, y1 } } }
+			else
+				tris = { { { x0, y0 }, { x1, y0 }, { x0, y1 } }, { { x1, y0 }, { x1, y1 }, { x0, y1 } } }
+			end
+			for _, tri in ipairs(tris) do
+				local poly = clip(tri)
+				if #poly >= 3 then
+					local pts, uv = {}, {}
+					for k, q in ipairs(poly) do
+						pts[k] = { q[1], q[2], top(q[1], q[2]) }
+						uv[k] = { q[1] / w + 0.5, q[2] / w + 0.5 }
+					end
+					-- the facet's own normal, turned up
+					local A, B, C = pts[1], pts[2], pts[3]
+					local ux, uy, uz = B[1] - A[1], B[2] - A[2], B[3] - A[3]
+					local vx, vy, vz = C[1] - A[1], C[2] - A[2], C[3] - A[3]
+					local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+					if nz < 0 then nx, ny, nz = -nx, -ny, -nz end
+					if #pts > 3 then fan(m, pts, uv, nx, ny, nz, 1) else face(m, pts, uv, nx, ny, nz, 1) end
+				end
+			end
+		end
+	end
+	return m
+end
+
 -- The painted kubb sets (the web's src/render/palette.js SETS, the reference): only the
 -- head of a kubb and the king's head are painted; the bodies stay bare wood. Each band
 -- { from, to, rgb } as fractions of the piece's height from its foot. detail is what a
@@ -227,11 +376,6 @@ wood.sets = {
 wood.WOOD = 0xdcb47e
 wood.MARS_WOOD = 0xe2c9a0
 wood.CROWN = 0xc9a227 -- the king's crown, gold, in the daylit scenes
--- The king's crown as painted: a tooth `crownReach` each way from each corner, `crownDepth`
--- down from the top, round the corner and onto the top. Painted, never cut or stood proud:
--- the king is the engine's box (QA 2026-12-02, Jamie 2026-12-04).
-wood.crownReach = 0.022
-wood.crownDepth = 0.03
 -- A scene's line down the middle of each chamfer (m): Techno's light, Black & White's ink.
 wood.edgeLine = { neon = 0.004, bw = 0.003 }
 -- Techno (neon): the wood near black, each team's edges lit, the king's in its own colour.
@@ -292,18 +436,10 @@ local function block(king, set, look, team, w, h, bevel)
 		rect(sides.rects, 0, 1, 1 - ease, 1, edge[1])
 	end
 	if king then
-		-- the crown: from each corner's middle, past the chamfer and onto each face to
-		-- crownReach from the uncut corner; and a square of it at each corner of the top
-		local depth = 1 - wood.crownDepth / h
-		local reach = (L.chamfer / 2 + (wood.crownReach - L.chamfer / sqrt(2))) / L.total
-		for k = 0, 3 do
-			local mid = (L.edges[2 * k + 2] + L.edges[2 * k + 3]) / 2
-			wrapRect(sides.rects, mid - reach, mid + reach, depth, 1, crown)
-		end
-		local r = wood.crownReach / w
-		for _, q in ipairs { { 0, r, 0, r }, { 1 - r, 1, 0, r }, { 0, r, 1 - r, 1 }, { 1 - r, 1, 1 - r, 1 } } do
-			rect(top.rects, q[1], q[2], q[3], q[4], crown)
-		end
+		-- the crown: the carved points (wood.king), from the notches' bottom up, and the
+		-- carved top, all in the crown's colour
+		rect(sides.rects, 0, 1, 1 - wood.crownCut, 1, crown)
+		top.base, top.rects = crown, {}
 	end
 	return { light = light, roughness = roughness, sides = sides, top = top, foot = foot }
 end
@@ -357,6 +493,8 @@ function wood.piece(kind, set, look, team)
 	local mesh
 	if kind == "baton" then
 		mesh = wood.baton(size.length, size.r, size.rim)
+	elseif kind == "king" then
+		mesh = wood.king(size.w, size.h, size.bevel)
 	else
 		mesh = wood.block(size.w, size.h, size.bevel)
 	end
