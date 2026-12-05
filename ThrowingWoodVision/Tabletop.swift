@@ -102,21 +102,13 @@ struct TabletopView: View {
       .updating($pinching) { _, state, _ in state = true }
       .onChanged { v in
         if rig.pinch == nil {
-          if game.releasing {
-            // the release, on the pinch's own time, anywhere in the volume; never an aim
-            rig.pinch = .other
-            game.tap(at: Game.uptime(of: v.time))
-          } else if v.entity.components.has(WoodComponent.self) || v.entity.parent?.components.has(WoodComponent.self) == true {
-            rig.pinch = .wood
-          } else if let id = rig.stage.pieceID(of: v.entity) {
-            // a look at a piece: aim at it (or pick it to raise, or select it to inspect)
-            rig.tapped(piece: id, game: game)
-            rig.pinch = .other
-          } else if v.entity === rig.stage.ground {
-            rig.pinch = .ground
-            game.aim(at: v.convert(v.startLocation3D, from: .local, to: rig.stage.root))
-          } else {
-            rig.pinch = .other
+          let target = rig.stage.pinchTarget(of: v.entity, releasing: game.releasing)
+          rig.pinch = target
+          switch target {
+          case .release: game.tap(at: Game.uptime(of: v.time))
+          case let .piece(id): rig.tapped(piece: id, game: game)
+          case .ground: game.aim(at: v.convert(v.startLocation3D, from: .local, to: rig.stage.root))
+          case .wood, .other: break
           }
         }
         if rig.pinch == .wood {
@@ -150,7 +142,7 @@ struct TabletopView: View {
   let backdrop = Entity()
   /// The scene is in the foreground: only then does the clock run.
   var active = true
-  var pinch: LifeRig.Pinch?
+  var pinch: SpatialPinchTarget?
   private var yaw: Float = 0
   private var woodKey = ""
   private var grip: (origin: SIMD3<Float>, aim: Float)?

@@ -26,6 +26,9 @@
 #                                    older engine folder left beside it. Needs
 #                                    no kubb-engine checkout (CI runs it)
 #
+#   scripts/vendor-engine.sh check-artifact path/to/game.app
+#                                    check the engine in this built app or archive
+#
 # To move to a new patch or a new minor: change TAG, run sync, then the tests
 # (AGENTS.md); the old minor goes with it.
 
@@ -59,6 +62,15 @@ json_version() {
   sed -nE 's/^ *"version": "([^"]+)",?$/\1/p' "$1" | head -1
 }
 
+# Run on the two golden files copied from the tag. Record both byte digests so a
+# different driver or an edited corpus with the same version cannot pass check.
+golden_pin() {
+  jq -e --arg tag "$TAG" --arg driver "$(sha "$golden/drive.lua")" --arg hashes "$(sha "$golden/hashes.json")" '
+    select((.version | type) == "string" and (.matches | type) == "array" and (.matches | length) > 0) |
+    {tag: $tag, corpus: .version, matches: (.matches | length), sha256: {"drive.lua": $driver, "hashes.json": $hashes}}
+  ' "$golden/hashes.json"
+}
+
 sync_engine() {
   local commit count path f
   commit=$(git -C "$source_dir" rev-parse --verify --quiet "$TAG^{commit}") || {
@@ -77,11 +89,12 @@ sync_engine() {
   for f in "${golden_files[@]}"; do
     git -C "$source_dir" cat-file blob "$commit:tests/golden/$f" > "$golden/$f"
   done
+  golden_pin > "$golden/pin.json"
   echo "vendored kubb-engine $TAG (${commit:0:7}): $count files, and the golden driver and corpus"
 }
 
 check_engine() {
-  local version count name want f corpus expected named
+  local version count name want f corpus named
   corpus=none
   [[ -f $engine/engine.json ]] || { fail "no ${engine#"$root"/}/engine.json; run sync"; return; }
   version=$(json_version "$engine/engine.json")
@@ -110,15 +123,9 @@ check_engine() {
   for f in "${golden_files[@]}"; do [[ -s $golden/$f ]] || fail "missing: golden/$f"; done
   if [[ -s $golden/hashes.json ]]; then
     corpus=$(json_version "$golden/hashes.json")
-    # A hash-neutral patch ships the exact corpus of the last release that changed
-    # hashes (kubb-engine docs/VERSIONING.md "Release notes"). Arbitrary older
-    # corpora are not accepted when moving to another release.
-    case $version in
-      1.9.1) expected=1.9.0 ;;
-      1.13.1 | 1.13.2 | 1.13.3 | 1.13.4 | 1.13.5 | 1.13.6 | 1.13.7 | 1.13.8) expected=1.13.0 ;;
-      *) expected=$version ;;
-    esac
-    [[ $corpus == "$expected" ]] || fail "golden corpus is $corpus, expected $expected; run sync"
+    if [[ ! -s $golden/pin.json ]] || ! golden_pin | cmp -s - "$golden/pin.json"; then
+      fail "golden files differ from the pin for $TAG; run sync"
+    fi
   fi
   if [[ $status == 0 ]]; then
     echo "engine $(minor_of "$TAG"): kubb-engine $TAG, $count files match engine.json, golden corpus recorded by $corpus"
@@ -144,15 +151,23 @@ case "${1:-}" in
     done
     grep -q '\.copy("Engines")' "$root/ThrowingWoodKit/Package.swift" &&
       fail "Package.swift copies Engines; the app carries the newest engine only"
-    # A local build that still holds an engine folder no longer vendored (SwiftPM leaves a
-    # resource folder in its bundle when Package.swift stops copying it).
-    while IFS= read -r d; do
-      fail "stale build: ${d#"$root"/} is an engine no longer vendored; remove that bundle (or the whole build folder) and build again"
-    done < <(find "$root/ThrowingWoodKit/.build" "$root/build" -type d -path '*KubbEngine*/Engines' -prune 2>/dev/null)
+    exit $status
+    ;;
+  check-artifact)
+    artifact=${2:?supply the built app, engine bundle, or archive}
+    [[ -d $artifact ]] || { echo "no built artifact: $artifact" >&2; exit 1; }
+    bundles=$(find "$artifact" -type d -name 'ThrowingWoodKit_KubbEngine.bundle' -prune)
+    [[ -n $bundles ]] || { echo "no engine bundle in $artifact" >&2; exit 1; }
+    while IFS= read -r bundle; do
+      resources=$bundle
+      [[ ! -d $bundle/Contents/Resources ]] || resources=$bundle/Contents/Resources
+      [[ ! -e $resources/Engines ]] || fail "older engines in $bundle"
+      diff -qr "$engine" "$resources/Engine" || fail "engine in $bundle differs from vendored $TAG"
+    done <<< "$bundles"
     exit $status
     ;;
   *)
-    echo "usage: scripts/vendor-engine.sh sync | check" >&2
+    echo "usage: scripts/vendor-engine.sh sync | check | check-artifact path" >&2
     exit 64
     ;;
 esac

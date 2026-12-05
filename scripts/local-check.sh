@@ -65,6 +65,8 @@ phase "no Apple libm" scripts/check-libm.sh --no-build
 phase "app build" xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build
 
+phase "app engine bundle" scripts/vendor-engine.sh check-artifact build/dd/Build/Products/Debug-iphonesimulator/ThrowingWood.app
+
 trap - INT TERM HUP
 cleanup
 took=$(( SECONDS - started ))

@@ -124,6 +124,7 @@ xcodebuild -project ThrowingWood.xcodeproj -scheme "$scheme" -configuration Rele
   -destination "generic/platform=$platform" -archivePath "$archive" -xcconfig "$signing" \
   ${provision[@]+"${provision[@]}"} ${auth[@]+"${auth[@]}"} ${unsigned[@]+"${unsigned[@]}"} -quiet archive
 app="$archive/Products/Applications/$scheme.app"
+scripts/vendor-engine.sh check-artifact "$app"
 archived=$(/usr/libexec/PlistBuddy -c 'Print :ThrowingWoodCommit' "$app/Info.plist")
 if [[ $archived != "$sha" || $(git rev-parse HEAD) != "$sha" || -n $(git status --porcelain) ]]; then
   echo "The archive or checkout differs from the tested commit. Start the release again." >&2

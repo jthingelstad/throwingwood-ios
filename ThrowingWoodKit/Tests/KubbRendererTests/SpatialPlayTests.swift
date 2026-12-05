@@ -9,6 +9,15 @@ import simd
 /// throw's, the press throw, the life-size pitch's anchor, and what a
 /// session gives the spatial frame, played through the real engine.
 @MainActor struct SpatialPlayTests {
+  @Test func pinchTargetPrecedence() {
+    typealias Target = SpatialPinchTarget
+    #expect(Target.resolve(releasing: true, wood: true, piece: "king", ground: true) == .release)
+    #expect(Target.resolve(releasing: false, wood: true, piece: "king", ground: true) == .wood)
+    #expect(Target.resolve(releasing: false, wood: false, piece: "king", ground: true) == .piece("king"))
+    #expect(Target.resolve(releasing: false, wood: false, piece: nil, ground: true) == .ground)
+    #expect(Target.resolve(releasing: false, wood: false, piece: nil, ground: false) == .other)
+  }
+
   // MARK: - SpatialPull
 
   /// A hand pulled straight back `metres` along the throw, rising `rise` as it goes.

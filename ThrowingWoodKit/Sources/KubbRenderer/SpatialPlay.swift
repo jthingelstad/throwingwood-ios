@@ -260,6 +260,19 @@ public struct SpatialTrack {
 
 // MARK: - The timed throw by hand
 
+/// What a new pinch targets on either spatial board. The swing can release anywhere.
+public enum SpatialPinchTarget: Equatable, Sendable {
+  case release, wood, piece(String), ground, other
+
+  public static func resolve(releasing: Bool, wood: @autoclosure () -> Bool,
+                             piece: @autoclosure () -> String?, ground: @autoclosure () -> Bool) -> Self {
+    if releasing { return .release }
+    if wood() { return .wood }
+    if let id = piece() { return .piece(id) }
+    return ground() ? .ground : .other
+  }
+}
+
 /// The timed throw (`TimedThrow`, the one way a person throws) taken by a hand in space:
 /// pinch the wood and pull the hand back along the throw for distance, open the fingers to
 /// start the swing, pinch again to release. Only the pull is spatial. The swing, the

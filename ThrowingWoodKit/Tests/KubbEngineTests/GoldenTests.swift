@@ -68,11 +68,17 @@ func goldenFolder(_ minor: String) -> String {
   minor == Engine.newest ? "Fixtures/golden" : "Fixtures/engines/\(minor)/golden"
 }
 
-/// The corpus each carried engine is pinned to, and its size: a new engine, or one we
-/// decide to support again (docs/ENGINES.md), changes this on purpose.
-let pinnedCorpora: [String: (corpus: String, matches: Int)] = [
-  "1.13": ("1.13.0", 34)
-]
+/// Recorded from the tagged engine's golden files by vendor-engine.sh sync.
+struct GoldenPin: Decodable {
+  let tag: String
+  let corpus: String
+  let matches: Int
+
+  static let shared: Self = {
+    let url = Bundle.module.url(forResource: "Fixtures/golden/pin", withExtension: "json")!
+    return try! JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+  }()
+}
 
 /// One golden match on one carried engine.
 struct GoldenCase: Sendable, CustomTestStringConvertible {
@@ -81,9 +87,7 @@ struct GoldenCase: Sendable, CustomTestStringConvertible {
   var testDescription: String { "\(minor) #\(index + 1)" }
 }
 
-let goldenCases: [GoldenCase] = Engine.carried.flatMap { mm in
-  (0..<(pinnedCorpora[mm]?.matches ?? 0)).map { GoldenCase(minor: mm, index: $0) }
-}
+let goldenCases = (0..<GoldenPin.shared.matches).map { GoldenCase(minor: Engine.newest, index: $0) }
 
 /// Arguments where Apple's libm and musl's round the last bit differently,
 /// with the web's answers (`Fixtures/math-probe.json`).
@@ -137,27 +141,20 @@ let appleLibmProof = ProcessInfo.processInfo.environment["KUBB_APPLE_LIBM_PROOF"
 
   @Test func corpusIsForTheVendoredEngine() throws {
     let engine = try Engine(appVersion: testAppVersion)
-    // Hash-neutral releases retain the exact corpus from the last change to match physics.
-    let expected = ["0.4.1": "0.2.0", "0.5.1": "0.5.0", "0.7.1": "0.5.0", "0.7.2": "0.5.0", "0.7.3": "0.5.0", "0.7.4": "0.5.0", "0.8.1": "0.8.0", "0.8.2": "0.8.0", "0.13.1": "0.13.0", "0.13.2": "0.13.0", "0.13.3": "0.13.0", "0.13.4": "0.13.0", "0.15.1": "0.15.0", "1.4.0": "1.3.0", "1.4.1": "1.3.0", "1.4.2": "1.3.0", "1.8.1": "1.8.0", "1.9.1": "1.9.0", "1.13.1": "1.13.0", "1.13.2": "1.13.0", "1.13.3": "1.13.0", "1.13.4": "1.13.0", "1.13.5": "1.13.0", "1.13.6": "1.13.0", "1.13.7": "1.13.0", "1.13.8": "1.13.0"][engine.engineVersion] ?? engine.engineVersion
-    #expect(corpus.version == expected, "run scripts/vendor-engine.sh sync")
+    let pin = GoldenPin.shared
+    #expect(pin.tag == "v" + engine.engineVersion)
+    #expect(corpus.version == pin.corpus)
+    #expect(corpus.matches.count == pin.matches && pin.matches > 0)
     #expect(corpus.tune == Engine.tune)
-    #expect(corpus.matches.count == pinnedCorpora[Engine.newest]?.matches)
     #expect(engine.luaVersion == "Lua 5.4.5")
   }
 
   /// The newest engine alone, with its own reference corpus (the owner, 2026-12-01:
   /// "Just drop backward compatibility"; docs/ENGINES.md).
   @Test func everyCarriedEngineHasItsOwnCorpus() throws {
-    #expect(Engine.carried == ["1.13"])
-    #expect(Set(pinnedCorpora.keys) == Set(Engine.carried))
-    for mm in Engine.carried {
-      let engine = try Engine(minor: mm, appVersion: testAppVersion)
-      #expect(engine.minor == mm)
-      let corpus = Corpus.load(minor: mm)
-      #expect(corpus.version == pinnedCorpora[mm]?.corpus, "\(mm): run scripts/vendor-engine.sh sync")
-      #expect(corpus.matches.count == pinnedCorpora[mm]?.matches)
-      #expect(corpus.tune == Engine.tune)
-    }
+    let minor = try #require(Engine.majorMinor(String(GoldenPin.shared.tag.dropFirst())))
+    #expect(Engine.carried == [minor])
+    #expect(try Engine(minor: minor, appVersion: testAppVersion).minor == minor)
     for gone in ["1.12", "1.11", "1.10", "1.9", "1.8", "1.7", "1.5", "1.4", "1.0", "0.18", "0.9"] {
       #expect(throws: EngineError.notCarried(gone)) { try Engine(minor: gone, appVersion: testAppVersion) }
     }
