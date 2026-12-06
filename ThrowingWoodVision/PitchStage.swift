@@ -407,8 +407,10 @@ import UIKit
       let k = p.kind == "king" ? specs.king : specs.kubb
       // the box's corner furthest down: each local axis signed against up
       let hx = Float(k.hx), hy = Float(k.hy), hz = Float(k.hz)
-      return p.position - ax * hx * (ax.y >= 0 ? 1 : -1) - ay * hz * (ay.y >= 0 ? 1 : -1)
-        - az * hy * (az.y >= 0 ? 1 : -1)
+      let xOffset = ax * hx * (ax.y >= 0 ? 1 : -1)
+      let yOffset = ay * hz * (ay.y >= 0 ? 1 : -1)
+      let zOffset = az * hy * (az.y >= 0 ? 1 : -1)
+      return p.position - xOffset - yOffset - zOffset
     }
   }
 

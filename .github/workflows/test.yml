@@ -104,13 +104,12 @@ jobs:
             kit)
               swift test --package-path ThrowingWoodKit --filter 'PieceSpecsTests|ProtocolTests|TimedThrowTests|DesignTests'
               ;;
-            iOS)
-              xcodebuild -quiet -project ThrowingWood.xcodeproj -scheme ThrowingWood \
-                -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -parallel-testing-enabled NO \
-                -only-testing:ThrowingWoodUITests CODE_SIGNING_ALLOWED=NO test
-              ;;
-            tvOS|visionOS)
-              if [[ $TARGET == tvOS ]]; then scheme=ThrowingWoodTV; else scheme=ThrowingWoodVision; fi
+            iOS|tvOS|visionOS)
+              case "$TARGET" in
+                iOS) scheme=ThrowingWood ;;
+                tvOS) scheme=ThrowingWoodTV ;;
+                visionOS) scheme=ThrowingWoodVision ;;
+              esac
               xcodebuild -quiet -project ThrowingWood.xcodeproj -scheme "$scheme" \
                 -destination "generic/platform=$TARGET Simulator" CODE_SIGNING_ALLOWED=NO build-for-testing
               ;;

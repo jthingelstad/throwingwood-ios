@@ -137,11 +137,12 @@ jobs:
       # Neither build of the engine's C calls Apple's libm.
       - name: No Apple libm in CLua or CMusl
         run: scripts/check-libm.sh
-      - name: Build the app for the simulator
+      - name: Build the app and run the scene picker UI tests
         run: >
           xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood
-          -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build
+          -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest'
+          -derivedDataPath build/dd -parallel-testing-enabled NO
+          -only-testing:ThrowingWoodUITests CODE_SIGNING_ALLOWED=NO test
       - name: Built app carries the pinned engine
         run: scripts/vendor-engine.sh check-artifact build/dd/Build/Products/Debug-iphonesimulator/ThrowingWood.app
 

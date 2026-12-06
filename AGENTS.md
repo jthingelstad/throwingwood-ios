@@ -101,12 +101,11 @@ A match on a phone and one in a browser are the same match only if every hash ag
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`.
 - The five-minute pull request jobs verify the vendored engine, sync rollback and version
   arithmetic. Swift changes also exercise the affected targets in parallel: a sample of kit
-  tests, the iPhone scene picker UI tests, and simulator builds of the TV and Vision test
-  targets. Markdown-only changes skip the Mac jobs. Run focused tests on Otto for the
+  tests and simulator builds of each affected app and its UI test bundle. Markdown-only changes skip the Mac jobs. Run focused tests on Otto for the
   behaviour you changed.
 - The full suite runs once per build uploaded to TestFlight: `scripts/testflight.sh` runs
   `scripts/local-check.sh <sha>` in a fresh worktree (vendors, every Debug and optimized kit
-  test, both configurations' libm scan, the app build), keeps the log under
+  test, both configurations' libm scan, the iPhone app and its scene picker UI tests), keeps the log under
   `build/testflight/` and posts `release-tests` on the SHA. A failed phase stops the
   release.
 - Online tests run the real client against `FakePitch`, an in-process pitch server written
