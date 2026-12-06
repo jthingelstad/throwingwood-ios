@@ -52,53 +52,46 @@ golden_files=(drive.lua hashes.json)
 
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
-# engine.json's "files" map as "<path> <sha256>" lines (it is written one
-# entry a line by the engine's tools/manifest.mjs).
-manifest_files() {
-  sed -nE '/^  "files": \{/,/^  \}/s/^ *"([^"]+\.lua)": "([0-9a-f]{64})",?$/\1 \2/p' "$1/engine.json"
-}
-
-json_version() {
-  sed -nE 's/^ *"version": "([^"]+)",?$/\1/p' "$1" | head -1
-}
-
 # Run on the two golden files copied from the tag. Record both byte digests so a
 # different driver or an edited corpus with the same version cannot pass check.
 golden_pin() {
-  jq -e --arg tag "$TAG" --arg driver "$(sha "$golden/drive.lua")" --arg hashes "$(sha "$golden/hashes.json")" '
+  jq -e --arg tag "$TAG" --arg driver "$(sha "$1/drive.lua")" --arg hashes "$(sha "$1/hashes.json")" '
     select((.version | type) == "string" and (.matches | type) == "array" and (.matches | length) > 0) |
     {tag: $tag, corpus: .version, matches: (.matches | length), sha256: {"drive.lua": $driver, "hashes.json": $hashes}}
-  ' "$golden/hashes.json"
+  ' "$1/hashes.json"
 }
 
-sync_engine() {
-  local commit count path f
-  commit=$(git -C "$source_dir" rev-parse --verify --quiet "$TAG^{commit}") || {
-    echo "$source_dir has no tag $TAG; fetch its tags first (git -C $source_dir fetch --tags)." >&2
-    exit 1
-  }
-  rm -rf "$engine" "$golden"
+# The checkout is touched only after both staged directories have passed check_engine.
+stage_engine() {
+  local commit=$1 engine=$2 golden=$3 path f
   mkdir -p "$engine" "$golden"
   # Blobs straight from the tag's tree: no working tree, no filters.
-  count=0
+  git -C "$source_dir" ls-tree -r --name-only "$commit" -- "${engine_paths[@]}" > "$stage/files"
   while IFS= read -r path; do
     mkdir -p "$engine/$(dirname "$path")"
     git -C "$source_dir" cat-file blob "$commit:$path" > "$engine/$path"
-    count=$((count + 1))
-  done < <(git -C "$source_dir" ls-tree -r --name-only "$commit" -- "${engine_paths[@]}")
+  done < "$stage/files"
+  for path in "${engine_paths[@]}"; do
+    [[ -e $engine/$path ]] || { echo "missing from $TAG: $path" >&2; exit 1; }
+  done
   for f in "${golden_files[@]}"; do
     git -C "$source_dir" cat-file blob "$commit:tests/golden/$f" > "$golden/$f"
   done
-  golden_pin > "$golden/pin.json"
-  echo "vendored kubb-engine $TAG (${commit:0:7}): $count files, and the golden driver and corpus"
+  golden_pin "$golden" > "$golden/pin.json"
 }
 
 check_engine() {
-  local version count name want f corpus named
+  local engine=$1 golden=$2 version count name want f corpus named
   corpus=none
   [[ -f $engine/engine.json ]] || { fail "no ${engine#"$root"/}/engine.json; run sync"; return; }
-  version=$(json_version "$engine/engine.json")
+  version=$(jq -er .version "$engine/engine.json")
   [[ "v$version" == "$TAG" ]] || fail "engine.json is version $version, the tag is $TAG; run sync"
+  # Parse the complete map before checking files, so malformed entries fail validation.
+  named=$(jq -er '.files | select(type == "object" and length > 0) | to_entries[] |
+    if (.key | test("^[^[:space:]]+[.]lua$") and all(split("/")[]; length > 0 and . != "." and . != "..")) and (.value | test("^[0-9a-f]{64}$"))
+    then "\(.key) \(.value)" else error("invalid file in engine manifest") end' "$engine/engine.json") || {
+    fail "invalid or empty files map in engine.json"; return;
+  }
   count=0
   while read -r name want; do
     count=$((count + 1))
@@ -107,13 +100,9 @@ check_engine() {
     elif [[ $(sha "$engine/$name") != "$want" ]]; then
       fail "changed: $name (vendored files are never edited; fix it in kubb-engine and move to its next tag)"
     fi
-  done < <(manifest_files "$engine")
-  [[ $count -gt 0 ]] || fail "engine.json names no files"
-  # Nothing beside what engine.json names, but its own LICENSE and itself. The
-  # list is read once: `manifest_files | grep -q` under pipefail fails whenever
-  # grep exits before sed has written everything (SIGPIPE), which on Linux
-  # reported most files as extra.
-  named=$'\n'$(manifest_files "$engine")
+  done <<< "$named"
+  # Nothing beside what engine.json names, but its own LICENSE and itself.
+  named=$'\n'$named
   while IFS= read -r f; do
     name=${f#"$engine"/}
     case $name in engine.json | LICENSE) continue ;; esac
@@ -122,8 +111,8 @@ check_engine() {
   [[ -s $engine/LICENSE ]] || fail "missing: LICENSE"
   for f in "${golden_files[@]}"; do [[ -s $golden/$f ]] || fail "missing: golden/$f"; done
   if [[ -s $golden/hashes.json ]]; then
-    corpus=$(json_version "$golden/hashes.json")
-    if [[ ! -s $golden/pin.json ]] || ! golden_pin | cmp -s - "$golden/pin.json"; then
+    corpus=$(jq -er .version "$golden/hashes.json")
+    if [[ ! -s $golden/pin.json ]] || ! golden_pin "$golden" | cmp -s - "$golden/pin.json"; then
       fail "golden files differ from the pin for $TAG; run sync"
     fi
   fi
@@ -135,22 +124,66 @@ check_engine() {
 status=0
 fail() { echo "$*" >&2; status=1; }
 
+check_package() {
+  [[ -f $root/ThrowingWoodKit/Package.swift ]] || { fail "missing: Package.swift"; return; }
+  if grep -q '\.copy("Engines")' "$root/ThrowingWoodKit/Package.swift"; then
+    fail "Package.swift copies Engines; the app carries the newest engine only"
+  fi
+}
+
+# Keep the old engine and fixtures together until the entire install succeeds.
+finish_sync() {
+  local result=$? i
+  trap - EXIT
+  trap '' HUP INT TERM
+  if [[ $result != 0 && -d $stage/backup ]]; then
+    for i in "${!destinations[@]}"; do
+      if [[ -e $stage/backup/$i || -L $stage/backup/$i ]]; then
+        rm -rf "${destinations[$i]}"
+        mv "$stage/backup/$i" "${destinations[$i]}"
+      elif [[ -f $stage/absent-$i ]]; then
+        rm -rf "${destinations[$i]}"
+      fi
+    done
+  fi
+  rm -rf "$stage"
+  exit "$result"
+}
+
 case "${1:-}" in
   sync)
-    git -C "$source_dir" rev-parse --git-dir > /dev/null
-    rm -rf "$sources/Engines" "$fixtures/engines" "$sources/Supported.swift"
-    sync_engine
-    exec "$0" check
+    commit=$(git -C "$source_dir" rev-parse --verify --quiet "refs/tags/$TAG^{commit}") || {
+      echo "$source_dir has no tag $TAG; fetch its tags first." >&2; exit 1;
+    }
+    stage=$root/.vendor-engine.sync
+    mkdir "$stage" || { echo "sync staging directory in use: $stage" >&2; exit 1; }
+    destinations=("$engine" "$golden" "$sources/Engines" "$fixtures/engines" "$sources/Supported.swift")
+    trap finish_sync EXIT
+    trap 'exit 1' HUP INT TERM
+    stage_engine "$commit" "$stage/Engine" "$stage/golden"
+    check_engine "$stage/Engine" "$stage/golden"
+    check_package
+    [[ $status == 0 ]] || exit "$status"
+    mkdir -p "$sources" "$fixtures" "$stage/backup"
+    for i in "${!destinations[@]}"; do
+      if [[ -e ${destinations[$i]} || -L ${destinations[$i]} ]]; then
+        mv "${destinations[$i]}" "$stage/backup/$i"
+      else
+        touch "$stage/absent-$i"
+      fi
+    done
+    mv "$stage/Engine" "$engine"
+    mv "$stage/golden" "$golden"
+    echo "vendored kubb-engine $TAG (${commit:0:7}) and its golden driver and corpus"
     ;;
   check)
-    check_engine
+    check_engine "$engine" "$golden"
     # The newest engine only: no older engine folder, no list of older engines, and
     # no Engines resource in the package.
     for d in "$sources/Engines" "$fixtures/engines" "$sources/Supported.swift"; do
       [[ ! -e $d ]] || fail "older engine: ${d#"$root"/} (the app carries the newest engine only; run sync)"
     done
-    grep -q '\.copy("Engines")' "$root/ThrowingWoodKit/Package.swift" &&
-      fail "Package.swift copies Engines; the app carries the newest engine only"
+    check_package
     exit $status
     ;;
   check-artifact)

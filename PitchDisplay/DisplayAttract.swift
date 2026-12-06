@@ -246,8 +246,7 @@ struct DisplayAttractBoard: UIViewRepresentable {
 
 @MainActor final class DisplayAttractView: UIView {
   private let model: DisplayModel
-  private var link: CADisplayLink?
-  private var previous: CFTimeInterval?
+  private lazy var clock = DisplayClock { [weak self] _, dt in self?.step(dt) }
 
   init(model: DisplayModel) {
     self.model = model
@@ -263,20 +262,10 @@ struct DisplayAttractBoard: UIViewRepresentable {
   override func didMoveToWindow() {
     super.didMoveToWindow()
     contentScaleFactor = DisplayBoardView.scale(window)
-    link?.invalidate()
-    link = nil
-    previous = nil
-    guard window != nil else { return }
-    let l = CADisplayLink(target: self, selector: #selector(step(_:)))
-    l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-    l.add(to: .main, forMode: .common)
-    link = l
+    clock.setAttached(window != nil)
   }
 
-  @objc private func step(_ link: CADisplayLink) {
-    let now = link.timestamp
-    let dt = min(0.1, previous.map { now - $0 } ?? 1.0 / 60)
-    previous = now
+  private func step(_ dt: CFTimeInterval) {
     if model.attractFrame(dt) { setNeedsDisplay() }
   }
 
