@@ -105,11 +105,11 @@ enum Park {
 
   /// The clouds: azimuth (degrees from +y toward -x), elevation and size (degrees).
   static let cloudList: [(az: Double, el: Double, size: Double, seed: Int)] = (0..<clouds).map { i in
-    (
-      az: -150 + Double(i) / Double(clouds) * 300 + sceneryHash(Double(i * 13 + 2)) * 30,
-      el: 2.2 + sceneryHash(Double(i * 17 + 3)) * 6,
-      size: 2.5 + sceneryHash(Double(i * 19 + 4)) * 3, seed: i + 1
-    )
+    let azimuth = -150 + Double(i) / Double(clouds) * 300
+    let offset = sceneryHash(Double(i * 13 + 2)) * 30
+    let elevation = 2.2 + sceneryHash(Double(i * 17 + 3)) * 6
+    let size = 2.5 + sceneryHash(Double(i * 19 + 4)) * 3
+    return (az: azimuth + offset, el: elevation, size: size, seed: i + 1)
   }
 }
 
