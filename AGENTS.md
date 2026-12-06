@@ -99,9 +99,11 @@ A match on a phone and one in a browser are the same match only if every hash ag
   -destination 'platform=iOS Simulator,name=iPhone 17'`.
 - The app: `xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`.
-- The pull request check (`test`) verifies the vendored engine and version arithmetic; it
-  runs no Swift tests and skips the Mac job for Markdown-only changes.
-  Run focused local tests on Otto for the behaviour you changed.
+- The five-minute pull request jobs verify the vendored engine, sync rollback and version
+  arithmetic. Swift changes also exercise the affected targets in parallel: a sample of kit
+  tests, the iPhone scene picker UI tests, and simulator builds of the TV and Vision test
+  targets. Markdown-only changes skip the Mac jobs. Run focused tests on Otto for the
+  behaviour you changed.
 - The full suite runs once per build uploaded to TestFlight: `scripts/testflight.sh` runs
   `scripts/local-check.sh <sha>` in a fresh worktree (vendors, every Debug and optimized kit
   test, both configurations' libm scan, the app build), keeps the log under

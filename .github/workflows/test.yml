@@ -18,28 +18,47 @@ jobs:
     permissions:
       contents: read
     outputs:
-      docs: ${{ steps.docs.outputs.docs }}
+      docs: ${{ steps.paths.outputs.docs }}
+      targets: ${{ steps.paths.outputs.targets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
         with:
           fetch-depth: 2
           persist-credentials: false
-      # The merge commit's first parent is the base, so its diff is the pull
-      # request's. Docs only: every path is Markdown at the top or under docs/.
-      # Anything else (a picture, a script, a file the app or the kit carries) runs all.
-      - id: docs
-        env:
-          EVENT: ${{ github.event_name }}
+      # Classify the merge commit against its first parent (the PR base).
+      # A shared build input or an unknown path exercises all Swift targets.
+      - id: paths
+        shell: python
         run: |
-          docs=false
-          if [ "$EVENT" = pull_request ] && [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 3 ]; then
-            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            echo "$files"
-            if [ -n "$files" ] && ! grep -qvE '^([^/]+|docs/.+)\.md$' <<< "$files"; then docs=true; fi
-          fi
-          echo "docs only: $docs"
-          echo "docs=$docs" >> "$GITHUB_OUTPUT"
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          all_targets = {"kit", "iOS", "tvOS", "visionOS"}
+          targets = set()
+          paths = subprocess.check_output(["git", "diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"]).decode().split("\0")
+          paths = [path for path in paths if path]
+          docs = bool(paths) and all(re.fullmatch(r"([^/]+|docs/.+)\.md", path) for path in paths)
+          for path in paths:
+              if re.fullmatch(r"([^/]+|docs/.+)\.md", path):
+                  continue
+              if path.startswith(("ThrowingWood/", "ThrowingWoodUITests/")):
+                  targets.add("iOS")
+              elif path.startswith(("ThrowingWoodTV/", "ThrowingWoodTVUITests/")):
+                  targets.add("tvOS")
+              elif path.startswith(("ThrowingWoodVision/", "ThrowingWoodVisionUITests/")):
+                  targets.add("visionOS")
+              elif path.startswith("PitchDisplay/"):
+                  targets.update(("iOS", "tvOS"))
+              elif path.startswith("ThrowingWoodKit/Tests/"):
+                  targets.add("kit")
+              elif path.startswith(("docs/", "tools/")) or path in ("scripts/vendor-engine.sh", "scripts/test-vendor-engine.sh"):
+                  continue
+              else:
+                  targets.update(all_targets)
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+              print(f"docs={str(docs).lower()}", file=output)
+              print(f"targets={json.dumps(sorted(targets))}", file=output)
 
   # The vendor check uses BSD tools and runs on macOS.
   fast:
@@ -57,12 +76,49 @@ jobs:
       # names, every file as its engine.json says, byte for byte.
       - name: Vendored engine matches its manifest
         run: scripts/vendor-engine.sh check
+      - name: Vendor sync preserves the prior engine on failure
+        run: scripts/test-vendor-engine.sh
       - name: Version arithmetic
         run: scripts/version.sh test
 
+  swift:
+    needs: changes
+    if: needs.changes.outputs.targets != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.changes.outputs.targets) }}
+    runs-on: macos-26
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile and exercise the affected target
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          case "$TARGET" in
+            kit)
+              swift test --package-path ThrowingWoodKit --filter 'PieceSpecsTests|ProtocolTests|TimedThrowTests|DesignTests'
+              ;;
+            iOS)
+              xcodebuild -quiet -project ThrowingWood.xcodeproj -scheme ThrowingWood \
+                -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -parallel-testing-enabled NO \
+                -only-testing:ThrowingWoodUITests CODE_SIGNING_ALLOWED=NO test
+              ;;
+            tvOS|visionOS)
+              if [[ $TARGET == tvOS ]]; then scheme=ThrowingWoodTV; else scheme=ThrowingWoodVision; fi
+              xcodebuild -quiet -project ThrowingWood.xcodeproj -scheme "$scheme" \
+                -destination "generic/platform=$TARGET Simulator" CODE_SIGNING_ALLOWED=NO build-for-testing
+              ;;
+          esac
+
   # The required check: every part passed, or the pull request is docs only.
   test:
-    needs: [changes, fast]
+    needs: [changes, fast, swift]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -72,12 +128,10 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           DOCS: ${{ needs.changes.outputs.docs }}
           FAST: ${{ needs.fast.result }}
+          TARGETS: ${{ needs.changes.outputs.targets }}
+          SWIFT: ${{ needs.swift.result }}
         run: |
-          echo "changes=$CHANGES docs=$DOCS fast=$FAST"
-          [ "$CHANGES" = success ] || exit 1
-          for r in "$FAST"; do
-            [ "$r" = success ] && continue
-            [ "$r" = skipped ] && [ "$DOCS" = true ] && continue
-            exit 1
-          done
-          if [ "$DOCS" = true ]; then echo "Docs only: nothing built or tested changed"; else echo "The fast checks passed"; fi
+          echo "changes=$CHANGES docs=$DOCS fast=$FAST targets=$TARGETS swift=$SWIFT"
+          [[ $CHANGES == success ]]
+          if [[ $DOCS == true ]]; then [[ $FAST == skipped ]]; else [[ $FAST == success ]]; fi
+          if [[ $TARGETS == '[]' ]]; then [[ $SWIFT == skipped ]]; else [[ $SWIFT == success ]]; fi

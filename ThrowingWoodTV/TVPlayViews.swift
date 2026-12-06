@@ -227,8 +227,7 @@ struct TVPlayBoard: UIViewRepresentable {
 /// display link moves the match on and draws it again when something changed.
 @MainActor final class TVPlayBoardView: UIView {
   private let play: TVPlay
-  private var link: CADisplayLink?
-  private var previous: CFTimeInterval?
+  private lazy var clock = DisplayClock { [weak self] now, dt in self?.step(now, dt) }
 
   init(play: TVPlay) {
     self.play = play
@@ -244,20 +243,10 @@ struct TVPlayBoard: UIViewRepresentable {
   override func didMoveToWindow() {
     super.didMoveToWindow()
     contentScaleFactor = 1
-    link?.invalidate()
-    link = nil
-    previous = nil
-    guard window != nil else { return }
-    let l = CADisplayLink(target: self, selector: #selector(step(_:)))
-    l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-    l.add(to: .main, forMode: .common)
-    link = l
+    clock.setAttached(window != nil)
   }
 
-  @objc private func step(_ link: CADisplayLink) {
-    let now = link.timestamp
-    let dt = min(0.1, previous.map { now - $0 } ?? 1.0 / 60)
-    previous = now
+  private func step(_ now: CFTimeInterval, _ dt: CFTimeInterval) {
     if play.frame(dt, size: bounds.size) {
       setNeedsDisplay()
       drawnAt = now
