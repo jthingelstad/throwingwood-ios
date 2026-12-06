@@ -62,8 +62,9 @@ phase "kit tests, Debug" env WATCH_SECONDS=900 scripts/test-watch.sh swift test 
 phase "kit build, optimized" swift build --build-tests -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
 phase "kit tests, optimized" scripts/test-watch.sh swift test --skip-build -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
 phase "no Apple libm" scripts/check-libm.sh --no-build
-phase "app build" xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build
+phase "iPhone app and scene picker UI tests" xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build/dd \
+  -parallel-testing-enabled NO -only-testing:ThrowingWoodUITests CODE_SIGNING_ALLOWED=NO test
 
 phase "app engine bundle" scripts/vendor-engine.sh check-artifact build/dd/Build/Products/Debug-iphonesimulator/ThrowingWood.app
 
