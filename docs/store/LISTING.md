@@ -121,7 +121,7 @@ carries over.
 > The room's screen for a match of kubb. Scan the code and throw from your phone, or play
 > the computer with the Siri Remote.
 
-### Keywords (96 characters)
+### Keywords (92 characters)
 
 `kubb,lawn game,party game,living room,viking chess,backyard,multiplayer,family,remote,scoreboard`
 
