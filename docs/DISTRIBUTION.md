@@ -15,12 +15,14 @@
   the Apple TV build after it, from the commit that adds this line, goes to the Beta group
   (Jamie, 2026-12-05: "Push a build to beta for Apple TV."). The private `throwingwood`
   repo's STATE.md is the live record of what is where.
-- **The next App Store release is 2.0** (Jamie, 2026-12-05): the timed throw, best of and
-  play again, the online games list and the fuller scenes. `VERSION` and
-  `MARKETING_VERSION` say 1.11.0 until the release is cut. Before it is submitted the
-  listing (`docs/store/LISTING.md`), the review notes (`docs/store/REVIEW-NOTES.md`), the
-  screenshots ("Screenshots" below: the `*-1-meter.png` set shows the clock, which 1.10
-  removed) and the app previews (still 1.4.0's) must be redone for the timed throw.
+- **The next App Store release is 2.0.0** for all three apps (Jamie, 2026-12-05; on
+  2026-12-06 he withdrew the Apple TV and Vision Pro 1.9.0 submissions from App Review and
+  asked for 2.0 from the newest code): the timed throw, best of and play again, the online
+  games list and the fuller scenes, on engine 1.13.10. `VERSION` and `MARKETING_VERSION`
+  say 2.0.0. The listing (`docs/store/LISTING.md`) and the review notes
+  (`docs/store/REVIEW-NOTES.md`) are drafted for 2.0.0 and wait on Jamie; the screenshots
+  ("Screenshots" below: the `*-1-meter.png` set shows the clock, which 1.10 removed) and
+  the app previews (still 1.4.0's) are retaken from a 2.0.0 build.
 
 ## History, to 1.11.0
 
