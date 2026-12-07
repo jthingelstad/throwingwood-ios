@@ -589,12 +589,14 @@ Every one is play on a pitch (the owner, 2026-11-22: "i want to make sure we hig
 some of the different scenes in the screenshots. no scoresheet -- show gameplay."): no
 menu, no scene tiles, no winner card and no score sheet, every pitch flat and unmarked, and
 never "The king is in the way". The first three are the ones a search result shows, so they
-sell the game: the timed throw, a double falling, a match online. Retaken for 2.0.0 on 2026-12-06 from the 2.0.0 Release simulator build (engine 1.13.10), all but `3-online`, which still shows the clock and is retaken by hand (below) before 2.0.0 is submitted, or left out. Then the scenes
-that look most different. In order:
+sell the game: the timed throw, a double falling, the Beach. Retaken for 2.0.0 on
+2026-12-06 from the 2.0.0 Release simulator build (engine 1.13.10); the online picture
+that was slot 3 showed the clock and is gone. Then the scenes that look most different. In
+order:
 
 1. `1-meter`: Park. The timed throw's light bar with the knob wound to its band, FLING! 4 M, the circle on a group of field kubbs 4 m off.
 2. `2-double`: Park. A drive into the group in slow motion, two field kubbs going down at once (KLAK, KLAK!).
-3. `3-online`: Park, online. The friend's throw ("Sleepy Oak throws", a generated name) watched on the faded clock, HOLLER, the last baton's verdict.
+3. `3-beach`: Beach. A baton in the air over the loose sand, the sea behind.
 4. `4-camping`: Camping. A baton in the air under the full moon, stardust behind it, the king glowing.
 5. `5-techno`: Techno. A drive into the lit kubbs on the grid, TOK!
 6. `6-mars`: Mars. The timed throw's bar wound back on the red ground, the kubbs' long shadows.
@@ -603,21 +605,29 @@ that look most different. In order:
 9. `9-tournament`: Tournament. The player's baton in flight on the mown stripes, numbered pitch corners and another match in play beyond.
 10. `10-bw`: Black & White. The double in one bit.
 
-All but `3-online` are the solo tool's (`tools/solo-snapshots.py`): `flight`,
-`neighboursflight`, and three of `STORE_SHOTS` (`wound`, the `drivemeterwound` review mode;
-`double`, `driveflight` 42 frames into the advantage fixture's drive from 1.5 m), each with
-`--scene`. `--player` names side A in every fixture. `3-online` is a real online match on
-this machine: the web checkout's local pitch server and site and one Playwright browser as
-the friend (`node tools/tv-crossplay.mjs <web checkout> 4322 8797 18553`), the app started
-by hand on the simulator (PLAY ONLINE, START A PITCH, JOIN B, the browser sent to Team A
-with `curl -X POST 'http://127.0.0.1:18553/join?code=<code>'`, START, one swing for the
-throw to go), and `xcrun simctl io <device> screenshot --mask=ignored` every 0.3 s while
-the friend throws; the frame kept is the friend's second baton of the opening turn. Its
-code lives only on that local server.
+Every one is the solo tool's (`tools/solo-snapshots.py`, run by `tools/store-snapshots.sh`):
+`flight`, `neighboursflight`, and three of `STORE_SHOTS` (`wound`, the `drivemeterwound`
+review mode; `double`, `driveflight` 42 frames into the advantage fixture's drive from
+1.5 m), each with `--scene`. `--player` names side A in every fixture.
 
 Each is `iphone-17-pro-max-<n>-<name>.png`, `iphone-17-<n>-<name>.png` and
-`ipad-pro-13-<n>-<name>.png`; the iPad set has no `3-online` (nine pictures). The Apple TV and Vision Pro sets are not kept here (no store
-tool makes them); their commands are in store/RELEASE-1.8.0.md.
+`ipad-pro-13-<n>-<name>.png`, ten a device.
+
+The Apple TV and Vision Pro sets are not kept here. 2.0.0's, uploaded 2026-12-06 (3840 x
+2160, flattened with `tools/flatten-png.swift`):
+
+- Apple TV, seven: the start screen with PRACTICE and PLAY THE COMPUTER, the TV's own match
+  on the remote (the set-up list and SWIPE DOWN TO THROW), an online match, a Park match in
+  attract mode, a replay, the winner card and the screensaver's QR card. The first two and
+  the fourth come from `StartTests`, `TVPlayTests` and `AttractTests`
+  (`TEST_RUNNER_TV_ATTRACT_MINUTES=7`) on the Apple TV 4K (4th generation) simulator with
+  `xcrun simctl io <device> screenshot` every 2 s; the online three and the screensaver are
+  2026-12-02's `CrossplayTests` and `KioskTests` pictures (store/RELEASE-1.8.0.md), whose
+  screens 2.0.0 did not change.
+- Apple Vision Pro, six: life size mid-throw (RIGHT ON TIME), Techno, Tabletop, home, the set
+  inspector and the position inspector, from `VisionTests` with
+  `TEST_RUNNER_VISION_SHOTS` and a watcher (store/RELEASE-1.8.0.md). Pictures with the
+  simulator's "Throwing by hand needs hand tracking" banner are left out.
 
 ## App previews
 

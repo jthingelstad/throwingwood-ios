@@ -6,28 +6,29 @@
 # status bar at 9:41 with a full battery, the whole framebuffer (no Dynamic Island or
 # corners drawn, as a device's own screenshot), invented names, no words added. Every one
 # is play on a pitch (the owner, 2026-11-22: "highlight some of the different scenes in
-# the screenshots. no scoresheet -- show gameplay"): the first three sell the game (the
-# throw on the clock, a double falling, a match online), then the scenes that look most
-# different. docs/DISTRIBUTION.md "Screenshots".
+# the screenshots. no scoresheet -- show gameplay"): the first two sell the game (the
+# timed throw, a double falling), then the scenes that look most different, the Beach
+# first. docs/DISTRIBUTION.md "Screenshots".
 #
 #   tools/store-snapshots.sh [<app>] [<number>...]
 #
 # With numbers, only those pictures are retaken (e.g. 9 for the Tournament). Pictures the
-# set no longer has are removed from docs/store. Number 3, a match online, is not taken
-# here: it needs a second player on a local pitch server (docs/store/RELEASE-1.8.0.md
-# "Screenshots"). One simulator at a time: each device is booted, shot and shut down in
+# set no longer has are removed from docs/store. Number 3 was a match online until 2.0.0
+# (it needed a second player on a local pitch server and still showed the clock); it is
+# the Beach now. One simulator at a time: each device is booted, shot and shut down in
 # turn (STORE_DEVICES names fewer).
 set -eu
 cd "$(dirname "$0")/.."
 app=${1:-build/dd/Build/Products/Release-iphonesimulator/ThrowingWood.app}
 [ $# -gt 0 ] && shift
-want=" ${*:-1 2 4 5 6 7 8 9 10} "
+want=" ${*:-1 2 3 4 5 6 7 8 9 10} "
 devices=${STORE_DEVICES:-"iPhone 17 Pro Max|iPhone 17|iPad Pro 13-inch (M5)"}
 out=build/store-set
 mkdir -p "$out" docs/store
 # number: name, the solo tool's shot, and its arguments.
 shots='1 meter wound
 2 double double
+3 beach flight --scene beach
 4 camping flight --scene night
 5 techno double --scene neon
 6 mars wound --scene mars
