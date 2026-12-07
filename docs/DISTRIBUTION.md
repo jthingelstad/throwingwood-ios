@@ -561,7 +561,7 @@ kubb,lawn game,baton,king,viking chess,backyard,throw,toss,scenes,kids,multiplay
 
 ## Screenshots
 
-The 1.9.0 iPhone (two sizes) and iPad sets were taken on 2026-12-02 and are described
+The 2.0.0 iPhone (two sizes) and iPad sets were taken on 2026-12-06 and are described
 below. The Apple TV and Apple Vision Pro sets and their commands are in
 [store/RELEASE-1.8.0.md](store/RELEASE-1.8.0.md) "Screenshots".
 
@@ -589,15 +589,15 @@ Every one is play on a pitch (the owner, 2026-11-22: "i want to make sure we hig
 some of the different scenes in the screenshots. no scoresheet -- show gameplay."): no
 menu, no scene tiles, no winner card and no score sheet, every pitch flat and unmarked, and
 never "The king is in the way". The first three are the ones a search result shows, so they
-sell the game: the throw on the clock, a double falling, a match online. (This is the 1.4.0 to 1.9.0 set; the clock is gone since 1.10, so the first and third pictures must be retaken on the timed throw before 2.0 is submitted.) Then the scenes
+sell the game: the timed throw, a double falling, a match online. Retaken for 2.0.0 on 2026-12-06 from the 2.0.0 Release simulator build (engine 1.13.10), all but `3-online`, which still shows the clock and is retaken by hand (below) before 2.0.0 is submitted, or left out. Then the scenes
 that look most different. In order:
 
-1. `1-meter`: Park. The clock wound back to its band, FLICK!, the circle on a group of field kubbs 4 m off.
+1. `1-meter`: Park. The timed throw's light bar with the knob wound to its band, FLING! 4 M, the circle on a group of field kubbs 4 m off.
 2. `2-double`: Park. A drive into the group in slow motion, two field kubbs going down at once (KLAK, KLAK!).
 3. `3-online`: Park, online. The friend's throw ("Sleepy Oak throws", a generated name) watched on the faded clock, HOLLER, the last baton's verdict.
 4. `4-camping`: Camping. A baton in the air under the full moon, stardust behind it, the king glowing.
 5. `5-techno`: Techno. A drive into the lit kubbs on the grid, TOK!
-6. `6-mars`: Mars. The clock wound back on the red ground, the kubbs' long shadows.
+6. `6-mars`: Mars. The timed throw's bar wound back on the red ground, the kubbs' long shadows.
 7. `7-court`: Court. A baton in the air over the foam mat inside its low boards, the hall behind.
 8. `8-snow`: Snow. A drive into the group among the pines, the snow falling.
 9. `9-tournament`: Tournament. The player's baton in flight on the mown stripes, numbered pitch corners and another match in play beyond.
