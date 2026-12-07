@@ -1,28 +1,25 @@
 # Distribution
 
-## Where it stands (2026-12-05)
+## Where it stands (2026-12-06)
 
-- **App Store**: iPhone and iPad 1.9.0 (build 481), released 2026-12-03 (the web
-  repository's src/site/versions.mjs `appStore`). Apple TV and Vision Pro 1.9.0 (481) were
-  submitted for App Review on 2026-12-02, each to release on approval.
-- **TestFlight**: 1.11.0 (548) in the Internal group for all three apps, uploaded
-  2026-12-05 from `be43d60` after the 2.0 QA fixes. 1.11.0 (549), from `7305ec8` with
-  `--external`, is in the Beta group for all three (Jamie, 2026-12-05). Apple TV and Vision
-  Pro 549 were submitted for Beta App Review at 1:45 AM Central. iPhone and iPad 549 had to
-  wait (Apple takes one build per train in Beta App Review and 528 was still waiting):
-  Jamie removed 528 from review, and 549 was submitted at 7:05 AM Central. Apple TV 1.11.0
-  (557), from `6abf1b1`, is in the Internal group (the remote fixes, PRs 179 and 180), and
-  the Apple TV build after it, from the commit that adds this line, goes to the Beta group
-  (Jamie, 2026-12-05: "Push a build to beta for Apple TV."). The private `throwingwood`
-  repo's STATE.md is the live record of what is where.
-- **The next App Store release is 2.0.0** for all three apps (Jamie, 2026-12-05; on
-  2026-12-06 he withdrew the Apple TV and Vision Pro 1.9.0 submissions from App Review and
-  asked for 2.0 from the newest code): the timed throw, best of and play again, the online
-  games list and the fuller scenes, on engine 1.13.10. `VERSION` and `MARKETING_VERSION`
-  say 2.0.0. The listing (`docs/store/LISTING.md`) and the review notes
-  (`docs/store/REVIEW-NOTES.md`) are drafted for 2.0.0 and wait on Jamie; the screenshots
-  ("Screenshots" below: the `*-1-meter.png` set shows the clock, which 1.10 removed) and
-  the app previews (still 1.4.0's) are retaken from a 2.0.0 build.
+- **App Review: 2.0.0 for all three apps**, each to release on approval. iPhone and iPad
+  2.0.0 (564, from `27c4bcc`) was submitted at 9:46 PM Central; Apple TV and Vision Pro
+  2.0.0 (565, from `1b96607`) at 10:21 and 10:24 PM. The two are the same code: 565 adds
+  only PR 186's docs and pictures. 2.0.0 is the timed throw, best of and play again, the
+  online games list and the fuller scenes, on engine 1.13.10. Jamie withdrew the Apple TV
+  and Vision Pro 1.9.0 submissions that day, and those two versions were renamed 2.0.0, so
+  they keep their records. The words are `docs/store/LISTING.md` and
+  `docs/store/REVIEW-NOTES.md`. The pictures are in "Screenshots" below. 2.0.0 has no
+  app previews: 1.4.0's showed the clock and were removed.
+- **App Store now**: iPhone and iPad 1.9.0 (481), released 2026-12-03 (the web
+  repository's src/site/versions.mjs `appStore`). The Apple TV and Vision Pro have not been
+  in the store yet.
+- **An App Store build needs `--external` on every platform.** Apple TV and Vision Pro 564
+  were uploaded without it, came back `INTERNAL_ONLY` and could not be put on a version,
+  hence 565.
+- **TestFlight**: 2.0.0 564 (all three) and 565 (Apple TV, Vision Pro); before them 1.11.0
+  (549) in the Beta group. The private `throwingwood` repo's STATE.md is the live record
+  of what is where.
 
 ## History, to 1.11.0
 
