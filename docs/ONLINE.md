@@ -213,6 +213,16 @@ this one lacks) is dropped, and the bundled look holds whole; nothing is shown e
 Paint only: no physics, rule, golden hash or replay reads it, and the match engines are
 never given it.
 
+What a served look reaches in the app today: every scene's ground (ScenePalette; Camping
+and Techno on the surface their entries describe), the kubb sets' paint (Paint), and the
+3D pieces' colours (`wood.piece`: bare wood, Mars wood, the crown, Camping's and Techno's
+pieces). What it does not reach yet: the flat renderer's piece tones (`PiecePaint` in
+SceneLook.swift: wood, king wood, stake, outline, king mark), which have never been read
+from `wood.palette` and differ from the engine's `scenes.<id>.wood`, `stake`, `ink` and
+`kingMark` (the day stake, for one), so taking them would change today's drawing; and
+Camping's and Techno's other surfaces, which the engine does not describe. Which tones
+the flat renderer should draw is a design call (Codex on #193).
+
 ### Computer players
 
 Engine 0.17 (kubb-engine docs/PITCH.md "Computer seats"; the owner, 2026-11-22: "in online
