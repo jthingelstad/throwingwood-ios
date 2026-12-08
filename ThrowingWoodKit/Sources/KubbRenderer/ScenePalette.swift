@@ -21,6 +21,48 @@ enum ScenePalette {
     }
   }()
 
+  /// Every number of each scene's `ground` entry by id, colours and alphas alike (Camping's
+  /// glow, edge and rim; Techno's grid, floor, sheen and alphas): what `served` reads.
+  static let values: [String: [String: Double]] = {
+    guard let json = try? WoodEngine.shared.call("wood.palette", [:]),
+      let root = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+      let scenes = root["scenes"] as? [String: Any]
+    else { return [:] }
+    return scenes.compactMapValues { scene in
+      guard let g = (scene as? [String: Any])?["ground"] as? [String: Any] else { return nil }
+      return g.compactMapValues { v in
+        guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
+        return n.doubleValue
+      }
+    }
+  }()
+
+  /// A dark scene's ground on the surface the engine's entry describes (Camping's grass,
+  /// Techno's grid floor) as the engine has it, so a served look recolours it (Codex on
+  /// #193): each colour and alpha the entry has replaces `base`'s; the grid's spacing and
+  /// what the engine lacks keep `base`'s. `base` alone when the engine has no such scene.
+  static func served(_ id: String, over base: SceneGround) -> SceneGround {
+    guard let g = values[id] else { return base }
+    func rgb(_ k: String, _ or: Int) -> Int { g[k].map { Int($0) } ?? or }
+    func alpha(_ k: String, _ or: Double) -> Double { g[k] ?? or }
+    var s = base
+    s.pitch = rgb("pitch", s.pitch)
+    s.rough = rgb("rough", s.rough)
+    s.speck = rgb("speck", s.speck)
+    s.sky = rgb("sky", s.sky)
+    s.line = rgb("line", s.line)
+    s.glow = rgb("glow", s.glow)
+    s.edge = rgb("edge", s.edge)
+    s.rim = rgb("rim", s.rim)
+    s.grid = rgb("grid", s.grid)
+    s.sheen = rgb("sheen", s.sheen)
+    if let floor = s.floor { s.floor = rgb("floor", floor) }
+    s.pitchAlpha = alpha("pitchAlpha", s.pitchAlpha)
+    s.gridAlpha = alpha("gridAlpha", s.gridAlpha)
+    s.reflect = alpha("reflect", s.reflect)
+    return s
+  }
+
   /// The palette's id for a scene's look; the app's Snow is "minnesota" in its catalogue.
   static func id(_ look: String) -> String { look == "minnesota" ? "snow" : look }
 

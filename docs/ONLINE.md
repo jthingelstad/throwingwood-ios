@@ -199,7 +199,9 @@ Generation (`names.roll`, the pickers) keeps the bundled words.
 docs/VERSIONS.md "/look.json", "What the Apple apps mirror"; kubb-engine docs/SESSION.md
 "Look"). The scenes' colours, the kubb sets' paint and the pieces' wood, crown, Night and
 Techno colours are what the wood engine answers (`WoodEngine`: `wood.palette`,
-`wood.sets`, `wood.piece`; ScenePalette, Paint and the pieces read them once a launch).
+`wood.sets`, `wood.piece`; ScenePalette, Paint and the pieces read them once a launch;
+Camping's grass and Techno's grid floor through `ScenePalette.served`, their other
+surfaces still the app's own colours, which the engine does not have).
 The app reads `https://throwingwood.com/look.json` (`LookCheck`, `PitchEndpoints.look`)
 as it reads the name words: a plain GET in an ephemeral session, no cookies, 10 s, 200
 only, at most 64 KB, at launch and on coming back to the front once the look is 6 hours
