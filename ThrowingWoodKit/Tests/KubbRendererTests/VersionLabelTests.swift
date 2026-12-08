@@ -12,6 +12,15 @@ import Testing
     #expect(VersionLabel(app: "0.2", engine: "0.8.1").detail.isEmpty)
   }
 
+  /// The engine follows the release (Jamie, 2026-12-08): the same number is said once,
+  /// a different one beside it.
+  @Test func theSameNumberIsSaidOnce() {
+    #expect(VersionLabel(app: "2.1.0", engine: "2.1.0").text == "2.1.0")
+    #expect(VersionLabel(app: "2.0.0", engine: "1.13.10").text == "2.0.0 (1.13.10)")
+    #expect(VersionLabel(app: "2.1.0", engine: "2.1.1").text == "2.1.0 (2.1.1)")
+    #expect(VersionLabel(app: "2.1.0", build: "570", engine: "2.1.0", also: ["2.0.3"]).detail == ["build 570", "Also plays 2.0.3"])
+  }
+
   /// The engine's version comes from the engine itself, the newest in the parentheses.
   /// The build carries no earlier engine (docs/ENGINES.md), so the detail lists none.
   @Test func thisBuildsLabelReadsItsEngines() throws {

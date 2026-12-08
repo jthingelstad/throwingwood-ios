@@ -3,7 +3,8 @@ import KubbEngine
 
 /// What the app calls itself to a player (Jamie, 2026-11-20): its own version with the
 /// Kubb Engine version beside it, `<app version> (<engine version>)`, as every Throwing
-/// Wood app does, e.g. `0.2 (0.8.1)`. The parentheses hold only the newest engine's full
+/// Wood app does, e.g. `0.2 (0.8.1)`; from 2.1 the app's version alone when the engine
+/// has the same number (`2.1.0`). The parentheses hold only the newest engine's full
 /// version (what new play runs on); the build number and any older engine the build
 /// also carries are detail lines beneath it. Shown in the menus and sent in a feedback
 /// report; never on the room wire, a rider or a kept match, which name only the engine
@@ -29,8 +30,10 @@ public struct VersionLabel: Equatable, Sendable {
       also: Engine.carriedVersions.filter { Engine.majorMinor($0) != Engine.majorMinor(engine) })
   }
 
-  /// `0.2 (0.8.1)`.
-  public var text: String { "\(app) (\(engine))" }
+  /// `2.0.0 (1.13.10)`; the app's version alone where the engine has the same number,
+  /// `2.1.0` (Jamie, 2026-12-08, kubb-engine docs/VERSIONING.md "Versions follow the
+  /// release").
+  public var text: String { app == engine ? app : "\(app) (\(engine))" }
 
   /// Where detail is shown, under `text`: `build 114`, then `Also plays 0.7.4`.
   public var detail: [String] {
