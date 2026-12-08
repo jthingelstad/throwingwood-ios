@@ -8,9 +8,12 @@ import Foundation
 /// words. The words come only from the app's HTTPS fetch of the site's file
 /// (`NamesWordsCheck`, KubbPitch), never from a pitch, a peer or a match.
 ///
-/// Every session engine is given the text as it starts, before its first call that checks
-/// a name (each new Lua state, the older carried engine's too), and the engines alive when
-/// a newer text arrives are given it then. An engine without the feature `servedNames`
+/// Every session engine is given the text as it starts, on the thread that makes it, before
+/// its first call that checks a name (each new Lua state, the older carried engine's too).
+/// The engines made on the main thread (the app's pitches, solo matches and lobbies) are
+/// also given a newer text when it arrives. An engine made on a queue of its own (the home
+/// screen's match) is never called from another thread: it keeps the text it started with,
+/// and its next engine takes the newer one (an engine is not thread safe; Codex on #192). An engine without the feature `servedNames`
 /// is left as it is. A failure keeps the words the engine had, and nothing is shown.
 public enum ServedNames {
   /// The text, and the session engines alive, behind one lock.
@@ -43,10 +46,12 @@ public enum ServedNames {
     return taken
   }
 
-  /// A session engine just made: given the text there is, and kept to be given a newer one.
+  /// A session engine just made: given the text there is, and, made on the main thread,
+  /// kept to be given a newer one there.
   static func adopt(_ engine: Engine) {
+    let main = Thread.isMainThread
     let text: String? = shelf.lock.withLock {
-      shelf.engines.add(engine)
+      if main { shelf.engines.add(engine) }
       return shelf.text
     }
     if let text { extend(engine, with: text) }

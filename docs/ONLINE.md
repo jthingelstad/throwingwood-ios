@@ -186,8 +186,9 @@ coming back to the front once the words are 6 hours old (30 minutes after a fail
 The last good text is kept on the device and given at launch before the fetch answers.
 `ServedNames` hands the raw text to `names.extend` on every engine state as it starts
 (each new Lua state, the older carried engine's too) before its first check, and to the
-engines alive when a newer text arrives; an engine without the feature `servedNames` is
-left as it is. The words come only from that fetch, never from a pitch, a peer or a
+engines alive on the main thread when a newer text arrives (an engine made on a queue of
+its own, the home screen's match, keeps the text it started with: an engine is never
+called from two threads); an engine without the feature `servedNames` is left as it is. The words come only from that fetch, never from a pitch, a peer or a
 match. A failed fetch, a text that is not a JSON object, or words an engine refuses
 change nothing and show nothing: the bundled words (or those taken before) stay.
 Generation (`names.roll`, the pickers) keeps the bundled words.
