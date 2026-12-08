@@ -197,7 +197,7 @@ there that you can just come up and start playing a game as you wish."
    the pitch is live (its lobby, the TV its host); while it connects or reconnects the card is
    not there, so a dead code is never on the screen. The same pitch is kept across fades and
    matches for as long as it lives (the TV's connection keeps it: the pitch server wipes a
-   pitch only 48 hours after everyone has gone). When it dies (not found after the server
+   pitch only 30 days after everyone has gone). When it dies (not found after the server
    forgot it, refused, a connection that has not come back in 60 s) the TV leaves it and makes
    another, never two within 15 s, and after each failure waiting 15, 30, 60, 120, then 300 s
    (`KioskPitchKeeper`), far under the server's 30 new pitches a minute from one address; a
