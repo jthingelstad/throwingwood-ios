@@ -151,7 +151,11 @@ import SwiftUI
     #endif
     settings = updates.settings
     announcement = ClosedAnnouncements.shown(updates.settings?.announcement)
-    updates.onSettings = { [weak self] in self?.settings = $0 }
+    updates.onSettings = { [weak self] in
+      self?.settings = $0
+      // the switch turned off while the list was open: no more asks (a code still watches)
+      if !$0.isOn(.openGames) { self?.stopOpenGames() }
+    }
   }
 
   #if os(tvOS)
@@ -433,6 +437,13 @@ import SwiftUI
 
   // MARK: - The open games list
 
+  /// The open games list's asks stop, and what it showed goes.
+  private func stopOpenGames() {
+    gamesTask?.cancel()
+    gamesTask = nil
+    games = []
+  }
+
   func openGames() {
     remote()
     screen = .games
@@ -445,7 +456,7 @@ import SwiftUI
     }
     gamesState = games.isEmpty ? .looking : .shown
     gamesTask = Task {
-      while !Task.isCancelled {
+      while !Task.isCancelled, isOn(.openGames) {
         do {
           let list = try await PitchAPI.openGames(server: server, appVersion: Self.version)
           games = list.games

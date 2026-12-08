@@ -107,7 +107,7 @@ struct HomeAnnouncementLine: View {
         .frame(maxWidth: .infinity, alignment: .leading)
       Button(action: model.closeAnnouncement) {
         Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
-          .frame(minWidth: 44, minHeight: 44)
+          .frame(minWidth: 48, minHeight: 48)
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain).foregroundStyle(Color.woodMuted)
