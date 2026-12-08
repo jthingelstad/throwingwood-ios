@@ -282,7 +282,7 @@ extension Painter {
     }
     marks(scene)
     kidCones(scene)
-    pieces(scene)
+    pieces(scene, paint: .of(look))
     effects?.draw(ctx, projection)
     if (look == "minnesota" || look == "snow") && !still {
       let wind = scene.weatherWind ?? .zero
@@ -571,7 +571,7 @@ extension Painter {
         return q
       })
       s.look = "tournament"
-      pieces(s, shadows: !live)
+      pieces(s, paint: .of("tournament"), shadows: !live)
       pitchNumber(n.number, at: o + marker)
     }
   }
@@ -712,7 +712,7 @@ extension Painter {
     ctx.setLineCap(.round)
     marks(scene)
     kidCones(scene, KidLine.cone("bw"))
-    pieces(scene, paint: .mono)
+    pieces(scene, paint: .of("bw"))
     if let arc = scene.arc { trajectory(arc, ground: false) }
   }
 }

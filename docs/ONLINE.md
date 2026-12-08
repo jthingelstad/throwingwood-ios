@@ -214,14 +214,17 @@ Paint only: no physics, rule, golden hash or replay reads it, and the match engi
 never given it.
 
 What a served look reaches in the app today: every scene's ground (ScenePalette; Camping
-and Techno on the surface their entries describe), the kubb sets' paint (Paint), and the
-3D pieces' colours (`wood.piece`: bare wood, Mars wood, the crown, Camping's and Techno's
-pieces). What it does not reach yet: the flat renderer's piece tones (`PiecePaint` in
-SceneLook.swift: wood, king wood, stake, outline, king mark), which have never been read
-from `wood.palette` and differ from the engine's `scenes.<id>.wood`, `stake`, `ink` and
-`kingMark` (the day stake, for one), so taking them would change today's drawing; and
-Camping's and Techno's other surfaces, which the engine does not describe. Which tones
-the flat renderer should draw is a design call (Codex on #193).
+and Techno on the surface their entries describe), the kubb sets' paint (Paint), the 3D
+pieces' colours (`wood.piece`: bare wood, Mars wood, the crown, Camping's and Techno's
+pieces), and the flat renderer's piece tones (`PiecePaint.of`, app 2.1; Jamie, 2026-12-08):
+each scene's `wood`, `stake`, `ink` (the outlines and a daylight scene's hard shadows),
+`kingMark` and Black & White's `batonShade`, Minnesota reading snow's entry, on the iPhone,
+the iPad and the TV. The app's own tones in SceneLook.swift are only the fallback when the
+engine cannot answer. What it does not reach yet: Camping's gold king and its halos and
+Techno's team lights (`Night`, `Neon`: the engine's entries have no king wood or team
+lights; Techno's lights take a served `ink` and `kingMark` where they drew the bundled
+ones), the flat renderer's light and shadow directions, and Camping's and Techno's other
+surfaces, which the engine does not describe.
 
 ### Computer players
 
