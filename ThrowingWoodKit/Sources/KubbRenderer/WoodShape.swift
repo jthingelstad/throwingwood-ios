@@ -157,6 +157,10 @@ final class WoodEngine: @unchecked Sendable {
   static let shared = WoodEngine()
   private let lock = NSLock()
   private var engine: Engine?
+  private let store: UserDefaults
+
+  /// `store` keeps the served look (ServedLook), given to the engine as it is made.
+  init(store: UserDefaults = .standard) { self.store = store }
 
   func call(_ method: String, _ arg: [String: String]) throws -> String {
     lock.lock()
@@ -164,6 +168,8 @@ final class WoodEngine: @unchecked Sendable {
     if engine == nil {
       let e = try Engine(appVersion: "wood")
       _ = try e.call("new", json: #"{"mode":"practice"}"#)
+      // the kept served look, before anything reads a colour: it holds for this launch
+      ServedLook.adopt(e, store: store)
       engine = e
     }
     let data = try JSONSerialization.data(withJSONObject: arg, options: [.sortedKeys])

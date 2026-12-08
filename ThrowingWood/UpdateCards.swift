@@ -32,6 +32,8 @@ extension GameModel {
     settings = updates.settings
     // and the served name words, on the same few asks a day (NamesWordsCheck)
     Task { await NamesWordsCheck.shared.ask() }
+    // and the served look, kept for the next launch (LookCheck)
+    Task { await LookCheck.shared.ask() }
     Task { [weak self] in
       guard let self else { return }
       await updates.ask()

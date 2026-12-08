@@ -30,6 +30,7 @@ import simd
 
   func checkForUpdate() {
     Task { await NamesWordsCheck.shared.ask() }
+    Task { await LookCheck.shared.ask() }
     ErrorReporter.shared.isOn = { [weak self] in self?.updates.isOn(.errorReports) ?? true }
     show(updates)
     Task { [weak self] in

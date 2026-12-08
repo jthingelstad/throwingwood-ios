@@ -52,6 +52,8 @@ public enum PitchEndpoints {
   public static var versions: URL { site.appending(path: "versions.json") }
   /// The newest engine's name words (the web's docs/VERSIONS.md "/names-words.json").
   public static var namesWords: URL { site.appending(path: "names-words.json") }
+  /// How the game looks, served (the web's docs/VERSIONS.md "/look.json").
+  public static var look: URL { site.appending(path: "look.json") }
 
   public static var server: URL { server(from: nil) }
 
