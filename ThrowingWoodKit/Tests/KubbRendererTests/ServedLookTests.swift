@@ -111,3 +111,31 @@ import Testing
     #expect(PitchEndpoints.look.lastPathComponent == "look.json")
   }
 }
+
+/// Camping's and Techno's grounds read the engine's entries (Codex on #193), and the
+/// bundled entries are the app's own colours: nothing changes until a look is served.
+@Suite struct DarkGroundsTests {
+  func same(_ a: SceneGround, _ b: SceneGround) -> Bool {
+    a.pitch == b.pitch && a.rough == b.rough && a.speck == b.speck && a.sky == b.sky && a.line == b.line
+      && a.glow == b.glow && a.edge == b.edge && a.rim == b.rim && a.grid == b.grid && a.sheen == b.sheen
+      && a.floor == b.floor && a.pitchAlpha == b.pitchAlpha && a.gridAlpha == b.gridAlpha
+      && a.reflect == b.reflect && a.gridEvery == b.gridEvery
+  }
+
+  @Test func theBundledEntriesAreTheAppsColours() {
+    let night = SceneGround(
+      pitch: 0x284a3b, rough: 0x1a3329, speck: 0x10241b, sky: 0x02040b,
+      line: 0xe6f8ff, glow: 0x6fcfff, edge: 0x0b1813, rim: 0x04090a)
+    #expect(ScenePalette.values["night"] != nil)
+    #expect(same(Night.ground(.grass), night))
+    #expect(same(ScenePalette.served("night", over: SceneGround(pitch: 0, rough: 0, speck: 0, sky: 0, line: 0, glow: 0)), night))
+    let neon = Neon.ground(.grid)
+    #expect(neon.pitch == 0x0a3c50 && neon.grid == 0x1fd7ee && neon.floor == 0x02060c)
+    #expect(neon.pitchAlpha == 0.34 && neon.gridAlpha == 0.55 && neon.reflect == 0.26)
+  }
+
+  @Test func aSceneTheEngineLacksKeepsTheBase() {
+    let base = SceneGround(pitch: 1, rough: 2, speck: 3, sky: 4, line: 5, glow: 6)
+    #expect(same(ScenePalette.served("forest", over: base), base))
+  }
+}

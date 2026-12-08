@@ -179,9 +179,12 @@ enum Night {
   static func ground(_ s: Surface) -> SceneGround {
     switch s {
     case .grass, .grid, .foam:
-      SceneGround(
-        pitch: 0x284a3b, rough: 0x1a3329, speck: 0x10241b, sky: 0x02040b,
-        line: 0xe6f8ff, glow: 0x6fcfff, edge: 0x0b1813, rim: 0x04090a)
+      // the engine's `night` entry (wood.palette), so a served look reaches it
+      ScenePalette.served(
+        "night",
+        over: SceneGround(
+          pitch: 0x284a3b, rough: 0x1a3329, speck: 0x10241b, sky: 0x02040b,
+          line: 0xe6f8ff, glow: 0x6fcfff, edge: 0x0b1813, rim: 0x04090a))
     case .sand, .regolith:
       SceneGround(
         pitch: 0x6e6452, rough: 0x554c3e, speck: 0x3e372d, sky: 0x02040b,
@@ -209,10 +212,13 @@ enum Neon {
       // nothing organic: a faint grid a metre apart on a near-black floor that mirrors
       // what stands on it, the pitch a pane a shade lighter, the lines cyan light (the
       // web's palette.js NEON grid)
-      SceneGround(
-        pitch: 0x0a3c50, rough: 0, speck: 0, sky: 0, line: 0xd8feff, glow: 0x2be4ff,
-        pitchAlpha: 0.34, grid: 0x1fd7ee, gridEvery: 1, floor: 0x02060c, sheen: 0x0d3a4c, gridAlpha: 0.55,
-        reflect: 0.26)
+      // the engine's `neon` entry (wood.palette), so a served look reaches it
+      ScenePalette.served(
+        "neon",
+        over: SceneGround(
+          pitch: 0x0a3c50, rough: 0, speck: 0, sky: 0, line: 0xd8feff, glow: 0x2be4ff,
+          pitchAlpha: 0.34, grid: 0x1fd7ee, gridEvery: 1, floor: 0x02060c, sheen: 0x0d3a4c, gridAlpha: 0.55,
+          reflect: 0.26))
     case .grass:
       SceneGround(
         pitch: 0x04242e, rough: 0, speck: 0, sky: 0, line: 0xc8fdff, glow: 0x2be4ff,
