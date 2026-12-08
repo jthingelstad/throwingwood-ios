@@ -408,7 +408,20 @@ other name it is sent and refuses a document or a start that names one.
   many of each, the platform, the marketing version and a random key made each UTC day and
   held in memory only. No identifier, name, pitch code, score or anything typed; nothing
   from a Debug build, a simulator or a test; nothing from inside a Kid match but its start
-  and finish. The Apple Vision Pro app sends nothing else.
+  and finish.
+- From 2.1, an error the app catches where it stops it (the engine's call, a decode, a
+  task's top) goes to the API's `report` as `kind: "error"` (the web's backend/api/API.md
+  "An error report from an app"; `ErrorReporter`): the error's type and description,
+  `Module/File.swift:line` frames, the app's version and build, the engine's version, the
+  platform and which part of the app it was in. URL queries, pitch codes, UUIDs and home
+  folder names are scrubbed out first. No name, member id, pitch code, device model, OS
+  version, locale or anything typed. Each distinct error once a launch, at most 5 a launch
+  and 20 a day a device, never retried, from Release builds on devices only, and none while
+  `/versions.json`'s `errorReports` is false. On the iPhone and iPad a crash of the same
+  build is told the same way on the next launch, from MetricKit (`CrashReports`): "Crash:"
+  with the exception type, the signal and an Objective-C exception's class, never the
+  stack, its addresses or any text. All three apps send these; the Apple Vision Pro app
+  sends nothing else.
 - A match against the computer leaves the phone only when the player presses SHARE AND
   MAKE THE REEL on its share card. That sends the finished match (its options, actions
   and result) under the generated name picked on the card to the API, which checks the
@@ -437,7 +450,8 @@ Answer **Yes** to data collection and **No** to tracking. There are no ad or ana
 | Identifiers — Device ID | App Functionality | A persistent random id in this installation's defaults identifies the member on a pitch of an older, shorter code; a pitch of a 12 character code gets a random id of its own. The key the pitch gives each member is kept in the Keychain for that pitch. |
 | User Content — Gameplay Content | App Functionality, Analytics | Teams, generated names, actions, board state and scores support play, shared replays and analysis of recorded games. |
 | User Content — Customer Support | App Functionality | A player can send free text privately to the developer: two answers about a throw, or one box of any other feedback. |
-| Diagnostics — Other Diagnostic Data | App Functionality | The report includes build, engine, viewport, time, and game state needed to reproduce the throw. |
+| Diagnostics — Other Diagnostic Data | App Functionality | The report includes build, engine, viewport, time, and game state needed to reproduce the throw. From 2.1 the apps' error reports too (no id, name or code). |
+| Diagnostics — Crash Data | App Functionality | From 2.1: a crash's exception type and signal, told on the next launch (iPhone and iPad). Not linked to the user. |
 | Usage Data — Product Interaction | Analytics | Counts of screens shown and actions taken, from a fixed list, with the platform, the marketing version and a random key for the UTC day. Not linked to the user. |
 
 **Contact Info — Name** comes off: no name the person types is collected; a generated
@@ -448,6 +462,17 @@ device or player id, no name and no code, only fixed names and how many, and the
 is random, made fresh each UTC day and on each launch, and kept nowhere (Apple's own
 example of protection is stripping identifiers before collection; nothing ties the counts
 back to anyone). Even a report with substituted member IDs can be joined back to the game by pitch and document version. Mark tracking **No** for each type. Ordinary aim and HOLLER's preset phrases and emoji are transient. The app requests no contacts, location, photos, microphone, advertising identifier or payments. Its add-only `NSPhotoLibraryAddUsageDescription` is there for the share sheet's Save Video on a highlight reel; iOS asks then, and the app never reads the library. A reel request sends only the pitch code and the version number of its kept match, and the video is downloaded from the site. Review the public privacy-policy URL and these answers against the submitted build. [Apple's privacy definitions](https://developer.apple.com/app-store/app-privacy-details/)
+
+### From 2.1: error reports and crashes (the owner's App Store Connect change)
+
+The apps' error reports (above) are **Diagnostics — Other Diagnostic Data**, already on the
+label for feedback, linked, App Functionality: the label stays as it is for them. The one
+change is the owner's to make in App Store Connect before 2.1 goes to the App Store: add
+**Diagnostics — Crash Data**, used for **App Functionality**, **not linked** to the user,
+**not** used for tracking (MetricKit's crash type and signal on the iPhone and iPad). The
+manifests already say it: the iPhone's declares Crash Data not linked; the Apple TV's and
+Vision Pro's declare Other Diagnostic Data not linked (`PrivacyManifestTests`). The web's
+privacy page should say that the apps send their errors and crashes; that is the web's.
 
 ### From 1.8.0: one label for three apps
 
@@ -469,10 +494,11 @@ already says what the counts send (its pull request 225).
   own on a pitch of a 12 character code, which every pitch it makes has; an observer id of
   its own when it watches), the key the pitch gave it (Keychain), presence, the engine it
   carries, and the match's actions for the computer players it runs. It reads
-  `/versions.json`. It has no Send feedback, no share and no highlight reel.
-- **Apple Vision Pro** sends only the counts: it has no online play. Besides the counts it
-  reads `/versions.json` (from 2.1), a plain GET in an ephemeral session that carries
-  nothing of the player's, and so collects nothing. Hand tracking and world tracking stay on the device and are never
+  `/versions.json`, and from 2.1 sends its error reports. It has no Send feedback, no share
+  and no highlight reel.
+- **Apple Vision Pro** sends only the counts and, from 2.1, its error reports: it has no
+  online play. It also reads `/versions.json` (from 2.1), a plain GET in an ephemeral
+  session that carries nothing of the player's. Hand tracking and world tracking stay on the device and are never
   stored or sent, so the label's Body (Hands) and Surroundings types do not apply. Its
   score sheet's Share is the system share sheet, the player's own choice of destination.
 

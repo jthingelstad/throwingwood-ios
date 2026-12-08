@@ -299,7 +299,8 @@ the Apple apps mirror"), and nothing else:
   `bestOf`: a lobby this device hosts has no Games row and starts on one game (a kept best
   of is not put on it; a series already on a pitch plays on); `holler`: HOLLER is neither
   sent nor shown on a pitch joined while it is off (a pitch joined keeps the switch it was
-  joined with, so nothing goes mid-match); `errorReports`: no error reports. Tests:
+  joined with, so nothing goes mid-match); `errorReports`: no error reports
+  (docs/DISTRIBUTION.md, "Data that leaves the device"). Tests:
   `RemoteSettingsTests`, `BestOfTests.withBestOfOffTheLobbyOffersOneGame`.
 - **The announcement**: 1 to 120 characters, not blank, no control character or line
   break; shown as plain text (`Text(verbatim:)`, no Markdown, no link detection) in the

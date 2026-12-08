@@ -77,6 +77,18 @@ import SwiftUI
   }
   /// A feature's switch: on unless the file says exactly false.
   func isOn(_ feature: RemoteFeature) -> Bool { settings?.isOn(feature) ?? true }
+  /// A caught error to the api's `report` (ErrorReporter: release device builds, within
+  /// its caps, while versions.json's `errorReports` is on).
+  private func reportError(_ error: Error, fileID: String = #fileID, line: Int = #line) {
+    let mode: ErrorMode =
+      switch screen {
+      case .start, .games: .home
+      case .pitch: online?.observing == true ? .observe : .pitch
+      case .play: .solo
+      }
+    ErrorReporter.shared.report(
+      error, engine: online?.board.engine.engineVersion, mode: mode, fileID: fileID, line: line)
+  }
   /// The pitch server a new pitch joins on (a joined pitch keeps its own).
   private var server: URL { PitchEndpoints.server(from: settings) }
   @ObservationIgnored private var audio: PitchAudio?
@@ -156,6 +168,9 @@ import SwiftUI
       // the switch turned off while the list was open: no more asks (a code still watches)
       if !$0.isOn(.openGames) { self?.stopOpenGames() }
     }
+    #if os(tvOS)
+      ErrorReporter.shared.isOn = { [weak self] in self?.isOn(.errorReports) ?? true }
+    #endif
   }
 
   #if os(tvOS)
@@ -283,6 +298,7 @@ import SwiftUI
         online = game
         if active { game.connect() }
       } catch {
+        reportError(error)
         notice = error.localizedDescription
         screen = .start
         syncIdle()
@@ -379,7 +395,10 @@ import SwiftUI
           AppCounter.shared.count(.action(Self.kid(game) ? .matchStartedKid : DisplayDevice.matchStarted))
           return
         }
-      } catch { game.note = "Could not start the match." }
+      } catch {
+        reportError(error)
+        game.note = "Could not start the match."
+      }
       // not started (the lineup changed under it, a refusal): a kiosk counts down again
       countdown = KioskCountdown()
     }
@@ -839,7 +858,10 @@ import SwiftUI
     syncView(board, size: size)
     recorder.before(board)
     var drew = false
-    do { drew = try game.tick(dt) } catch { game.note = error.localizedDescription }
+    do { drew = try game.tick(dt) } catch {
+      reportError(error)
+      game.note = error.localizedDescription
+    }
     recorder.after(board, dt: dt)
     let reduced = UIAccessibility.isReduceMotionEnabled
     if replay == nil, !board.playing, game.stage == .match {
