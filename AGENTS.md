@@ -44,7 +44,11 @@ this file. The workstream's state is `STATE.md` in the private `throwingwood` re
 
 ## The version a player sees
 
-`<app version> (<engine version>)`, e.g. `1.11.0 (1.13.7)`, built in one place,
+`<app version> (<engine version>)`, e.g. `2.0.0 (1.13.10)`, and the app's version alone
+when the engine has the same number, `2.1.0` (Jamie, 2026-12-08: the engine's version
+follows the release, kubb-engine docs/VERSIONING.md "Versions follow the release"). "Also
+plays" in the detail lines names the previous release's engine when the build carries it.
+Built in one place,
 `VersionLabel` (KubbRenderer), from `VERSION` and the carried engine's `engineVersion`
 (read from the engine, never typed). The build number is a detail line (`build 496`). It is
 at the foot of the menus and in a feedback report's `build.label`, never on the pitch wire,
