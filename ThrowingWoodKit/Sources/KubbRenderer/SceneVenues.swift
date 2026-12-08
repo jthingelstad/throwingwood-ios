@@ -11,7 +11,7 @@ extension Painter {
     let court = scene.surface == .foam
     let turn = projection.turned ? -1.0 : 1.0
     let sun = V3(-0.55 * turn, 0.75 * turn, 0.32)
-    var lighting = PiecePaint.day
+    var lighting = PiecePaint.of(court ? "court" : "mars")
     if court {
       lighting.shadowX = 0.23
       lighting.shadowY = -0.13

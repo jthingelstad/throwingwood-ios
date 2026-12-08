@@ -70,9 +70,18 @@ public enum SceneID {
   }
 }
 
-/// The tones a piece's faces take, by how they face the light (the web's WOOD).
-struct Tones {
+/// The tones a piece's faces take, by how they face the light (the web's WOOD; the keys of
+/// a scene's `wood` and `stake` in the engine's palette).
+struct Tones: Equatable {
   let top, light, shade, end, endShade, grain, grainShade, ring, bevel: Int
+
+  /// These tones with each one `entry` has (a palette's `wood` or `stake`) in its place.
+  func served(_ entry: [String: Int]) -> Tones {
+    Tones(
+      top: entry["top"] ?? top, light: entry["light"] ?? light, shade: entry["shade"] ?? shade,
+      end: entry["end"] ?? end, endShade: entry["endShade"] ?? endShade, grain: entry["grain"] ?? grain,
+      grainShade: entry["grainShade"] ?? grainShade, ring: entry["ring"] ?? ring, bevel: entry["bevel"] ?? bevel)
+  }
 }
 
 /// How a scene lights one piece (the neon's litOf): its edges, bevel and band.
@@ -82,25 +91,31 @@ struct Lit {
 }
 
 /// A scene's light and paint for the pieces (the web's DAYLIGHT and DAY_PAINT,
-/// or a look's `light` and `paint`).
+/// or a look's `light` and `paint`). The tones, outline, king's marks and Black & White's
+/// baton shade are the engine's (`wood.palette`'s `wood`, `stake`, `ink`, `kingMark`,
+/// `batonShade`; Jamie, 2026-12-08), so a served look recolours them: `of` reads them. The
+/// constants below are the fallback when the engine cannot answer, and the light and
+/// shadows, which the engine does not describe.
 struct PiecePaint {
   let isDay: Bool
-  let wood, kingWood, stake: Tones
-  let outline, kingMark: Int
+  var wood, kingWood, stake: Tones
+  var outline, kingMark: Int
   var light: V3
   let awayBelow, topAbove: Double
   /// Shadows fall this far along x and y per metre of height.
   var shadowX, shadowY: Double
   var shadowFill: Int
   let shadowAlpha: Double
-  let litOf: (@Sendable (Piece) -> Lit)?
+  var litOf: (@Sendable (Piece) -> Lit)?
   /// The teams' bands on the kubbs (the Playdate draws none: Black & White).
   var teamBands = true
+  /// A plain baton's shaded side (Black & White's `batonShade`); the outline when nil.
+  var batonShade: Int? = nil
 
   static let dayWood = Tones(
     top: 0xf6e4bf, light: 0xecd2a0, shade: 0xb88a4f, end: 0xe2bf86, endShade: 0xa87a42,
     grain: 0xc79d63, grainShade: 0x8d6535, ring: 0xc0935a, bevel: 0xfff3d8)
-  /// The day exactly as Wood.swift always drew it (RendererTests pins it).
+  /// The day as Wood.swift drew it before the engine's tones: the fallback.
   static let day = PiecePaint(
     isDay: true, wood: dayWood, kingWood: dayWood,
     stake: Tones(
@@ -148,13 +163,52 @@ struct PiecePaint {
     return p
   }()
 
-  static func of(_ look: String) -> PiecePaint {
+  /// The app's own paint for a scene's look: the fallback, and the light and shadows.
+  static func bundled(_ look: String) -> PiecePaint {
     switch look {
     case "night": night
     case "neon": neon
     case "bw": mono
     default: day
     }
+  }
+
+  /// A scene's paint for its pieces: the engine's tones for the scene (`ScenePalette.pieces`,
+  /// a served look included; minnesota reads snow's) over the app's own; the app's own alone
+  /// when the engine cannot answer; a look this build does not draw is the day's. Read once
+  /// a launch, as the grounds are.
+  static func of(_ look: String) -> PiecePaint {
+    engines[look] ?? engines["day"]!
+  }
+  private static let engines: [String: PiecePaint] = Dictionary(
+    uniqueKeysWithValues: SceneID.drawn.union(["day"]).map { look in
+      (look, bundled(look).served(ScenePalette.pieces[ScenePalette.id(look)]))
+    })
+
+  /// This paint with an engine entry's tones laid over it: `wood` and `stake` key by key,
+  /// `ink` the outline (and a daylight scene's hard shadows, which are ink), `kingMark`,
+  /// `batonShade`. A king painted apart from the wood (Camping's gold: the engine has no such
+  /// entry) keeps its own; a scene's own lights (Techno's) take the new outline and king's
+  /// marks where they drew the old. Nil changes nothing.
+  func served(_ e: ScenePalette.PieceEntry?) -> PiecePaint {
+    guard let e else { return self }
+    var p = self
+    p.wood = wood.served(e.wood)
+    p.kingWood = kingWood == wood ? p.wood : kingWood
+    p.stake = stake.served(e.stake)
+    p.outline = e.ink ?? outline
+    if shadowFill == outline { p.shadowFill = p.outline }
+    p.kingMark = e.kingMark ?? kingMark
+    p.batonShade = e.batonShade ?? batonShade
+    if let lit = litOf, p.outline != outline || p.kingMark != kingMark {
+      let swaps = Dictionary([(outline, p.outline), (kingMark, p.kingMark)], uniquingKeysWith: { a, _ in a })
+      p.litOf = { piece in
+        let l = lit(piece)
+        func s(_ c: Int) -> Int { swaps[c] ?? c }
+        return Lit(ink: s(l.ink), bevel: s(l.bevel), band: l.band, bandDeep: l.bandDeep)
+      }
+    }
+    return p
   }
 }
 

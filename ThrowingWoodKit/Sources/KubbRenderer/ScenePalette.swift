@@ -63,6 +63,35 @@ enum ScenePalette {
     return s
   }
 
+  /// A scene's piece tones as the engine has them (`wood`, `stake`, `ink`, `kingMark`,
+  /// `batonShade`; core/palette): what `PiecePaint.of` lays over the app's own.
+  struct PieceEntry: Equatable {
+    var wood: [String: Int] = [:], stake: [String: Int] = [:]
+    var ink, kingMark, batonShade: Int?
+  }
+
+  /// Each scene's piece tones by id, from the app's wood engine; empty when it cannot answer.
+  static let pieces: [String: PieceEntry] = pieces(from: .shared)
+
+  /// Each scene's piece tones by id, as `wood` answers them.
+  static func pieces(from wood: WoodEngine) -> [String: PieceEntry] {
+    guard let json = try? wood.call("wood.palette", [:]),
+      let root = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+      let scenes = root["scenes"] as? [String: Any]
+    else { return [:] }
+    func rgb(_ v: Any?) -> Int? {
+      guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
+      return n.intValue
+    }
+    func tones(_ v: Any?) -> [String: Int] { ((v as? [String: Any]) ?? [:]).compactMapValues(rgb) }
+    return scenes.compactMapValues { scene in
+      guard let s = scene as? [String: Any] else { return nil }
+      return PieceEntry(
+        wood: tones(s["wood"]), stake: tones(s["stake"]), ink: rgb(s["ink"]), kingMark: rgb(s["kingMark"]),
+        batonShade: rgb(s["batonShade"]))
+    }
+  }
+
   /// The palette's id for a scene's look; the app's Snow is "minnesota" in its catalogue.
   static func id(_ look: String) -> String { look == "minnesota" ? "snow" : look }
 

@@ -205,7 +205,7 @@ extension Painter {
   /// after the shadows and under the pieces (a scene's halos), `baton`: a scene's
   /// own baton.
   func pieces(
-    _ scene: PitchScene, paint pp: PiecePaint = .day, shadows drawShadows: Bool = true, fire: V3? = nil,
+    _ scene: PitchScene, paint pp: PiecePaint = .of("day"), shadows drawShadows: Bool = true, fire: V3? = nil,
     before: (([Projected]) -> Void)? = nil, baton sceneBaton: ((Solid, Double) -> Void)? = nil
   ) {
     var all = scene.items
@@ -301,7 +301,7 @@ extension Painter {
     let tall = projection.k * projection.c.f * 2 * s.extents.z / s.depth
     let width = min(3.4, max(1, tall / 20))
     if item.kind == "baton" {
-      if let sceneBaton { sceneBaton(s, width) } else { baton(s, width: width) }
+      if let sceneBaton { sceneBaton(s, width) } else { baton(s, width: width, paint: pp) }
       return
     }
     let king = item.kind == "king"
@@ -488,7 +488,8 @@ extension Painter {
   // Circular cross sections in world space. A baton is plain wood in every set,
   // with no bands (Jamie, 2026-11-20: "Batons are always plain and never
   // changed for the set."); the end cap shows its turn in flight.
-  private func baton(_ s: Solid, width: Double) {
+  private func baton(_ s: Solid, width: Double, paint pp: PiecePaint) {
+    let tones = pp.wood
     let c = s.piece.center
     let axis = s.axes[2]
     func section(_ t: Double, radius: Double = 0.022) -> [CGPoint] {
@@ -501,28 +502,28 @@ extension Painter {
     let a = section(0)
     let b = section(1)
     let body = path(hull(a + b))
-    fill(body, 0xecd2a0)
+    fill(body, tones.light)
     let eye = simd_normalize(projection.c.eye - c)
     let normal = cross(axis, eye)
     if simd_length(normal) > 1e-8 {
       let side = simd_normalize(normal) * (dot(normal, light) > 0 ? -0.022 : 0.022)
       func edge(_ t: Double, _ r: Double) -> V3 { c + axis * ((t - 0.5) * 0.3) + side * r }
-      fill(poly([edge(0, 0.25), edge(1, 0.25), edge(1, 1), edge(0, 1)]), ink, alpha: 0.32)
+      fill(poly([edge(0, 0.25), edge(1, 0.25), edge(1, 1), edge(0, 1)]), pp.batonShade ?? pp.outline, alpha: 0.32)
     }
     let projectedRadius = s.extents.x * projection.c.f * projection.k / s.depth
     if projectedRadius > 3 && simd_length(normal) > 1e-8 {
       let side = simd_normalize(normal) * (dot(normal, light) > 0 ? 0.011 : -0.011)
       stroke(
-        line(c - axis * 0.15 + side, c + axis * 0.15 + side), 0xfff3d8,
+        line(c - axis * 0.15 + side, c + axis * 0.15 + side), tones.bevel,
         max(width * 0.6, projectedRadius * 0.18))
     }
-    stroke(body, ink, width)
+    stroke(body, pp.outline, width)
     let t = dot(axis, eye) > 0 ? 1.0 : 0
     let cap = path(t == 1 ? b : a)
-    fill(cap, 0xe2bf86)
-    stroke(cap, ink, width * 0.7)
+    fill(cap, tones.end)
+    stroke(cap, pp.outline, width * 0.7)
     if projectedRadius > 6 {
-      for r in [0.35, 0.68] { stroke(path(section(t, radius: 0.022 * r)), 0xc0935a, width * 0.45) }
+      for r in [0.35, 0.68] { stroke(path(section(t, radius: 0.022 * r)), tones.ring, width * 0.45) }
     }
   }
 }
