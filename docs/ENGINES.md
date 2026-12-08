@@ -2,26 +2,62 @@
 
 ## The rule
 
-The app carries the newest engine only (the owner, 2026-12-01: "No person other than me
-has played any of these. Just drop backward compatibility and playing saved games as a
-requirement until we get further along."). App 1.9.0 carries engine 1.13.0 and nothing
-else: every solo match, practice and pitch plays on it. Main carries 1.13.10 (the same matches: every hash
+**The Apple apps carry their own release's engine and the previous release's** (Jamie,
+2026-12-08: "Yeah, this is the right approach"; the web's docs/ENGINES.md and kubb-engine
+docs/VERSIONING.md "Versions follow the release": engines overlap again from 2.0, and
+engine 2.1 comes with app 2.1). App 2.1 will carry engine 2.1 and 1.13, so the App
+Store's 2.0.0 (engine 1.13) and 2.1 share a pitch while people update.
+
+- **The newest** plays everything new: every solo match, practice, watch and a pitch of
+  players who carry it.
+- **The previous release's** is used only where a match is on it: a pitch whose engine
+  is it (`pitch.engineFor`, the newest engine every player and the host carry: the older
+  one when a player carries nothing newer), and a kept unfinished match against the
+  computer made on it, which is carried on on its own engine (Jamie agreed, 2026-12-08). A
+  shared replay or a watched pitch on it opens on it too, since it is carried.
+- **Anything older** than the two is an old match, as below.
+
+Until 2.1 the app carries 1.13 alone: `OLDER` is empty and the plumbing is tested with a
+second engine made at test time (`EngineCatalog.withOlderCopy`: the newest's Lua under the
+version one minor below, as the web's tests make theirs; `EngineCatalogTests`,
+`TwoEnginesTests`, `TwoEnginesSoloTests`, and scripts/test-vendor-engine.sh's older tag).
+
+From 2026-12-01 to 2026-12-08 the app carried the newest engine only (the owner,
+2026-12-01: "No person other than me has played any of these. Just drop backward
+compatibility and playing saved games as a requirement until we get further along."). App
+1.9.0 carries engine 1.13.0 and nothing else. Main carries 1.13.10 (the same matches: every hash
 holds), which adds best of N on a pitch (1.13.1, not yet offered by the app), the TV camera (1.13.2, docs/MATCH.md) the Court's live neighbours playing inside their boards (1.13.4) the pieces as 3D models (1.13.5, which the Vision Pro draws) the king's carved crown (1.13.6) and the scenes' colours (1.13.7, `wood.palette`: every scene's ground on the iPhone, TV and Vision Pro, ScenePalette.swift) and the stake's model, the pitch's lines, the sets' names, brighter Beach and Tournament lines and a shallower crown (1.13.8, `wood.field`, PitchField.swift), and stricter checks of a replayed or rebuilt match (1.13.9 and 1.13.10, no integration change).
 
 | Engine | Reference corpus | Why the app carries it |
 | --- | --- | --- |
 | 1.13.10 | 1.13.0, 34 matches / 1,289 actions (a hash-neutral patch keeps 1.13.0's corpus) | Every match. 1.13.10: shared match setup for replay and rebuild, and each golden match's winner and turn count checked. 1.13.9: shared namespace routing and byte-string hashing. 1.13.8: the stake's model (`wood.piece` kind stake), the pitch's lines (`wood.field`), the sets' order and names, Beach's lines rope brown and the Tournament's grass deeper, the king's crown a third shallower. 1.13.7: the scenes' colours (`wood.palette`). 1.13.6: the king's crown carved in its model. 1.13.5: the pieces as 3D models (`wood.piece`). 1.13.4: the Court's neighbours (`neighbours.open` with scene "court", layout "row", count 2) play inside their boards. 1.13.3: the watch cameras moved into the core (`core/watch.lua`) and HOW TO THROW walks the timed throw. 1.13.2: watch cameras for the other side's throws (`setView`'s `watch`). 1.13.1: best of N on a pitch. 1.13.0: Default aims that keep the king out of the line (a person's kubbs thrown in start to one side; a baton's circle and an unset stance avoid a line through the king) and `aim.kingInLine` for the warning, the inkast aimed by the re-measured tables, the computer's baton to go thrown with its current hand, every pitch flat, the pitch does not change during a match, the Court is a foam mat, Black & White is grass alone. |
 
-The decision lives in `TAG` in `scripts/vendor-engine.sh`, which vendors that release
-byte for byte into `ThrowingWoodKit/Sources/KubbEngine/Engine/` and its golden driver and
-corpus into `ThrowingWoodKit/Tests/KubbEngineTests/Fixtures/golden/`. `check` (in CI)
-verifies every source file against the engine manifest. Sync records the tag, corpus
-version, match count and both golden file digests in `golden/pin.json`. The Swift tests
-play each pinned match. After a build, `scripts/vendor-engine.sh check-artifact <app>`
-checks the engine in that app against the vendored files and rejects a stale `Engines/`
-resource. TestFlight runs this on the archived app before export. To take a new release,
-set `TAG`, run `scripts/vendor-engine.sh sync`, then run the tests
-(AGENTS.md); the old one goes with it.
+The decision lives in `TAG` and `OLDER` in `scripts/vendor-engine.sh`. `TAG` is
+vendored byte for byte into `ThrowingWoodKit/Sources/KubbEngine/Engine/` and its golden
+driver and corpus into `ThrowingWoodKit/Tests/KubbEngineTests/Fixtures/golden/`; `OLDER`,
+the previous release's tag (at most one, a minor below `TAG`'s; empty today), into
+`Sources/KubbEngine/Engines/<major.minor>/` and
+`Tests/KubbEngineTests/Fixtures/engines/<major.minor>/golden/`. Sync writes
+`Sources/KubbEngine/Supported.swift` (`Engine.supportedOlder`) from `OLDER`, so a stale
+build's leftover `Engines/` folder is never carried (`EngineCatalog.bundled`). `check` (in
+CI) verifies every source file of both against its engine manifest, each corpus against
+its own pin, Supported.swift against `OLDER`, that Package.swift copies `Engines` exactly
+when `OLDER` names an engine, and that nothing else sits under `Engines/` or
+`Fixtures/engines/`. Sync records the tag, corpus version, match count and both golden
+file digests in each `golden/pin.json`. The Swift tests play each carried engine's pinned
+matches against its own corpus (`GoldenTests`). After a build, `scripts/vendor-engine.sh
+check-artifact <app>` checks the engines in that app against the vendored files: the
+newest, `OLDER`'s, and no other folder in `Engines/`. TestFlight runs this on the archived
+app before export.
+
+- **A patch of the newest** (hash-neutral, 2.1.1): set `TAG`, run `sync`, then the tests
+  (AGENTS.md).
+- **A new release's engine** (app 2.1 takes engine 2.1): move the old `TAG` into
+  `OLDER` (`OLDER=(v1.13.10)`), set `TAG=v2.1.0`, add `.copy("Engines")` to the
+  `KubbEngine` target in Package.swift, run `sync`, then the tests. The release before's
+  engine goes from `OLDER` at the same time: the app never carries more than two.
+- **Stop carrying the older engine**: empty `OLDER`, take the copy out of Package.swift,
+  run `sync`.
 
 Engines 1.9, 1.8, 1.7, 1.5 and 1.4 went with app 1.7.0 on 2026-12-01. Engine 1.10 shares
 no match with them (kubb-engine CHANGELOG 1.10.0: its snapshot's engine tag refuses a 1.9
@@ -36,6 +72,7 @@ CHANGELOG 1.13.0), so a 1.12 save, replay or pitch is an old match as well.
 ## A match from an older engine
 
 A match belongs to the engine it was started on (its `match.engine` major.minor). One made
+on a carried engine, the newest or the previous release's, plays on it. One made
 on an engine this build does not carry is never played, replayed or reopened here: every
 place one can be opened says `VersionWords.oldMatch` ("This match was made on an older
 version of the game and can no longer be replayed.") and breaks nothing around it; the
@@ -58,13 +95,15 @@ Tests: `SoloTrailTests` (`aKeptMatchOnAnOlderEngineIsRefused`,
 `aFinishedMatchOnAnOlderEngineIsRefused`, `aSharedReplayOnAnOlderEngineIsRefused`),
 `EnginesTests` and `VersionWordsTests`.
 
-## The multi-engine plumbing left in place
+## The multi-engine plumbing
 
-The per-engine loader still works with an empty older set and could go in a follow-up:
-`Engine.carried` (now the newest alone), `Engine(minor:)`, `Engine.bundledOlder`,
-`EngineShelf` and the per-minor engines in `PitchController` and
-`PitchSession.useEngine`, the online engine negotiation (`pitch.announce`,
-`pitch.engineFor`, the version cards), `VersionLabel`'s "Also plays" line, the session's
+The per-engine loader is the two-engine rule's: `EngineCatalog` (`bundled`, the newest and
+`Engine.supportedOlder`; a test's own with `withOlderCopy`), `Engine.carried` (its list),
+`Engine(minor:catalog:)`, `Engine.bundledOlder`, `EngineShelf(appVersion:catalog:)` and
+the per-minor engines in `PitchController` and `PitchSession.useEngine` (a session's
+`catalog`), the online engine negotiation (`pitch.announce` with both engines,
+`pitch.engineFor`, the version cards), and `VersionLabel`'s "Also plays" line. What could
+still go in a follow-up: the session's
 fallbacks for engines before 1.5 (no `applyFrom`, `rebuild` or `slices`; the 1.0 raise
 camera; no throw levels), the Minnesota scene's drawing, and the practice `setSurface`
 call (`PitchSession.surface`), which no screen offers now. From engine 1.11.0 every pitch

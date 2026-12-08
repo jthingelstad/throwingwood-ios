@@ -74,10 +74,13 @@ struct GoldenPin: Decodable {
   let corpus: String
   let matches: Int
 
-  static let shared: Self = {
-    let url = Bundle.module.url(forResource: "Fixtures/golden/pin", withExtension: "json")!
+  static let shared = load(minor: Engine.newest)
+
+  /// The pin vendored with the carried engine of major.minor `minor`.
+  static func load(minor: String) -> Self {
+    let url = Bundle.module.url(forResource: goldenFolder(minor) + "/pin", withExtension: "json")!
     return try! JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
-  }()
+  }
 }
 
 /// One golden match on one carried engine.
@@ -87,7 +90,11 @@ struct GoldenCase: Sendable, CustomTestStringConvertible {
   var testDescription: String { "\(minor) #\(index + 1)" }
 }
 
-let goldenCases = (0..<GoldenPin.shared.matches).map { GoldenCase(minor: Engine.newest, index: $0) }
+/// Every carried engine's golden matches, each against its own corpus: the newest's, and
+/// the previous release's while the build carries it (docs/ENGINES.md).
+let goldenCases = Engine.carried.flatMap { minor in
+  (0..<GoldenPin.load(minor: minor).matches).map { GoldenCase(minor: minor, index: $0) }
+}
 
 /// Arguments where Apple's libm and musl's round the last bit differently,
 /// with the web's answers (`Fixtures/math-probe.json`).
@@ -149,25 +156,32 @@ let appleLibmProof = ProcessInfo.processInfo.environment["KUBB_APPLE_LIBM_PROOF"
     #expect(engine.luaVersion == "Lua 5.4.5")
   }
 
-  /// The newest engine alone, with its own reference corpus (the owner, 2026-12-01:
-  /// "Just drop backward compatibility"; docs/ENGINES.md).
+  /// This release's engine and, while `OLDER` names it, the previous release's, each with
+  /// its own reference corpus and pin (Jamie, 2026-12-08: "the Apple apps carry their own
+  /// release's engine and the previous release's"; docs/ENGINES.md).
   @Test func everyCarriedEngineHasItsOwnCorpus() throws {
     let minor = try #require(Engine.majorMinor(String(GoldenPin.shared.tag.dropFirst())))
-    #expect(Engine.carried == [minor])
-    #expect(try Engine(minor: minor, appVersion: testAppVersion).minor == minor)
-    for gone in ["1.12", "1.11", "1.10", "1.9", "1.8", "1.7", "1.5", "1.4", "1.0", "0.18", "0.9"] {
+    #expect(Engine.carried == [minor] + Engine.supportedOlder)
+    #expect(Engine.supportedOlder.count <= 1)
+    for mm in Engine.carried {
+      let engine = try Engine(minor: mm, appVersion: testAppVersion)
+      let pin = GoldenPin.load(minor: mm)
+      #expect(engine.minor == mm && pin.tag == "v" + engine.engineVersion)
+      #expect(Corpus.load(minor: mm).matches.count == pin.matches && pin.matches > 0)
+    }
+    for gone in ["1.11", "1.10", "1.9", "1.8", "1.7", "1.5", "1.4", "1.0", "0.18", "0.9"] where !Engine.carried.contains(gone) {
       #expect(throws: EngineError.notCarried(gone)) { try Engine(minor: gone, appVersion: testAppVersion) }
     }
   }
 
-  /// The bundle holds no older engine. SwiftPM leaves a resource folder in a built bundle
-  /// when Package.swift stops copying it, so a cached or earlier build kept 0.9, 0.8 and
-  /// 0.7 after they were dropped (CI, 2026-11-21). They are never carried; this says the
-  /// build is stale.
+  /// The bundle holds no older engine beyond the one `OLDER` names. SwiftPM leaves a
+  /// resource folder in a built bundle when Package.swift stops copying it, so a cached
+  /// or earlier build kept 0.9, 0.8 and 0.7 after they were dropped (CI, 2026-11-21).
+  /// They are never carried; this says the build is stale.
   @Test func theBundleHoldsOnlyTheSupportedEngines() {
-    let stale = Engine.bundledOlder.keys.sorted()
+    let stale = Engine.bundledOlder.keys.filter { !Engine.supportedOlder.contains($0) }.sorted()
     #expect(stale.isEmpty, "stale build: \(stale) in the bundle; remove the built bundles and build again")
-    #expect(Engine.carried == [Engine.newest])
+    #expect(Engine.carried == [Engine.newest] + Engine.supportedOlder)
   }
 
   /// The arguments where Apple's libm and musl's round the last bit

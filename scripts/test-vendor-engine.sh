@@ -29,11 +29,11 @@ sync="$client/scripts/vendor-engine.sh"
 diff -qr "$root/$engine" "$client/$engine"
 diff -qr "$root/$golden" "$client/$golden"
 
-# Keep recognizable prior data, including legacy paths, to catch partial replacement.
+# Keep recognizable prior data, including the generated list, to catch partial replacement.
 echo previous > "$client/$engine/LICENSE"
 echo previous > "$client/$golden/drive.lua"
-legacy=$(dirname "$client/$engine")/Supported.swift
-echo previous > "$legacy"
+supported=$(dirname "$client/$engine")/Supported.swift
+echo previous > "$supported"
 cp -R "$client/ThrowingWoodKit" "$temp/before"
 expect_failure() {
   if "$sync" sync; then echo "invalid sync unexpectedly succeeded" >&2; exit 1; fi
@@ -53,7 +53,7 @@ snapshot
 mkdir "$temp/bin"
 cat > "$temp/bin/mv" <<'STUB'
 #!/bin/bash
-case $1 in */.vendor-engine.sync/golden) exit 1 ;; esac
+case $1 in */.vendor-engine.sync/fix/golden) exit 1 ;; esac
 exec /bin/mv "$@"
 STUB
 chmod +x "$temp/bin/mv"
@@ -62,4 +62,82 @@ PATH="$temp/bin:$PATH" expect_failure
 "$sync" check
 diff -qr "$root/$engine" "$client/$engine"
 diff -qr "$root/$golden" "$client/$golden"
-[[ ! -e $legacy ]]
+cmp "$root/$(dirname "$engine")/Supported.swift" "$supported"
+
+# The previous release's engine beside the newest (docs/ENGINES.md): an older tag made
+# here, the same Lua with only its version changed, one minor below.
+expect_check_failure() {
+  if "$sync" check >/dev/null 2>&1; then echo "check unexpectedly passed: $1" >&2; exit 1; fi
+}
+version=${tag#v}
+major=${version%%.*}
+rest=${version#*.}
+minor=${rest%%.*}
+old_mm=$major.$((minor - 1))
+old=v$old_mm.9
+sed -i '' -E "s/^local VERSION <const> = \"[^\"]+\"/local VERSION <const> = \"$old_mm.9\"/" version.lua
+grep -q "\"$old_mm.9\"" version.lua
+jq --arg v "$old_mm.9" --arg h "$(shasum -a 256 version.lua | cut -d' ' -f1)" \
+  '.version = $v | .files["version.lua"] = $h' engine.json > engine.json.new
+mv engine.json.new engine.json
+git add -A
+git -c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false commit -qm older
+git -c tag.gpgSign=false tag "$old"
+set_older() { sed -i '' -E "s/^OLDER=\(.*\)$/OLDER=($*)/" "$sync"; grep -q "^OLDER=($*)$" "$sync"; }
+package=$client/ThrowingWoodKit/Package.swift
+older_engine=$(dirname "$client/$engine")/Engines/$old_mm
+older_golden=$(dirname "$client/$golden")/engines/$old_mm/golden
+
+# OLDER without the Engines resource in Package.swift is refused, changing nothing.
+set_older "$old"
+cp -R "$client/ThrowingWoodKit/." "$temp/before/"
+expect_failure
+sed -i '' 's/resources: \[.copy("Engine")\]/resources: [.copy("Engine"), .copy("Engines")]/' "$package"
+grep -q '.copy("Engines")' "$package"
+"$sync" sync
+"$sync" check
+grep -q "\"$old_mm.9\"" "$older_engine/version.lua"
+[[ $(jq -r .tag "$older_golden/pin.json") == "$old" ]]
+grep -q "\[\"$old_mm\"\]" "$supported"
+diff -qr "$root/$engine" "$client/$engine"
+
+# A vendored older file edited, an older folder OLDER does not name, a stale list.
+echo edited >> "$older_engine/core/tw.lua"
+expect_check_failure "an edited older engine"
+git -C "$KUBB_ENGINE_SOURCE" show "$old:core/tw.lua" > "$older_engine/core/tw.lua"
+"$sync" check
+mkdir -p "$(dirname "$older_engine")/0.1"
+expect_check_failure "an older engine OLDER does not name"
+rmdir "$(dirname "$older_engine")/0.1"
+cp "$supported" "$temp/supported"
+echo "// stale" >> "$supported"
+expect_check_failure "a stale Supported.swift"
+cp "$temp/supported" "$supported"
+"$sync" check
+
+# OLDER is the previous release's engine alone.
+set_older "$old $old"
+expect_check_failure "two older engines"
+set_older "$tag"
+expect_check_failure "OLDER on TAG's minor"
+set_older "$old"
+
+# A built bundle carries the two engines as vendored and nothing else.
+bundle=$temp/app/Game.app/ThrowingWoodKit_KubbEngine.bundle
+mkdir -p "$bundle/Engines"
+cp -R "$client/$engine" "$bundle/Engine"
+cp -R "$older_engine" "$bundle/Engines/$old_mm"
+"$sync" check-artifact "$temp/app"
+mkdir "$bundle/Engines/0.1"
+if "$sync" check-artifact "$temp/app" 2>/dev/null; then echo "an unpinned engine in a bundle passed" >&2; exit 1; fi
+rmdir "$bundle/Engines/0.1"
+echo edited >> "$bundle/Engines/$old_mm/version.lua"
+if "$sync" check-artifact "$temp/app" >/dev/null 2>&1; then echo "an edited older engine in a bundle passed" >&2; exit 1; fi
+
+# Back to the newest alone: the older engine and its corpus go.
+set_older ""
+sed -i '' 's/, .copy("Engines")//' "$package"
+"$sync" sync
+"$sync" check
+[[ ! -e $older_engine && ! -e $(dirname "$older_golden") ]]
+cmp "$root/$(dirname "$engine")/Supported.swift" "$supported"

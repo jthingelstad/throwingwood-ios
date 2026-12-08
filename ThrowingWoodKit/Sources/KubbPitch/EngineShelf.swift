@@ -15,11 +15,13 @@ import KubbEngine
   private let make: (String) throws -> Engine
   private var states: [String: Engine] = [:]
 
-  /// Every engine this build carries (`Engine.carried`).
-  public convenience init(appVersion: String) throws {
+  /// Every engine this build carries (`Engine.carried`), or `catalog`'s (a test's second
+  /// engine made at test time).
+  public convenience init(appVersion: String, catalog: EngineCatalog = .bundled) throws {
     try self.init(
-      newest: Engine(appVersion: appVersion), carried: Engine.carried, appVersion: appVersion
-    ) { try Engine(minor: $0, appVersion: appVersion) }
+      newest: Engine(minor: nil, appVersion: appVersion, catalog: catalog), carried: catalog.carried,
+      appVersion: appVersion
+    ) { try Engine(minor: $0, appVersion: appVersion, catalog: catalog) }
   }
 
   /// One engine and nothing else: a client that carries one (tests, tools).

@@ -80,8 +80,11 @@ docs/MULTIPLAYER.md "The end" and "Best of"):
 
 A match belongs to the engine major.minor it started on, for its whole life
 (kubb-engine docs/PITCH.md "Engines in one match"), and the app negotiates the newest engine the host and every seated player carry.
-App 1.9.0 carries 1.13 alone (docs/ENGINES.md), so it shares a pitch only with a build
-or a web tab on 1.13; a player on any other minor is asked to update (below).
+The app carries its own release's engine and the previous release's (Jamie, 2026-12-08;
+docs/ENGINES.md): app 2.1 will carry 2.1 and 1.13, so a pitch with an App Store 2.0.0
+iPhone (1.13 alone) on it plays 1.13, and a pitch of 2.1 builds and web tabs plays 2.1.
+Until then it carries 1.13 alone. A player on any minor this build does not carry is asked
+to update (below).
 
 - Presence is `pitch.announce`: `engines`, every major.minor this build carries, and
   the legacy `engine` written as the room's engine with the `+engines` mark

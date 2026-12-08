@@ -56,8 +56,9 @@ let package = Package(
       ]
     ),
     // The game engine: a kubb-engine release (Engine/, vendored byte for
-    // byte by scripts/vendor-engine.sh) behind kubbCall, and Engines/, the older
-    // engines it supports (OLDER in that script: 1.0 with app 1.1.0).
+    // byte by scripts/vendor-engine.sh) behind kubbCall, and, while OLDER in that
+    // script names it, the previous release's in Engines/: copy Engines as a resource
+    // here then (docs/ENGINES.md; the script's check holds the two together).
     .target(name: "KubbEngine", dependencies: ["CLua"], resources: [.copy("Engine")]),
     .target(name: "KubbRenderer", dependencies: ["KubbEngine", "KubbPitch"], resources: [.copy("Sounds")]),
     // The app's icons from the renderer's own king (scripts/make-app-icons.sh).

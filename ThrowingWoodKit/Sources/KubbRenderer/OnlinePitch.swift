@@ -260,15 +260,15 @@ public enum LobbyEntry: Identifiable, Equatable {
     observerStore: any MemberIDStore = ObserverMemberIDStore.shared,
     timing: PitchClient.Timing = .init(), defaults: UserDefaults = .standard,
     api: PitchAPI? = nil, identities: (any PitchIdentityStore)? = nil, reveals: (any PitchRevealStore)? = nil,
-    factory: PitchClient.Factory? = nil
+    factory: PitchClient.Factory? = nil, catalog: EngineCatalog = .bundled
   ) throws {
     self.link = link
     self.api = api
     self.defaults = defaults
     self.create = create
     self.appVersion = appVersion
-    board = try PitchSession(appVersion: appVersion)
-    let engines = try EngineShelf(appVersion: appVersion)
+    board = try PitchSession(appVersion: appVersion, catalog: catalog)
+    let engines = try EngineShelf(appVersion: appVersion, catalog: catalog)
     let engine = engines.newest
     teamMax = try JSONNode.parse(engine.call("pitch.constants"))["value"]!["TEAM_MAX"]!.int!
     // the device's name, a generated one (PlayerName): sent as it is
@@ -648,7 +648,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   }
   private func card(theirs: String?) -> VersionCard {
     let newer = try? controller.newestCall(
-      "compareEngines", [("a", theirs.map(JS.string) ?? .null), ("b", .string(Engine.newest))])
+      "compareEngines", [("a", theirs.map(JS.string) ?? .null), ("b", .string(controller.engines.newest.minor))])
     return newer?.int == 1 ? .newer : .older
   }
   /// The out-of-step card's line (TrustWords, the web's): the host's or a player's.
