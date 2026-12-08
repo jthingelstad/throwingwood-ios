@@ -291,6 +291,9 @@ import UIKit
   let save = MatchSave(file: URL.applicationSupportDirectory.appending(path: "solo-match.json"))
 
   init() {
+    // the site's served name words kept from the last launch, before any engine is asked
+    // to check a name (NamesWordsCheck, ServedNames)
+    NamesWordsCheck.shared.giveKept()
     defer {
       ErrorReporter.shared.isOn = { [weak self] in self?.isOn(.errorReports) ?? true }
       CrashReports.start()

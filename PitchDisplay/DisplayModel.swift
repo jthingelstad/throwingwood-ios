@@ -155,6 +155,7 @@ import SwiftUI
   @ObservationIgnored private var asked = false
 
   init() {
+    NamesWordsCheck.shared.giveKept()
     let d = UserDefaults.standard
     kioskOn = d.object(forKey: Self.kioskKey) as? Bool ?? true
     attractSound = d.object(forKey: Self.attractSoundKey) as? Bool ?? true
@@ -636,6 +637,9 @@ import SwiftUI
       asked = true
       Task { await updates.ask() }
     }
+    // the served name words on every return to the front: the check keeps its own few asks
+    // a day (an Apple TV can stay running for weeks)
+    Task { await NamesWordsCheck.shared.ask() }
     guard kioskLoop == nil else { return }
     kioskLoop = Task { [weak self] in
       while !Task.isCancelled {

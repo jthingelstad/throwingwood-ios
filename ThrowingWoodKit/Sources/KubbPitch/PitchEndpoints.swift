@@ -50,6 +50,8 @@ public enum PitchEndpoints {
   /// What is current (the web's docs/VERSIONS.md): the site's /versions.json, on this
   /// machine's preview on the simulator, as reels are.
   public static var versions: URL { site.appending(path: "versions.json") }
+  /// The newest engine's name words (the web's docs/VERSIONS.md "/names-words.json").
+  public static var namesWords: URL { site.appending(path: "names-words.json") }
 
   public static var server: URL { server(from: nil) }
 

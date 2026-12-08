@@ -29,6 +29,7 @@ import simd
   private(set) var announcement: String?
 
   func checkForUpdate() {
+    Task { await NamesWordsCheck.shared.ask() }
     ErrorReporter.shared.isOn = { [weak self] in self?.updates.isOn(.errorReports) ?? true }
     show(updates)
     Task { [weak self] in
@@ -117,6 +118,7 @@ import simd
   var onCue: ((PitchFeedback, SIMD3<Float>?) -> Void)?
 
   init() {
+    NamesWordsCheck.shared.giveKept()
     let defaults = UserDefaults.standard
     // Throw by holding is gone (the owner, 2026-12-04): its kept switch goes with it
     defaults.removeObject(forKey: "vision.holdToThrow")

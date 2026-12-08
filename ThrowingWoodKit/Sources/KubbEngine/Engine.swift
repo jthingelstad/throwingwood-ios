@@ -269,6 +269,8 @@ public final class Engine {
     self.state = state
     self.manifest = manifest
     self.role = role
+    // a newer release's name words, before any call that checks a name (ServedNames)
+    if role == .session { ServedNames.adopt(self) }
   }
 
   /// The host's calls before the first `new` or `restore` (kubb-engine
