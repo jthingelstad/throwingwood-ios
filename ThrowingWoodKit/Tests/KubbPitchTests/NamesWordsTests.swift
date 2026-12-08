@@ -26,6 +26,12 @@ import Testing
 
   static let served = "Mighty Zelkova"
 
+  /// names.valid of the served name, on the thread the engine is used on.
+  nonisolated static func validHere(_ engine: Engine) -> Bool {
+    let answer = try? engine.call("names.valid", json: #"{"kind":"player","text":"Mighty Zelkova"}"#)
+    return answer?.contains(#""ok":true"#) == true
+  }
+
   func valid(_ engine: Engine) -> Bool { Names(engine: engine).valid(.player, Self.served).ok }
 
   func store() -> UserDefaults { UserDefaults(suiteName: "names-words-\(UUID().uuidString)")! }
@@ -41,6 +47,19 @@ import Testing
     #expect(valid(later), "an engine made later is given them as it starts")
     // generation keeps the bundled words
     #expect(try Names(engine: later, seed: { 42 }).roll(.player)?.text == "Midsummer Myrtle")
+    ServedNames.reset()
+  }
+
+  /// An engine made on a queue of its own is given the words as it starts, there, and never
+  /// called from the main thread after (Codex on #192: the home match's engine).
+  @Test func anEngineMadeOffTheMainThreadIsNeverCalledFromIt() async throws {
+    let words = try Self.newer(try Engine(appVersion: "0.0-test"))
+    let before = try await Task.detached { Held(try Engine(appVersion: "0.0-test")) }.value
+    #expect(ServedNames.give(words))
+    let stale = await Task.detached { Self.validHere(before.engine) }.value
+    #expect(!stale, "not given the newer words from the main thread")
+    let fresh = try await Task.detached { Self.validHere(try Engine(appVersion: "0.0-test")) }.value
+    #expect(fresh, "the next one starts with them")
     ServedNames.reset()
   }
 
@@ -119,6 +138,12 @@ import Testing
     #expect(!valid(engine) && d.string(forKey: NamesWordsCheck.keptKey) == nil)
     ServedNames.reset()
   }
+}
+
+/// An engine handed between threads one at a time (the test's own queue discipline).
+final class Held: @unchecked Sendable {
+  let engine: Engine
+  init(_ engine: Engine) { self.engine = engine }
 }
 
 actor Counter {
