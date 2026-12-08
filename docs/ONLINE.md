@@ -195,7 +195,7 @@ Generation (`names.roll`, the pickers) keeps the bundled words.
 
 ### How the game looks
 
-**A served look** (engine 1.13.12, `look.apply`, feature `servedLook`; the web's
+**A served look** (engine 1.13.12, every scene colour from 1.13.13, `look.apply`, feature `servedLook`; the web's
 docs/VERSIONS.md "/look.json", "What the Apple apps mirror"; kubb-engine docs/SESSION.md
 "Look"). The scenes' colours, the kubb sets' paint and the pieces' wood, crown, Night and
 Techno colours are what the wood engine answers (`WoodEngine`: `wood.palette`,

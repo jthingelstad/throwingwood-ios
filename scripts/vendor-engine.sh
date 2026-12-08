@@ -51,7 +51,7 @@ set -euo pipefail
 # The engines this build carries, decided here and nowhere else (docs/ENGINES.md): the
 # release every new match plays on, and the previous release's (at most one), kept for
 # a pitch that plays on it and a kept solo match made on it.
-TAG=v1.13.12
+TAG=v1.13.13
 OLDER=()
 
 root=$(cd "$(dirname "$0")/.." && pwd)
