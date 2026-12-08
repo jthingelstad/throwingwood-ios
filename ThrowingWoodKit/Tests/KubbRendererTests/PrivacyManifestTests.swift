@@ -20,13 +20,17 @@ import Testing
     return try #require(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
   }
 
-  private func collected(_ m: [String: Any]) throws -> Set<String> {
+  /// `unlinked`: the types besides the counts that carry nothing tying them to anyone (the
+  /// error reports, ErrorReports.swift: no member id, name or code).
+  private func collected(_ m: [String: Any], unlinked: Set<String> = []) throws -> Set<String> {
     let types = try #require(m["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
     for t in types {
-      // never tracking; linked to the user, but the anonymous counts, for Analytics alone
+      // never tracking; linked to the user, but the anonymous counts, for Analytics alone,
+      // and the error reports
       let type = t["NSPrivacyCollectedDataType"] as? String
       let counts = type == "NSPrivacyCollectedDataTypeProductInteraction"
-      #expect(t["NSPrivacyCollectedDataTypeLinked"] as? Bool == !counts, "\(type ?? "?")")
+      let short = type?.replacingOccurrences(of: "NSPrivacyCollectedDataType", with: "") ?? "?"
+      #expect(t["NSPrivacyCollectedDataTypeLinked"] as? Bool == !(counts || unlinked.contains(short)), "\(short)")
       #expect(t["NSPrivacyCollectedDataTypeTracking"] as? Bool == false)
       if counts { #expect(t["NSPrivacyCollectedDataTypePurposes"] as? [String] == ["NSPrivacyCollectedDataTypePurposeAnalytics"]) }
     }
@@ -79,27 +83,35 @@ import Testing
     }
   }
 
-  /// The iPhone: the worksheet's six types; no Contact Info Name (every name is generated
-  /// from the game's words, none typed).
-  @Test func theIPhoneCollectsTheWorksheetsSixTypes() throws {
+  /// The iPhone: the worksheet's seven types; no Contact Info Name (every name is
+  /// generated from the game's words, none typed). Crash Data (2.1): MetricKit's crash,
+  /// told on the next launch as an error report, not linked. Its error reports fall under
+  /// Other Diagnostic Data, declared linked for feedback.
+  @Test func theIPhoneCollectsTheWorksheetsSevenTypes() throws {
     #expect(
-      try collected(manifest("ThrowingWood"))
-        == ["UserID", "DeviceID", "GameplayContent", "CustomerSupport", "OtherDiagnosticData", "ProductInteraction"])
+      try collected(manifest("ThrowingWood"), unlinked: ["CrashData"])
+        == ["UserID", "DeviceID", "GameplayContent", "CustomerSupport", "OtherDiagnosticData", "CrashData", "ProductInteraction"])
   }
 
   /// The Apple TV joins pitches as the iPhone does, but has no feedback, share or reel, and
-  /// no device-wide id: User ID and Gameplay Content, and the counts.
+  /// no device-wide id: User ID and Gameplay Content, and the counts; from 2.1 its error
+  /// reports, Other Diagnostic Data not linked.
   @Test func theTVCollectsWhatItsPitchesSend() throws {
-    #expect(try collected(manifest("ThrowingWoodTV")) == ["UserID", "GameplayContent", "ProductInteraction"])
+    #expect(
+      try collected(manifest("ThrowingWoodTV"), unlinked: ["OtherDiagnosticData"])
+        == ["UserID", "GameplayContent", "OtherDiagnosticData", "ProductInteraction"])
     // its source never names the device-wide store; the one it gets by default is never
     // written (below)
     #expect(!(try source(["ThrowingWoodTV"])).contains("DeviceMemberIDStore"))
   }
 
-  /// Vision Pro has no online play: it sends only the anonymous counts. It reads
-  /// /versions.json (`UpdateCheck`), a plain GET that carries nothing of the player's.
-  @Test func visionProCollectsOnlyTheCounts() throws {
-    #expect(try collected(manifest("ThrowingWoodVision")) == ["ProductInteraction"])
+  /// Vision Pro has no online play: it sends the anonymous counts and, from 2.1, its error
+  /// reports (Other Diagnostic Data, not linked). It reads /versions.json (`UpdateCheck`),
+  /// a plain GET that carries nothing of the player's.
+  @Test func visionProCollectsOnlyTheCountsAndErrors() throws {
+    #expect(
+      try collected(manifest("ThrowingWoodVision"), unlinked: ["OtherDiagnosticData"])
+        == ["ProductInteraction", "OtherDiagnosticData"])
     let own = try source(["ThrowingWoodVision"])
     for net in ["URLSession", "PitchAPI", "OnlinePitch", "PitchClient", "SoloShare", "HighlightReel"] {
       #expect(!own.contains(net), "Vision Pro uses \(net): its manifest must declare what it collects")

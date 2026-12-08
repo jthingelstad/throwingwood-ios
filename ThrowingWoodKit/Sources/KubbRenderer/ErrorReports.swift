@@ -1,0 +1,226 @@
+import Foundation
+import KubbEngine
+import KubbPitch
+
+// The apps' own errors, sent through the feedback channel (the owner, 2026-12-08: "through
+// the existing feedback mechanism so it is one channel"): `POST report` with `kind:
+// "error"` (the web's backend/api/API.md "An error report from an app"). Each distinct
+// error once a launch, at most 5 a launch and 20 a UTC day on the device, never retried,
+// from a release device build alone, and only while versions.json's `errorReports` is not
+// false. Nothing of the player's goes: no name, member id, pitch code, device model, OS
+// version, locale or anything typed.
+
+/// Where in the app an error happened (the API's `mode`).
+public enum ErrorMode: String, Sendable, CaseIterable {
+  case home, practice, solo, watch, pitch, observe, settings, other
+}
+
+/// One report's `r`, exactly the API's fields for an app.
+public struct ErrorReport: Equatable, Sendable {
+  public static let messageMax = 300
+  public static let stackLines = 20
+  public static let stackMax = 3000
+
+  public let source = "error"
+  public let message: String
+  /// `#fileID:#line` frames, the throw's (where known) and the catch's.
+  public let stack: [String]
+  public let version: String?
+  public let build: String?
+  public let engine: String?
+  public let client: ApplePlatform
+  public let mode: ErrorMode?
+
+  /// The report, or nil for a message that is blank once scrubbed.
+  public init?(
+    message: String, stack: [String], version: String?, build: String?, engine: String?,
+    client: ApplePlatform, mode: ErrorMode?
+  ) {
+    let text = String(ErrorScrub.message(message).trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.messageMax))
+    guard !text.isEmpty else { return nil }
+    self.message = text
+    var frames: [String] = []
+    var chars = 0
+    for frame in stack.prefix(Self.stackLines) {
+      let f = ErrorScrub.message(frame)
+      guard !f.isEmpty, chars + f.count + (frames.isEmpty ? 0 : 1) <= Self.stackMax else { break }
+      chars += f.count + (frames.isEmpty ? 0 : 1)
+      frames.append(f)
+    }
+    self.stack = frames
+    self.version = version.flatMap { $0.wholeMatch(of: /[0-9]+\.[0-9]+\.[0-9]+/) != nil ? $0 : nil }
+    self.build = build.flatMap { $0.wholeMatch(of: /[0-9]{1,6}/) != nil ? $0 : nil }
+    self.engine = engine.flatMap { $0.wholeMatch(of: /[0-9]+\.[0-9]+\.[0-9]+/) != nil ? $0 : nil }
+    self.client = client
+    self.mode = mode
+  }
+
+  /// What makes two reports the same error: its source, message and first frame.
+  public var key: String { [source, message, stack.first ?? ""].joined(separator: "\n") }
+
+  /// The request's body, `{ "r": { ... } }`, nothing but the API's fields.
+  public var body: JS {
+    var r: [(String, JS)] = [("kind", .string("error")), ("source", .string(source)), ("message", .string(message))]
+    if !stack.isEmpty { r.append(("stack", .string(stack.joined(separator: "\n")))) }
+    if let version { r.append(("version", .string(version))) }
+    if let build { r.append(("build", .string(build))) }
+    if let engine { r.append(("engine", .string(engine))) }
+    r.append(("client", .string(client.rawValue)))
+    if let mode { r.append(("mode", .string(mode.rawValue))) }
+    r.append(("os", .string(client.rawValue)))
+    return .object([("r", .object(r))])
+  }
+}
+
+/// The web's `scrubMessage` (src/net/errors.js), before a report leaves the device: every
+/// URL loses its query and fragment, a pitch's `/p/<code>` or `/e/<code>` its code, and,
+/// outside an address, anything shaped like a pitch code; anywhere, a UUID and a home
+/// directory's name. Control characters become spaces.
+public enum ErrorScrub {
+  public static func message(_ text: String) -> String {
+    var s = String(String.UnicodeScalarView(text.unicodeScalars.map { scalar -> Unicode.Scalar in
+      let v = scalar.value
+      return (v <= 0x08 || (0x0B...0x1F).contains(v) || v == 0x7F) ? " " : scalar
+    }))
+    s = s.replacing(/(?i)\b(?:https?|blob|wss?):\/\/[^\s'"()<>]+/) { m in
+      let url = String(m.output)
+      guard let cut = url.firstIndex(where: { $0 == "?" || $0 == "#" }) else { return url }
+      return String(url[..<cut])
+    }
+    s = s.replacing(/\/(p|e)\/[A-Za-z0-9]{4,40}/) { "/\($0.output.1)/-" }
+    s = s.replacing(/(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/, with: "-")
+    s = s.replacing(/\/(Users|home)\/[^\/\s'"()<>:]+/) { "/\($0.output.1)/-" }
+    // a pitch code outside an address: 8 to 24 of its letters and digits, one of each
+    let address = /(?i)\b(?:https?|blob|wss?):\/\/[^\s'"()<>]+/
+    var out = ""
+    var rest = s[...]
+    while let m = rest.firstMatch(of: address) {
+      out += codeless(rest[..<m.range.lowerBound]) + rest[m.range]
+      rest = rest[m.range.upperBound...]
+    }
+    return out + codeless(rest)
+  }
+
+  private static func codeless(_ text: Substring) -> String {
+    String(text.replacing(/\b(?=[2-9a-hjkmnp-z]*[2-9])(?=[2-9a-hjkmnp-z]*[a-hjkmnp-z])[2-9a-hjkmnp-z]{8,24}\b/, with: "-"))
+  }
+}
+
+/// Sends the app's errors, within the caps. One for the app (`shared`); tests make their
+/// own with a stubbed send, store and clock.
+@MainActor public final class ErrorReporter {
+  public typealias Send = @Sendable (URLRequest) async -> Void
+  public static let perLaunch = 5
+  public static let perDay = 20
+  static let dayKey = "errors.day"
+  static let countKey = "errors.count"
+
+  /// The app's: a release device build only (a debug or simulator build sends nothing).
+  public static let shared: ErrorReporter = {
+    #if DEBUG || targetEnvironment(simulator)
+      let allowed = false
+    #else
+      let allowed = true
+    #endif
+    let info = Bundle.main.infoDictionary
+    return ErrorReporter(
+      allowed: allowed, url: PitchEndpoints.api.appendingPathComponent("report"),
+      version: info?["CFBundleShortVersionString"] as? String, build: info?["CFBundleVersion"] as? String)
+  }()
+
+  let allowed: Bool
+  let url: URL
+  let version: String?
+  let build: String?
+  let client: ApplePlatform
+  private let store: UserDefaults
+  private let send: Send
+  private let now: () -> Date
+  /// versions.json's `errorReports` switch, asked at each report.
+  public var isOn: () -> Bool = { true }
+  private var sent: Set<String> = []
+  private var launchCount = 0
+
+  public init(
+    allowed: Bool, url: URL, version: String?, build: String?, client: ApplePlatform = .current,
+    store: UserDefaults = .standard, send: Send? = nil, now: @escaping () -> Date = Date.init
+  ) {
+    self.allowed = allowed
+    self.url = url
+    self.version = version
+    self.build = build
+    self.client = client
+    self.store = store
+    self.send = send ?? ErrorReporter.plainPost
+    self.now = now
+  }
+
+  /// Whether an error is worth a report: not one the app expects and says in its own
+  /// words (a match on an engine this build does not carry, a match with a name the game
+  /// did not make, a pitch's refusal, a network that is not there, a cancelled task).
+  public static func worth(_ error: Error) -> Bool {
+    switch error {
+    case is OldMatch, is BadNamesMatch, is CancellationError, is URLError, is PitchError: false
+    case EngineError.notCarried: false
+    default: true
+    }
+  }
+
+  /// Reports a caught error, if it is worth one and the caps allow: `#fileID:#line` of
+  /// the catch, after any frames the error carries.
+  @discardableResult public func report(
+    _ error: Error, engine: String? = nil, mode: ErrorMode? = nil, fileID: String = #fileID, line: Int = #line
+  ) -> Bool {
+    guard Self.worth(error) else { return false }
+    let message = "\(String(describing: type(of: error))): \(String(describing: error))"
+    return report(message: message, stack: ["\(fileID):\(line)"], engine: engine, mode: mode)
+  }
+
+  /// Reports a message (MetricKit's crash, for one), within the caps. True when sent.
+  @discardableResult public func report(
+    message: String, stack: [String], engine: String? = nil, mode: ErrorMode? = nil
+  ) -> Bool {
+    guard allowed, isOn(),
+      let report = ErrorReport(
+        message: message, stack: stack, version: version, build: build, engine: engine, client: client, mode: mode),
+      !sent.contains(report.key), launchCount < Self.perLaunch
+    else { return false }
+    let day = Self.utcDay(now())
+    let today = store.string(forKey: Self.dayKey) == day ? store.integer(forKey: Self.countKey) : 0
+    guard today < Self.perDay else { return false }
+    sent.insert(report.key)
+    launchCount += 1
+    store.set(day, forKey: Self.dayKey)
+    store.set(today + 1, forKey: Self.countKey)
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    request.timeoutInterval = 10
+    request.httpShouldHandleCookies = false
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = Data(report.body.ascii.utf8)
+    let send = self.send
+    // sent once: whatever the answer (429 too), never again
+    Task.detached { await send(request) }
+    return true
+  }
+
+  static func utcDay(_ date: Date) -> String {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    let c = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+  }
+
+  /// The plain POST: an ephemeral session, no cookies, no credentials, no cache.
+  public static let plainPost: Send = { request in
+    let config = URLSessionConfiguration.ephemeral
+    config.httpCookieStorage = nil
+    config.httpShouldSetCookies = false
+    config.urlCredentialStorage = nil
+    config.urlCache = nil
+    config.timeoutIntervalForRequest = 10
+    let session = URLSession(configuration: config)
+    _ = try? await session.data(for: request)
+    session.finishTasksAndInvalidate()
+  }
+}

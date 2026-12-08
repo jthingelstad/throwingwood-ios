@@ -29,6 +29,7 @@ import simd
   private(set) var announcement: String?
 
   func checkForUpdate() {
+    ErrorReporter.shared.isOn = { [weak self] in self?.updates.isOn(.errorReports) ?? true }
     show(updates)
     Task { [weak self] in
       guard let self else { return }
@@ -41,6 +42,15 @@ import simd
     let line = ClosedAnnouncements.shown(check.announcement)
     if announcement != line { announcement = line }
   }
+  /// A caught error: said on Home, and to the api's `report` (ErrorReporter: release
+  /// device builds, within its caps, while versions.json's `errorReports` is on).
+  private func fail(_ error: Error, fileID: String = #fileID, line: Int = #line) {
+    message = String(describing: error)
+    ErrorReporter.shared.report(
+      error, engine: session?.engine.engineVersion, mode: kind == .practice ? .practice : kind == .match ? .solo : .home,
+      fileID: fileID, line: line)
+  }
+
   func closeAnnouncement() {
     guard let announcement else { return }
     ClosedAnnouncements.close(announcement)
@@ -170,7 +180,7 @@ import simd
     pressedAt = nil
     replay?.playing = false
     if let s = session, kind != nil {
-      do { try s.finishFlight() } catch { message = String(describing: error) }
+      do { try s.finishFlight() } catch { fail(error) }
     }
     bump()
   }
@@ -294,7 +304,7 @@ import simd
         countedOpen = false
         AppCounter.shared.count(.action(s.need?.kid == true ? .matchFinishedKid : .matchFinishedSolo))
       }
-    } catch { message = String(describing: error) }
+    } catch { fail(error) }
   }
 
   func bump() {
@@ -333,7 +343,7 @@ import simd
       // only Resume opens a kept match here, and Home offers it only for one in progress
       message = VersionWords.oldSave
       count(.oldDataRefused)
-    } catch { message = String(describing: error) }
+    } catch { fail(error) }
   }
 
   // MARK: Throwing
@@ -442,7 +452,7 @@ import simd
           hint = ""
           madeOne()
         }
-      } catch { message = String(describing: error) }
+      } catch { fail(error) }
     }
     bump()
     return true
@@ -595,7 +605,7 @@ import simd
     do {
       try s.aimSpatially(point, stance: stance)
       bump()
-    } catch { message = String(describing: error) }
+    } catch { fail(error) }
   }
 
   // MARK: Raising, punishment, the computer

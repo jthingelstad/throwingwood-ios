@@ -291,6 +291,10 @@ import UIKit
   let save = MatchSave(file: URL.applicationSupportDirectory.appending(path: "solo-match.json"))
 
   init() {
+    defer {
+      ErrorReporter.shared.isOn = { [weak self] in self?.isOn(.errorReports) ?? true }
+      CrashReports.start()
+    }
     do {
       offline = try PitchSession(
         appVersion:
@@ -457,11 +461,31 @@ import UIKit
     }
   }
 
-  func perform(_ body: () throws -> Void) {
+  func perform(_ body: () throws -> Void, fileID: String = #fileID, line: Int = #line) {
     do {
       try body()
       refresh()
-    } catch { self.error = String(describing: error) }
+    } catch {
+      self.error = String(describing: error)
+      reportError(error, fileID: fileID, line: line)
+    }
+  }
+  /// A caught error to the api's `report` (ErrorReporter: release device builds, within
+  /// its caps, while versions.json's `errorReports` is on).
+  func reportError(_ error: Error, fileID: String = #fileID, line: Int = #line) {
+    ErrorReporter.shared.report(error, engine: pitch?.engine.engineVersion, mode: errorMode, fileID: fileID, line: line)
+  }
+  /// Where the player was, as the api's `mode` names it.
+  var errorMode: ErrorMode {
+    if let online { return online.observing ? .observe : .pitch }
+    if sealed != nil { return .watch }
+    switch screen {
+    case .home: return .home
+    case .settings: return .settings
+    case .practice, .practiceMenu: return .practice
+    case .options, .match, .menu, .sheet, .share, .reel, .howTo: return .solo
+    default: return .other
+    }
   }
   func refresh() {
     guard let pitch else { return }

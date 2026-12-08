@@ -8,6 +8,7 @@ extension GameModel {
     Task {
       do { try await body() } catch {
         guard online === owner else { return }
+        reportError(error)
         // revision 2: a lobby change mid-match is the host's (the pitch's `not-host` on a
         // `set`), in the web's words
         if let e = error as? PitchError, e.code == "not-host", e.re == "set" {
