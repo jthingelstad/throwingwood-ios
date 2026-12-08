@@ -73,6 +73,15 @@ struct DisplayStart: View {
             Text(TVPlayWords.startLine).font(bigText(30)).foregroundStyle(Color.displayInk)
           #endif
           if !model.notice.isEmpty { Text(model.notice).font(bigText(28, .bold)).foregroundStyle(Color.displayInk) }
+          #if os(tvOS)
+            // versions.json's line, plain text, until this TV closes it
+            if let text = model.announcement {
+              Text(verbatim: text).font(bigText(28)).foregroundStyle(Color.displayInk)
+                .fixedSize(horizontal: false, vertical: true)
+              DisplayButton(title: DisplayWords.closeAnnouncement, small: true) { model.closeAnnouncement() }
+                .accessibilityIdentifier("close-announcement")
+            }
+          #endif
         }
         .frame(width: 680, alignment: .leading)
       }
@@ -80,7 +89,10 @@ struct DisplayStart: View {
         DisplayButton(title: DisplayWords.host, line: DisplayWords.hostLine, go: true) { model.host() }
           .focused($hostFocused)
           .remoteDefaultFocus(in: namespace)
-        DisplayButton(title: DisplayWords.watch, line: DisplayWords.watchLine) { model.openGames() }
+        DisplayButton(
+          title: model.isOn(.openGames) ? DisplayWords.watch : DisplayWords.watchCode,
+          line: model.isOn(.openGames) ? DisplayWords.watchLine : DisplayWords.watchCodeLine
+        ) { model.openGames() }
         #if os(tvOS)
           // the TV's own pitch, thrown with the remote (docs/TVOS.md "Playing on the TV")
           HStack(spacing: 28) {
@@ -200,11 +212,11 @@ struct DisplayScreensaver: View {
   private func playNow(_ code: String) -> some View {
     VStack(alignment: .leading, spacing: 12) {
       Text(KioskWords.playNow).font(bigDisplay(48)).foregroundStyle(Color.displayInk)
-      QRCode(text: PitchLink(code)?.url.absoluteString ?? "https://play.throwingwood.com/p/" + code, ground: Color.displayPaper)
+      QRCode(text: PitchLink(code)?.url.absoluteString ?? PitchEndpoints.link(code).absoluteString, ground: Color.displayPaper)
         .frame(width: 210, height: 210)
         .accessibilityLabel("Join code for pitch \(code)")
         .accessibilityIdentifier("attract-qr")
-      Text("play.throwingwood.com/p/" + code).font(bigText(22, .semibold)).foregroundStyle(Color.displayInk)
+      Text(PitchEndpoints.shownLink(code)).font(bigText(22, .semibold)).foregroundStyle(Color.displayInk)
         .accessibilityIdentifier("attract-code").accessibilityLabel(code)
     }
     .padding(18)

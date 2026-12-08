@@ -116,7 +116,7 @@ import KubbPitch
     self.code = code
     self.linked = linked
     self.match = match
-    link = URL(string: "https://play.throwingwood.com/p/" + code)!
+    link = PitchEndpoints.link(code)
     self.site = site
     self.cache = cache
     self.hooks = hooks

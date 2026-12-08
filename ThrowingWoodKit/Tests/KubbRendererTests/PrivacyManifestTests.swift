@@ -96,11 +96,12 @@ import Testing
     #expect(!(try source(["ThrowingWoodTV"])).contains("DeviceMemberIDStore"))
   }
 
-  /// Vision Pro has no online play: it sends only the anonymous counts.
+  /// Vision Pro has no online play: it sends only the anonymous counts. It reads
+  /// /versions.json (`UpdateCheck`), a plain GET that carries nothing of the player's.
   @Test func visionProCollectsOnlyTheCounts() throws {
     #expect(try collected(manifest("ThrowingWoodVision")) == ["ProductInteraction"])
     let own = try source(["ThrowingWoodVision"])
-    for net in ["URLSession", "PitchAPI", "OnlinePitch", "PitchClient", "UpdateCheck", "SoloShare", "HighlightReel"] {
+    for net in ["URLSession", "PitchAPI", "OnlinePitch", "PitchClient", "SoloShare", "HighlightReel"] {
       #expect(!own.contains(net), "Vision Pro uses \(net): its manifest must declare what it collects")
     }
   }

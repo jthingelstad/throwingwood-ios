@@ -201,7 +201,11 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
   matches the web byte for byte but for `client: "ios"`. Nothing is sent before SHARE AND
   MAKE THE REEL.
 - The app reads the site's `/versions.json` to tell a player to update (`UpdateCheck`);
-  every version must keep it, and tests stub every fetch.
+  every version must keep it, and tests stub every fetch. From 2.1 it reads the whole file
+  (`RemoteSettings`, the web's docs/VERSIONS.md "What the Apple apps mirror"): each
+  platform its own block, the pitch server, the feature switches and the announcement
+  (docs/ONLINE.md "Telling a player to update"). A pitch's link and the site's addresses
+  are `PitchEndpoints`' alone; nothing else spells them.
 
 ## Computer players
 

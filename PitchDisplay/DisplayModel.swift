@@ -62,6 +62,23 @@ import SwiftUI
 
   @ObservationIgnored private var request: Task<Void, Never>?
   @ObservationIgnored private let updates = UpdateCheck(url: PitchEndpoints.versions, app: version)
+  /// The rest of /versions.json (the web's docs/VERSIONS.md "What the Apple apps mirror"),
+  /// as last read: the pitch server, the switches and the announcement.
+  private(set) var settings: RemoteSettings? {
+    didSet { announcement = ClosedAnnouncements.shown(settings?.announcement) }
+  }
+  /// The file's announcement on the TV's start screen, unless this TV closed that exact
+  /// line (an iPad shows it on its own Home, the game's first screen).
+  private(set) var announcement: String?
+  func closeAnnouncement() {
+    guard let announcement else { return }
+    ClosedAnnouncements.close(announcement)
+    self.announcement = nil
+  }
+  /// A feature's switch: on unless the file says exactly false.
+  func isOn(_ feature: RemoteFeature) -> Bool { settings?.isOn(feature) ?? true }
+  /// The pitch server a new pitch joins on (a joined pitch keeps its own).
+  private var server: URL { PitchEndpoints.server(from: settings) }
   @ObservationIgnored private var audio: PitchAudio?
   @ObservationIgnored private var active = false
   @ObservationIgnored private var namesBoard: PitchSession?
@@ -132,6 +149,9 @@ import SwiftUI
     #if os(tvOS)
       playLevel = d.string(forKey: Self.playLevelKey).flatMap { SeatWords.seatLevels.contains($0) ? $0 : nil } ?? "club"
     #endif
+    settings = updates.settings
+    announcement = ClosedAnnouncements.shown(updates.settings?.announcement)
+    updates.onSettings = { [weak self] in self?.settings = $0 }
   }
 
   #if os(tvOS)
@@ -217,9 +237,9 @@ import SwiftUI
   static func typed(_ input: String) -> String {
     let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.contains("://") else { return text }
-    for host in ["play.throwingwood.com/p/", "throwingwood.com/p/", "www.throwingwood.com/p/"]
+    for host in PitchEndpoints.typedLinkHosts.map({ $0 + "/p/" })
     where text.lowercased().hasPrefix(host) {
-      return "https://play.throwingwood.com/p/" + text.dropFirst(host.count).filter { !$0.isWhitespace }
+      return PitchEndpoints.linkPrefix + text.dropFirst(host.count).filter { !$0.isWhitespace }
     }
     return text.filter { !$0.isWhitespace }
   }
@@ -251,9 +271,10 @@ import SwiftUI
       }
       do {
         let game = try OnlinePitch(
-          url: PitchEndpoints.server, link: link, create: create, name: try deviceName(),
+          url: server, link: link, create: create, name: try deviceName(),
           appVersion: Self.version, api: PitchAPI(base: PitchEndpoints.api, appVersion: Self.version),
           identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared)
+        game.bestOf = isOn(.bestOf)
         attachSound(game.board)
         online = game
         if active { game.connect() }
@@ -417,11 +438,16 @@ import SwiftUI
     screen = .games
     notice = ""
     gamesTask?.cancel()
+    // versions.json's `openGames` off: no list and no ask, a code still watches
+    guard isOn(.openGames) else {
+      games = []
+      return
+    }
     gamesState = games.isEmpty ? .looking : .shown
     gamesTask = Task {
       while !Task.isCancelled {
         do {
-          let list = try await PitchAPI.openGames(server: PitchEndpoints.server, appVersion: Self.version)
+          let list = try await PitchAPI.openGames(server: server, appVersion: Self.version)
           games = list.games
           gamesNow = list.now
           gamesState = .shown
@@ -644,9 +670,10 @@ import SwiftUI
   private func makeKioskPitch() {
     do {
       let game = try OnlinePitch(
-        url: PitchEndpoints.server, link: .fresh(), create: true, name: try deviceName(),
+        url: server, link: .fresh(), create: true, name: try deviceName(),
         appVersion: Self.version, api: PitchAPI(base: PitchEndpoints.api, appVersion: Self.version),
         identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared)
+      game.bestOf = isOn(.bestOf)
       kioskPitch = game
       kioskWasLive = false
       kioskSuspended = false

@@ -124,6 +124,8 @@ public enum UpdateWords {
   public static let button = "UPDATE"
   /// VoiceOver's hint on it.
   public static let hint = "Opens Throwing Wood in the App Store"
+  /// VoiceOver's name for the announcement's close.
+  public static let closeAnnouncement = "Close this note"
 }
 
 /// A kept match, a finished match or a shared replay made on an engine this build does

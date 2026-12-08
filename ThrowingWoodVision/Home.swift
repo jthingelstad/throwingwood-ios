@@ -1,4 +1,5 @@
 import KubbEngine
+import KubbPitch
 import KubbRenderer
 import SwiftUI
 
@@ -10,6 +11,8 @@ struct HomeView: View {
   let enter: () -> Void
   let inspectSet: (String) -> Void
   @State private var choosingLevel = false
+  @Environment(\.openURL) private var openURL
+  @Environment(\.scenePhase) private var phase
 
   var body: some View {
     VStack(spacing: 28) {
@@ -20,6 +23,10 @@ struct HomeView: View {
     .onAppear {
       choosingLevel = false
       game.checkSaved()
+      game.checkForUpdate()
+    }
+    .onChange(of: phase) { _, now in
+      if now == .active { game.checkForUpdate() }
     }
     .alert(game.message ?? "", isPresented: Binding(get: { game.message != nil && game.kind == nil }, set: { if !$0 { game.message = nil } })) {
       Button("OK") { game.message = nil }
@@ -50,6 +57,25 @@ struct HomeView: View {
               enter()
             }
             big("Inspect a set", systemImage: "cube.transparent", id: "inspect-set") { inspectSet(game.scene) }
+          }
+          if game.update != .current {
+            // a newer version is in the App Store: one quiet line, never in the way of play
+            HStack(spacing: 14) {
+              Text(UpdateWords.available).font(.headline)
+              Button(UpdateWords.button) { openURL(PitchEndpoints.appStore) }
+                .accessibilityHint(UpdateWords.hint)
+                .accessibilityIdentifier("update")
+            }
+          }
+          if let text = game.announcement {
+            // versions.json's line, plain text, under the update line, until it is closed
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+              Text(verbatim: text).font(.callout).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+              Button(UpdateWords.closeAnnouncement, systemImage: "xmark", action: game.closeAnnouncement)
+                .labelStyle(.iconOnly)
+                .accessibilityIdentifier("close-announcement")
+            }
           }
           Text(versionText).font(.footnote).foregroundStyle(.secondary)
         }

@@ -23,20 +23,52 @@ import Foundation
 public enum PitchEndpoints {
   static let productionServer = URL(string: "wss://pitch.throwingwood.workers.dev")!
   static let productionAPI = URL(string: "https://throwingwood.com/api/")!
-  static let productionSite = URL(string: "https://throwingwood.com")!
+  /// The website, production's, whatever the build (a review picture's reel site).
+  public static let productionSite = URL(string: "https://throwingwood.com")!
   static let productionGame = URL(string: "https://play.throwingwood.com")!
+
+  // MARK: - A pitch's link, always production's
+
+  /// The game's host, where a pitch's link lives (the owner, 2026-12-04: "the replay URLs
+  /// feel like they should be on the play URL"; the web's EMBED_ORIGIN).
+  public static let linkHost = "play.throwingwood.com"
+  /// `https://play.throwingwood.com/p/`: a pitch's link but for its code.
+  public static let linkPrefix = "https://\(linkHost)/p/"
+  /// The hosts whose `/p/<code>` is read as a pitch's link: the game's, the website's (as
+  /// builds before 1.11 gave) and the old name's.
+  public static let linkHosts = [linkHost, "throwingwood.com", "kubb.thingelstad.xyz"]
+  /// The hosts a person may type before `/p/<code>` (as the TV and the web show it).
+  public static let typedLinkHosts = [linkHost, "throwingwood.com", "www.throwingwood.com"]
+  /// A pitch's link, `https://play.throwingwood.com/p/<code>`.
+  public static func link(_ code: String) -> URL { URL(string: linkPrefix + code)! }
+  /// One game of a pitch: its link with `#<n>`.
+  public static func link(_ code: String, game n: Int) -> URL { URL(string: linkPrefix + "\(code)#\(n)")! }
+  /// A pitch's link as a screen shows it, without its scheme: `play.throwingwood.com/p/<code>`.
+  public static func shownLink(_ code: String) -> String { "\(linkHost)/p/" + code }
   /// The app's App Store page (app id 6836326990, public): where UPDATE goes.
   public static let appStore = URL(string: "https://apps.apple.com/app/id6836326990")!
   /// What is current (the web's docs/VERSIONS.md): the site's /versions.json, on this
   /// machine's preview on the simulator, as reels are.
   public static var versions: URL { site.appending(path: "versions.json") }
 
-  public static var server: URL {
+  public static var server: URL { server(from: nil) }
+
+  /// The pitch server a new pitch is joined on: in a release device build the first
+  /// address /versions.json lists that an app may take (`RemoteSettings.pitchServer`,
+  /// the web's docs/VERSIONS.md), else the build's own `productionServer`. A debug or
+  /// simulator build keeps its local server and never takes one from the file. A pitch
+  /// already joined keeps the address it was joined on until it ends (`OnlinePitch` holds
+  /// its URL).
+  public static func server(from settings: RemoteSettings?) -> URL {
     if let url = debugOverride("PITCH_SERVER_URL") { return url }
     #if targetEnvironment(simulator)
       return URL(string: "ws://127.0.0.1:\(port("PITCH_DEV_PORT", 8797))")!
     #else
-      return productionServer
+      #if DEBUG
+        return productionServer
+      #else
+        return settings?.pitchServer ?? productionServer
+      #endif
     #endif
   }
   public static var api: URL {

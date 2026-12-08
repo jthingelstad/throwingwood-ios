@@ -302,7 +302,7 @@ struct LoopingVideo: UIViewRepresentable {
         }
       var asks = 0
       reel = HighlightReel(
-        code: code, site: URL(string: "https://throwingwood.com")!,
+        code: code, site: PitchConfiguration.productionSite,
         cache: URL.temporaryDirectory.appending(path: "review-reels"),
         hooks: HighlightReel.Hooks(
           ask: { _ in

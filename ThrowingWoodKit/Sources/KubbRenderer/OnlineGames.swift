@@ -119,7 +119,7 @@ public struct OnlineGame: Codable, Equatable, Identifiable, Sendable {
 extension PitchLink {
   /// One game of a pitch (the web's src/replay/games.js): the pitch's link with `#<n>`.
   public static func gameURL(code: String, n: Int) -> URL {
-    URL(string: "https://play.throwingwood.com/p/\(code)#\(n)")!
+    PitchEndpoints.link(code, game: n)
   }
   /// One game's replay alone (the web's embed, `/e/<code>#<n>`): read only, never
   /// joining the pitch, which is what WATCH opens in the app (the owner, 2026-12-04:

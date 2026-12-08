@@ -12,6 +12,11 @@ import SwiftUI
   static let hostLine = "Everyone joins on their phone and throws from there. The \(DisplayDevice.word) shows the match."
   static let watch = "Watch an open game"
   static let watchLine = "Pick a game that is on now and watch it here."
+  /// The same way in while versions.json's `openGames` switch is off: no list, a code.
+  static let watchCode = "Watch a pitch"
+  /// The announcement's close on the TV's start screen.
+  static let closeAnnouncement = "CLOSE"
+  static let watchCodeLine = "Type a pitch's code and watch it here."
   /// The open games list's line on a TV, which watches and never joins (OpenGames.intro is
   /// the phone's: "Join one and pick a side, or watch a match.").
   static let gamesIntro = "These pitches are open to anyone. Pick one to watch it here."
@@ -200,6 +205,12 @@ struct DisplayGames: View {
   @State private var code = ""
   var body: some View {
     VStack(alignment: .leading, spacing: 28) {
+      if !model.isOn(.openGames) {
+        // versions.json's `openGames` off: the list is hidden, a code still watches
+        Text(DisplayWords.watchCode).font(bigDisplay(80)).foregroundStyle(Color.displayInk)
+        Text(DisplayWords.watchCodeLine).font(bigText(30)).foregroundStyle(Color.displayInk)
+        Spacer(minLength: 0)
+      } else {
       Text(OpenGames.title).font(bigDisplay(80)).foregroundStyle(Color.displayInk)
       Text(DisplayWords.gamesIntro).font(bigText(30)).foregroundStyle(Color.displayInk)
       ScrollView {
@@ -218,6 +229,7 @@ struct DisplayGames: View {
           }
         }
         .padding(24)
+      }
       }
       HStack(spacing: 30) {
         TextField("Pitch code or link", text: $code).font(bigText(30)).frame(width: 600)
@@ -479,7 +491,7 @@ struct DisplayLobby: View {
             Text(DisplayWords.spaced(game.link.code)).font(.system(size: 54, weight: .heavy, design: .monospaced))
               .foregroundStyle(Color.displayInk).accessibilityIdentifier("pitch-code").accessibilityLabel(game.link.code)
             // one line in the join plate's room (about 546 pt): the play. address is wider
-            Text("play.throwingwood.com/p/" + game.link.code).font(bigText(28, .semibold)).foregroundStyle(Color.displayInk)
+            Text(PitchEndpoints.shownLink(game.link.code)).font(bigText(28, .semibold)).foregroundStyle(Color.displayInk)
               .lineLimit(1).minimumScaleFactor(0.8)
           }
         }
@@ -936,7 +948,7 @@ struct DisplayBroadcast: View {
         HStack(alignment: .bottom) {
           lowerThird(s)
           Spacer()
-          Text("play.throwingwood.com/p/" + game.link.code).font(bigText(24, .semibold)).onPitch(paint, shadow: 2)
+          Text(PitchEndpoints.shownLink(game.link.code)).font(bigText(24, .semibold)).onPitch(paint, shadow: 2)
         }
       }
       .padding(.horizontal, 80).padding(.vertical, 54)
