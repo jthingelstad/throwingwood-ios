@@ -640,6 +640,7 @@ import SwiftUI
     // the served name words on every return to the front: the check keeps its own few asks
     // a day (an Apple TV can stay running for weeks)
     Task { await NamesWordsCheck.shared.ask() }
+    Task { await LookCheck.shared.ask() }
     guard kioskLoop == nil else { return }
     kioskLoop = Task { [weak self] in
       while !Task.isCancelled {

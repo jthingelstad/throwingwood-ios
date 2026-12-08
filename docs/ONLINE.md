@@ -193,6 +193,24 @@ match. A failed fetch, a text that is not a JSON object, or words an engine refu
 change nothing and show nothing: the bundled words (or those taken before) stay.
 Generation (`names.roll`, the pickers) keeps the bundled words.
 
+### How the game looks
+
+**A served look** (engine 1.13.12, `look.apply`, feature `servedLook`; the web's
+docs/VERSIONS.md "/look.json", "What the Apple apps mirror"; kubb-engine docs/SESSION.md
+"Look"). The scenes' colours, the kubb sets' paint and the pieces' wood, crown, Night and
+Techno colours are what the wood engine answers (`WoodEngine`: `wood.palette`,
+`wood.sets`, `wood.piece`; ScenePalette, Paint and the pieces read them once a launch).
+The app reads `https://throwingwood.com/look.json` (`LookCheck`, `PitchEndpoints.look`)
+as it reads the name words: a plain GET in an ephemeral session, no cookies, 10 s, 200
+only, at most 64 KB, at launch and on coming back to the front once the look is 6 hours
+old (30 minutes after a failed ask). A look the wood engine would take (`look.check`) is
+kept on the device; `ServedLook` gives the kept look to the wood engine as it is made
+(`look.apply`), before anything reads a colour, so a new look is drawn from the next
+launch. A kept look the engine refuses (one from a newer engine, with a scene, set or key
+this one lacks) is dropped, and the bundled look holds whole; nothing is shown either way.
+Paint only: no physics, rule, golden hash or replay reads it, and the match engines are
+never given it.
+
 ### Computer players
 
 Engine 0.17 (kubb-engine docs/PITCH.md "Computer seats"; the owner, 2026-11-22: "in online

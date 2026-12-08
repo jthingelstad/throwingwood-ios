@@ -211,7 +211,10 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
   (docs/ONLINE.md "Telling a player to update"). A pitch's link and the site's addresses
   are `PitchEndpoints`' alone; nothing else spells them. The site's `/names-words.json`
   is read the same way (`NamesWordsCheck`) and given to every engine (`ServedNames`,
-  `names.extend`), only from that fetch (docs/ONLINE.md "Names").
+  `names.extend`), only from that fetch (docs/ONLINE.md "Names"). So is `/look.json`
+  (`LookCheck`): a look the wood engine would take is kept and given to it as it is made
+  next launch (`ServedLook`, `look.apply`), so every colour read from `wood.*` follows the
+  site (docs/ONLINE.md "How the game looks").
 
 ## Computer players
 
