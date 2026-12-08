@@ -6,9 +6,9 @@ import KubbPitch
 // the existing feedback mechanism so it is one channel"): `POST report` with `kind:
 // "error"` (the web's backend/api/API.md "An error report from an app"). Each distinct
 // error once a launch, at most 5 a launch and 20 a UTC day on the device, never retried,
-// from a release device build alone, and only while versions.json's `errorReports` is not
-// false. Nothing of the player's goes: no name, member id, pitch code, device model, OS
-// version, locale or anything typed.
+// from a release device build alone (never a test run), and only while versions.json's
+// `errorReports` is not false. Nothing of the player's goes: no name, member id, pitch
+// code, device model, OS version, locale or anything typed.
 
 /// Where in the app an error happened (the API's `mode`).
 public enum ErrorMode: String, Sendable, CaseIterable {
@@ -115,13 +115,10 @@ public enum ErrorScrub {
   static let dayKey = "errors.day"
   static let countKey = "errors.count"
 
-  /// The app's: a release device build only (a debug or simulator build sends nothing).
+  /// The app's: a release device build only, as the counts are (`CountGate`: never a debug,
+  /// simulator or Mac build, the kit's tests, nor a test run of any build).
   public static let shared: ErrorReporter = {
-    #if DEBUG || targetEnvironment(simulator)
-      let allowed = false
-    #else
-      let allowed = true
-    #endif
+    let allowed = CountGate.here
     let info = Bundle.main.infoDictionary
     return ErrorReporter(
       allowed: allowed, url: PitchEndpoints.api.appendingPathComponent("report"),
