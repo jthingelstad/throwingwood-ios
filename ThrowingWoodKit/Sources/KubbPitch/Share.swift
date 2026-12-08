@@ -64,7 +64,7 @@ public enum ShareWords {
     }
   }
   /// `https://play.throwingwood.com/p/`, the game's host (the web's EMBED_ORIGIN).
-  public static let url = "https://play.throwingwood.com/p/"
+  public static let url = PitchEndpoints.linkPrefix
 }
 
 /// A refusal: the server's `why` codes, and the error `too-many`. Anything this build

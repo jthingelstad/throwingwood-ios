@@ -29,10 +29,12 @@ extension GameModel {
       }
     #endif
     update = updates.state
+    settings = updates.settings
     Task { [weak self] in
       guard let self else { return }
       await updates.ask()
       update = updates.state
+      if settings != updates.settings { settings = updates.settings }
     }
   }
 
@@ -88,6 +90,30 @@ struct HomeUpdateLine: View {
     Text(UpdateWords.available)
       .font(bodyFont(15, .semibold, relativeTo: .subheadline)).foregroundStyle(Color.woodInk)
       .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+/// Home's announcement (versions.json's `announcement`, the web's docs/VERSIONS.md): one
+/// plain line in the update line's quiet place, with a close that hides that exact text on
+/// this device for good. Shown verbatim: no Markdown, no links.
+struct HomeAnnouncementLine: View {
+  let model: GameModel
+  let text: String
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      Text(verbatim: text)
+        .font(bodyFont(15, relativeTo: .subheadline)).foregroundStyle(Color.woodInk)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      Button(action: model.closeAnnouncement) {
+        Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
+          .frame(minWidth: 44, minHeight: 44)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain).foregroundStyle(Color.woodMuted)
+      .accessibilityLabel(UpdateWords.closeAnnouncement)
+    }
+    .accessibilityElement(children: .contain)
   }
 }
 

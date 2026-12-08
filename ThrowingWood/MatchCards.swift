@@ -1256,10 +1256,14 @@ struct MatchScreen: View {
   /// with its replay (the web's docs/REEL.md); a match against the computer (the share
   /// card first, ShareCard.swift); a shared match opened by its code, whose reel is of
   /// its kept match. The card it opens says how the reel stands.
+  /// versions.json's switches hide it (the web's docs/VERSIONS.md): `reels` off, every
+  /// SHARE here (each is a reel's); `share` off, the computer match's.
   @ViewBuilder private var shareButton: some View {
-    if let sealed = model.sealed {
+    if !model.isOn(.reels) {
+      EmptyView()
+    } else if let sealed = model.sealed {
       Button { model.openReel(code: sealed.code, match: sealed.match) } label: { share }
-    } else if model.online == nil, model.share != nil {
+    } else if model.online == nil, model.share != nil, model.isOn(.share) {
       Button(action: model.openShare) { share }
     } else if let code = model.onlineReelCode {
       Button { model.openReel(code: code, match: model.online?.controller.finishedReplay) } label: { share }

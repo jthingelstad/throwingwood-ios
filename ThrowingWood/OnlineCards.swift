@@ -63,7 +63,9 @@ struct OnlineCards: View {
         }
         // Your online games (YourGamesCard.swift), kept on this device
         Button(OnlineGameWords.button) { model.screen = .onlineGames }.buttonStyle(WoodButton())
-        OpenGamesSection(model: model)
+        // the open games list, unless versions.json's `openGames` switch is off (a link
+        // or code still joins and watches)
+        if model.isOn(.openGames) { OpenGamesSection(model: model) }
       case .onlineGames:
         YourGamesSection(model: model)
       case .join:
@@ -649,7 +651,7 @@ struct OpenGamesSection: View {
   }
   private func look() async {
     do {
-      let out = try await PitchAPI.openGames(server: PitchConfiguration.server, appVersion: GameModel.version)
+      let out = try await PitchAPI.openGames(server: PitchConfiguration.server(from: model.settings), appVersion: GameModel.version)
       (now, games) = (out.now, out.games)
       status = games.isEmpty ? OpenGames.empty : nil
     } catch {

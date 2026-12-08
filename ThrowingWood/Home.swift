@@ -139,6 +139,11 @@ struct HomePlay: View {
       if model.update == .available {
         HomeUpdateLine(model: model).accessibilitySortPriority(2.5)
       }
+      // a line from versions.json, plain text, in the same quiet place (under the update
+      // line, never over it), until the player closes it
+      if let text = model.announcement {
+        HomeAnnouncementLine(model: model, text: text).accessibilitySortPriority(2.4)
+      }
       if wide {
         // the two plain buttons as wide as their words, the go button the rest
         HStack(spacing: 12) {

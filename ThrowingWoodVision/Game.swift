@@ -18,6 +18,34 @@ import simd
   static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
 
   private(set) var session: PitchSession?
+
+  /// What /versions.json's `visionos` block says (the web's docs/VERSIONS.md "What the
+  /// Apple apps mirror"): a plain GET that carries nothing of the player's, at launch and
+  /// on return, a few a day at most. Vision Pro has no online play, so only "a new version
+  /// is out" shows, never a card that stops play.
+  @ObservationIgnored let updates = UpdateCheck(url: PitchEndpoints.versions, app: Game.version)
+  private(set) var update = UpdateState.current
+  /// The file's announcement, unless this player closed that exact line.
+  private(set) var announcement: String?
+
+  func checkForUpdate() {
+    show(updates)
+    Task { [weak self] in
+      guard let self else { return }
+      await updates.ask()
+      show(updates)
+    }
+  }
+  private func show(_ check: UpdateCheck) {
+    if update != check.state { update = check.state }
+    let line = ClosedAnnouncements.shown(check.announcement)
+    if announcement != line { announcement = line }
+  }
+  func closeAnnouncement() {
+    guard let announcement else { return }
+    ClosedAnnouncements.close(announcement)
+    self.announcement = nil
+  }
   private(set) var kind: Kind?
   var place: Place = .table
   /// Bumped whenever something drawn may have changed.

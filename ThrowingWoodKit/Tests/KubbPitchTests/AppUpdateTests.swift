@@ -178,3 +178,152 @@ import Testing
     #expect(site.asks == 2)
   }
 }
+
+// The rest of /versions.json (the web's docs/VERSIONS.md "What the Apple apps mirror"):
+// each platform's block, the pitch server and its checks, the switches and the
+// announcement, and the defaults when any part is absent.
+@MainActor @Suite struct RemoteSettingsTests {
+  static func json(_ text: String) -> Data { Data(text.utf8) }
+  static func read(_ text: String, _ platform: ApplePlatform = .ios) -> RemoteSettings? {
+    RemoteSettings.parse(json(text), platform: platform)
+  }
+  /// The web's file as it stands (src/site/versions.mjs), every part filled.
+  static let whole = """
+    {"schema":1,\
+    "ios":{"appStore":"2.0.0","onlinePlay":"1.9.0","supported":null},\
+    "tvos":{"appStore":null,"onlinePlay":null,"supported":null},\
+    "visionos":{"appStore":"2.0.0","onlinePlay":null,"supported":null},\
+    "pitch":{"servers":["wss://pitch.throwingwood.workers.dev","wss://kubb-pitch.throwingwood.workers.dev"]},\
+    "features":{"reels":true,"share":true,"openGames":true,"bestOf":true,"holler":true,"errorReports":true},\
+    "announcement":null,\
+    "web":{"version":"2.0.0","engines":["1.13.10"]}}
+    """
+
+  @Test func eachPlatformReadsItsOwnBlock() throws {
+    let ios = try #require(Self.read(Self.whole, .ios))
+    #expect(ios.versions == AppVersions(appStore: AppVersion("2.0.0")!, onlinePlay: AppVersion("1.9.0")))
+    // the TV is in no store: its block says nothing, and the rest of the file still counts
+    let tv = try #require(Self.read(Self.whole, .tvos))
+    #expect(tv.versions == nil)
+    #expect(UpdateState.of(app: "1.0.0", versions: tv.versions) == .current)
+    #expect(tv.pitchServer == URL(string: "wss://pitch.throwingwood.workers.dev"))
+    let vision = try #require(Self.read(Self.whole, .visionos))
+    #expect(vision.versions == AppVersions(appStore: AppVersion("2.0.0")!))
+    #expect(UpdateState.of(app: "1.9.0", versions: vision.versions) == .available)
+    // a block missing or not valid says nothing; the file is still read
+    let bad = try #require(Self.read(#"{"schema":1,"ios":{"appStore":"2.0"},"announcement":"Hi"}"#))
+    #expect(bad.versions == nil && bad.announcement == "Hi")
+    #expect(Self.read(#"{"schema":1}"#, .visionos) == RemoteSettings())
+  }
+
+  @Test func aFileThisBuildCannotReadIsNoFile() {
+    for text in ["", "[]", "nope", #"{"schema":2,"ios":{"appStore":"2.0.0"}}"#, #"{"schema":true}"#, #"{"schema":"1"}"#] {
+      #expect(Self.read(text) == nil, "\(text)")
+    }
+    #expect(RemoteSettings.parse(Data(repeating: 0x20, count: AppVersions.maxBytes + 1)) == nil)
+  }
+
+  @Test func thePitchServerIsTheFirstAnAppMayTake() {
+    func server(_ list: String) -> URL? { Self.read(#"{"schema":1,"pitch":{"servers":\#(list)}}"#)?.pitchServer }
+    #expect(server(#"["wss://next.throwingwood.workers.dev","wss://pitch.throwingwood.workers.dev"]"#)
+      == URL(string: "wss://next.throwingwood.workers.dev"))
+    // each that is not a bare wss:// workers.dev address under throwingwood is passed over
+    for bad in [
+      "ws://pitch.throwingwood.workers.dev", "https://pitch.throwingwood.workers.dev",
+      "wss://pitch.throwingwood.workers.dev/", "wss://pitch.throwingwood.workers.dev:443",
+      "wss://pitch.throwingwood.workers.dev/p?x=1", "wss://pitch.throwingwood.workers.dev#a",
+      "wss://user@pitch.throwingwood.workers.dev", "wss://pitch.evil.workers.dev",
+      "wss://pitch.throwingwood.workers.dev.evil.com", "wss://a.b.throwingwood.workers.dev",
+      "wss://PITCH.throwingwood.workers.dev", "wss://throwingwood.workers.dev", " wss://pitch.throwingwood.workers.dev",
+    ] {
+      #expect(server(#"["\#(bad)","wss://ok.throwingwood.workers.dev"]"#) == URL(string: "wss://ok.throwingwood.workers.dev"), "\(bad)")
+      #expect(server(#"["\#(bad)"]"#) == nil, "\(bad)")
+    }
+    #expect(server(#"[1,null,{}]"#) == nil)
+    #expect(server(#""wss://pitch.throwingwood.workers.dev""#) == nil)
+    #expect(Self.read(#"{"schema":1}"#)?.pitchServer == nil)
+  }
+
+  @Test func noneSuchIsTheBuildsOwnServer() {
+    // a debug or simulator build (as tests run) keeps its own and never takes the file's
+    let file = RemoteSettings(pitchServer: URL(string: "wss://next.throwingwood.workers.dev"))
+    #expect(PitchEndpoints.server(from: file) == PitchEndpoints.server)
+    #expect(PitchEndpoints.server(from: nil) == PitchEndpoints.server)
+  }
+
+  @Test func aFeatureIsOffOnlyWhenExactlyFalse() throws {
+    let s = try #require(
+      Self.read(
+        #"{"schema":1,"features":{"reels":false,"share":0,"openGames":"false","bestOf":null,"holler":true,"later":false}}"#))
+    #expect(s.off == [.reels])
+    #expect(!s.isOn(.reels))
+    for f in [RemoteFeature.share, .openGames, .bestOf, .holler, .errorReports] { #expect(s.isOn(f), "\(f)") }
+    #expect(try #require(Self.read(#"{"schema":1,"features":{"errorReports":false}}"#)).off == [.errorReports])
+    #expect(try #require(Self.read(#"{"schema":1,"features":[false]}"#)).off.isEmpty)
+    // no file at all: everything on
+    let check = UpdateCheck(url: URL(string: "http://127.0.0.1:9/versions.json")!, app: "2.0.0", store: freshStore())
+    for f in RemoteFeature.allCases { #expect(check.isOn(f)) }
+    #expect(check.announcement == nil)
+  }
+
+  @Test func theAnnouncementIsOnePlainLine() {
+    func line(_ value: String) -> String? { Self.read(#"{"schema":1,"announcement":\#(value)}"#)?.announcement }
+    #expect(line(#""Tournament this Saturday.""#) == "Tournament this Saturday.")
+    #expect(line(#""\#(String(repeating: "k", count: 120))""#)?.count == 120)
+    // a character is a code point: 120 of them, wide ones too
+    #expect(line(#""\#(String(repeating: "é", count: 120))""#) != nil)
+    for bad in [
+      #""""#, #""   ""#, #""\#(String(repeating: "k", count: 121))""#, #""two\nlines""#, #""tab\there""#,
+      #""a b""#, #""a b""#, #""bell\u0007""#, #""del\u007f""#, "null", "12", "true", #"["x"]"#,
+    ] {
+      #expect(line(bad) == nil, "\(bad)")
+    }
+  }
+
+  @Test func closingAnAnnouncementHidesThatTextForGood() {
+    let store = freshStore()
+    #expect(ClosedAnnouncements.shown("A", store: store) == "A")
+    ClosedAnnouncements.close("A", store: store)
+    #expect(ClosedAnnouncements.shown("A", store: store) == nil)
+    // a different text shows afresh, and closing it keeps the first closed
+    #expect(ClosedAnnouncements.shown("B", store: store) == "B")
+    ClosedAnnouncements.close("B", store: store)
+    #expect(ClosedAnnouncements.shown("A", store: store) == nil)
+    #expect(ClosedAnnouncements.shown(nil, store: store) == nil)
+  }
+
+  @Test func theCheckHoldsTheWholeFileAndTellsWhenItChanges() async {
+    final class Answer: @unchecked Sendable { var data = Data() }
+    let answer = Answer()
+    answer.data = Self.json(Self.whole)
+    let store = freshStore()
+    var t = Date(timeIntervalSince1970: 1_800_000_000)
+    let c = UpdateCheck(
+      url: URL(string: "http://127.0.0.1:9/versions.json")!, app: "2.0.0", store: store,
+      fetch: { _ in answer.data }, now: { t })
+    var told: [RemoteSettings] = []
+    c.onSettings = { told.append($0) }
+    #expect(await c.ask())
+    #expect(c.isOn(.holler) && c.announcement == nil && told.count == 1)
+    t += UpdateCheck.every
+    answer.data = Self.json(
+      Self.whole.replacingOccurrences(of: #""holler":true"#, with: #""holler":false"#)
+        .replacingOccurrences(of: #""announcement":null"#, with: #""announcement":"Hello""#))
+    #expect(await c.ask())
+    #expect(!c.isOn(.holler) && c.announcement == "Hello" && told.count == 2)
+    // the same file again tells nothing new
+    t += UpdateCheck.every
+    #expect(await c.ask())
+    #expect(told.count == 2)
+    // a later launch reads the kept file, with no ask
+    let later = UpdateCheck(url: c.url, app: "2.0.0", store: store, fetch: { _ in throw URLError(.notConnectedToInternet) })
+    #expect(!later.isOn(.holler) && later.announcement == "Hello")
+  }
+
+  func freshStore() -> UserDefaults {
+    let name = "RemoteSettingsTests.\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: name)!
+    d.removePersistentDomain(forName: name)
+    return d
+  }
+}

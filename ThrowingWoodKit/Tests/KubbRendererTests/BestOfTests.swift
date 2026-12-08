@@ -71,6 +71,26 @@ private func quick() -> PitchClient.Timing {
     #expect(guest.board.need?.winner?.winner == "B")
   }
 
+  /// versions.json's `bestOf` switch off (the web's docs/VERSIONS.md): the host's lobby
+  /// has no Games row, and a best of kept from an earlier pitch is not put on the new one.
+  @Test func withBestOfOffTheLobbyOffersOneGame() async throws {
+    let fake = FakePitch()
+    let defaults = UserDefaults(suiteName: "best-of-\(UUID().uuidString)")!
+    OnlinePitch.keep("games", "5", in: defaults)
+    let host = try OnlinePitch(
+      url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)), create: true,
+      name: "Plucky Pine", appVersion: "0.0-test", store: TestID("Host_Member"), timing: quick(),
+      defaults: defaults, factory: fake.factory)
+    host.bestOf = false
+    defer { host.close() }
+    host.connect()
+    try await soon { host.stage == .lobby && host.isHost && !host.optionRows.isEmpty }
+    try await Task.sleep(for: .milliseconds(30))
+    #expect(!host.optionRows.map(\.id).contains("games"))
+    #expect(host.optionRows.first?.id == "scene")
+    #expect((host.options["games"] ?? "1") == "1")
+  }
+
   @Test func aBestOfThreeIsPlayedAndPlayAgainStartsTheNextAtOnce() async throws {
     let fake = FakePitch()
     let host = try phone(fake, "Host_Member", "Plucky Pine", create: true)

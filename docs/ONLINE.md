@@ -274,6 +274,40 @@ prompt of any kind: what they show today is what they will show.
 - Review pictures: `UPDATE_REVIEW=available|online|keep` on the simulator shows a state
   without asking.
 
+From 2.1 the app reads the whole file (`RemoteSettings`, the web's docs/VERSIONS.md "What
+the Apple apps mirror"), and nothing else:
+
+- **Each platform its own block**: the iPhone and iPad `ios`, the Apple TV `tvos` (before
+  2.1 it read `ios`), Vision Pro `visionos` (before 2.1 it read nothing). `appStore` may be
+  null: the platform is in no store and the block says nothing. A block missing or not
+  valid says nothing, and the rest of the file still counts. A file whose `schema` is not
+  1, or that is not JSON, is no file: what was last read stands. Vision Pro shows only
+  "A new version is out." with UPDATE on its Home, never a card that stops play (it has
+  no online play, and its solo game and practice are all it has).
+- **The pitch server** (`PitchEndpoints.server(from:)`): in a release device build the
+  first of `pitch.servers` that is `wss://<name>.throwingwood.workers.dev` with no user,
+  port, path, query or fragment; none such is the build's own `productionServer`. A debug
+  or simulator build keeps its local server and never takes one from the file. A pitch
+  joined keeps the address it was joined on until it ends. The checklist's "may try its
+  own built-in address once" is not taken: the file's first address is the server's own,
+  and a pitch that cannot connect retries as it always has.
+- **The switches**: a feature is off only when `features.<name>` is exactly `false`; off
+  hides its way in, never what is under way. `reels`: no SHARE on a winner card (every one
+  there is a reel's); `share`: the computer match's SHARE is not offered; `openGames`: the
+  open games list is not shown or asked for (on the TV the start screen's button reads
+  "Watch a pitch", "Type a pitch's code and watch it here.", and a code still watches);
+  `bestOf`: a lobby this device hosts has no Games row and starts on one game (a kept best
+  of is not put on it; a series already on a pitch plays on); `holler`: HOLLER is neither
+  sent nor shown on a pitch joined while it is off (a pitch joined keeps the switch it was
+  joined with, so nothing goes mid-match); `errorReports`: no error reports. Tests:
+  `RemoteSettingsTests`, `BestOfTests.withBestOfOffTheLobbyOffersOneGame`.
+- **The announcement**: 1 to 120 characters, not blank, no control character or line
+  break; shown as plain text (`Text(verbatim:)`, no Markdown, no link detection) in the
+  update line's quiet place, under it when both show: home's play card on the iPhone and
+  iPad, the start screen on the Apple TV, Home on Vision Pro. Its close (VoiceOver "Close
+  this note"; CLOSE on the TV) hides that exact text on the device for good
+  (`ClosedAnnouncements`, the last 20 kept); a different text shows afresh.
+
 ## Engine 1.4 on a pitch
 
 - **The throw to go** (kubb-engine docs/PITCH.md "The throw to go"): a new pitch's host

@@ -470,8 +470,9 @@ already says what the counts send (its pull request 225).
   its own when it watches), the key the pitch gave it (Keychain), presence, the engine it
   carries, and the match's actions for the computer players it runs. It reads
   `/versions.json`. It has no Send feedback, no share and no highlight reel.
-- **Apple Vision Pro** sends only the counts: it has no online play, and the counts are its
-  one network request. Hand tracking and world tracking stay on the device and are never
+- **Apple Vision Pro** sends only the counts: it has no online play. Besides the counts it
+  reads `/versions.json` (from 2.1), a plain GET in an ephemeral session that carries
+  nothing of the player's, and so collects nothing. Hand tracking and world tracking stay on the device and are never
   stored or sent, so the label's Body (Hands) and Surroundings types do not apply. Its
   score sheet's Share is the system share sheet, the player's own choice of destination.
 

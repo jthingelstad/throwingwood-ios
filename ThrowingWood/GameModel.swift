@@ -27,7 +27,7 @@ import UIKit
     #if targetEnvironment(simulator)
       if let reviewHoller { return reviewHoller }
     #endif
-    return online
+    return hollerOn ? online : nil
   }
   var hollerOpen = false
   #if targetEnvironment(simulator)
@@ -61,7 +61,25 @@ import UIKit
   /// What /versions.json says to tell the player (UpdateCards.swift, docs/ONLINE.md
   /// "Telling a player to update"): `.current` until a file says otherwise.
   var update = UpdateState.current
+  /// The rest of /versions.json (the web's docs/VERSIONS.md "What the Apple apps mirror"):
+  /// the pitch server, the feature switches and the announcement. Nil until a file is read.
+  var settings: RemoteSettings? {
+    didSet { announcement = ClosedAnnouncements.shown(settings?.announcement) }
+  }
+  /// The file's announcement, unless this player closed that exact line (HomeAnnouncement).
+  var announcement: String?
+  func closeAnnouncement() {
+    guard let announcement else { return }
+    ClosedAnnouncements.close(announcement)
+    self.announcement = nil
+  }
   @ObservationIgnored let updates = UpdateCheck(url: PitchConfiguration.versions, app: GameModel.version)
+  /// A feature's switch: on unless the file says exactly false. Off hides its way in, never
+  /// what is under way.
+  func isOn(_ feature: RemoteFeature) -> Bool { settings?.isOn(feature) ?? true }
+  /// HOLLER on the pitch joined: the switch as it stood when it was joined, so a holler
+  /// on the screen is never taken away mid-match.
+  var hollerOn = true
 
   var screen = Screen.home {
     didSet {
@@ -467,11 +485,13 @@ import UIKit
     }
     perform {
       let pitch = try OnlinePitch(
-        url: PitchConfiguration.server, link: link, create: create,
+        url: PitchConfiguration.server(from: settings), link: link, create: create,
         name: name, throw: throwLevel, appVersion: Self.version, api: PitchConfiguration.client,
         identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared)
       if online != nil { leaveOnline() }
       sealed = nil
+      pitch.bestOf = isOn(.bestOf)
+      hollerOn = isOn(.holler)
       pitch.board.handoffCues = true
       feedback.silence()
       feedback.attach(pitch.board)

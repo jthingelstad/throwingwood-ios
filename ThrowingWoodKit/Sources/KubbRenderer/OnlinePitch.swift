@@ -11,7 +11,7 @@ public struct PitchLink: Equatable, Sendable {
   /// The pitch's link, on the game's host (the owner, 2026-12-04: "the replay URLs feel
   /// like they should be on the play URL"; the web's EMBED_ORIGIN). A link on
   /// throwingwood.com, as builds before 1.11 gave, is still read.
-  public var url: URL { URL(string: "https://play.throwingwood.com/p/" + code)! }
+  public var url: URL { PitchEndpoints.link(code) }
   /// The same pitch, joined (`observe` false) or watched as an observer.
   public func observing(_ on: Bool) -> Self {
     var link = self
@@ -23,7 +23,7 @@ public struct PitchLink: Equatable, Sendable {
     var code = text
     if let url = URLComponents(string: text), url.scheme != nil {
       guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(),
-        ["play.throwingwood.com", "throwingwood.com", "kubb.thingelstad.xyz"].contains(host),
+        PitchEndpoints.linkHosts.contains(host),
         url.user == nil, url.password == nil, url.port == nil
       else { return nil }
       let path = url.path.split(separator: "/")
@@ -153,6 +153,11 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// decides (the 1.0 design), as on the solo card; the engine's card has no Kubbs row
   /// while no scene allows two sets.
   public static let hiddenRows: Set<String> = ["set"]
+  /// Whether this lobby offers best of (versions.json's `bestOf` switch, the web's
+  /// docs/VERSIONS.md): false hides the Games row and starts a pitch this device hosts on
+  /// one game; a series already on the pitch plays on, and a guest plays what the host set.
+  /// Set once, as the pitch is joined.
+  public var bestOf = true
   /// The scene the lobby shows: the room's `settings.scene` on an engine that takes one,
   /// else the day. An id this build does not draw is the day, and kept in the room.
   public var lobbyScene: String {
@@ -412,7 +417,9 @@ public enum LobbyEntry: Identifiable, Equatable {
           Task { [weak self] in
             guard let self else { return }
             do {
-              try await controller.prepareLobby(options: Self.keptOptions(defaults))
+              var kept = Self.keptOptions(defaults)
+              if !bestOf { kept["games"] = nil }
+              try await controller.prepareLobby(options: kept)
             } catch { if !ended && !suspended { note = "Could not prepare the lobby." } }
           }
         }
@@ -557,7 +564,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     let rows = card?["rows"] ?? (try? controller.optionRows())
     optionRows = SoloOptions.ordered(
       ((try? JSONDecoder().decode([MatchOption].self, from: Data((rows?.raw.text ?? "[]").utf8))) ?? []).filter {
-        !Self.hiddenRows.contains($0.id)
+        !Self.hiddenRows.contains($0.id) && (bestOf || $0.id != "games")
       })
     let lineup = try controller.pitchCall(
       "lineup", [("doc", .raw(pitch.document)), ("members", pitch.membersJSON)])

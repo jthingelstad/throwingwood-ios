@@ -5,7 +5,10 @@ import Foundation
 // site says which versions are current in one small file, /versions.json (the web
 // repository's docs/VERSIONS.md, its contract); this build reads it at launch and on PLAY
 // ONLINE, at most every few hours, and fails silently. docs/ONLINE.md "Telling a player
-// to update".
+// to update". Since 2026-12-08 it is the apps' one remote settings file (the owner: "one
+// remote settings file for the apps"): each platform's versions, the pitch server, feature
+// switches and one line to show (the web's docs/VERSIONS.md "What the Apple apps mirror";
+// `RemoteSettings`).
 
 /// A "1.2.0" version, compared part by part.
 public struct AppVersion: Comparable, Hashable, Sendable, CustomStringConvertible {
@@ -43,33 +46,159 @@ public struct AppVersions: Equatable, Sendable {
   /// A file larger than this is not the site's.
   public static let maxBytes = 16 * 1024
 
-  /// The file as the site serves it, or nil for anything this build cannot trust: not
-  /// JSON, another `schema`, a version that is not "1.2.3", or one an app would be sent
-  /// to that is newer than the App Store's (a player is never told to update to a version
-  /// they cannot get). Fields it does not know are left alone. nil changes nothing.
-  public static func parse(_ data: Data) -> AppVersions? {
-    struct File: Decodable {
-      let schema: Int
-      let ios: IOS
-    }
-    struct IOS: Decodable {
-      let appStore: String
-      let onlinePlay: String?
-      let supported: String?
-    }
-    guard data.count <= maxBytes, let file = try? JSONDecoder().decode(File.self, from: data),
-      file.schema == Self.schema, let store = AppVersion(file.ios.appStore)
+  /// This platform's block of the file as the site serves it, or nil for anything this
+  /// build cannot trust: not JSON, another `schema`, a version that is not "1.2.3", or one
+  /// an app would be sent to that is newer than the App Store's (a player is never told to
+  /// update to a version they cannot get), or `appStore` null (the platform is in no
+  /// store). Fields it does not know are left alone. nil says nothing.
+  public static func parse(_ data: Data, platform: ApplePlatform = .current) -> AppVersions? {
+    RemoteSettings.parse(data, platform: platform)?.versions
+  }
+
+  /// One platform's block (`ios`, `tvos` or `visionos`), as `parse` reads it.
+  static func block(_ value: Any?) -> AppVersions? {
+    guard let block = value as? [String: Any], let text = block["appStore"] as? String,
+      let store = AppVersion(text)
     else { return nil }
     var floors: [AppVersion?] = []
-    for text in [file.ios.onlinePlay, file.ios.supported] {
-      guard let text else {
-        floors.append(nil)
-        continue
+    for key in ["onlinePlay", "supported"] {
+      switch block[key] {
+      case nil, is NSNull: floors.append(nil)
+      case let text as String:
+        guard let v = AppVersion(text), v <= store else { return nil }
+        floors.append(v)
+      default: return nil
       }
-      guard let v = AppVersion(text), v <= store else { return nil }
-      floors.append(v)
     }
     return AppVersions(appStore: store, onlinePlay: floors[0], supported: floors[1])
+  }
+}
+
+/// The Apple platform this build is for, and the block of /versions.json it reads: the
+/// iPhone and iPad `ios`, the Apple TV `tvos`, the Vision Pro `visionos`.
+public enum ApplePlatform: String, Sendable, CaseIterable {
+  case ios, tvos, visionos
+
+  public static var current: ApplePlatform {
+    #if os(tvOS)
+      .tvos
+    #elseif os(visionOS)
+      .visionos
+    #else
+      .ios
+    #endif
+  }
+}
+
+/// The apps' riskier features, each with a switch in /versions.json's `features` for a
+/// fault found in the field (the web's docs/VERSIONS.md). Off hides its way in, never
+/// stops what is under way.
+public enum RemoteFeature: String, Sendable, CaseIterable {
+  /// The highlight reel's card and its ask (the api's `reel`).
+  case reels
+  /// Sharing a match against the computer (the api's `share`).
+  case share
+  /// The open games list (the pitch server's `GET /open`); a link or code still joins.
+  case openGames
+  /// A host's best-of series in the lobby; a series under way plays on.
+  case bestOf
+  /// HOLLER, neither sent nor shown.
+  case holler
+  /// The app's error reports (the api's `report`, `kind: "error"`).
+  case errorReports
+}
+
+/// The whole of /versions.json as this build reads it (the web's docs/VERSIONS.md "What
+/// the Apple apps mirror"): this platform's versions, the pitch server to play on, the
+/// switches, and the announcement. A file that is not JSON, or whose `schema` is not 1,
+/// is no file (`parse` is nil: keep what was last read, else the build's own defaults).
+/// Within a readable file each part stands alone: one that is missing or not valid says
+/// nothing (the default) and the others still count.
+public struct RemoteSettings: Equatable, Sendable {
+  /// This platform's block, nil when it says nothing.
+  public let versions: AppVersions?
+  /// The first address in `pitch.servers` an app may take, nil for none.
+  public let pitchServer: URL?
+  /// The switches that are exactly `false`.
+  public let off: Set<RemoteFeature>
+  /// One plain line to show on the first screen, nil for none.
+  public let announcement: String?
+
+  public init(
+    versions: AppVersions? = nil, pitchServer: URL? = nil, off: Set<RemoteFeature> = [],
+    announcement: String? = nil
+  ) {
+    self.versions = versions
+    self.pitchServer = pitchServer
+    self.off = off
+    self.announcement = announcement
+  }
+
+  /// A feature is off only when the file says exactly `false`; anything else, and no
+  /// file, is on.
+  public func isOn(_ feature: RemoteFeature) -> Bool { !off.contains(feature) }
+
+  /// The most characters an announcement may have.
+  public static let announcementMax = 120
+
+  public static func parse(_ data: Data, platform: ApplePlatform = .current) -> RemoteSettings? {
+    guard data.count <= AppVersions.maxBytes,
+      let file = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let schema = file["schema"] as? NSNumber, CFGetTypeID(schema) == CFNumberGetTypeID(),
+      schema.intValue == AppVersions.schema, schema.doubleValue == Double(AppVersions.schema)
+    else { return nil }
+    let servers = (file["pitch"] as? [String: Any])?["servers"] as? [Any] ?? []
+    let features = file["features"] as? [String: Any] ?? [:]
+    var off: Set<RemoteFeature> = []
+    for feature in RemoteFeature.allCases {
+      if let v = features[feature.rawValue] as? NSNumber, CFGetTypeID(v) == CFBooleanGetTypeID(), !v.boolValue {
+        off.insert(feature)
+      }
+    }
+    return RemoteSettings(
+      versions: AppVersions.block(file[platform.rawValue]),
+      pitchServer: servers.lazy.compactMap { ($0 as? String).flatMap(pitchServer) }.first,
+      off: off,
+      announcement: (file["announcement"] as? String).flatMap(announcement))
+  }
+
+  /// An address an app may take: `wss://<name>.throwingwood.workers.dev`, with no user,
+  /// port, path, query or fragment (the web's `PITCH_SERVER`).
+  static func pitchServer(_ text: String) -> URL? {
+    guard text.wholeMatch(of: /wss:\/\/[a-z0-9-]{1,63}\.throwingwood\.workers\.dev/) != nil else { return nil }
+    return URL(string: text)
+  }
+
+  /// A line an app may show: text of 1 to 120 characters, not blank, with no control
+  /// character or line break. It is shown as plain text, never as Markdown or a link.
+  static func announcement(_ text: String) -> String? {
+    let scalars = text.unicodeScalars
+    guard !scalars.isEmpty, scalars.count <= announcementMax,
+      !text.trimmingCharacters(in: .whitespaces).isEmpty,
+      !scalars.contains(where: { $0.properties.generalCategory == .control || $0 == "\u{2028}" || $0 == "\u{2029}" })
+    else { return nil }
+    return text
+  }
+}
+
+/// The announcements a player closed (the web's docs/VERSIONS.md, "Announcement"):
+/// closing one hides that exact text on this device for good, and a different text shows
+/// afresh. The last few closed are kept.
+public enum ClosedAnnouncements {
+  static let key = "announcement.closed"
+  static let kept = 20
+
+  /// The line to show: `text`, unless the player closed that exact text.
+  public static func shown(_ text: String?, store: UserDefaults = .standard) -> String? {
+    guard let text, !(store.stringArray(forKey: key) ?? []).contains(text) else { return nil }
+    return text
+  }
+
+  /// The player closed `text`.
+  public static func close(_ text: String, store: UserDefaults = .standard) {
+    var closed = (store.stringArray(forKey: key) ?? []).filter { $0 != text }
+    closed.append(text)
+    store.set(Array(closed.suffix(kept)), forKey: key)
   }
 }
 
@@ -119,10 +248,19 @@ public enum UpdateState: Equatable, Sendable {
 
   public let url: URL
   public let app: String
-  public private(set) var versions: AppVersions?
+  /// The whole file last read (kept on the device), nil before any.
+  public private(set) var settings: RemoteSettings?
+  /// This platform's block of it.
+  public var versions: AppVersions? { settings?.versions }
   public var state: UpdateState { .of(app: app, versions: versions) }
+  /// Whether a feature's way in shows (`RemoteSettings.isOn`; on with no file).
+  public func isOn(_ feature: RemoteFeature) -> Bool { settings?.isOn(feature) ?? true }
+  /// The announcement to show, nil for none.
+  public var announcement: String? { settings?.announcement }
   /// Called on the main actor when `state` changes.
   public var onChange: ((UpdateState) -> Void)?
+  /// Called on the main actor when anything the file says changes.
+  public var onSettings: ((RemoteSettings) -> Void)?
 
   private let store: UserDefaults
   private let fetch: Fetch
@@ -138,7 +276,7 @@ public enum UpdateState: Equatable, Sendable {
     self.store = store
     self.fetch = fetch
     self.now = now
-    versions = store.data(forKey: Self.keptKey).flatMap(AppVersions.parse)
+    settings = store.data(forKey: Self.keptKey).flatMap { RemoteSettings.parse($0) }
   }
 
   /// Asks the site now when it is time to; quietly does nothing otherwise, or on any
@@ -154,12 +292,14 @@ public enum UpdateState: Equatable, Sendable {
     asking = true
     defer { asking = false }
     store.set(t, forKey: Self.askedKey)
-    guard let data = try? await fetch(url), let read = AppVersions.parse(data) else { return true }
+    guard let data = try? await fetch(url), let read = RemoteSettings.parse(data) else { return true }
     store.set(data, forKey: Self.keptKey)
     store.set(t, forKey: Self.answeredKey)
     let before = state
-    versions = read
+    let changed = read != settings
+    settings = read
     if state != before { onChange?(state) }
+    if changed { onSettings?(read) }
     return true
   }
 
