@@ -151,8 +151,10 @@ public final class PitchSession {
   public let newestVersion: String
   /// One Lua state per major.minor this session has run, made the first time.
   private var engines: [String: Engine] = [:]
+  /// The engines this session can run (`EngineCatalog.bundled`, or a test's).
+  public let catalog: EngineCatalog
   /// The engine's `names.*` door, on the newest engine (names are the newest's words).
-  public private(set) lazy var names = Names(engine: engines[Engine.newest] ?? engine)
+  public private(set) lazy var names = Names(engine: engines[catalog.newest] ?? engine)
   private let decoder = JSONDecoder()
   var input: any ThrowInput
   private var meterGeneration: UInt64 = 0
@@ -408,10 +410,11 @@ public final class PitchSession {
     revision += 1
   }
 
-  public init(appVersion: String, input: any ThrowInput = PointerDial()) throws {
+  public init(appVersion: String, input: any ThrowInput = PointerDial(), catalog: EngineCatalog = .bundled) throws {
     self.appVersion = appVersion
     self.input = input
-    engine = try Engine(appVersion: appVersion)
+    self.catalog = catalog
+    engine = try Engine(minor: nil, appVersion: appVersion, catalog: catalog)
     Self.askForImpacts(engine)
     newestVersion = engine.engineVersion
     engines[engine.minor] = engine
@@ -439,7 +442,7 @@ public final class PitchSession {
   /// kept. The caller then restores or starts a match on it. Throws
   /// `EngineError.notCarried` for a minor this build does not carry, changing nothing.
   public func useEngine(minor: String?) throws {
-    let mm = minor ?? Engine.newest
+    let mm = minor ?? catalog.newest
     if engine.minor == mm { return }
     // a job is bound to its own Lua state: completed there before this session moves
     try finishFlight()
@@ -453,7 +456,7 @@ public final class PitchSession {
   /// Load the match's engine for validation while the current board stays on its own.
   func matchEngine(_ minor: String) throws -> Engine {
     if let existing = engines[minor] { return existing }
-    let loaded = try Engine(minor: minor, appVersion: appVersion)
+    let loaded = try Engine(minor: minor, appVersion: appVersion, catalog: catalog)
     Self.askForImpacts(loaded)
     engines[minor] = loaded
     return loaded
@@ -652,7 +655,7 @@ public final class PitchSession {
   }
 
   /// The major.minors this session has a Lua state for (a test sees the lazy one).
-  public var loadedEngines: [String] { Engine.carried.filter { engines[$0] != nil } }
+  public var loadedEngines: [String] { catalog.carried.filter { engines[$0] != nil } }
 
   func read<T: Decodable>(_ method: String, _ args: String = "") throws -> T {
     try decoder.decode(T.self, from: Data(engine.call(method, json: args).utf8))

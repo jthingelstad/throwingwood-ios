@@ -67,19 +67,24 @@ A match on a phone and one in a browser are the same match only if every hash ag
   `full.yml` run it). Update Lua or musl only with
   `scripts/vendor-c.sh`, recording the source and sha256 in the target's `NOTICE.md`.
 - **The game's Lua** is a tagged kubb-engine release, named once, `TAG` in
-  `scripts/vendor-engine.sh`. `sync` copies that tag's tree (never a working tree) from the
-  kubb-engine checkout beside this one into `ThrowingWoodKit/Sources/KubbEngine/Engine/`,
-  with the golden driver and corpus into `Tests/KubbEngineTests/Fixtures/golden/`. `check`
-  (in CI) verifies every file against the engine's `engine.json` and the corpus against the
-  tag (a hash-neutral patch keeps the corpus of the release it retains). Never edit the
-  vendored files: fix kubb-engine, then move to its next tag.
-- **The newest engine only** (the owner, 2026-12-01). The app carries one engine; `check`
-  fails on any older engine folder. A saved game, replay or pitch from an older engine is
-  never played: it says `VersionWords.oldMatch` and breaks nothing; a pitch with a player on
-  another build says who must update. The per-engine loader stays, working with an empty
-  older set (docs/ENGINES.md lists what could go).
+  `scripts/vendor-engine.sh`, and the previous release's, `OLDER` (empty until 2.1).
+  `sync` copies each tag's tree (never a working tree) from the kubb-engine checkout
+  beside this one into `ThrowingWoodKit/Sources/KubbEngine/Engine/` (`OLDER`:
+  `Engines/<major.minor>/`), with the golden driver and corpus into
+  `Tests/KubbEngineTests/Fixtures/golden/` (`OLDER`: `Fixtures/engines/<major.minor>/golden/`).
+  `check` (in CI) verifies every file against its engine's `engine.json` and each corpus
+  against its tag (a hash-neutral patch keeps the corpus of the release it retains). Never
+  edit the vendored files: fix kubb-engine, then move to its next tag.
+- **Two engines: this release's and the previous release's** (Jamie, 2026-12-08: "the
+  Apple apps carry their own release's engine and the previous release's"). New solo,
+  practice and watch start on the newest; the older plays only a pitch whose engine is it
+  (`pitch.engineFor`) and a kept unfinished solo match made on it. A saved game, replay or
+  pitch from any other engine is never played: it says `VersionWords.oldMatch` and breaks
+  nothing; a pitch with a player on another build says who must update. docs/ENGINES.md
+  is the rule and the steps.
 - **Moving to a new engine release:** read its CHANGELOG and docs/CLIENTS.md section, set
-  `TAG`, run `scripts/vendor-engine.sh sync`, then the focused adoption tests. Every golden
+  `TAG` (a new release's minor moves the old `TAG` into `OLDER`; docs/ENGINES.md), run
+  `scripts/vendor-engine.sh sync`, then the focused adoption tests. Every golden
   action must match: a failing golden test is a determinism bug, never a fixture to
   regenerate (the corpus is made on the engine's reference platform).
 - **Starting the engine.** `Engine(appVersion:)` boots `session/api`, then calls

@@ -90,30 +90,22 @@ public final class Engine {
   }
 
   /// The engines this build carries by major.minor, newest first (kubb-engine
-  /// docs/VERSIONING.md "Carrying several engines"): the newest alone, in the bundle's
-  /// `Engine/` (the owner, 2026-12-01: "Just drop backward compatibility and playing saved
-  /// games as a requirement until we get further along"; docs/ENGINES.md). The per-engine
-  /// loader stays, so the list is what every caller reads.
-  public static let carried: [String] = {
-    var out: [String] = []
-    if let dir = try? bundled(), let m = try? manifest(in: dir), let mm = majorMinor(m.version) {
-      out.append(mm)
-    }
-    return out
-  }()
+  /// docs/VERSIONING.md "Carrying several engines"): this release's engine in the bundle's
+  /// `Engine/`, and the previous release's, once `OLDER` in scripts/vendor-engine.sh names
+  /// it, in `Engines/<major.minor>/` (Jamie, 2026-12-08: "the Apple apps carry their own
+  /// release's engine and the previous release's"; docs/ENGINES.md).
+  public static var carried: [String] { EngineCatalog.bundled.carried }
 
   /// The full version of every carried engine, newest first, as each one's engine.json
   /// names it (which its `engineVersion` must equal, checked when it starts), read
   /// without starting an older engine.
-  public static let carriedVersions: [String] = carried.compactMap { mm in
-    (try? bundled(minor: mm)).flatMap { try? manifest(in: $0).version }
-  }
+  public static var carriedVersions: [String] { EngineCatalog.bundled.versions }
 
   /// The newest engine's major.minor: what solo, practice and a new pitch play on.
-  public static var newest: String { carried.first ?? "" }
+  public static var newest: String { EngineCatalog.bundled.newest }
 
   /// Every engine folder in the bundle's `Engines/`, supported or not (a test checks a
-  /// stale build has left none).
+  /// stale build has left none beyond `supportedOlder`).
   static var bundledOlder: [String: URL] {
     guard let root = Bundle.module.url(forResource: "Engines", withExtension: nil),
       let names = try? FileManager.default.contentsOfDirectory(atPath: root.path)
@@ -125,8 +117,7 @@ public final class Engine {
 
   /// The folder of the carried engine of major.minor `minor`.
   static func bundled(minor: String) throws -> URL {
-    guard minor == newest else { throw EngineError.notCarried(minor) }
-    return try bundled()
+    try EngineCatalog.bundled.directory(minor: minor)
   }
 
   static func manifest(in directory: URL) throws -> EngineManifest {
@@ -136,8 +127,8 @@ public final class Engine {
 
   /// The carried engine of major.minor `minor` (nil: the newest), a Lua state of its
   /// own. Throws `EngineError.notCarried` for a minor this build does not carry.
-  public convenience init(minor: String?, appVersion: String) throws {
-    try self.init(directory: Self.bundled(minor: minor ?? Self.newest), appVersion: appVersion)
+  public convenience init(minor: String?, appVersion: String, catalog: EngineCatalog = .bundled) throws {
+    try self.init(directory: catalog.directory(minor: minor ?? catalog.newest), appVersion: appVersion)
   }
 
   /// This engine's major.minor.
