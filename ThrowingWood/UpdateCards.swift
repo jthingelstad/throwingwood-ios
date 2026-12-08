@@ -30,6 +30,8 @@ extension GameModel {
     #endif
     update = updates.state
     settings = updates.settings
+    // and the served name words, on the same few asks a day (NamesWordsCheck)
+    Task { await NamesWordsCheck.shared.ask() }
     Task { [weak self] in
       guard let self else { return }
       await updates.ask()

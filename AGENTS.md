@@ -209,7 +209,9 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
   (`RemoteSettings`, the web's docs/VERSIONS.md "What the Apple apps mirror"): each
   platform its own block, the pitch server, the feature switches and the announcement
   (docs/ONLINE.md "Telling a player to update"). A pitch's link and the site's addresses
-  are `PitchEndpoints`' alone; nothing else spells them.
+  are `PitchEndpoints`' alone; nothing else spells them. The site's `/names-words.json`
+  is read the same way (`NamesWordsCheck`) and given to every engine (`ServedNames`,
+  `names.extend`), only from that fetch (docs/ONLINE.md "Names").
 
 ## Computer players
 

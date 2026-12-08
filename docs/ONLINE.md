@@ -176,6 +176,22 @@ carry submitted text).
   (`renameStart`), and judges the renamed start and log (`names.check({ replay })`); a
   refusal is "This match did not pass the check, so it cannot be shared."
 
+**Words from a newer release** (engine 1.13.11, `names.extend`; the web's docs/VERSIONS.md
+"/names-words.json", "What the Apple apps mirror"; kubb-engine docs/NAMES.md "Words from
+the host"). A name a newer patch's words made would fail every check above on an engine
+without those words, so the app reads `https://throwingwood.com/names-words.json`
+(`NamesWordsCheck`, `PitchEndpoints.namesWords`) as it reads `/versions.json`: a plain GET
+in an ephemeral session, no cookies, 10 s, 200 only, at most 256 KB, at launch and on
+coming back to the front once the words are 6 hours old (30 minutes after a failed ask).
+The last good text is kept on the device and given at launch before the fetch answers.
+`ServedNames` hands the raw text to `names.extend` on every engine state as it starts
+(each new Lua state, the older carried engine's too) before its first check, and to the
+engines alive when a newer text arrives; an engine without the feature `servedNames` is
+left as it is. The words come only from that fetch, never from a pitch, a peer or a
+match. A failed fetch, a text that is not a JSON object, or words an engine refuses
+change nothing and show nothing: the bundled words (or those taken before) stay.
+Generation (`names.roll`, the pickers) keeps the bundled words.
+
 ### Computer players
 
 Engine 0.17 (kubb-engine docs/PITCH.md "Computer seats"; the owner, 2026-11-22: "in online

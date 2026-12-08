@@ -305,7 +305,11 @@ public enum UpdateState: Equatable, Sendable {
 
   /// The site's file, fetched as plainly as a file can be: an ephemeral session (no
   /// cookies, no cache, no credentials), a GET, 10 s, 200 only, 16 KB at most.
-  public static let plainGet: Fetch = { url in
+  public static let plainGet: Fetch = { url in try await get(url, maxBytes: AppVersions.maxBytes) }
+
+  /// A plain GET of one of the site's files: an ephemeral session, no cookies, no cache,
+  /// 10 s, 200 only, at most `maxBytes`.
+  static func get(_ url: URL, maxBytes: Int) async throws -> Data {
     let config = URLSessionConfiguration.ephemeral
     config.requestCachePolicy = .reloadIgnoringLocalCacheData
     config.httpShouldSetCookies = false
@@ -318,7 +322,7 @@ public enum UpdateState: Equatable, Sendable {
     var request = URLRequest(url: url)
     request.httpMethod = "GET"
     let (data, response) = try await session.data(for: request)
-    guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= AppVersions.maxBytes else {
+    guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= maxBytes else {
       throw URLError(.badServerResponse)
     }
     return data
