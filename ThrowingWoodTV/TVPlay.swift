@@ -450,7 +450,7 @@ enum TVPressSource { case controller, window, command }
         return true
       }
     }
-    guard case .match = kind, session?.need?.kind != "over" else { return true }
+    guard kind?.isMatch == true, session?.need?.kind != "over" else { return true }
     if let asked = leaveAsked, now - asked < 3 { return true }
     leaveAsked = now
     bump()
