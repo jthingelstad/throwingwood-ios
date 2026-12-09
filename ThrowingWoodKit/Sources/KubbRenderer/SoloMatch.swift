@@ -38,7 +38,8 @@ public struct SoloOptions {
   /// every surface and set it plays), as values a match may be started with.
   public let rows: [MatchOption], defaults: [String: String]
   public let nameLimit: Int
-  /// The throw levels (`LEVELS`): the computer's, Kid first since 0.15. A person has
+  /// The throw levels (`LEVELS`): the computer's: Beginner, Club, Pro since engine 2.1 (Kid
+  /// first from 0.15 to 1.13; Kid is KID MODE now, `PitchSession.startSolo(kid:)`). A person has
   /// none (engine 0.13).
   public let levels: [String]
   /// A person's throw levels (engine 1.3's `THROW_LEVELS`: easy, standard, hard); empty

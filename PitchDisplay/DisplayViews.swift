@@ -695,18 +695,16 @@ struct DisplayLobby: View {
   }
 
   /// The Computer row beside the seats (the iPhone's ComputerRow, SeatWords.computerRow):
-  /// the level of the computer on an empty side, or with no empty side and a seat on the
-  /// pitch the Kid match switch.
-  @ViewBuilder private func computerRow(_ form: SeatWords.ComputerRow, _ option: MatchOption) -> some View {
-    let value = game.options["computer"] ?? ""
-    if form == .empty {
-      chips(SeatWords.label(form).uppercased(), option.choices.map { ($0[0], $0.last ?? $0[0]) }, value) {
-        model.pick("computer", $0)
-      }
-    } else {
-      chips(SeatWords.label(form).uppercased(), SeatWords.kidSwitch, value == "kid" ? "on" : "off") {
-        model.pick("computer", SeatWords.kidValue(on: $0 == "on"))
-      }
+  /// the level of the computer on an empty side. Never Kid: since engine 2.1 Kid mode is its
+  /// own offline game and a pitch has no Kid match switch (a 1.13 Kid pitch a 2.0 host
+  /// made still shows read only: the seats' Kid lines, the start line's Kid words).
+  private func computerRow(_ form: SeatWords.ComputerRow, _ option: MatchOption) -> some View {
+    chips(
+      SeatWords.label(form).uppercased(),
+      SeatWords.withoutKid(option.choices).map { ($0[0], $0.last ?? $0[0]) },
+      game.options["computer"] ?? ""
+    ) {
+      model.pick("computer", $0)
     }
   }
 

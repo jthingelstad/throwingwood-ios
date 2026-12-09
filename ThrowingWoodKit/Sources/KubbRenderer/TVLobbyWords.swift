@@ -15,7 +15,7 @@ public enum TVLobbyWords {
   }
 
   /// - `refusal`: the engine's sentence for a lineup START would refuse (`lineupRefusal`).
-  /// - `emptyLevel`: the Computer setting's label (Kid, Beginner, Club, Pro), for the
+  /// - `emptyLevel`: the Computer setting's label (Beginner, Club, Pro; Kid on a 1.13 pitch from a 2.0 host), for the
   ///   computer that plays an empty side.
   /// - `kid`: a Kid match, where every computer plays as Kid.
   /// - `screen`: what the display is called, "TV" or "iPad".

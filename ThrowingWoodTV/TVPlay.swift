@@ -36,6 +36,7 @@ import SwiftUI
 @MainActor enum TVPlayWords {
   static let practice = "PRACTICE"
   static let playComputer = "PLAY THE COMPUTER"
+  static let kidMode = "KID MODE"
   static let computer = "COMPUTER"
   static let calibrate = "CHECK THE REMOTE"
   static func lagNow(_ s: Double) -> String { "This TV: \(ms(s)) lag." }
@@ -109,6 +110,14 @@ enum TVPressSource { case controller, window, command }
   enum Kind: Equatable {
     case practice(scene: String)
     case match(scene: String, level: String)
+    /// KID MODE (engine 2.1, its own offline game): the Kid computer and the Kid rules.
+    case kid(scene: String)
+
+    /// A match against the computer, Kid or not (practice is not one).
+    var isMatch: Bool {
+      if case .practice = self { return false }
+      return true
+    }
   }
   enum Check: Equatable {
     case intro
@@ -185,14 +194,31 @@ enum TVPressSource { case controller, window, command }
       case .practice(let scene):
         try s.practice(scene: scene)
         AppCounter.shared.count(.action(.practiceStarted))
-      case .match(let scene, let level):
-        try s.startCouchSolo(name: name, scene: scene, level: level, throw: nil)
-        countedOpen = true
-        AppCounter.shared.count(.action(level == "kid" ? .matchStartedKid : .matchStartedSolo))
+      case .match, .kid:
+        try startMatch(s, name: name)
       }
     } catch { message = String(describing: error) }
     clearStroke()
     bump()
+  }
+
+  /// A match on the TV's pitch: against the computer at its level, or KID MODE's Kid match
+  /// through the engine's own door (`startSolo(kid:)`: the Kid computer and rules, no
+  /// throw to go), raising automatic as the couch match's.
+  private func startMatch(_ s: PitchSession, name: String) throws {
+    switch kind {
+    case .match(let scene, let level):
+      try s.startCouchSolo(name: name, scene: scene, level: level, throw: nil)
+      AppCounter.shared.count(.action(.matchStartedSolo))
+    case .kid(let scene):
+      var picks = s.options.choosing(scene: scene, s.options.defaults)
+      picks["raising"] = "auto"
+      try s.startSolo(name: name, selections: picks, throw: nil, save: nil, kid: true)
+      AppCounter.shared.count(.action(.matchStartedKid))
+    case .practice, nil:
+      return
+    }
+    countedOpen = true
   }
 
   /// Off the TV's pitch: a throw in the air lands, the controllers are let go.
@@ -397,10 +423,8 @@ enum TVPressSource { case controller, window, command }
   private func moveOn(_ s: PitchSession) throws {
     if s.playing {
       try s.skipPlayback()
-    } else if s.need?.kind == "over", case .match(let scene, let level) = kind {
-      try s.startCouchSolo(name: PlayerName.load(.standard, names: s.names), scene: scene, level: level, throw: nil)
-      countedOpen = true
-      AppCounter.shared.count(.action(level == "kid" ? .matchStartedKid : .matchStartedSolo))
+    } else if s.need?.kind == "over", kind?.isMatch == true {
+      try startMatch(s, name: PlayerName.load(.standard, names: s.names))
       clearStroke()
     } else if s.computerTurn || s.need?.cpu == true {
       if s.raiseShowing { try s.skipRaise() }
@@ -545,7 +569,7 @@ enum TVPressSource { case controller, window, command }
     // the player's own side's view (engine 1.4.0 `setView`, as the iPhone's board): the
     // computer's throws come from the TV camera (engine 1.13.2 `watch`, PitchSession's
     // `watchCamera`), or the end camera under Reduce Motion; sent again only on a change
-    if case .match = kind, size.width > 0 {
+    if kind?.isMatch == true, size.width > 0 {
       s.reduceMotion = UIAccessibility.isReduceMotionEnabled
       s.sideView(size: size, safe: Self.safe)
     }
@@ -642,7 +666,7 @@ enum TVPressSource { case controller, window, command }
   }
 
   var counts: String? {
-    guard let s = session, case .match = kind, let n = s.need, let a = n.standing?["A"], let b = n.standing?["B"] else {
+    guard let s = session, kind?.isMatch == true, let n = s.need, let a = n.standing?["A"], let b = n.standing?["B"] else {
       return nil
     }
     let teams = n.teams ?? [:]

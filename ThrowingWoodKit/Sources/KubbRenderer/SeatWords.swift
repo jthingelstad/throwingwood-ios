@@ -55,22 +55,25 @@ public enum SeatWords {
     }
   }
 
-  /// A Kid pitch: every computer plays as Kid, whatever its seat says.
+  /// A Kid pitch: every computer plays as Kid, whatever its seat says. Only a pitch on
+  /// engine 1.13 made by a 2.0 app can be one; this app never makes one (engine 2.1: Kid
+  /// is its own offline game, kubb-engine docs/notes/kid-mode.md).
   public static let kidNote = "Kid match: every computer plays as Kid."
 
   /// The Computer row beside seats: the level of the computer on an empty side while a
-  /// side has nobody and no seat; with no empty side and a seat on the pitch, a Kid match
-  /// switch; else no row (no computer plays).
-  public enum ComputerRow: Equatable { case empty, kid }
+  /// side has nobody and no seat; else no row (no computer plays, or the seats carry their
+  /// own levels). The Kid match switch is gone since 2.1 (a pitch never plays a Kid match).
+  public enum ComputerRow: Equatable { case empty }
   public static func computerRow(emptySide: Bool, anySeat: Bool) -> ComputerRow? {
-    emptySide ? .empty : anySeat ? .kid : nil
+    emptySide ? .empty : nil
   }
-  public static func label(_ row: ComputerRow) -> String {
-    row == .empty ? "An empty side plays as" : "Kid match"
+  public static func label(_ row: ComputerRow) -> String { "An empty side plays as" }
+  /// The computer's levels a pitch offers: the engine's Computer row without Kid. Engine
+  /// 2.1's row has none; a 1.13 pitch's still lists it, and this app never offers it
+  /// (the pitch server refuses a Kid match's START from 2.1's release day).
+  public static func withoutKid(_ choices: [[String]]) -> [[String]] {
+    choices.filter { $0.first != "kid" }
   }
-  /// The Kid match switch's parts: On is the Computer setting Kid, Off sets it back to Club.
-  public static let kidSwitch = [("off", "Off"), ("on", "On")]
-  public static func kidValue(on: Bool) -> String { on ? "kid" : "club" }
 
   /// A side's head count, people and seats together: "3 of 6".
   public static func count(_ n: Int, of max: Int) -> String { "\(n) of \(max)" }

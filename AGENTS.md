@@ -71,7 +71,7 @@ A match on a phone and one in a browser are the same match only if every hash ag
   `full.yml` run it). Update Lua or musl only with
   `scripts/vendor-c.sh`, recording the source and sha256 in the target's `NOTICE.md`.
 - **The game's Lua** is a tagged kubb-engine release, named once, `TAG` in
-  `scripts/vendor-engine.sh`, and the previous release's, `OLDER` (empty until 2.1).
+  `scripts/vendor-engine.sh`, and the previous release's, `OLDER` (`v1.13.13` since 2.1).
   `sync` copies each tag's tree (never a working tree) from the kubb-engine checkout
   beside this one into `ThrowingWoodKit/Sources/KubbEngine/Engine/` (`OLDER`:
   `Engines/<major.minor>/`), with the golden driver and corpus into

@@ -153,8 +153,8 @@ final class VisionTests: XCTestCase {
     let play = element(app, "play-computer")
     XCTAssertTrue(play.waitForExistence(timeout: 30))
     element(app, "scene-snow").tap()
-    play.tap()
-    element(app, "level-kid").tap()
+    // Kid mode is its own entry on Home (engine 2.1), never a level
+    element(app, "kid-mode").tap()
     let title = element(app, "board-title")
     XCTAssertTrue(title.waitForExistence(timeout: 30))
     element(app, "more").tap()
@@ -320,8 +320,8 @@ final class VisionTests: XCTestCase {
     let play = element(app, "play-computer")
     XCTAssertTrue(play.waitForExistence(timeout: 30))
     element(app, "scene-beach").tap()
-    play.tap()
-    element(app, "level-kid").tap()
+    // Kid mode is its own entry on Home (engine 2.1), never a level
+    element(app, "kid-mode").tap()
     let title = element(app, "board-title")
     XCTAssertTrue(title.waitForExistence(timeout: 30))
     // the board stands beside the pitch; bring it in front (here, the simulator's fixed view)

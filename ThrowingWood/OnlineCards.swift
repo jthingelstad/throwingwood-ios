@@ -368,7 +368,8 @@ struct LobbyCard: View {
 
 /// A computer seat's row in the lobby (engine 0.17; the web's lobby.js seatRow and
 /// docs/SYSTEM.md "Computer seats"). The host's: under a 2 pt ink rule, the name and
-/// " · computer", the level as a segmented bar (Kid, as a word, on a Kid pitch), then up
+/// " · computer", the level as a segmented bar (Kid, as a word, on a 1.13 Kid pitch a 2.0
+/// host made), then up
 /// and down in the team's order, across to the other team, and REMOVE quiet at the right.
 /// Everyone else's: one line, "Bold Birch · computer · Pro". Either way one group to
 /// VoiceOver, "Bold Birch, computer, Pro, 2 of 3 in Team A".
@@ -424,33 +425,25 @@ struct SeatRow: View {
 }
 
 /// The Computer row beside computer seats (the web's lobby.js computerRow): "An empty side
-/// plays as" with the engine's levels while a side has nobody and no seat; with no empty
-/// side and a seat on the pitch, "Kid match" Off / On (On is the Computer setting Kid, Off
-/// sets it back to Club).
+/// plays as" with the engine's levels while a side has nobody and no seat. Since engine 2.1
+/// there is no "Kid match" switch (Jamie, 2026-12-08: "online play should not even be an
+/// option in kid mode"): Kid mode is home's KID MODE, on this device alone. A 1.13 pitch a
+/// 2.0 host made a Kid match is still shown so, read only (SeatRow, `SeatWords.kidNote`).
 struct ComputerRow: View {
   let model: GameModel, online: OnlinePitch, option: MatchOption, form: SeatWords.ComputerRow
   var body: some View {
     let label = SeatWords.label(form)
     let value = online.options["computer"] ?? ""
     FormRow(label) { full in
-      if form == .empty {
-        if online.isHost {
-          Segmented(
-            label: label, choices: option.choices.map { ($0[0], $0[1]) },
-            value: Binding(get: { value }, set: { v in model.runOnline { try await online.option("computer", v) } }),
-            full: full)
-        } else {
-          Text(option.choices.first { $0[0] == value }?.last ?? "").font(bodyFont(15, .bold))
-        }
-      } else if online.isHost {
+      if online.isHost {
         Segmented(
-          label: label, choices: SeatWords.kidSwitch,
-          value: Binding(
-            get: { value == "kid" ? "on" : "off" },
-            set: { v in model.runOnline { try await online.option("computer", SeatWords.kidValue(on: v == "on")) } }),
+          label: label, choices: option.choices.map { ($0[0], $0[1]) },
+          value: Binding(get: { value }, set: { v in model.runOnline { try await online.option("computer", v) } }),
           full: full)
       } else {
-        Text(value == "kid" ? "On" : "Off").font(bodyFont(15, .bold))
+        // a 1.13 Kid pitch's "kid" is no longer a choice the row lists: its word, read only
+        Text(option.choices.first { $0[0] == value }?.last ?? (value == "kid" ? SeatWords.level("kid") : ""))
+          .font(bodyFont(15, .bold))
       }
     }
   }

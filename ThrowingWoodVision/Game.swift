@@ -148,6 +148,8 @@ import simd
   private(set) var canResume = false
   /// The kept match's scene name, for Resume.
   private(set) var resumeScene = ""
+  /// The kept match is a Kid match (Resume says so: Kid mode is its own game).
+  private(set) var resumeKid = false
   /// The kept match last refused as too old, by its digest: it is said once, not every time
   /// Home appears (the file stays until a new match replaces it).
   private static let refusedKey = "vision.refusedSave"
@@ -164,6 +166,7 @@ import simd
       try s.restore(text, save: save)
       canResume = s.need != nil && s.need?.kind != "over"
       resumeScene = SceneID.entry(s.spatialLook).name
+      resumeKid = PitchSession.isKidMatch(text) || s.need?.kid == true
     } catch is OldMatch {
       // a match on an engine this build no longer carries: say so once, never just hide it
       canResume = false
@@ -210,30 +213,40 @@ import simd
     } ?? SceneID.shownNames
   }
 
-  /// The computer's levels from the engine's row, Kid first as the iPhone offers it.
+  /// The computer's levels from the engine's row: Beginner, Club and Pro. Kid is never one
+  /// (engine 2.1: Kid mode is its own game, `startKidMatch`; a row that still lists it is
+  /// read without it).
   var levels: [(id: String, name: String)] {
-    let row = (try? ensureSession())?.options.rows.first { $0.id == "computer" }?.choices.compactMap {
-      $0.count >= 2 ? ($0[0], $0[1]) : nil
-    } ?? []
-    return row.filter { $0.0 == "kid" } + row.filter { $0.0 != "kid" }
+    let row = (try? ensureSession())?.options.rows.first { $0.id == "computer" }?.choices ?? []
+    return SeatWords.withoutKid(row).compactMap { $0.count >= 2 ? ($0[0], $0[1]) : nil }
   }
 
-  /// The last match's scene and opponent, for Play again.
+  /// What `lastStart` holds for a Kid match (Play again starts Kid mode again).
+  static let kidMode = "kid"
+
+  /// The last match's scene and opponent (`kidMode` for Kid mode), for Play again.
   private(set) var lastStart: (scene: String, level: String)?
+
+  /// Kid mode, its own game (engine 2.1, kubb-engine docs/notes/kid-mode.md "Its own
+  /// game, offline"): a Kid match against the Kid computer in `scene`, through the
+  /// engine's Kid door.
+  func startKidMatch(scene: String) { startMatch(scene: scene, level: Self.kidMode) }
 
   func startMatch(scene: String, level: String) {
     lastStart = (scene, level)
+    let kid = level == Self.kidMode
     perform { s in
       // the engine's own rules (the opening throw to the king, raising by hand, its wind):
       // the headset asks only where and whom, so nothing kept from another card applies
       var picks = s.options.choosing(scene: scene, s.options.defaults)
-      picks["computer"] = level
+      // Kid mode's computer and rules are the engine's (`new { mode = "kid" }`)
+      if !kid { picks["computer"] = level }
       let name = PlayerName.load(.standard, names: s.names)
-      try s.startSolo(name: name, selections: picks, throw: ThrowChoice.load(.standard), save: save)
+      try s.startSolo(name: name, selections: picks, throw: ThrowChoice.load(.standard), save: save, kid: kid)
       kind = .match
       resetPresentation()
       countedOpen = true
-      if level == "kid" || s.need?.kid == true {
+      if kid || s.need?.kid == true {
         AppCounter.shared.count(.action(.matchStartedKid))
       } else {
         count(.matchStartedSolo)

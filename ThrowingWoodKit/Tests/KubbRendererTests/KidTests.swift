@@ -7,23 +7,39 @@ import Testing
 @testable import KubbRenderer
 
 /// Kid matches (engine 0.15, kubb-engine docs/notes/kid-mode.md): the Kid computer makes
-/// the match a Kid match; the app offers Kid first, draws the Kid line, words STAND for it
-/// and says "Kid match", and never tells a child they were punished or lost.
+/// the match a Kid match; since engine 2.1 it is its own game, KID MODE (`new { mode =
+/// "kid" }`, `startSolo(kid: true)`), never a level. The app draws the Kid line, words
+/// STAND for it and says "Kid match", and never tells a child they were punished or lost.
 @MainActor struct KidTests {
   static func kidMatch(scene: String = "day") throws -> PitchSession {
     let app = try PitchSession(appVersion: "test")
-    var chosen = app.options.choosing(scene: scene, app.options.defaults)
-    chosen["computer"] = "kid"
-    try app.startSolo(name: "Mighty Maple", selections: chosen, save: nil)
+    let chosen = app.options.choosing(scene: scene, app.options.defaults)
+    try app.startSolo(name: "Mighty Maple", selections: chosen, save: nil, kid: true)
     return app
   }
 
-  @Test func kidIsFirstOnTheComputerRow() throws {
+  /// Engine 2.1: the Computer row is Beginner, Club and Pro; Kid is KID MODE on home.
+  @Test func kidIsOffTheComputerRow() throws {
     let app = try PitchSession(appVersion: "test")
     let row = try #require(app.options.cardRows(app.options.defaults).first { $0.id == "computer" })
-    #expect(row.choices.map { $0[0] } == ["kid", "beginner", "club", "pro"])
-    #expect(row.choices.first?.last == "Kid")
-    #expect(app.options.levels.first == "kid")
+    #expect(row.choices.map { $0[0] } == ["beginner", "club", "pro"])
+    #expect(!app.options.levels.contains("kid"))
+  }
+
+  /// Kid mode's door: a Kid match whatever the card's computer and throw to go say, and
+  /// its kept snapshot says it is one (KID MODE resumes only it, PLAY THE COMPUTER never).
+  @Test func kidModesDoorMakesAKidMatch() throws {
+    let app = try PitchSession(appVersion: "test")
+    var chosen = app.options.defaults
+    chosen["computer"] = "pro"
+    chosen["togo"] = "on"
+    try app.startSolo(name: "Mighty Maple", selections: chosen, save: nil, kid: true)
+    #expect(app.need?.kid == true && app.need?.kind == "throw")
+    #expect(PitchSession.isKidMatch(try app.engine.call("snapshot")))
+    try app.startSolo(name: "Mighty Maple", selections: chosen, save: nil)
+    #expect(app.need?.kid != true)
+    #expect(!PitchSession.isKidMatch(try app.engine.call("snapshot")))
+    #expect(!PitchSession.isKidMatch("not json"))
   }
 
   /// The Kid computer makes a Kid match: three base kubbs a side, the Kid line in the aim

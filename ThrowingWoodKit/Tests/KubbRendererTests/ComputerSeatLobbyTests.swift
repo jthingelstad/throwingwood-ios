@@ -70,9 +70,10 @@ private func quick() -> PitchClient.Timing {
     #expect(SeatWords.removeLabel("Bold Birch") == "Remove Bold Birch")
     #expect(SeatWords.kidNote == "Kid match: every computer plays as Kid.")
     #expect(SeatWords.computerRow(emptySide: true, anySeat: true) == .empty)
-    #expect(SeatWords.computerRow(emptySide: false, anySeat: true) == .kid)
+    #expect(SeatWords.computerRow(emptySide: false, anySeat: true) == nil)  // no Kid switch since 2.1
     #expect(SeatWords.computerRow(emptySide: false, anySeat: false) == nil)
-    #expect(SeatWords.label(.empty) == "An empty side plays as" && SeatWords.label(.kid) == "Kid match")
+    #expect(SeatWords.label(.empty) == "An empty side plays as")
+    #expect(SeatWords.withoutKid([["kid", "Kid"], ["beginner", "Beginner"], ["club", "Club"]]).map { $0[0] } == ["beginner", "club"])
     #expect(SeatWords.count(3, of: 6) == "3 of 6")
     // the match
     #expect(SeatWords.headerTail(cpu: true, level: "pro") == " · computer · pro")
@@ -110,16 +111,10 @@ private func quick() -> PitchClient.Timing {
     try await online.moveSeat(try #require(online.players("A").last?.seat), .across("B"))
     #expect(online.players("B").map(\.id) == [seat.id] && online.players("A").count == 1)
     #expect(online.seatNews?.text == "\(seat.name) moves to Team B.")
-    // no empty side, a seat on the pitch: the Kid match switch
-    #expect(online.computerRow == .kid)
-    try await online.option("computer", SeatWords.kidValue(on: true))
-    try await soon { online.kidPitch }
-    #expect(online.players("B").first?.seat?.shownLevel == "kid")
-    #expect(online.players("B").first?.seat?.level == "pro")  // its own, for when Kid goes
-    #expect(online.players("B").first?.seat?.spoken == "\(seat.name), computer, Kid, 1 of 1 in Team B")
-    try await online.option("computer", SeatWords.kidValue(on: false))
-    try await soon { !online.kidPitch }
-    #expect(online.options["computer"] == "club" && online.players("B").first?.seat?.shownLevel == "pro")
+    // no empty side, a seat on the pitch: no Computer row (no Kid match switch since
+    // engine 2.1: a pitch never plays a Kid match), and the seat shows its own level
+    #expect(online.computerRow == nil)
+    #expect(!online.kidPitch && online.players("B").first?.seat?.shownLevel == "pro")
     try await online.removeSeat(try #require(online.players("B").first?.seat))
     #expect(online.players("B").isEmpty && !online.anySeat)
     #expect(online.seatNews?.text == "\(seat.name) is off the team.")
@@ -285,7 +280,7 @@ private func quick() -> PitchClient.Timing {
     #expect(shown.name == host.seatName(pro) && shown.name != Names.computer)
     #expect(SeatWords.line(shown.name, shown.shownLevel) == "\(shown.name) · computer · Pro")
     #expect(online.players("B").compactMap(\.seat).map(\.level) == ["club", "club"])
-    #expect(online.computerRow == .kid)
+    #expect(online.computerRow == nil)
     // the phone takes the third place on B, after the two computers
     try await online.team("B")
     try await soon { online.players("B").count == 3 }
