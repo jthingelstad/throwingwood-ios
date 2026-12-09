@@ -83,18 +83,27 @@ extension GameModel {
   private func startPitchMoment(_ online: OnlinePitch) {
     let controller = online.controller
     guard !online.observing, !online.kidPitch, let n = controller.head?.n,
-      Badges.engineHas(controller.engine.engineVersion), let inputs = controller.finishedInputs
+      Badges.engineHas(controller.engine.engineVersion)
     else { return }
     let key = "\(online.link.code)#\(n)"
     guard momentFor != key else { return }
     momentFor = key
     let code = online.link.code
-    let you = controller.pitch.you
-    let members = controller.pitch.members
-    let players = controller.match?["players"]
     let engine = controller.engine.engineVersion
     let store = account
     Task { @MainActor [weak self] in
+      // the winner card can show before the pitch confirms the last action (a slow
+      // connection): wait for it, up to 20 seconds, while this match is still on the screen
+      var ready = controller.finishedInputs
+      for _ in 0..<20 where ready == nil {
+        try? await Task.sleep(for: .seconds(1))
+        guard let self, self.online?.controller === controller, controller.head?.n == n else { return }
+        ready = controller.finishedInputs
+      }
+      guard let inputs = ready else { return }
+      let you = controller.pitch.you
+      let members = controller.pitch.members
+      let players = controller.match?["players"]
       let mine = store.account == nil ? nil : try? await BadgeCalls(send: store.api.sendCall).mine()
       var seats: [MomentSeat] = []
       for side in ["A", "B"] {
@@ -153,13 +162,14 @@ extension GameModel {
   /// record.js `matchRecord`, its parts the api reads): the api keeps it and counts Throws
   /// and Matches for the account (backend/api/API.md "game"). A match that is not sent is
   /// not counted; nothing else waits on it.
-  private static func sendSoloMatch(_ found: FinishedSoloMatch, through api: AccountAPI) async {
+  @discardableResult
+  private static func sendSoloMatch(_ found: FinishedSoloMatch, through api: AccountAPI) async -> Bool {
     let g = JS.object([
       ("mode", .string("solo")), ("client", .string("ios")), ("engine", .string(found.engine)),
       ("start", .string(found.start)), ("actions", .array(found.actions.map(JS.raw))),
       ("hashes", .array(found.hashes.map(JS.string))),
     ])
-    _ = try? await api.send("game", method: "POST", body: .object([("g", g)]))
+    return (try? await api.send("game", method: "POST", body: .object([("g", g)]))) != nil
   }
 
   /// This seat of match `n` on the pitch kept for the signed-in account, by the proof of
@@ -181,7 +191,8 @@ extension GameModel {
       return answer.pending ? MomentWords.keptLater : MomentWords.kept
     }
     guard let found = save.finishedMatch() else { return nil }
-    await Self.sendSoloMatch(found, through: account.api)
+    // kept only once the api took it; else the card keeps its SIGN IN to try again
+    guard await Self.sendSoloMatch(found, through: account.api) else { return nil }
     await account.cards.renew()
     return MomentWords.keptLater
   }
