@@ -3,30 +3,38 @@ import Foundation
 // Watch a pitch (Throwing Wood 2.1; the plan's "Watch a pitch", Jamie, 2026-12-08; the
 // web's backend/api/API.md "Watch a pitch"): a signed-in player watches pitches, and when
 // someone comes to one's lobby their iPhone or iPad says so, "2 players on Driftwood Cove
-// (Club). Tap to join.", naming the pitch and how many are on it, never a player. The watch
+// (Club). Tap to join.", naming the pitch and how many are on it, never a player. Since
+// Jamie's 2026-12-09 change ("Watching on its own", API.md) every pitch a signed-in player
+// plays on is watched for them, but the house pitches; STOP (or WATCHING) silences one for
+// good, and WATCH again lifts that. The watch
 // list is the account's, so it follows the player to every device; the alert goes to every
 // iPhone and iPad the account registered (`account/device`). The Apple TV and the Vision
-// Pro get no alerts. Permission is asked on the first tap of WATCH, never at launch.
+// Pro get no alerts. Permission is asked after the first online match a signed-in player
+// finishes (or on a tap of WATCH), never at launch.
 
 /// A pitch the account watches (`account/watch`'s `watch`): its name and scene from the
-/// pitch's place, nil without one; `at` when it was watched (epoch ms).
+/// pitch's place, nil without one; `at` when it was watched (epoch ms); `auto` when
+/// playing there watched it.
 public struct WatchedPitch: Sendable, Equatable, Identifiable {
   public let code: String
   public let name: String?
   public let scene: String?
   public let at: Int?
+  public let auto: Bool
   public var id: String { code }
-  public init(code: String, name: String? = nil, scene: String? = nil, at: Int? = nil) {
+  public init(code: String, name: String? = nil, scene: String? = nil, at: Int? = nil, auto: Bool = false) {
     self.code = code
     self.name = name
     self.scene = scene
     self.at = at
+    self.auto = auto
   }
 
   static func read(_ node: JSONNode) -> WatchedPitch? {
     guard let code = node["code"]?.string, WatchCalls.isCode(code) else { return nil }
     return WatchedPitch(
-      code: code, name: node["name"]?.string, scene: node["scene"]?.string, at: node["at"]?.int)
+      code: code, name: node["name"]?.string, scene: node["scene"]?.string, at: node["at"]?.int,
+      auto: node["auto"]?.bool == true)
   }
 }
 
@@ -52,7 +60,8 @@ public struct WatchCalls: Sendable {
     guard Self.isCode(code) else { throw PitchError("bad-pitch") }
     _ = try await send("account/watch/\(code)", "PUT", nil)
   }
-  /// `DELETE account/watch/<code>`.
+  /// `DELETE account/watch/<code>`: silenced for good (playing there again does not
+  /// watch it again; `watch` does).
   public func unwatch(_ code: String) async throws {
     guard Self.isCode(code) else { throw PitchError("bad-pitch") }
     _ = try await send("account/watch/\(code)", "DELETE", nil)
@@ -105,13 +114,16 @@ public enum PushToken {
 public enum WatchWords {
   public static let watchPitch = "WATCH THIS PITCH"
   public static let watchingPitch = "WATCHING"
-  public static func note(device: String) -> String { "Your \(device) tells you when someone joins." }
-  public static let watchingTitle = "Pitches you watch"
-  public static let watchingNone = "You watch no pitches yet. Tap WATCH in a pitch's lobby."
-  public static func watchingNote(device: String) -> String {
-    "Your \(device) tells you when someone joins a pitch you watch."
+  public static func note(device: String) -> String {
+    "Pitches you play on are watched for you. Your \(device) tells you when someone joins; tap WATCHING to stop."
   }
-  public static let unwatch = "Stop"
+  public static let watchingTitle = "Pitches you watch"
+  public static let watchingNone =
+    "No pitches yet. Every pitch you play on signed in is watched for you, but the house pitches."
+  public static func watchingNote(device: String) -> String {
+    "You watch every pitch you play on, but the house pitches. Your \(device) tells you when someone joins one; STOP silences it."
+  }
+  public static let unwatch = "STOP"
   public static let open = "OPEN"
   public static let aPitch = "A pitch"
   /// Notifications are off for the app: watching still keeps the pitch on the list.

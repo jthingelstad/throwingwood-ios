@@ -1224,6 +1224,7 @@ struct MatchScreen: View {
       model.countMatchFinished()
       model.endOnlineGame(winner: w.winner)
       model.startBadgeMoment()
+      model.askAlertsAfterMatch()
     }
   }
 

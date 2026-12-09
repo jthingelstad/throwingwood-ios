@@ -231,8 +231,8 @@ struct LobbyCard: View {
         copied = true
       }
     }.buttonStyle(WoodButton())
-    // Watch a pitch (PushAlerts.swift): signed in only
-    WatchPitchButton(model: model, code: online.link.code)
+    // Watch a pitch (PushAlerts.swift): signed in only, never a house pitch (never watched)
+    if online.houseLevel == nil { WatchPitchButton(model: model, code: online.link.code) }
     // the name is the device's (Settings): the pitch hears a change at once
     PlayerLine(model: model)
     // the person's throw (engine 1.3), where the lobby's engine has one: told to the
