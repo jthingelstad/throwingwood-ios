@@ -20,6 +20,8 @@ struct PlayingNowSection: View {
   @State private var nearHow = ""
   @State private var nearSaid = ""
   @State private var locating = false
+  /// The last near search could not reach the api: the 30 s look asks again (Codex).
+  @State private var nearFailed = false
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       Divider().padding(.vertical, 4)
@@ -36,6 +38,7 @@ struct PlayingNowSection: View {
       guard phase == .active else { return }
       while !Task.isCancelled {
         await look()
+        if nearFailed { await lookNear() }
         do { try await Task.sleep(for: OpenGames.every) } catch { return }
       }
     }
@@ -116,13 +119,16 @@ struct PlayingNowSection: View {
     }
     do {
       near = try await model.account.api.near(here)
+      nearFailed = false
       nearHow = here != nil ? PlaceWords.nearByHere : PlaceWords.nearByCity
       nearSaid = near.isEmpty ? PlaceWords.nearNone : ""
     } catch {
       near = []
       nearHow = ""
       let code = (error as? PitchError)?.code
-      nearSaid = code == "bad-place" || code == "signed-out" ? PlaceWords.nearAsk : PlaceWords.offline
+      let asks = code == "bad-place" || code == "signed-out"
+      nearFailed = !asks
+      nearSaid = asks ? PlaceWords.nearAsk : PlaceWords.offline
     }
   }
 
