@@ -30,6 +30,10 @@ import UIKit
     return hollerOn ? online : nil
   }
   var hollerOpen = false
+  /// The badge moment over the winner card (BadgeMoment.swift), and the match it was last
+  /// worked out for (a pitch's `code#n`, a solo match's final hash): once a match.
+  var badgeMoment: BadgeMomentState?
+  @ObservationIgnored var momentFor: String?
   #if targetEnvironment(simulator)
     /// The review pictures' HOLLER over a solo match (MATCH_REVIEW holler, hollered).
     var reviewHoller: ReviewHoller?
@@ -97,7 +101,10 @@ import UIKit
 
   var screen = Screen.home {
     didSet {
-      if screen != .match { hollerOpen = false }
+      if screen != .match {
+        hollerOpen = false
+        badgeMoment = nil
+      }
       if screen == .onlineEntry, oldValue != .onlineEntry { checkForUpdate() }
       feedback.onPitch = screen.usesFeedback
       syncNeighbours()

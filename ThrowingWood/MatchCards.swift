@@ -520,7 +520,13 @@ struct MatchScreen: View {
           hollerLayer(holler).accessibilitySortPriority(30)
         }
         if let w = n.winner {
-          winner(n, w)
+          // the badge moment turns over on top of the winner card, once it is worked out
+          // (BadgeMoment.swift)
+          if let moment = model.badgeMoment {
+            BadgeMomentCard(model: model, moment: moment, next: momentNext).accessibilitySortPriority(20)
+          } else {
+            winner(n, w)
+          }
         } else if let banner = model.online?.watchHandoff {
           watchBanner(banner.handoff)
         } else if let c = pitch.cue {
@@ -1217,7 +1223,21 @@ struct MatchScreen: View {
       model.prepareShare()
       model.countMatchFinished()
       model.endOnlineGame(winner: w.winner)
+      model.startBadgeMoment()
     }
+  }
+
+  /// The winner card's go, as the badge moment offers it (one tap from NEXT GAME): the
+  /// same as `rematchButton`, none for a watcher or a sealed pitch.
+  private var momentNext: (label: String, run: () -> Void)? {
+    if let online = model.online {
+      guard !online.observing else { return nil }
+      return (
+        online.winnerSeries?.next == true ? "NEXT GAME" : "PLAY AGAIN",
+        { model.runOnline { try await online.playAgain(true) } }
+      )
+    }
+    return model.sealed == nil ? ("REMATCH", model.rematch) : nil
   }
 
   /// The winner card's go: online, PLAY AGAIN, or NEXT GAME while a best-of series is

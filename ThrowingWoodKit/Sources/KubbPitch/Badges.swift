@@ -1,0 +1,326 @@
+import CryptoKit
+import Foundation
+import KubbEngine
+
+// Badges on the iPhone and iPad (Throwing Wood 2.1; the plan's "Badges", Jamie, 2026-12-08),
+// the web's src/net/badges.js and src/game/badge-flow.js: the rules are the engine's
+// (`badges.*`, kubb-engine docs/BADGES.md), the api keeps the counts (backend/api/API.md
+// "Badges"). Shown only while versions.json's `social` names both `accounts` and `badges`,
+// only for a match on an engine with badges (2.1 and later), never for a Kid match, a
+// replay or a watcher.
+//
+// What is new at a match's end is worked out here, at once, with no wait for the server:
+// the match's own facts on its own engine (`badges.facts`), the badges they add to Throws
+// and Matches on top of the counts the player is known to have, and `badges.diff` between.
+// The badges counted across matches (Together, Rhythm and range) are the api's alone and
+// show from the next list load.
+
+/// One badge as the api or a card gives it: its count and level (0 none, 1 Beginner, 2
+/// Club, 3 Pro).
+public struct BadgeCount: Sendable, Equatable {
+  public var count: Int
+  public var level: Int
+  public init(_ count: Int, _ level: Int) {
+    self.count = count
+    self.level = level
+  }
+}
+
+/// `GET account/badges`: every badge's count and level, the levels earned summed, and the
+/// king's adornment step (0 to 3).
+public struct MyBadges: Sendable, Equatable {
+  public let known: [String: BadgeCount]
+  public let levels: Int
+  public let adornment: Int
+  public init(known: [String: BadgeCount], levels: Int, adornment: Int) {
+    self.known = known
+    self.levels = levels
+    self.adornment = adornment
+  }
+
+  static func read(_ node: JSONNode) -> MyBadges {
+    MyBadges(
+      known: Badges.known(node), levels: max(0, node["levels"]?.int ?? 0),
+      adornment: min(3, max(0, node["adornment"]?.int ?? 0)))
+  }
+}
+
+/// `POST account/claim`'s answer: kept (and counted, unless the match waits to be
+/// verified), with the account's badges when it was counted at once.
+public struct ClaimAnswer: Sendable, Equatable {
+  public let pending: Bool
+  public let badges: MyBadges?
+}
+
+public enum Badges {
+  public static let levels = ["beginner", "club", "pro"]
+  public static let levelNames = ["beginner": "Beginner", "club": "Club", "pro": "Pro"]
+  /// The families a match's own facts add up (the engine's `badges.DEVICE_FAMILIES`).
+  static let localFamilies: Set<String> = ["throws", "matches"]
+
+  /// Whether an engine version ("2.1.0" or "2.1") has badges: 2.1 and later.
+  public static func engineHas(_ version: String?) -> Bool {
+    guard let version else { return false }
+    let parts = version.split(separator: ".").prefix(2).compactMap { Int($0) }
+    guard parts.count == 2 else { return false }
+    return parts[0] > 2 || (parts[0] == 2 && parts[1] >= 1)
+  }
+
+  /// The day a match was played, as the engine and the api date facts: "YYYY-MM-DD", UTC.
+  public static func today(_ now: Date = Date()) -> String {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    let c = calendar.dateComponents([.year, .month, .day], from: now)
+    return String(format: "%04d-%02d-%02d", c.year ?? 1970, c.month ?? 1, c.day ?? 1)
+  }
+
+  /// The proof of a seat (backend/api/API.md "Claiming a match"): sha256 hex of
+  /// "throwing-wood seat <code> <n> <member key>". The member key never leaves the device.
+  public static func seatProof(code: String, n: Int, key: String) -> String {
+    SHA256.hash(data: Data("throwing-wood seat \(code) \(n) \(key)".utf8))
+      .map { String(format: "%02x", $0) }.joined()
+  }
+
+  /// `{ id: count and level }` from the api's list (`{ badges: [{ id, count, level }] }`)
+  /// or a card's `badges` (`{ id: [count, level 0...3] }`).
+  public static func known(_ node: JSONNode?) -> [String: BadgeCount] {
+    guard let node, node.kind == .object else { return [:] }
+    var out: [String: BadgeCount] = [:]
+    if let list = node["badges"], list.kind == .array {
+      for b in list.items {
+        guard let id = b["id"]?.string else { continue }
+        let level = b["level"]?.string.flatMap { levels.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        out[id] = BadgeCount(max(0, b["count"]?.int ?? 0), level)
+      }
+      return out
+    }
+    for (id, v) in node.members where v.kind == .array && v.items.count == 2 {
+      out[id] = BadgeCount(v.items[0].int ?? 0, v.items[1].int ?? 0)
+    }
+    return out
+  }
+
+  static func levelMap(_ known: [String: BadgeCount]) -> JS {
+    .object(
+      known.sorted { $0.key < $1.key }.compactMap { id, c in
+        (1...3).contains(c.level) ? (id, .string(levels[c.level - 1])) : nil
+      })
+  }
+
+  /// The level a count reaches on a badge whose levels take `need` (beginner, club, pro).
+  static func reached(_ need: [Int?], _ n: Int) -> Int {
+    var level = 0
+    for (i, take) in need.enumerated() where take.map({ n >= $0 }) == true { level = i + 1 }
+    return level
+  }
+
+  /// "Triple, Club"
+  public static func changeWords(_ c: BadgeChange) -> String {
+    "\(c.name), \(levelNames[c.to] ?? c.to)"
+  }
+}
+
+/// The signed-in calls of badges, through the account's one door (`AccountAPI.send`).
+public struct BadgeCalls: Sendable {
+  public typealias Send = WatchCalls.Send
+  private let send: Send
+  public init(send: @escaping Send) { self.send = send }
+
+  /// `GET account/badges`; nil signed out (and while badges are off on the server).
+  public func mine() async throws -> MyBadges? {
+    do {
+      return MyBadges.read(try await send("account/badges", "GET", nil))
+    } catch let error as PitchError where ["signed-out", "badges-off"].contains(error.code) {
+      return nil
+    }
+  }
+
+  /// `POST account/claim { pitch, n, proof }`: this seat of match `n` kept for the
+  /// account. `not-yet` (the match not kept whole yet) is asked again a few times, at
+  /// `pause(try)` between; `claimed` (the seat is the account's already) is an answer.
+  public func claim(
+    pitch: String, n: Int, key: String,
+    pause: @Sendable (Int) async -> Void = { try? await Task.sleep(for: .milliseconds(1500 * ($0 + 1))) }
+  ) async throws -> ClaimAnswer {
+    let body = JS.object([
+      ("pitch", .string(pitch)), ("n", .int(n)),
+      ("proof", .string(Badges.seatProof(code: pitch, n: n, key: key))),
+    ])
+    var tries = 0
+    while true {
+      do {
+        let reply = try await send("account/claim", "POST", body)
+        let pending = reply["pending"]?.bool == true
+        return ClaimAnswer(pending: pending, badges: pending ? nil : MyBadges.read(reply))
+      } catch let error as PitchError where error.code == "not-yet" && tries < 4 {
+        await pause(tries)
+        tries += 1
+      } catch let error as PitchError where error.code == "claimed" {
+        return ClaimAnswer(pending: false, badges: nil)
+      }
+    }
+  }
+}
+
+/// One level gained on one badge (`badges.diff`'s `changes`).
+public struct BadgeChange: Sendable, Equatable, Identifiable {
+  public let id: String
+  public let family: String
+  public let name: String
+  public let from: String?
+  public let to: String
+}
+
+/// A person on the match, as the badge moment needs them: their seat (nil: the one person
+/// on a device), the name and king their card shows, and what they are known to have.
+public struct MomentSeat: Sendable, Equatable {
+  public var side: String?
+  public var seat: Int?
+  public var name: String
+  public var king: String?
+  public var adorn: Int
+  public var me: Bool
+  public var guest: Bool
+  public var known: [String: BadgeCount]
+  public init(
+    side: String? = nil, seat: Int? = nil, name: String, king: String? = nil, adorn: Int = 0,
+    me: Bool, guest: Bool, known: [String: BadgeCount] = [:]
+  ) {
+    self.side = side
+    self.seat = seat
+    self.name = name
+    self.king = king
+    self.adorn = adorn
+    self.me = me
+    self.guest = guest
+    self.known = known
+  }
+}
+
+/// One card of the badge moment: who, and what this match made new for them.
+public struct MomentCard: Sendable, Equatable, Identifiable {
+  public let side: String?
+  public let seat: Int?
+  public let name: String
+  public let king: String?
+  public let adorn: Int
+  public let me: Bool
+  public var guest: Bool
+  public let changes: [BadgeChange]
+  public let adornment: (from: Int, to: Int)
+  public var id: String { "\(side ?? "-")\(seat ?? 0)" }
+  /// Whether the card has something new to show (a player with nothing new sits out).
+  public var hasNews: Bool { !changes.isEmpty || adornment.to > adornment.from }
+
+  public static func == (a: MomentCard, b: MomentCard) -> Bool {
+    a.id == b.id && a.name == b.name && a.guest == b.guest && a.changes == b.changes
+      && a.adornment == b.adornment && a.me == b.me
+  }
+}
+
+/// The match the moment is worked out from: its start (or, for a pitch match started
+/// before the pitch kept it, its setup), the hash before the first action, and the log.
+public struct MomentInputs: Sendable {
+  public var start: String?
+  public var setup: JSONText?
+  public var h0: String?
+  public var log: [(a: JSONText, h: String?)]
+  public init(start: String?, setup: JSONText? = nil, h0: String? = nil, log: [(a: JSONText, h: String?)]) {
+    self.start = start
+    self.setup = setup
+    self.h0 = h0
+    self.log = log
+  }
+
+  var args: [(String, JS)] {
+    var out: [(String, JS)] = []
+    if let start { out.append(("start", .string(start))) } else { out.append(("setup", .raw(setup ?? JSONText("{}")))) }
+    if let h0 { out.append(("h0", .string(h0))) }
+    out.append(
+      ("log", .array(log.map { e in .object([("a", .raw(e.a))] + (e.h.map { [("h", JS.string($0))] } ?? [])) })))
+    return out
+  }
+}
+
+extension Badges {
+  /// The badge moment's cards (the web's `badgeMoment`): the match's facts on `engine`
+  /// (a fresh engine of the match's own release: this plays the whole match again, which
+  /// takes a moment, so call it off the main thread), each person seat's badges before
+  /// (`players[i].known`, empty for a guest) and after this match, and what changed. Bots
+  /// and Kid seats sit out; yours first, then the rest in their seats' order. Empty when
+  /// the engine cannot work it out. (`botsAsPeople`: tests only, a match of bots counted as
+  /// if people had played it.)
+  public static func moment(
+    engine: Engine, inputs: MomentInputs, where place: String, date: String, players: [MomentSeat],
+    botsAsPeople: Bool = false
+  ) throws -> [MomentCard] {
+    func call(_ method: String, _ args: JS) throws -> JSONNode {
+      try JSONNode.parse(try engine.call(method, json: args.ascii))
+    }
+    let facts = try call(
+      "badges.facts", .object(inputs.args + [("where", .string(place)), ("date", .string(date))]))
+    guard facts["ok"]?.bool == true else { return [] }
+    let list = try call("badges.list", .object([]))
+    var defs: [String: (family: String, levels: [Int?])] = [:]
+    for d in list["badges"]?.items ?? [] {
+      guard let id = d["id"]?.string, let family = d["family"]?.string else { continue }
+      defs[id] = (family, levels.map { d["levels"]?[$0]?.int })
+    }
+    var out: [MomentCard] = []
+    for rec in facts["seats"]?.items ?? [] {
+      if (rec["bot"]?.bool == true && !botsAsPeople) || rec["kid"]?.bool == true { continue }
+      let side = rec["side"]?.string
+      let seat = rec["seat"]?.int
+      // a player with no seat named stands for the one person on a device
+      let p =
+        players.first { $0.side != nil && $0.side == side && $0.seat == seat }
+        ?? players.first { $0.side == nil }
+        ?? MomentSeat(name: rec["name"]?.string ?? "", me: false, guest: true)
+      let record: JS =
+        botsAsPeople
+        ? .object(rec.members.map { ($0.key, $0.key == "bot" ? JS.bool(false) : .raw($0.value.raw)) })
+        : .raw(rec.raw)
+      let own = try call("badges.count", .object([("matches", .array([record]))]))
+      var after = p.known
+      for b in own["badges"]?.items ?? [] {
+        guard let id = b["id"]?.string, let def = defs[id], localFamilies.contains(def.family),
+          let n = b["count"]?.int, n > 0
+        else { continue }
+        let had = p.known[id] ?? BadgeCount(0, 0)
+        after[id] = BadgeCount(had.count + n, max(had.level, reached(def.levels, had.count + n)))
+      }
+      let diff = try call("badges.diff", .object([("before", levelMap(p.known)), ("after", levelMap(after))]))
+      let changes: [BadgeChange] = (diff["changes"]?.items ?? []).compactMap { c in
+        guard let id = c["id"]?.string, let to = c["to"]?.string else { return nil }
+        return BadgeChange(
+          id: id, family: c["family"]?.string ?? "", name: c["name"]?.string ?? id, from: c["from"]?.string, to: to)
+      }
+      out.append(
+        MomentCard(
+          side: side ?? p.side, seat: seat ?? p.seat, name: p.name, king: p.king, adorn: p.adorn, me: p.me,
+          guest: p.guest, changes: changes,
+          adornment: (diff["adornment"]?["from"]?.int ?? 0, diff["adornment"]?["to"]?.int ?? 0)))
+    }
+    // yours first, then the rest in their seats' order (a stable sort)
+    return out.enumerated().sorted { a, b in
+      a.element.me != b.element.me ? a.element.me : a.offset < b.offset
+    }.map(\.element)
+  }
+}
+
+/// The badge moment's words, the web's (src/ui/badge-moment.js `MOMENT_TEXT`).
+public enum MomentWords {
+  public static let kicker = "BADGES"
+  public static let yours = "Your badges"
+  public static let wouldHave = "This match would have given you"
+  public static let theyWouldHave = "A guest: this match would have given"
+  public static let signIn = "Sign in to keep these"
+  public static let skip = "SKIP"
+  public static let done = "DONE"
+  public static let more = "NEXT CARD"
+  public static let adornment = [nil, "A band on the crown", "A cape", "A golden crown"]
+  public static let kept = "Kept. These are yours."
+  public static let keptLater = "Kept. Your badges are counted in a moment."
+  /// Settings' account rows (the web's src/ui/account.js `levels`).
+  public static func levels(_ n: Int) -> String { "\(n) badge \(n == 1 ? "level" : "levels") earned" }
+}

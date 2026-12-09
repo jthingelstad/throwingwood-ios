@@ -493,6 +493,17 @@ manifests already say it: the iPhone's declares Crash Data not linked; the Apple
 Vision Pro's declare Other Diagnostic Data not linked (`PrivacyManifestTests`). The web's
 privacy page should say that the apps send their errors and crashes; that is the web's.
 
+### From 2.1: Watch a pitch and a signed-in player's matches
+
+Two more things travel for a signed-in player (ONLINE.md "Watch a pitch and badges"), both
+linked to their account: the device's APNs push token with the pitches they watch
+(**Identifiers — Device ID**, App Functionality: alerts about a watched pitch), and their
+finished solo matches against a bot (**User Content — Gameplay Content**, already on the
+label: kept to count their badges). A guest's solo matches stay on the phone. The label's
+types do not change; the sentence above "Practice and solo stay on the phone" becomes
+"for a guest". The owner reviews both before 2.1 goes to the App Store, with the web's
+privacy page.
+
 ### From 1.8.0: one label for three apps
 
 App Privacy is answered once for the app and covers every platform in the record
