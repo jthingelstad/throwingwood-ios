@@ -1239,7 +1239,7 @@ struct MatchScreen: View {
       )
     }
     guard model.sealed == nil else { return nil }
-    return ("REMATCH", { model.rematch() })
+    return ("REMATCH", { model.screen = .options })
   }
 
   /// The winner card's go: online, PLAY AGAIN, or NEXT GAME while a best-of series is
