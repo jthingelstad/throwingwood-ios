@@ -7,9 +7,13 @@
 #
 #   scripts/check-libm.sh            build, then check (CI runs it)
 #   scripts/check-libm.sh --no-build check what the last builds left
+#
+# LIBM_RELEASE_SCRATCH names the release build's scratch path when it is not
+# the package's .build (scripts/local-check.sh builds release beside Debug).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 kit=$root/ThrowingWoodKit
+release_scratch=${LIBM_RELEASE_SCRATCH:-$kit/.build}
 build=1
 [[ ${1:-} == --no-build ]] && build=0
 
@@ -22,19 +26,22 @@ libm=$(grep -oE "'?_[A-Za-z0-9_]+'?" "$tbd" | tr -d "'" | LC_ALL=C sort -u)
 # Build system (.build/out/Products/<Config>/<target>.o), or the per-file
 # objects of the native one (<arch>/<config>/<target>.build/**/*.o).
 objects() { # <target> <debug|release>
-  local cfg=$2 cap
+  local cfg=$2 cap scratch=$kit/.build
+  [[ $cfg == release ]] && scratch=$release_scratch
   cap=$(tr '[:lower:]' '[:upper:]' <<< "${cfg:0:1}")${cfg:1}
-  if [[ -f $kit/.build/out/Products/$cap/$1.o ]]; then
-    echo "$kit/.build/out/Products/$cap/$1.o"
+  if [[ -f $scratch/out/Products/$cap/$1.o ]]; then
+    echo "$scratch/out/Products/$cap/$1.o"
     return
   fi
-  find "$kit/.build" -path "*-apple-macosx/$cfg/$1.build/*" -name '*.o' 2> /dev/null | LC_ALL=C sort
+  find "$scratch" -path "*-apple-macosx/$cfg/$1.build/*" -name '*.o' 2> /dev/null | LC_ALL=C sort
 }
 
 status=0
 for cfg in debug release; do
   if [[ $build == 1 ]]; then
-    swift build --package-path "$kit" -c "$cfg" > /dev/null
+    scratch=$kit/.build
+    [[ $cfg == release ]] && scratch=$release_scratch
+    swift build --package-path "$kit" --scratch-path "$scratch" -c "$cfg" > /dev/null
   fi
   for target in CMusl CLua; do
     objs=$(objects "$target" "$cfg")

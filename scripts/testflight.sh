@@ -87,6 +87,25 @@ if [[ ( $archive_only == 0 || $platform == tvOS ) && -f Config/AppStoreConnect.l
   auth=(-authenticationKeyPath "$key" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer")
 fi
 
+# Apple refuses a build number it already has, but only at the very end:
+# ask first, so a commit already uploaded stops in seconds, not after the suite.
+if (( ! archive_only )) && [[ -f Config/AppStoreConnect.local ]]; then
+  case $platform in iOS) asc_platform=IOS ;; tvOS) asc_platform=TV_OS ;; visionOS) asc_platform=VISION_OS ;; esac
+  asc_json() { scripts/asc.swift GET "$1" 2>/dev/null | tail -n +2; }
+  app_id=$(asc_json '/v1/apps?filter[bundleId]=com.throwingwood.app' |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["data"][0]["id"])' 2>/dev/null || true)
+  if [[ -z $app_id ]]; then
+    echo "Could not ask App Store Connect whether build $build is there; going on (Apple checks at upload)." >&2
+  else
+    taken=$(asc_json "/v1/builds?filter[app]=$app_id&filter[version]=$build&filter[preReleaseVersion.platform]=$asc_platform&limit=1" |
+      python3 -c 'import json,sys; print(len(json.load(sys.stdin)["data"]))' 2>/dev/null || echo 0)
+    if [[ $taken != 0 ]]; then
+      echo "App Store Connect already has $platform build $build (this commit, $sha). Nothing to upload: it is in TestFlight." >&2
+      exit 1
+    fi
+  fi
+fi
+
 build_dir=$root/build/testflight/$version-$build
 if [[ $platform != iOS ]]; then build_dir=$build_dir/$platform; fi
 mkdir -p "$build_dir"
