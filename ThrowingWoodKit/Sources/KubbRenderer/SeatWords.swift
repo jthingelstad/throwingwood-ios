@@ -102,7 +102,7 @@ public enum SeatWords {
     return " · bot" + (level.map { " · " + Self.level($0).lowercased() } ?? "")
   }
   /// The thrower's line for a computer player's throw: "Bold Birch throws". (A side the
-  /// computer plays whole still says "Computer throws".)
+  /// computer plays whole says "Bot throws", PitchController's `actorDescription`.)
   public static func throwing(_ name: String) -> String { "\(name) throws" }
   /// The hand-off's second line when the turn opens with a computer player (the engine's
   /// `card.handoff.throwerCpu`, `throwerLevel`): "Bold Birch throws first · bot · Pro".
