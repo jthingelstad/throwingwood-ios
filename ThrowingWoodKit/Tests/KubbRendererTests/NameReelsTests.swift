@@ -56,10 +56,14 @@ import Testing
     let (r, _) = try reels()
     r.pick(theme: "weather")
     #expect(r.theme == "weather")
+    // The engine's Weather adjectives (core/namewords.lua): its classic words and its new ones.
+    let weatherWords = [
+      "Breezy", "Frosty", "Stormy", "Sunny", "Windy", "Cloudy", "Dewy", "Foggy", "Gusty", "Hazy", "Rainy", "Snowy",
+    ]
     var weather = 0
     for _ in 0..<10 {
       r.spinOne(0)
-      if ["Cloudy", "Dewy", "Foggy", "Gusty", "Hazy", "Rainy", "Snowy"].contains(r.parts.words[0]) { weather += 1 }
+      if weatherWords.contains(r.parts.words[0]) { weather += 1 }
     }
     #expect(weather == 10)
     r.pick(theme: "not-a-theme")
