@@ -192,6 +192,16 @@ import Testing
       engine: fresh, inputs: played, where: "pitch", date: "2027-01-05", players: known, botsAsPeople: true)
     #expect(again.allSatisfy { !$0.changes.contains { $0.id == "played" } })
     #expect(Badges.changeWords(cards[0].changes.first { $0.id == "played" }!).hasSuffix(", Beginner"))
+    // Win streak is a best run, not a sum: two wins known, one more win announces nothing
+    // (the last two might not have been in a row; Codex on #211)
+    let streaky = seats.map { s -> MomentSeat in
+      var s = s
+      s.known = ["winStreak": BadgeCount(2, 0), "winner": BadgeCount(2, 0)]
+      return s
+    }
+    let won = try Badges.moment(
+      engine: fresh, inputs: played, where: "pitch", date: "2027-01-05", players: streaky, botsAsPeople: true)
+    #expect(won.allSatisfy { !$0.changes.contains { $0.id == "winStreak" } })
     // a log the engine cannot rebuild: no moment, no error
     var broken = played
     broken.log.removeLast()
