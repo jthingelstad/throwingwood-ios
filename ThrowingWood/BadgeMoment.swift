@@ -85,7 +85,10 @@ extension GameModel {
         guest: mine == nil, known: mine?.known ?? [:])
       let cards = await Self.work(
         engine: found.engine, app: GameModel.version, inputs: inputs, where: "device", players: [seat])
-      guard let self, self.momentFor == key, self.screen == .match, self.online == nil else { return }
+      // still this match's winner card: not a rematch started meanwhile
+      guard let self, self.momentFor == key, self.screen == .match, self.online == nil,
+        self.pitch?.need?.kind == "over", self.save.finishedMatch()?.finalHash == key
+      else { return }
       self.show(cards, key: key)
     }
   }
