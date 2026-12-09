@@ -225,11 +225,18 @@ public struct MomentInputs: Sendable {
   public var setup: JSONText?
   public var h0: String?
   public var log: [(a: JSONText, h: String?)]
-  public init(start: String?, setup: JSONText? = nil, h0: String? = nil, log: [(a: JSONText, h: String?)]) {
+  /// A pitch's best-of series with this match in it (`Badges.momentSeries`), for Best of
+  /// five; nil without one.
+  public var series: JSONText?
+  public init(
+    start: String?, setup: JSONText? = nil, h0: String? = nil, log: [(a: JSONText, h: String?)],
+    series: JSONText? = nil
+  ) {
     self.start = start
     self.setup = setup
     self.h0 = h0
     self.log = log
+    self.series = series
   }
 
   var args: [(String, JS)] {
@@ -238,11 +245,28 @@ public struct MomentInputs: Sendable {
     if let h0 { out.append(("h0", .string(h0))) }
     out.append(
       ("log", .array(log.map { e in .object([("a", .raw(e.a))] + (e.h.map { [("h", JS.string($0))] } ?? [])) })))
+    if let series { out.append(("series", .raw(series))) }
     return out
   }
 }
 
 extension Badges {
+  /// The series `badges.facts` takes for a pitch's match (the web's `momentSeries`,
+  /// src/net/badges.js): `{ of, games: [{ n, win }] }`, the document's series games before
+  /// this one in order, this match's own entry put last (`n`, its winning side), the last
+  /// seven kept. Nil when the document has no series, or no `of` or `games`.
+  public static func momentSeries(_ series: JSONNode?, n: Int, win: String?) -> JSONText? {
+    guard let series, series.kind == .object, let of = series["of"]?.int,
+      let games = series["games"], games.kind == .array
+    else { return nil }
+    var list: [JS] = games.items.compactMap { g in
+      guard let gn = g["n"]?.int, gn != n, let w = g["win"]?.string else { return nil }
+      return .object([("n", .int(gn)), ("win", .string(w))])
+    }
+    if let win { list.append(.object([("n", .int(n)), ("win", .string(win))])) }
+    return JS.object([("of", .int(of)), ("games", .array(Array(list.suffix(7))))]).json
+  }
+
   /// The badge moment's cards (the web's `badgeMoment`): the match's facts on `engine`
   /// (a fresh engine of the match's own release: this plays the whole match again, which
   /// takes a moment, so call it off the main thread), each person seat's badges before

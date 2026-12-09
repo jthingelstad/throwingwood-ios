@@ -98,6 +98,21 @@ import Testing
     #expect(Badges.today(Date(timeIntervalSince1970: 1_796_774_400)) == "2026-12-09")
   }
 
+  @Test func seriesForTheFacts() throws {
+    let doc = try JSONNode.parse(#"{"of":5,"games":[{"n":1,"win":"A"},{"n":2,"win":"B"},{"n":3,"win":"A"}]}"#)
+    #expect(
+      Badges.momentSeries(doc, n: 3, win: "B")?.text
+        == #"{"of":5,"games":[{"n":1,"win":"A"},{"n":2,"win":"B"},{"n":3,"win":"B"}]}"#)
+    #expect(
+      Badges.momentSeries(doc, n: 4, win: "A")?.text
+        == #"{"of":5,"games":[{"n":1,"win":"A"},{"n":2,"win":"B"},{"n":3,"win":"A"},{"n":4,"win":"A"}]}"#)
+    #expect(Badges.momentSeries(try JSONNode.parse(#"{"games":[]}"#), n: 1, win: "A") == nil)
+    #expect(Badges.momentSeries(nil, n: 1, win: "A") == nil)
+    let long = try JSONNode.parse(
+      #"{"of":7,"games":[{"n":1,"win":"A"},{"n":2,"win":"A"},{"n":3,"win":"A"},{"n":4,"win":"B"},{"n":5,"win":"B"},{"n":6,"win":"B"},{"n":7,"win":"B"}]}"#)
+    #expect(Badges.momentSeries(long, n: 8, win: "A")?.text.hasPrefix(#"{"of":7,"games":[{"n":2,"#) == true)
+  }
+
   @Test func knownFromTheListAndACard() throws {
     let list = try JSONNode.parse(
       #"{"badges":[{"id":"played","count":12,"level":"club","earned":{}},{"id":"triple","count":0,"level":null}],"levels":2,"adornment":0}"#
