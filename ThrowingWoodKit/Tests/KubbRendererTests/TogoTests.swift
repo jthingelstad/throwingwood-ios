@@ -39,11 +39,9 @@ extension SoloOptions {
     let rows = app.options.cardRows(app.options.defaults).map(\.id)
     let opening = try #require(rows.firstIndex(of: "opening"))
     #expect(rows.firstIndex(of: "togo") == opening + 1)
-    var kid = app.options.defaults
-    kid["computer"] = "kid"
-    #expect(!app.options.cardRows(kid).map(\.id).contains("togo"))
-    // a Kid match starts on its first throw, whatever the kept switch says
-    try app.startSolo(name: "Mighty Maple", selections: kid, save: nil)
+    // a Kid match (KID MODE, engine 2.1) starts on its first throw, whatever the kept
+    // switch says
+    try app.startSolo(name: "Mighty Maple", selections: app.options.defaults, save: nil, kid: true)
     #expect(app.need?.kind == "throw")
   }
 

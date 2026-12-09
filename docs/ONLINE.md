@@ -256,11 +256,14 @@ at its own level. The web is the reference for every number and word (its docs/S
   change the host makes is said once ("Bold Birch joins Team A at Club.", "Bold Birch now
   plays at Pro.", "Bold Birch moves up.", "Bold Birch moves to Team B.", "Bold Birch is off
   the team."; `OnlinePitch.seatNews`).
-- **Kid.** With the Computer setting Kid every seat reads Kid in place of its level (its
-  own level kept for when Kid goes) and the team says "Kid match: every computer plays as
-  Kid." The Computer row is "An empty side plays as" (the engine's levels) while a side has
-  nobody and no seat; with no empty side and a seat on the pitch it is "Kid match", Off |
-  On (On is Kid, Off sets it back to Club); with neither it is not shown.
+- **Kid.** Since app 2.1 (engine 2.1; Jamie, 2026-12-08: "online play should not even be
+  an option in kid mode") a pitch has no Kid match: the Computer row is "An empty side
+  plays as" (Beginner, Club, Pro) while a side has nobody and no seat, and otherwise not
+  shown; the "Kid match" Off | On switch is gone. Kid mode is home's KID MODE, on the
+  device alone (docs/MATCH.md, its Kid match paragraph). A 1.13 pitch a 2.0 host set to Kid is still
+  one: every seat reads Kid in place of its level, read only (its own level kept), the
+  team says "Kid match: every computer plays as Kid.", and the Computer row, where it
+  shows, reads Kid.
 - **START.** `startCheck`'s refusals of the lineup itself (`why`: `person`, `size`,
   `level`) show the engine's `text` in the lobby's note (`PitchController.startRefusal`);
   the lobby stays a lobby. The engine's `engineFor` is asked with the document as it is,

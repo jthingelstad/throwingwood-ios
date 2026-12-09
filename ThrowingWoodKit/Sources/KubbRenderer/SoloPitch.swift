@@ -47,7 +47,7 @@ extension PitchSession {
   /// `seed`: a test's fixed pitch (nil: a random one, as a player's match always has).
   public func startSolo(
     name: String, selections chosen: [String: String], throw level: String? = nil, save: MatchSave?,
-    seed: Int? = nil
+    seed: Int? = nil, kid: Bool = false
   ) throws {
     // the set is the scene's (the card has no Kubbs row): never one kept from before
     let selections = options.starting(chosen)
@@ -64,8 +64,15 @@ extension PitchSession {
       setup["computer"] = nil
       cpu["level"] = computer
     }
+    if kid {
+      // Kid mode's door (engine 2.1, kubb-engine docs/notes/kid-mode.md "Its own game,
+      // offline"): `new { mode = "kid" }` makes the Kid computer and the Kid rules itself,
+      // and a Kid match has no throw to go
+      setup["computer"] = nil
+      setup["togo"] = nil
+    }
     setup.merge([
-      "mode": "match", "cpu": "B", "first": "A", "seed": seed ?? Int.random(in: 0..<2_147_483_648),
+      "mode": kid ? "kid" : "match", "cpu": "B", "first": "A", "seed": seed ?? Int.random(in: 0..<2_147_483_648),
       "teams": [
         "A": ["name": player, "players": [person]],
         "B": ["name": "Computer", "players": [cpu]],
@@ -113,6 +120,15 @@ extension PitchSession {
   /// 1.5 refuses to restore: it plays on the newest carried engine before 1.5, as it played
   /// on the build that made it (that build's newest), and is an old match (`OldMatch`) when
   /// none is carried. Nil when the snapshot is not JSON.
+  /// Whether a kept snapshot is a Kid match (the session keeps `opts.rules = "kid"` in it
+  /// only then; the web's kid-mode.js `kidStart`). KID MODE offers only a Kid match to
+  /// carry on and PLAY THE COMPUTER only one that is not, so a player never lands in the
+  /// other game.
+  public nonisolated static func isKidMatch(_ snapshot: String) -> Bool {
+    guard let snap = try? JSONNode.parse(snapshot), snap.kind == .object else { return false }
+    return snap["opts"]?["rules"]?.string == "kid"
+  }
+
   nonisolated static func engineOf(_ snapshot: String) -> String? {
     guard let snap = try? JSONNode.parse(snapshot), snap.kind == .object else { return nil }
     if let mm = snap["engine"]?["match"]?.string { return mm }

@@ -146,8 +146,9 @@ public enum LobbyEntry: Identifiable, Equatable {
   public private(set) var options: [String: String] = [:]
   /// The rows the lobby offers: the lobby engine's card for the room's scene
   /// (`pitch.optionRows({ scene })`, since 0.14): Scene first, a Surface row only where
-  /// the scene leaves one, then Computer (Kid first since 0.15), Opening, Raising and
-  /// Wind, in the solo card's order (`SoloOptions.ordered`), never `hiddenRows`.
+  /// the scene leaves one, then Computer (Beginner, Club, Pro: never Kid, which is its own
+  /// offline game since 2.1, even on a 1.13 pitch whose engine still lists it), Opening,
+  /// Raising and Wind, in the solo card's order (`SoloOptions.ordered`), never `hiddenRows`.
   public private(set) var optionRows: [MatchOption] = []
   /// Rows the lobby never shows (the web's HIDDEN_ROWS): the set, which the scene
   /// decides (the 1.0 design), as on the solo card; the engine's card has no Kubbs row
@@ -565,7 +566,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     optionRows = SoloOptions.ordered(
       ((try? JSONDecoder().decode([MatchOption].self, from: Data((rows?.raw.text ?? "[]").utf8))) ?? []).filter {
         !Self.hiddenRows.contains($0.id) && (bestOf || $0.id != "games")
-      })
+      }.map { $0.id == "computer" ? MatchOption(id: $0.id, label: $0.label, choices: SeatWords.withoutKid($0.choices)) : $0 })
     let lineup = try controller.pitchCall(
       "lineup", [("doc", .raw(pitch.document)), ("members", pitch.membersJSON)])
     // Which engine the next match would run on: the host and every player (watchers

@@ -13,9 +13,13 @@ touch throw the iPhone's timed throw sends. Nothing in the app decides a rule or
 - **Scene**: the nine scenes as swatches with their names, three rows of three, the chosen one marked. A scene is a
   unit: its ground, its set and its sounds; there is no other picker. The choice is kept on the device
   (`vision.scene`).
-- **Resume match · Camping**, when a kept match is not over, naming its scene.
-- **Play the computer**: on the chosen scene; the one further step is the opponent (Kid first, then the engine's
-  Beginner, Club, Pro).
+- **Resume match · Camping**, when a kept match is not over, naming its scene ("Resume Kid match · Camping" for a
+  Kid match).
+- **Play the computer**: on the chosen scene; the one further step is the opponent (the engine's Beginner, Club,
+  Pro).
+- **Kid mode**: its own game, never a level (engine 2.1, kubb-engine docs/notes/kid-mode.md "Its own game,
+  offline"): a Kid match against the Kid computer on the chosen scene at once, through the engine's Kid door
+  (`startSolo(kid: true)`). Only its start and finish are counted.
 - **Practice**: throw on the chosen scene.
 - **Inspect a set**: the chosen scene's set stands at true size in a volume beside Home, so Home stays pressable.
 
