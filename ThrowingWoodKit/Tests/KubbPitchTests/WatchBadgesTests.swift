@@ -164,7 +164,7 @@ import Testing
       engine: fresh, inputs: played, where: "pitch", date: "2027-01-05", players: seats, botsAsPeople: true)
     #expect(cards.map(\.name) == ["Sam", "Alex"])
     #expect(cards.allSatisfy { $0.changes.contains { $0.id == "played" && $0.to == "beginner" } })
-    #expect(cards.allSatisfy(\.hasNews))
+    #expect(cards.allSatisfy { $0.hasNews })
     // known already at Beginner: nothing new for Played
     let known = seats.map { s -> MomentSeat in
       var s = s
