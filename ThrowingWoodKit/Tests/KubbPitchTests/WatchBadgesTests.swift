@@ -30,12 +30,12 @@ import Testing
   @Test func watchCallsAreTheApis() async throws {
     let door = Door()
     door.answers["account/watch"] = .success(
-      #"{"watching":[{"code":"23456789ab","name":"Driftwood Cove","scene":"beach","at":5},{"code":"BAD"},{"code":"3456789abc","name":null,"scene":null,"at":6}]}"#
+      #"{"watching":[{"code":"23456789ab","name":"Driftwood Cove","scene":"beach","at":5,"auto":true},{"code":"BAD"},{"code":"3456789abc","name":null,"scene":null,"at":6}]}"#
     )
     let calls = WatchCalls(send: door.send)
     let list = try await calls.watching()
     #expect(list == [
-      WatchedPitch(code: "23456789ab", name: "Driftwood Cove", scene: "beach", at: 5),
+      WatchedPitch(code: "23456789ab", name: "Driftwood Cove", scene: "beach", at: 5, auto: true),
       WatchedPitch(code: "3456789abc", name: nil, scene: nil, at: 6),
     ])
     try await calls.watch("23456789ab")
@@ -71,7 +71,9 @@ import Testing
 
   @Test func watchWordsAreTheWebs() {
     #expect(WatchWords.watchPitch == "WATCH THIS PITCH")
-    #expect(WatchWords.note(device: "iPhone") == "Your iPhone tells you when someone joins.")
+    #expect(
+      WatchWords.note(device: "iPhone")
+        == "Pitches you play on are watched for you. Your iPhone tells you when someone joins; tap WATCHING to stop.")
     #expect(WatchWords.refusal("too-many").contains("50"))
     #expect(WatchWords.refusal("anything") == WatchWords.offline)
   }

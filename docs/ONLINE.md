@@ -1054,11 +1054,14 @@ docs/CLIENT.md "Badges"); the plan is "Throwing Wood: Accounts, Pitches and Badg
 and go through its one door, `AccountAPI.send`. Neither is offered in Kid mode, on a
 sealed pitch or to a watcher.
 
-**Watch a pitch** (KubbPitch `Watch.swift`, the app's `PushAlerts.swift`). WATCH THIS PITCH
-sits in the lobby (and in a pitch's place panel once it has one); "Pitches you watch"
-(`WatchingSection`) lists the account's pitches with OPEN and Stop. The list is the
-account's (`account/watch`), at most 50. The first tap of WATCH asks for alerts, never at
-launch; a player who says no still watches and is told alerts are off. With alerts
+**Watch a pitch** (KubbPitch `Watch.swift`, the app's `PushAlerts.swift`). Every pitch a
+signed-in player plays on is watched for them, but the house pitches (Jamie, 2026-12-09;
+the web's API.md "Watching on its own": the api adds the watch from the match's keep or a
+claimed seat, `auto` on the list). WATCHING ✓ in the lobby (never on a house pitch) and
+STOP in "Pitches you watch" (`WatchingSection`) silence a pitch for good; WATCH THIS PITCH
+watches it again. The list is the account's (`account/watch`), at most 50. Alerts are asked
+for at the winner card of a signed-in player's first finished online match (and on a tap of
+WATCH), never at launch; a player who says no still watches and is told alerts are off. With alerts
 allowed and signed in, the device's APNs token goes to the account (`PUT account/device {
 token, platform: "ios", sandbox? }`), at most once per account and token, and again at a
 launch that brings a new one; `sandbox` is true only for a build whose embedded profile

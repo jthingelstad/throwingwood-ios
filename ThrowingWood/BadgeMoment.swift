@@ -41,6 +41,16 @@ extension GameModel {
   /// The winner card appeared: work out the moment for the match on it, once a match, and
   /// show it over the card when there is something new. A signed-in player's solo match is
   /// sent with the session first (`POST game`), so it earns Throws and Matches.
+  /// A signed-in player's finished online match watches the pitch for them (API.md
+  /// "Watching on its own", not a house pitch): alerts are asked for here, never at launch
+  /// (iOS shows its question only the first time; after that this just asks for the token).
+  func askAlertsAfterMatch() {
+    guard let online, account.account != nil, !online.observing, !online.kidPitch, online.houseLevel == nil,
+      pitch?.need?.kind == "over"
+    else { return }
+    Task { await PushAlerts.shared.ask() }
+  }
+
   func startBadgeMoment() {
     guard badgesShown, sealed == nil, pitch?.need?.kid != true, pitch?.need?.kind == "over" else { return }
     if let online {
