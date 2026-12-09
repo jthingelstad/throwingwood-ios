@@ -1237,7 +1237,9 @@ struct MatchScreen: View {
         { model.runOnline { try await online.playAgain(true) } }
       )
     }
-    return model.sealed == nil ? ("REMATCH", model.rematch) : nil
+    guard model.sealed == nil else { return nil }
+    let model = model
+    return ("REMATCH", { model.rematch() })
   }
 
   /// The winner card's go: online, PLAY AGAIN, or NEXT GAME while a best-of series is
