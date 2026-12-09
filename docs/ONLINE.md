@@ -296,7 +296,7 @@ at its own level. The web is the reference for every number and word (its docs/S
   computers by itself at its strongest level. While a computer player throws, the header's
   line ends "· computer · pro" (the web's hud.js, its line lower case after the first word)
   and the name under it is "Bold Birch throws" (`actorDescription`; a side the computer
-  plays whole still says "Computer throws"); a turn that opens with one says "Bold Birch
+  plays whole says "Bot throws"); a turn that opens with one says "Bold Birch
   throws first · computer · Pro" under the hand-off's line and on the watched turn's banner
   (`card.handoff.throwerCpu`). A computer's throw has no hand-off card, only the WATCH tab.
   `ComputerSeatTests` (the reducers, six a team, a lineup of computers refused, a 2 v 2
