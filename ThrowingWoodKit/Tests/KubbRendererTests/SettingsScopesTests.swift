@@ -54,7 +54,10 @@ import Testing
     #expect(try body("Settings.swift", "PlayerLine").contains("NameRowView(row: row"))
     for name in files where name != "Settings.swift" {
       #expect(!(try file(name)).contains("NameSteppers("), "\(name) steps a name's words outside Settings")
-      #expect(!(try file(name)).contains("NameReelsView("), "\(name) spins the name's reels outside Settings")
+      // the player card's name spins on the reels too (2.1, Account.swift: the web's card)
+      #expect(
+        name == "Account.swift" || !(try file(name)).contains("NameReelsView("),
+        "\(name) spins the name's reels outside Settings")
     }
     #expect(try body("MatchCards.swift", "MatchOptionsCard").contains("PlayerLine(model: model)"))
     #expect(try body("OnlineCards.swift", "LobbyCard").contains("PlayerLine(model: model)"))
