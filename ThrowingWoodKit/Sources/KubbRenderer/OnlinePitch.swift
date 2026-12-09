@@ -175,8 +175,8 @@ public enum LobbyEntry: Identifiable, Equatable {
   public private(set) var options: [String: String] = [:]
   /// The rows the lobby offers: the lobby engine's card for the room's scene
   /// (`pitch.optionRows({ scene })`, since 0.14): Scene first, a Surface row only where
-  /// the scene leaves one, then Computer (Beginner, Club, Pro: never Kid, which is its own
-  /// offline game since 2.1, even on a 1.13 pitch whose engine still lists it), Opening,
+  /// the scene leaves one, then Computer (Beginner, Club, Pro: never Kid, which is gone
+  /// from the apps since 2.1, even on a 1.13 pitch whose engine still lists it), Opening,
   /// Raising and Wind, in the solo card's order (`SoloOptions.ordered`), never `hiddenRows`.
   public private(set) var optionRows: [MatchOption] = []
   /// Rows the lobby never shows (the web's HIDDEN_ROWS): the set, which the scene

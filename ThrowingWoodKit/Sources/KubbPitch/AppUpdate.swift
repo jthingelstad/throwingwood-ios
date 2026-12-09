@@ -113,7 +113,6 @@ public enum RemoteFeature: String, Sendable, CaseIterable {
 public enum SocialPart: String, Sendable, CaseIterable {
   /// Signing in, the player card, its status on home and the account card.
   case accounts
-  case kidMode
   /// Revision 3 joins with the card, house pitches, Playing now, near me, Watch a pitch.
   case pitches
   case badges

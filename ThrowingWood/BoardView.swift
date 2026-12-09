@@ -216,15 +216,6 @@ import UIKit
               try prepareReview("flight")
               for _ in 0..<300 where pitch.playing && !pitch.spinsFast { try pitch.tick(1.0 / 60) }
             }
-            if mode == "kidplan" {
-              try pitch.togglePlan()
-              for _ in 0..<90 { try pitch.tick(1.0 / 60) }
-            }
-            if mode == "kidstand" {
-              try pitch.tapPlate(.stand)
-              pitch.stand(fx: 0.5, fy: 0.25, phase: .down)
-              for _ in 0..<3 { try pitch.tick(1.0 / 60) }
-            }
             if mode == "verdict" { try prepareReview("rest") }
             if mode == "verdictaim" {
               // the verdict still up over the next aim, untouched: where it stands there
@@ -631,10 +622,7 @@ import UIKit
           case "raisemany", "raiseauto", "raiserest", "raisedrag", "raiserefused": pitch.need?.kind == "raise"
           case "raisetip": reviewReady && (pitch.need?.kind == "raise" || pitch.raiseShowing)
           case "flight": pitch.playing
-          case "handoff", "kidhandoff": pitch.handoff != nil || pitch.cue != nil
-          case "kidaim": model.screen == .match && pitch.canAim
-          case "kidplan": pitch.plan
-          case "kidstand": pitch.standHeld
+          case "handoff": pitch.handoff != nil || pitch.cue != nil
           case "ring": reviewReady && !pitch.ringAges.isEmpty
           case "spin": reviewReady && pitch.spinsFast
           case "raise", "punish": pitch.need?.kind == mode

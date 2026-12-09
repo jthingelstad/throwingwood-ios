@@ -24,7 +24,7 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
 ## The screens
 
 - **Start.** Two things, big: START A PITCH FOR THIS TV and WATCH AN OPEN GAME, then, on a
-  TV only, PRACTICE, PLAY THE COMPUTER and KID MODE side by side ("Playing on the TV", below), over a
+  TV only, PRACTICE and PLAY THE COMPUTER side by side ("Playing on the TV", below), over a
   match of the computer against the computer, with the kiosk's two settings under them
   ("Attract mode", below) and, on a TV, the COMPUTER level (BEGINNER, CLUB, PRO; kept on the
   TV, CLUB at first; a Kid level kept by an older build reads as CLUB) and CHECK THE REMOTE with the lag it last measured. The remote moves the focus; SELECT presses. After 20 s with no press the menu
@@ -82,15 +82,12 @@ under Reduce Motion.
 
 The TV's own pitch (`ThrowingWoodTV/TVPlay.swift`, `TVPlayViews.swift`; the numbers in the
 kit's `CouchThrow.swift`): a practice, a solo match against the computer at the start
-menu's COMPUTER level, or KID MODE, in the scene the attract match is showing. All run on the TV's own
+menu's COMPUTER level, in the scene the attract match is showing. All run on the TV's own
 engine through the same `PitchSession` a solo match on the iPhone and the headset plays on
 (`startCouchSolo`, the iPhone's solo options with `raising: "auto"`, so raises and
 punishment kubbs settle by themselves and the remote never picks an end or places a kubb).
-KID MODE is its own game, never a level (engine 2.1, kubb-engine docs/notes/kid-mode.md "Its
-own game, offline"): it starts a Kid match against the Kid computer at once, through the
-engine's Kid door (`startSolo(kid: true)`, raising automatic as above), and counts
-nothing (docs/ANALYTICS.md "Kid matches count nothing"). A Kid match is offline only;
-the TV sends and shares nothing from either match.
+There is no Kid mode (Jamie, 2026-12-09: Kid mode is gone from Throwing Wood). The TV
+sends and shares nothing from either.
 The match is not saved: Menu once says "Press Menu again to leave", a second press within
 3 s goes back to the start. Practice leaves on the first Menu. These screens are the TV's
 alone; an iPad's pitch display has no PRACTICE (an iPad plays the game itself).
@@ -299,9 +296,8 @@ Nothing in the protocol or the server changes, and the TV decides no rule of its
   pitch a 2.0 host made) the levels are not offered, as on the iPhone (every computer plays
   as Kid).
 - **The Computer row**, under Scene, is the iPhone's: "An empty side plays as" (Beginner,
-  Club, Pro) while one side has nobody, else no row. Since engine 2.1 a pitch never offers
-  Kid and has no Kid match switch: Kid mode is its own offline game (KID MODE on the start
-  menu).
+  Club, Pro) while one side has nobody, else no row. Since 2.1 a pitch never offers Kid and
+  has no Kid match switch: Kid mode is gone from the apps.
 - **What START does**, in the line beside it (`TVLobbyWords.startLine`, held by the kit's
   tests): "The computer plays Team B at Club." for an empty side; "The TV throws for the
   computer players. Everyone else throws from their phone." with computer players on the

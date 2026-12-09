@@ -273,12 +273,13 @@ at its own level. The web is the reference for every number and word (its docs/S
   change the host makes is said once ("Bold Birch joins Team A at Club.", "Bold Birch now
   plays at Pro.", "Bold Birch moves up.", "Bold Birch moves to Team B.", "Bold Birch is off
   the team."; `OnlinePitch.seatNews`).
-- **Kid.** Since app 2.1 (engine 2.1; Jamie, 2026-12-08: "online play should not even be
-  an option in kid mode") a pitch has no Kid match: the Computer row is "An empty side
-  plays as" (Beginner, Club, Pro) while a side has nobody and no seat, and otherwise not
-  shown; the "Kid match" Off | On switch is gone. Kid mode is home's KID MODE, on the
-  device alone (docs/MATCH.md, its Kid match paragraph). A 1.13 pitch a 2.0 host set to Kid is still
-  one: every seat reads Kid in place of its level, read only (its own level kept), the
+- **Kid.** Kid mode is gone from Throwing Wood (Jamie, 2026-12-09: "remove kid mode from
+  throwing wood entirely"). Since app 2.1 a pitch this app hosts has no Kid match: the
+  Computer row is "An empty side plays as" (Beginner, Club, Pro, never Kid, even on a
+  1.13 pitch whose engine still lists it) while a side has nobody and no seat, and
+  otherwise not shown; the "Kid match" Off | On switch is gone. A 2.0 host's 1.13 pitch
+  set to Kid still joins and plays on 1.13 as its host set it (the pitch server never
+  refuses it: that would break the App Store's 2.0), and is still shown as one: every seat reads Kid in place of its level, read only (its own level kept), the
   team says "Kid match: every computer plays as Kid.", and the Computer row, where it
   shows, reads Kid.
 - **START.** `startCheck`'s refusals of the lineup itself (`why`: `person`, `size`,
@@ -340,7 +341,7 @@ in its scheme).
 - **Leaving**: SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA (the share sheet) and
   DELETE ACCOUNT, as the web. `AccountStore.willSignOut` runs before any of them while the
   session still works (Watch a pitch takes its push token off there).
-- Kid mode is just playing: nothing here shows in a Kid match. The Apple TV and Vision
+- Nothing here shows in a Kid match (a 2.0 host's Kid pitch). The Apple TV and Vision
   Pro make no account.
 
 ## Telling a player to update

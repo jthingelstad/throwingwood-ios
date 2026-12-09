@@ -11,9 +11,8 @@ import UIKit
 // version is that card's foot line. docs/RENDER.md "Home".
 
 /// Home: the masthead at the top and the play card at the foot, the match between them.
-/// Upright the card is three plain buttons (one row where it holds them, else two and
-/// one) over the go button; on a wide screen (a phone on its side, an iPad window that is
-/// not tall) its four buttons are one row, go last.
+/// Upright the card is two plain buttons over the go button; on a wide screen (a phone on
+/// its side, an iPad window that is not tall) its three buttons are one row, go last.
 /// Where the text is too large for that, the card stacks, and the screen scrolls.
 struct HomeCard: View {
   let model: GameModel
@@ -156,13 +155,12 @@ struct HomeSettingsButton: View {
 }
 
 /// The ways to play on one card at the foot (the 1.0 system: paper, a 3 pt ink line,
-/// radius 8, the 5 pt hard shadow): PLAY ONLINE, PRACTICE and KID MODE plain, PLAY THE
-/// COMPUTER the screen's one go button, last (upright the row under the others; wide,
-/// the row's right end). KID MODE is its own game since engine 2.1 (Jamie, 2026-12-08:
-/// "Kid mode is not a level. It is a specific game mode"): a Kid match at once, offline
-/// (`GameModel.kid`). The version (`VersionLabel`) is its foot line. VoiceOver reads the
-/// title, the go button, PLAY ONLINE, PRACTICE, KID MODE, Settings, then the version (the
-/// priorities are all in HomeCard's one container).
+/// radius 8, the 5 pt hard shadow): PLAY ONLINE and PRACTICE plain, PLAY A BOT the
+/// screen's one go button, last (upright the row under the other two; wide, the row's
+/// right end). There is no KID MODE (Jamie, 2026-12-09: Kid mode is gone from Throwing
+/// Wood). The version (`VersionLabel`) is its foot line. VoiceOver reads the title, the
+/// go button, PLAY ONLINE, PRACTICE, Settings, then the version (the priorities are all
+/// in HomeCard's one container).
 struct HomePlay: View {
   let model: GameModel
   let wide: Bool
@@ -179,37 +177,23 @@ struct HomePlay: View {
         HomeAnnouncementLine(model: model, text: text).accessibilitySortPriority(2.4)
       }
       if wide {
-        // the three plain buttons as wide as their words, the go button the rest
+        // the two plain buttons as wide as their words, the go button the rest
         HStack(spacing: 12) {
           online.fixedSize(horizontal: true, vertical: false)
           practice.fixedSize(horizontal: true, vertical: false)
-          kid.fixedSize(horizontal: true, vertical: false)
           computer
         }
       } else if type.isAccessibilitySize {
         VStack(spacing: 12) {
           online
           practice
-          kid
           computer
         }
       } else {
         VStack(spacing: 12) {
-          // the three plain buttons in one row where their words fit at full size (an
-          // iPad, a large phone), else PLAY ONLINE and PRACTICE over KID MODE
-          ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-              online
-              practice
-              kid
-            }
-            VStack(spacing: 12) {
-              HStack(spacing: 12) {
-                online
-                practice
-              }
-              kid
-            }
+          HStack(spacing: 12) {
+            online
+            practice
           }
           computer
         }
@@ -247,14 +231,6 @@ struct HomePlay: View {
     }
     .buttonStyle(WoodButton(side: 10))
     .accessibilitySortPriority(1)
-  }
-  private var kid: some View {
-    Button(action: model.kid) {
-      Text("KID MODE").frame(maxWidth: .infinity)
-    }
-    .buttonStyle(WoodButton(side: 10))
-    .accessibilityHint("A match against the Kid bot on this device")
-    .accessibilitySortPriority(0.8)
   }
 }
 

@@ -40,7 +40,7 @@ public struct SoloOptions {
   public let rows: [MatchOption], defaults: [String: String]
   public let nameLimit: Int
   /// The throw levels (`LEVELS`): the computer's: Beginner, Club, Pro since engine 2.1 (Kid
-  /// first from 0.15 to 1.13; Kid is KID MODE now, `PitchSession.startSolo(kid:)`). A person has
+  /// first from 0.15 to 1.13; Kid mode is gone from the apps since 2.1). A person has
   /// none (engine 0.13).
   public let levels: [String]
   /// A person's throw levels (engine 1.3's `THROW_LEVELS`: easy, standard, hard); empty

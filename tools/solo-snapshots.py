@@ -24,10 +24,7 @@ MODES = {
     "winner": "over", "sheet": "over",
     # Settings opened from a match's menu, in the match's scene (--scene)
     "matchsettings": "aim",
-    # engine 0.15: a Kid match the app starts against the Kid computer (no fixture), its
-    # hand-off, aim and STAND (the Kid line and its cones, worded for the line); Techno's
-    # ring part way grown (--scene neon); a kubb drilled at SPIN's most
-    "kidhandoff": None, "kidaim": None, "kidstand": None,
+    # Techno's ring part way grown (--scene neon); a kubb drilled at SPIN's most
     "ring": "aim", "spin": None,
     # engine 0.15.1: the Tournament's live neighbours (--scene tournament), run on until a
     # neighbour's throw is half way and in view, in the thrower's view and the wide view
@@ -51,13 +48,13 @@ ON_REQUEST |= {"raisetip", "verdictaim", "report", "feedback", "painted", "holle
 # fixture: its tile chosen, its skin on the cards and plates, its world in play.
 SCENE_SHOTS = [
     "options", "practicemenu", "handoff", "aim", "arc", "stand", "flight", "verdict", "raise", "punish",
-    "computer", "menu", "matchsettings", "winner", "sheet", "coach", "kidaim",
+    "computer", "menu", "matchsettings", "winner", "sheet", "coach",
 ]
 SCENE_LANDSCAPE = ["handoff", "aim", "arc", "flight", "verdict", "menu", "winner"]
 # Settings with its rows opened at their foot (REVIEW_CARD_FOOT): the App icon row.
 EXTRA_ENV = {"appicon": {"REVIEW_CARD_FOOT": "1"}}
 # At the accessibility text sizes (--text-size): the cards whose rows must reflow.
-TEXT_SHOTS = ["options", "settings", "appicon", "practicemenu", "handoff", "kidhandoff", "menu", "winner", "sheet"]
+TEXT_SHOTS = ["options", "settings", "appicon", "practicemenu", "handoff", "menu", "winner", "sheet"]
 # The engine's catalogue (core/scenes): each scene's ground and set, so a fixture shown
 # in a scene is the match a scene would have started (engine 0.14: the scene decides).
 SCENES = {
@@ -95,7 +92,7 @@ LANDSCAPE = [
     "home", "options", "settings", "practicemenu", "handoff", "aim", "arc", "tilt", "stand", "flight", "verdict",
     "raise", "raisemany", "raiseauto", "raiserest", "raisedrag", "raiserefused", "punish", "computer", "menu", "winner", "sheet",
     "linear-left-aim", "linear-right-aim", "linear-left-tilt", "clock-nudge", "linear-left-nudge",
-    "coach", "coach-slow", "linear-left-coach", "kidhandoff", "kidaim", "kidstand", "spin",
+    "coach", "coach-slow", "linear-left-coach", "spin",
 ]
 # Engine 0.16's drive and the engine's own raises, taken only when asked for (--only, or
 # --drive for all of them): name: (MATCH_REVIEW mode, fixture, meter, side, environment).
