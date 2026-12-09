@@ -213,8 +213,8 @@ enum TVPressSource { case controller, window, command }
     case .kid(let scene):
       var picks = s.options.choosing(scene: scene, s.options.defaults)
       picks["raising"] = "auto"
+      // a Kid match counts nothing (docs/ANALYTICS.md "Kid matches")
       try s.startSolo(name: name, selections: picks, throw: nil, save: nil, kid: true)
-      AppCounter.shared.count(.action(.matchStartedKid))
     case .practice, nil:
       return
     }
@@ -585,7 +585,7 @@ enum TVPressSource { case controller, window, command }
     stepTimed(now)
     if countedOpen, s.need?.kind == "over" {
       countedOpen = false
-      AppCounter.shared.count(.action(s.need?.kid == true ? .matchFinishedKid : .matchFinishedSolo))
+      if s.need?.kid != true { AppCounter.shared.count(.action(.matchFinishedSolo)) }
       bump()
     }
     // the session is not observable: the overlay is told when what it shows has moved on

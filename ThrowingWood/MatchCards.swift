@@ -369,7 +369,9 @@ struct MatchMenu: View {
 }
 
 /// The menus' two by two grid of plain buttons: SETTINGS, SCORE SHEET, HOW TO THROW and
-/// FEEDBACK (the 1.0 design). At the largest text sizes, one under another.
+/// FEEDBACK (the 1.0 design). At the largest text sizes, one under another. A Kid match
+/// has no FEEDBACK (Jamie, 2026-12-09: "No feedback in kid mode. No counting. Kid mode is
+/// just playing."), so its grid is the other three.
 struct MenuGrid: View {
   let model: GameModel
   @Environment(\.dynamicTypeSize) private var type
@@ -380,7 +382,7 @@ struct MenuGrid: View {
       SettingsButton(model: model)
       Button(action: model.showSheet) { Text("SCORE SHEET").frame(maxWidth: .infinity) }
       Button(action: model.openHowTo) { Text("HOW TO THROW").frame(maxWidth: .infinity) }
-      ReportButton(model: model, title: "FEEDBACK")
+      if !model.kidMatchShown { ReportButton(model: model, title: "FEEDBACK") }
     }
     .buttonStyle(WoodButton())
     .lineLimit(1).minimumScaleFactor(0.7)

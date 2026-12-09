@@ -47,9 +47,11 @@ meaning.
   simulator's environment (`CountGate`, compiled and checked at run time; `AppCountsTests`).
   Release builds on devices send: TestFlight and the App Store. No test or tool sends to
   the collector.
-- **Kid matches** (the owner has not ruled on Kid mode): only `match_started_kid` and
-  `match_finished_kid` are counted from a Kid match. Nothing else inside one: no screen,
-  scene, level, throw control, resign or feedback.
+- **Kid matches count nothing** (Jamie, 2026-12-09: "No feedback in kid mode. No
+  counting. Kid mode is just playing."): no start or finish, no screen, scene, level,
+  throw control or resign, on any app, and a Kid match has no FEEDBACK. A 1.13 Kid pitch
+  made by a 2.0 app counts nothing either. `match_started_kid` and `match_finished_kid`
+  went with app 2.1.
 - **The collector** is Throwing Wood's App analytics site,
   `https://tinylytics.app/collector/app/kBzN1rZU3w1qyYHdjiFm` (a public site uid, not a
   secret; no key exists). All four apps and the web game count there, told apart by `platform`.
@@ -71,14 +73,12 @@ menu, a sheet or a card over a match and back is the same screen.
 | screen | `/settings` | Settings is shown. |
 | action | `match_started_solo` | A match against the computer starts. |
 | action | `match_started_online` | A pitch's match starts for a player on it (once a match). |
-| action | `match_started_kid` | A Kid match starts, solo or on a Kid pitch. |
 | action | `practice_started` | PRACTICE opens the practice pitch. |
 | action | `match_finished_solo` | The winner card of a solo match this device played. |
 | action | `match_finished_online` | The winner card of a pitch's match this device played in. |
-| action | `match_finished_kid` | The winner card of a Kid match. |
 | action | `match_resigned` | RESIGN. |
 | action | `scene_day`, `scene_beach`, `scene_night`, `scene_tournament`, `scene_court`, `scene_snow`, `scene_bw`, `scene_neon`, `scene_mars` | The scene a match starts in, a practice opens in, or the practice menu picks (one name per scene id of the engine's catalogue; any other id is not counted). |
-| action | `opponent_beginner`, `opponent_club`, `opponent_pro` | The computer's level when a solo match starts (Kid is `match_started_kid`). |
+| action | `opponent_beginner`, `opponent_club`, `opponent_pro` | The computer's level when a solo match starts (a Kid match counts nothing). |
 | action | `pitch_created` | START A PITCH. |
 | action | `pitch_joined` | Joining a pitch to play. |
 | action | `pitch_watched` | Joining a pitch to watch. |
@@ -102,7 +102,6 @@ menu, a sheet or a card over a match and back is the same screen.
 | action | `play_again` | PLAY AGAIN HERE. |
 | action | `computer_added` | ADD COMPUTER in the TV's lobby, once it is added. |
 | action | `attract_started` | The start menu fades and the screensaver begins (each time; `KioskEvents`). |
-| action | `match_started_kid`, `match_finished_kid` | In place of `match_started_online` and `match_finished_online` when the TV's pitch is a Kid pitch; a Kid match on the TV counts no `/tv/match` and no `play_again`. |
 | action | `kiosk_joined` | Someone scans the screensaver's code and the TV takes them to the pitch's lobby (`KioskEvents`). |
 | action | `practice_started` | PRACTICE on the TV (docs/TVOS.md "Playing on the TV"). |
 | action | `match_started_solo`, `match_finished_solo` | PLAY THE COMPUTER on the TV starts a match, and it ends (or PLAY AGAIN starts the next); no screen is counted while the TV plays. |
@@ -111,8 +110,7 @@ menu, a sheet or a card over a match and back is the same screen.
 
 The Apple TV's screens on an iPad (docs/ONLINE.md "An iPad as the pitch display"), sent as
 `iPadOS`. Its own screens and match counts, and the TV's other actions under the TV's
-names (`pitch_hosted`, `play_again`, `computer_added`, `attract_started`, `kiosk_joined`,
-`match_started_kid`, `match_finished_kid`), with the same meanings on the iPad.
+names (`pitch_hosted`, `play_again`, `computer_added`, `attract_started`, `kiosk_joined`), with the same meanings on the iPad.
 
 | Kind | Name | When |
 | --- | --- | --- |
@@ -135,7 +133,6 @@ The headset had no network use before these counts; they are its only request.
 | screen | `/vision/set-inspector` | The set inspector window. |
 | screen | `/vision/position-inspector` | A position frozen in the inspector. |
 | action | `match_started_solo`, `match_finished_solo` | A match against the computer starts, and ends. |
-| action | `match_started_kid`, `match_finished_kid` | A Kid match starts, and ends. |
 | action | `practice_started` | A practice starts. |
 | action | `replay_opened` | The last throw's replay. |
 | action | `scene_day` ... `scene_mars` | The scene a match or practice starts in (as above). |

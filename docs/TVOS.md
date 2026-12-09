@@ -88,8 +88,8 @@ engine through the same `PitchSession` a solo match on the iPhone and the headse
 punishment kubbs settle by themselves and the remote never picks an end or places a kubb).
 KID MODE is its own game, never a level (engine 2.1, kubb-engine docs/notes/kid-mode.md "Its
 own game, offline"): it starts a Kid match against the Kid computer at once, through the
-engine's Kid door (`startSolo(kid: true)`, raising automatic as above), and its start and
-finish count as `match_started_kid` and `match_finished_kid`. A Kid match is offline only;
+engine's Kid door (`startSolo(kid: true)`, raising automatic as above), and counts
+nothing (docs/ANALYTICS.md "Kid matches count nothing"). A Kid match is offline only;
 the TV sends and shares nothing from either match.
 The match is not saved: Menu once says "Press Menu again to leave", a second press within
 3 s goes back to the start. Practice leaves on the first Menu. These screens are the TV's
