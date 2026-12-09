@@ -114,7 +114,7 @@ extension GameModel {
         ready = controller.finishedInputs
       }
       guard var inputs = ready else { return }
-      // a best-of series with this match in it, for Best of five (the web's momentSeries)
+      // a best-of series with this match in it (a 2.0 host's best of; the facts keep it, no badge reads it since engine 2.1.2)
       let doc = try? JSONNode.parse(controller.pitch.document)
       inputs.series = Badges.momentSeries(doc?["series"], n: n, win: self?.pitch?.need?.winner?.winner)
       let you = controller.pitch.you
