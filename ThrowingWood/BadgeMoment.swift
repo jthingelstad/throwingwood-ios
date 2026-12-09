@@ -113,7 +113,10 @@ extension GameModel {
         guard let self, self.online?.controller === controller, controller.head?.n == n else { return }
         ready = controller.finishedInputs
       }
-      guard let inputs = ready else { return }
+      guard var inputs = ready else { return }
+      // a best-of series with this match in it, for Best of five (the web's momentSeries)
+      let doc = try? JSONNode.parse(controller.pitch.document)
+      inputs.series = Badges.momentSeries(doc?["series"], n: n, win: self?.pitch?.need?.winner?.winner)
       let you = controller.pitch.you
       let members = controller.pitch.members
       let players = controller.match?["players"]
