@@ -55,8 +55,10 @@ import Testing
     for name in files where name != "Settings.swift" {
       #expect(!(try file(name)).contains("NameSteppers("), "\(name) steps a name's words outside Settings")
       // the player card's name spins on the reels too (2.1, Account.swift: the web's card)
+      // (read first: #expect's || takes its right side as a closure that cannot throw)
+      let source = try file(name)
       #expect(
-        name == "Account.swift" || !(try file(name)).contains("NameReelsView("),
+        name == "Account.swift" || !source.contains("NameReelsView("),
         "\(name) spins the name's reels outside Settings")
     }
     #expect(try body("MatchCards.swift", "MatchOptionsCard").contains("PlayerLine(model: model)"))
