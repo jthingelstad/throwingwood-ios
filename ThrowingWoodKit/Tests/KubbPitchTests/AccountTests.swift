@@ -203,7 +203,8 @@ let cardedJSON =
     now = now.addingTimeInterval(3600 - 4 * 60)  // four minutes left
     #expect(await keeper.ensure() == "tw1.card2")
     keeper.forget()
-    #expect(keeper.current() == nil && (await keeper.ensure()) == nil)
+    #expect(keeper.current() == nil)
+    #expect(await keeper.ensure() == nil)
   }
 
   @Test func theSocialSwitchesAreOnOnlyWhenExactlyTrue() throws {
