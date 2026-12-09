@@ -312,6 +312,8 @@ struct AccountCardView: View {
               .joined(separator: " · ")
           )
           .helperText()
+          // "N badge levels earned" (BadgeMoment.swift), while badges are on
+          BadgeLevelsLine(model: model)
         }
       }
       .accessibilityElement(children: .combine)
