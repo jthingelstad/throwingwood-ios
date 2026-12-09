@@ -1238,7 +1238,6 @@ struct MatchScreen: View {
       )
     }
     guard model.sealed == nil else { return nil }
-    let model = model
     return ("REMATCH", { model.rematch() })
   }
 
