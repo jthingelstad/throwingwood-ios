@@ -490,6 +490,7 @@ import KubbEngine
   /// `+engines`, so a client that carries one sees a match. Sent again only when it
   /// changes; before the room is known it is the newest.
   public func announce() throws {
+    sayName()
     let mm = try roomEngine(counting: true)["engine"]
     let fields = try newestCall("announce", [("carries", carriesJS), ("engine", .raw(mm?.raw ?? .null))])
     guard fields.kind == .object, fields.raw != announced else { return }
@@ -504,11 +505,55 @@ import KubbEngine
   /// 1.3, `me.throw`: easy, standard or hard, which the lineup gives its player entry;
   /// pitch/lobby.lua). An engine before 1.3 reads no `throw` and changes nothing with it.
   public func setMe(name: String, throw level: String? = nil) throws {
-    if names.valid(.player, name).ok { pitch.setMe([("name", .string(name))]) }
+    rename(name)
     if let level, ["easy", "standard", "hard"].contains(level) {
       pitch.setMe([("throw", .string(level))])
     }
     try announce()
+  }
+
+  // MARK: - Names and the 1.13 engine (the web's src/net/pitch-names.js)
+
+  /// The device's name (a generated one), as this member last chose it; and what was last
+  /// sent for it, which may be its classic words (`wireName`).
+  private var deviceName: String?
+  private var sentName: String?
+
+  /// The device's name changed (Settings, the name row): sent as `wireName` has it.
+  public func rename(_ name: String) {
+    guard names.valid(.player, name).ok else { return }
+    deviceName = name
+    sayName()
+  }
+
+  /// May a name with a themed word (engine 2.1) go on this pitch now: the next match's
+  /// engine has them and so does every other member (the newest each carries). False
+  /// until the pitch is open. The web's themesSafe.
+  public func themesSafe() -> Bool {
+    guard pitch.status == .open, let mm = try? roomEngine()["engine"]?.string,
+      Names.themedEngine(mm)
+    else { return false }
+    return pitch.members.allSatisfy { m in
+      let id = m["id"]?.string
+      return id == pitch.you || Names.themedEngine((try? carried(by: id))?.first)
+    }
+  }
+
+  /// A name as this member sends it onto the pitch: in classic words (`names.fallback`)
+  /// unless `themesSafe`, so a 2.0 app on engine 1.13.10 never meets a themed word.
+  public func wireName(_ text: String, _ kind: NameKind = .player) -> String {
+    themesSafe() ? text : names.classic(kind, text)
+  }
+
+  /// Send the name again when what the pitch may take changed (a member on 1.13 came or
+  /// went, the next match's engine moved): only when it differs from what was last sent.
+  /// The web's sayName.
+  private func sayName() {
+    guard !observing, let deviceName else { return }
+    let w = wireName(deviceName)
+    guard w != sentName else { return }
+    sentName = w
+    pitch.setMe([("name", .string(w))])
   }
   /// The member's throw as its presence says (absent: Standard), for the lobby's line.
   public func throwOf(_ id: String?) -> String? {
@@ -699,8 +744,7 @@ import KubbEngine
     // a match the pitch server would refuse `bad-name` (docs/ONLINE.md "Names")
     let raw = try pitchCall("lineup", [("doc", .raw(doc)), ("members", pitch.membersJSON)])
     if raw.isNull { return nil }
-    let lineup = try JSONNode.parse(checkedLineup(raw).ascii)
-    let players = lineup["players"]!.raw
+    var lineup = try JSONNode.parse(checkedLineup(raw).ascii)
     // The pitch's engine now, from this document and presence: the newest that the host
     // and every player carry.
     let chosen = try newestCall(
@@ -722,6 +766,11 @@ import KubbEngine
       state = .versionMismatch
       return nil
     }
+    // a match on an engine without the themed words (1.13) takes every name in classic
+    // words, whatever a member last sent (the web's classicLineup)
+    let themed = Names.themedEngine(mm)
+    if !themed { lineup = try JSONNode.parse(classicLineup(lineup).ascii) }
+    let players = lineup["players"]!.raw
     // START on that engine's own calls, with every member that carries it speaking as
     // it (a new announcement may still be on its way).
     let on = try engines.engine(mm)
@@ -748,7 +797,7 @@ import KubbEngine
         pitchCall(
           "matchOptions",
           [("doc", .raw(doc)), ("lineup", .raw(lineup.raw)), ("seed", .int(seed)), ("start", .raw(at))]),
-        lineup: lineup, doc: doc
+        lineup: lineup, doc: doc, classic: !themed
       ).ascii)
     // engine 1.5.0: with the throw to go on, a pitch's match throws it blind, by commitment
     // and reveal (`togoBlind`, in the start, so every member's engine plays the same form)
@@ -793,10 +842,27 @@ import KubbEngine
     return Self.replacing(lu, [("players", .object(sides))])
   }
 
+  /// The lineup with every player's name in classic words (`names.fallback`): for a
+  /// match on an engine before 2.1. A classic name, a default and a seat's name stay as
+  /// they are. The web's classicLineup.
+  func classicLineup(_ lu: JSONNode) -> JS {
+    var sides: [(String, JS)] = []
+    for side in ["A", "B"] {
+      let list = (lu["players"]?[side]?.items ?? []).map { p -> JS in
+        guard let name = p["name"]?.string else { return .raw(p.raw) }
+        let c = names.classic(.player, name)
+        return c == name ? .raw(p.raw) : Self.with(p, [("name", .string(c))])
+      }
+      sides.append((side, .array(list)))
+    }
+    return Self.replacing(lu, [("players", .object(sides))])
+  }
+
   /// A match's options with its team names: a side of several plays under the team name
   /// the host picked in the lobby (the document's `teamNames`), or one rolled now; a side
   /// of one under its player's name (the engine's matchOptions); the computer's as it is.
-  func teamNamed(_ opts: JSONNode, lineup: JSONNode, doc: JSONText) throws -> JS {
+  /// With `classic` (a match on 1.13) a picked or rolled team name goes in classic words.
+  func teamNamed(_ opts: JSONNode, lineup: JSONNode, doc: JSONText, classic: Bool = false) throws -> JS {
     guard let teams = opts["teams"], teams.kind == .object else { return .raw(opts.raw) }
     let picked = try? JSONNode.parse(doc)["teamNames"]
     var out: [(String, JS)] = []
@@ -807,7 +873,8 @@ import KubbEngine
         continue
       }
       let p = picked?[side]?.string
-      let name = names.valid(.team, p).ok ? p! : (try names.roll(.team))?.text ?? Names.teamDefault(side)
+      let chosen = names.valid(.team, p).ok ? p! : (try names.roll(.team))?.text ?? Names.teamDefault(side)
+      let name = classic ? names.classic(.team, chosen) : chosen
       out.append((side, Self.replacing(t, [("name", .string(name))])))
     }
     return Self.replacing(opts, [("teams", .object(out))])

@@ -153,6 +153,94 @@ public enum NameKind: String, Sendable { case player, team }
     return prefixes?[kind.rawValue + "/" + shape] ?? nil
   }
 
+  // MARK: - The reels (engine 2.1.0; kubb-engine docs/SESSION.md "Names", docs/NAMES.md
+  // section 12)
+
+  /// A theme the reels draw from: its id (`wood`) and the name it is shown by ("Wood").
+  public struct Theme: Equatable, Sendable {
+    public let id: String
+    public let name: String
+  }
+
+  /// A name as the builder's reels: the shape's literal ("The", `slot` nil: shown as
+  /// text, never spun), then one reel per slot.
+  public struct Reel: Equatable, Sendable {
+    public let word: String
+    public let slot: Int?
+  }
+
+  /// What `names.parts` and `names.spin` give: the text, its parts, its reels, and the
+  /// slots whose word a spin changed.
+  public struct Reels: Equatable, Sendable {
+    public let text: String
+    public let parts: NameParts
+    public let reels: [Reel]
+    public let spun: [Int]
+    init?(_ r: JSONNode) {
+      guard let text = r["text"]?.string, let parts = NameParts(r["parts"]) else { return nil }
+      self.text = text
+      self.parts = parts
+      reels = (r["reels"]?.items ?? []).compactMap { n in
+        n["word"]?.string.map { Reel(word: $0, slot: n["slot"]?.int) }
+      }
+      spun = (r["spun"]?.items ?? []).compactMap(\.int)
+    }
+  }
+
+  /// A name as reels, or nil when it is not a name of the kind (or the engine is before
+  /// 2.1.0).
+  public func parts(_ kind: NameKind, _ text: String) -> Reels? {
+    (try? call("parts", [("kind", .string(kind.rawValue)), ("text", .string(text))])).flatMap(Reels.init)
+  }
+
+  /// A turn of the reels from this device's randomness (the web's names.spin): every slot
+  /// of `parts` not in `lock` gets another word, from one theme's words when `theme` is
+  /// given; `surprise` (or no `parts`) is a whole new name of any shape. Nil when the held
+  /// words leave no name.
+  public func spin(
+    _ kind: NameKind, parts: NameParts? = nil, lock: [Int] = [], theme: String? = nil, surprise: Bool = false
+  ) -> Reels? {
+    var args: [(String, JS)] = [("kind", .string(kind.rawValue)), ("seed", .int(seed()))]
+    if let parts {
+      args.append(("parts", parts.js))
+      args.append(("lock", .array(lock.map(JS.int))))
+    }
+    if let theme { args.append(("theme", .string(theme))) }
+    if surprise || parts == nil { args.append(("surprise", .bool(true))) }
+    return (try? call("spin", args)).flatMap(Reels.init)
+  }
+
+  /// The themes, in order (`names.themes`), kept; none on an engine before 2.1.0.
+  public func themes() -> [Theme] {
+    if let kept = themesKept { return kept }
+    let list = ((try? call("themes", []))?["themes"]?.items ?? []).compactMap { t -> Theme? in
+      guard let id = t["id"]?.string, let name = t["name"]?.string else { return nil }
+      return Theme(id: id, name: name)
+    }
+    themesKept = list
+    return list
+  }
+  private var themesKept: [Theme]?
+
+  /// The same name in classic words (`names.fallback`; kubb-engine docs/NAMES.md "Older
+  /// clients"): a name with a themed word is one no 1.13 engine can read (the App Store's
+  /// 2.0 refuses its match), so it never goes on a pitch that may play on one. A classic
+  /// name comes back as it is; so does anything that is not a name of the kind, and every
+  /// name on an engine before 2.1.0. The web's names.classic.
+  public func classic(_ kind: NameKind, _ text: String) -> String {
+    (try? call("fallback", [("kind", .string(kind.rawValue)), ("text", .string(text))]))?["text"]?.string ?? text
+  }
+
+  /// The first engine with the themed words (and the reels).
+  nonisolated public static let themesFrom = (major: 2, minor: 1)
+  /// Whether engine major.minor `mm` ("2.1", "1.13") has the themed words.
+  nonisolated public static func themedEngine(_ mm: String?) -> Bool {
+    guard let parts = mm?.split(separator: "."), parts.count == 2,
+      let major = Int(parts[0]), let minor = Int(parts[1])
+    else { return false }
+    return (major, minor) >= themesFrom
+  }
+
   /// What the engine's `names.check` says of a whole snapshot, replay or pitch document
   /// (kubb-engine docs/SESSION.md "A match from outside"): `allowed` when every name and
   /// sentence it could ever show passes and its copies agree. `refusedFrom` holds the raw

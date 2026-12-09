@@ -193,6 +193,23 @@ match. A failed fetch, a text that is not a JSON object, or words an engine refu
 change nothing and show nothing: the bundled words (or those taken before) stay.
 Generation (`names.roll`, the pickers) keeps the bundled words.
 
+**Name reels and themed words** (2.1; engine 2.1.0, kubb-engine docs/NAMES.md section 12;
+the web's src/ui/name-reels.js and src/net/pitch-names.js). Settings shows the device's
+name as reels where the engine has them (`NameReelsModel`, `NameReelsView`), in place of
+the word steppers: tap a reel to spin that word, HOLD keeps a word, Words from picks Every
+word or a theme (Wood, Weather, Animals, The pitch, Old kings), SPIN turns every reel not
+held, SURPRISE ME makes a whole new name of any shape and lets go of every hold. Every turn
+is `names.spin` from the device's own seed. The set-up cards' name rows keep SHUFFLE
+(`names.roll`, classic words). The reels can give a themed word (Gusty, Ironwood) that the
+App Store's 2.0 (engine 1.13.10) does not have: it refuses a match whose snapshot holds one.
+So on a pitch the device's name goes in classic words (`names.fallback`,
+`PitchController.wireName`) unless the next match's engine has the themes and every other
+member's newest engine does (`themesSafe`), and is sent again when that changes
+(`sayName`, on every presence or document change). A match START on an engine before 2.1
+takes every player's and team's name in classic words, whatever a member sent
+(`classicLineup`, `teamNamed(classic:)`). The web gates its reels on `social.names` as well;
+the app shows them wherever its engine has them (2.1 always does).
+
 ### How the game looks
 
 **A served look** (engine 1.13.12, every scene colour from 1.13.13, `look.apply`, feature `servedLook`; the web's
