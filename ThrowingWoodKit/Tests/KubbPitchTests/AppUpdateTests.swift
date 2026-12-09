@@ -245,9 +245,16 @@ import Testing
   }
 
   @Test func noneSuchIsTheBuildsOwnServer() {
-    // a debug or simulator build (as tests run) keeps its own and never takes the file's
-    let file = RemoteSettings(pitchServer: URL(string: "wss://next.throwingwood.workers.dev"))
-    #expect(PitchEndpoints.server(from: file) == PitchEndpoints.server)
+    let next = URL(string: "wss://next.throwingwood.workers.dev")!
+    let file = RemoteSettings(pitchServer: next)
+    #if targetEnvironment(simulator) || DEBUG
+      // a debug or simulator build keeps its own and never takes the file's
+      #expect(PitchEndpoints.server(from: file) == PitchEndpoints.server)
+    #else
+      // the optimized kit tests (the release check's, on the Mac) take the file's, as a
+      // device's release build does
+      #expect(PitchEndpoints.server(from: file) == next)
+    #endif
     #expect(PitchEndpoints.server(from: nil) == PitchEndpoints.server)
   }
 
