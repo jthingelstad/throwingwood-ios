@@ -469,6 +469,18 @@ is random, made fresh each UTC day and on each launch, and kept nowhere (Apple's
 example of protection is stripping identifiers before collection; nothing ties the counts
 back to anyone). Even a report with substituted member IDs can be joined back to the game by pitch and document version. Mark tracking **No** for each type. Ordinary aim and HOLLER's preset phrases and emoji are transient. The app requests no contacts, location, photos, microphone, advertising identifier or payments. Its add-only `NSPhotoLibraryAddUsageDescription` is there for the share sheet's Save Video on a highlight reel; iOS asks then, and the app never reads the library. A reel request sends only the pitch code and the version number of its kept match, and the video is downloaded from the site. Review the public privacy-policy URL and these answers against the submitted build. [Apple's privacy definitions](https://developer.apple.com/app-store/app-privacy-details/)
 
+### From 2.1: accounts (the owner's App Store Connect change)
+
+Optional accounts on the iPhone and iPad (2.1; the web's backend/api/API.md "Accounts"):
+add **Contact Info — Email Address**, linked, used for **App Functionality** (signing in)
+and **Developer's Advertising or Marketing** (the newsletter, only when its box is
+ticked), not used for tracking; and **Location — Coarse Location**, linked, **App
+Functionality**: the player card's city, picked from the api's search (rounded to 0.1
+degree), which pitches near me read. The app asks for no device location. The manifest
+says both (`PrivacyManifestTests`). An account is deleted in the app (DELETE ACCOUNT on
+the account card), as App Review requires of an app that makes one. The Apple TV and
+Vision Pro apps make no account.
+
 ### From 2.1: error reports and crashes (the owner's App Store Connect change)
 
 The apps' error reports (above) are **Diagnostics — Other Diagnostic Data**, already on the

@@ -64,8 +64,22 @@ import UIKit
   /// The rest of /versions.json (the web's docs/VERSIONS.md "What the Apple apps mirror"):
   /// the pitch server, the feature switches and the announcement. Nil until a file is read.
   var settings: RemoteSettings? {
-    didSet { announcement = ClosedAnnouncements.shown(settings?.announcement) }
+    didSet {
+      announcement = ClosedAnnouncements.shown(settings?.announcement)
+      let on = socialOn(.accounts)
+      if account.isOn != on {
+        account.isOn = on
+        if on { Task { await account.refresh() } }
+      }
+    }
   }
+  /// The device's sign-in (Account.swift; 2.1), shown only while `social.accounts` is on.
+  let account = AccountStore(
+    api: AccountAPI(base: PitchConfiguration.api, appVersion: GameModel.version, session: KeychainAccountSession.shared))
+  /// The account card over the screen, nil for none (AccountLayer).
+  var accountSheet: AccountSheet?
+  /// Who waits on `signIn()`, told when the account cards close.
+  @ObservationIgnored var signInWaiters: [CheckedContinuation<Bool, Never>] = []
   /// The file's announcement, unless this player closed that exact line (HomeAnnouncement).
   var announcement: String?
   func closeAnnouncement() {
@@ -325,6 +339,8 @@ import UIKit
     }
     selections = pitch.options.load(defaults)
     name = PlayerName.load(defaults, names: pitch.names)
+    // a signed-in card's name is the device's name (the web's device.setName)
+    account.cardChanged.append { [weak self] card in self?.followCard(card) }
     let row = NameRowModel(names: pitch.names, kind: .player, text: name, label: "Your name")
     row.onChange = { [weak self] in self?.name = $0 }
     nameRow = row
@@ -513,7 +529,8 @@ import UIKit
       let pitch = try OnlinePitch(
         url: PitchConfiguration.server(from: settings), link: link, create: create,
         name: name, throw: throwLevel, appVersion: Self.version, api: PitchConfiguration.client,
-        identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared)
+        identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared,
+        cards: pitchCards)
       if online != nil { leaveOnline() }
       sealed = nil
       pitch.bestOf = isOn(.bestOf)

@@ -1,0 +1,511 @@
+import Foundation
+import Security
+
+// Accounts (Throwing Wood 2.1; the web's src/net/account.js and backend/api/API.md
+// "Accounts"). An account is an email address no other player ever sees, and a player card
+// everyone on a pitch with you sees: a generated name, one of the nine scene kings and a
+// city picked from the api's search (Jamie, 2026-12-08). Nothing on the card is typed.
+// Accounts are optional and for players 13 and older: one unticked box, no birth date.
+//
+// The session is the api's cookie (`__Host-tw_session` in production, `tw_session` on the
+// local stand-in). The app never lets URLSession keep it: it reads the cookie from each
+// answer's Set-Cookie, keeps it in the Keychain (this device only), and sends it as a
+// Cookie header on the account calls alone. It is never logged or put in a report.
+
+/// A city as the api's search gives it: `{ name, region, country, lat, lon }`, the point
+/// rounded to 0.1 degree. Kept as the api sent it, so a card saved sends back exactly
+/// what the search answered (the api asks the search again and compares).
+public struct AccountCity: Equatable, Sendable, Identifiable {
+  public let raw: JSONText
+  public let name: String
+  public let region: String
+  public let country: String
+  public var id: String { raw.text }
+
+  public static func read(_ node: JSONNode?) -> AccountCity? {
+    guard let node, node.kind == .object, let name = node["name"]?.string, !name.isEmpty else { return nil }
+    return AccountCity(
+      raw: node.raw, name: name, region: node["region"]?.string ?? "", country: node["country"]?.string ?? "")
+  }
+
+  /// "Saint Paul, Minnesota, United States" (the web's cityText).
+  public var text: String { [name, region, country].filter { !$0.isEmpty }.joined(separator: ", ") }
+}
+
+/// The player card: `{ name, king, city }`.
+public struct AccountCard: Equatable, Sendable {
+  public let name: String
+  /// A scene id (`day`, `beach`, `night`, `tournament`, `court`, `snow`, `bw`, `neon`,
+  /// `mars`): that scene's king.
+  public let king: String
+  public let city: AccountCity?
+
+  public init(name: String, king: String, city: AccountCity?) {
+    self.name = name
+    self.king = king
+    self.city = city
+  }
+
+  static func read(_ node: JSONNode?) -> AccountCard? {
+    guard let node, node.kind == .object, let name = node["name"]?.string, let king = node["king"]?.string
+    else { return nil }
+    return AccountCard(name: name, king: king, city: AccountCity.read(node["city"]))
+  }
+}
+
+/// `account`: `{ id, email, newsletter, card, created }`.
+public struct Account: Equatable, Sendable {
+  public let id: String
+  public let email: String
+  public let newsletter: Bool
+  public let card: AccountCard?
+
+  public init(id: String, email: String, newsletter: Bool, card: AccountCard?) {
+    self.id = id
+    self.email = email
+    self.newsletter = newsletter
+    self.card = card
+  }
+
+  static func read(_ node: JSONNode?) -> Account? {
+    guard let node, node.kind == .object, let id = node["id"]?.string, let email = node["email"]?.string
+    else { return nil }
+    return Account(
+      id: id, email: email, newsletter: node["newsletter"]?.bool == true, card: AccountCard.read(node["card"]))
+  }
+}
+
+/// The scene kings a card may wear, in the engine's catalogue order (the api's `KINGS`).
+public enum AccountKings {
+  public static let ids = ["day", "beach", "night", "tournament", "court", "snow", "bw", "neon", "mars"]
+}
+
+/// What a person types, checked before anything is sent (the web's account.js). The api
+/// checks again; these only keep SEND off until it could work.
+public enum AccountInput {
+  /// A name, an at sign, a domain with a dot, no spaces, at most 254 characters.
+  public static func validEmail(_ text: String) -> Bool {
+    let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    return t.count <= 254 && t.wholeMatch(of: /[^\s@]{1,64}@[^\s@]+\.[^\s@.]{2,}/) != nil
+  }
+  /// SEND is on only when the address looks right and "I'm 13 or older" is ticked.
+  public static func canSend(email: String, over13: Bool) -> Bool { validEmail(email) && over13 }
+  /// Six digits, as the mail shows them; spaces and dashes typed between are dropped.
+  public static func cleanCode(_ text: String) -> String { text.filter { $0 != " " && $0 != "-" } }
+  public static func validCode(_ text: String) -> Bool {
+    cleanCode(text).wholeMatch(of: /[0-9]{6}/) != nil
+  }
+}
+
+/// The api's error codes in the game's words (the web's ACCOUNT_WORDS).
+public enum AccountWords {
+  public static let byCode: [String: String] = [
+    "bad-email": "That does not look like an email address.",
+    "not-13": "Accounts are for players 13 and older.",
+    "turnstile": "The check did not go through. Try again.",
+    "slow-down": "Too many tries. Wait a few minutes and try again.",
+    "expired": "That code or link has run out. Send a new one.",
+    "bad-code": "That code is not right. Check the mail and try again.",
+    "signed-out": "You are signed out.",
+    "bad-name": "That name cannot be used. Shuffle for another.",
+    "bad-king": "Pick one of the kings.",
+    "bad-city": "Pick a city from the list.",
+    "accounts-off": "Accounts are not open yet.",
+  ]
+  public static let unreachable = "Could not reach the server. Check the connection and try again."
+  public static func of(_ error: Error) -> String {
+    (error as? PitchError).flatMap { byCode[$0.code] } ?? unreachable
+  }
+}
+
+// MARK: - The session
+
+/// Where the device keeps its sign-in: the cookie's name and value.
+@MainActor public protocol AccountSessionStore: AnyObject {
+  func load() -> (name: String, value: String)?
+  func save(name: String, value: String)
+  func clear()
+}
+
+/// The session in the Keychain, this device only, after its first unlock: service
+/// `com.throwingwood.account`, account `session`.
+@MainActor public final class KeychainAccountSession: AccountSessionStore {
+  public static let shared = KeychainAccountSession()
+  let service: String
+  public init(service: String = "com.throwingwood.account") { self.service = service }
+  private var query: [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+      kSecAttrAccount as String: "session",
+    ]
+  }
+  public func load() -> (name: String, value: String)? {
+    var q = query
+    q[kSecReturnData as String] = true
+    q[kSecMatchLimit as String] = kSecMatchLimitOne
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+    return AccountCookie.decode(String(decoding: data, as: UTF8.self))
+  }
+  public func save(name: String, value: String) {
+    let data = Data("\(name)=\(value)".utf8)
+    let found = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+    guard found == errSecItemNotFound else { return }
+    var add = query
+    add[kSecValueData as String] = data
+    add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    SecItemAdd(add as CFDictionary, nil)
+  }
+  public func clear() { SecItemDelete(query as CFDictionary) }
+}
+
+/// The session in memory (tests).
+@MainActor public final class MemoryAccountSession: AccountSessionStore {
+  public var kept: (name: String, value: String)?
+  public init() {}
+  public func load() -> (name: String, value: String)? { kept }
+  public func save(name: String, value: String) { kept = (name, value) }
+  public func clear() { kept = nil }
+}
+
+/// The api's session cookie, read from a Set-Cookie header.
+public enum AccountCookie {
+  /// Production's (on throwingwood.com) and the local stand-in's.
+  public static let names = ["__Host-tw_session", "tw_session"]
+
+  /// What one answer says about the session: `.set(name, value)`, `.cleared` (the cookie
+  /// emptied or made to expire), or nil when it says nothing about it.
+  public enum Change: Equatable, Sendable {
+    case set(name: String, value: String)
+    case cleared
+  }
+
+  /// Every Set-Cookie line of an answer. HTTPURLResponse joins repeated headers with
+  /// commas, and a cookie's Expires holds one too, so each line is found by its name.
+  public static func change(_ header: String?) -> Change? {
+    guard let header else { return nil }
+    for name in names {
+      guard let start = header.range(of: name + "=") else { continue }
+      // a longer cookie's name ending in this one (`x__Host-tw_session`) is not this one
+      if start.lowerBound > header.startIndex {
+        let before = header[header.index(before: start.lowerBound)]
+        guard before == "," || before == " " || before == ";" else { continue }
+      }
+      let rest = header[start.upperBound...]
+      let value = String(rest.prefix { $0 != ";" && $0 != "," }).trimmingCharacters(in: .whitespaces)
+      // the api clears it with an empty value and `Max-Age=0` (backend/api/accounts.mjs)
+      let attributes = rest.split(separator: ";").dropFirst().prefix(6).map {
+        $0.trimmingCharacters(in: .whitespaces).lowercased()
+      }
+      if value.isEmpty || attributes.contains("max-age=0") { return .cleared }
+      guard value.wholeMatch(of: /[A-Za-z0-9._~+\/=-]{8,512}/) != nil else { return nil }
+      return .set(name: name, value: value)
+    }
+    return nil
+  }
+
+  static func decode(_ text: String) -> (name: String, value: String)? {
+    guard let eq = text.firstIndex(of: "=") else { return nil }
+    let name = String(text[..<eq])
+    let value = String(text[text.index(after: eq)...])
+    guard names.contains(name), !value.isEmpty else { return nil }
+    return (name, value)
+  }
+}
+
+// MARK: - The calls
+
+/// The api's account calls (backend/api/API.md "Accounts"), at `<base><call>` with the
+/// session as a Cookie header. No `Origin` header: the api answers a request without one
+/// as the app's. Each failure throws a `PitchError` whose code is the api's (`bad-email`,
+/// `not-13`, `turnstile`, `slow-down`, `expired`, `bad-code`, `signed-out`, `bad-name`,
+/// `bad-king`, `bad-city`, `no-card`, `accounts-off`), or the network's (`timeout`,
+/// `closed`, `unavailable`). A `signed-out` answer forgets the kept session.
+@MainActor public final class AccountAPI {
+  public typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
+  public let base: URL
+  public let appVersion: String
+  public var timeout: TimeInterval = 15
+  let session: any AccountSessionStore
+  private let fetch: Fetch
+
+  public init(base: URL, appVersion: String, session: any AccountSessionStore, fetch: Fetch? = nil) {
+    self.base = base
+    self.appVersion = appVersion
+    self.session = session
+    self.fetch =
+      fetch ?? { request in
+        // never URLSession's own cookie jar: the session is the Keychain's alone
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.httpCookieAcceptPolicy = .never
+        config.urlCache = nil
+        return try await URLSession(configuration: config).data(for: request)
+      }
+  }
+
+  /// The device holds a session (it may have ended on the server: `me()` says).
+  public var holdsSession: Bool { session.load() != nil }
+
+  func request(_ call: String, method: String = "GET", query: [URLQueryItem] = [], body: JS? = nil) -> URLRequest {
+    var parts = URLComponents(url: base.appendingPathComponent(call), resolvingAgainstBaseURL: false)!
+    if !query.isEmpty { parts.queryItems = query }
+    var request = URLRequest(url: parts.url!)
+    request.httpMethod = method
+    request.timeoutInterval = timeout
+    request.httpShouldHandleCookies = false
+    request.setValue("ThrowingWood/\(appVersion) (ios)", forHTTPHeaderField: "User-Agent")
+    request.setValue("application/json", forHTTPHeaderField: "Accept")
+    if let kept = session.load() { request.setValue("\(kept.name)=\(kept.value)", forHTTPHeaderField: "Cookie") }
+    if let body {
+      if method == "GET" { request.httpMethod = "POST" }
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      request.httpBody = Data(body.ascii.utf8)
+    }
+    return request
+  }
+
+  /// Any signed-in call of the api (Watch a pitch, badges, places): the session sent, its
+  /// answer read as `call` reads it.
+  @discardableResult
+  public func send(
+    _ path: String, method: String = "GET", query: [URLQueryItem] = [], body: JS? = nil
+  ) async throws -> JSONNode {
+    try await call(request(path, method: method, query: query, body: body))
+  }
+
+  /// One call: the session the answer sets or clears is kept, a refusal throws its code,
+  /// and a 2xx answer with no body (204) is an empty object.
+  @discardableResult
+  func call(_ request: URLRequest) async throws -> JSONNode {
+    let data: Data
+    let response: URLResponse
+    do {
+      (data, response) = try await fetch(request)
+    } catch let error as URLError {
+      throw PitchError(error.code == .timedOut ? "timeout" : "closed")
+    } catch let error as PitchError {
+      throw error
+    } catch {
+      throw PitchError("closed")
+    }
+    let http = response as? HTTPURLResponse
+    let status = http?.statusCode ?? 200
+    switch AccountCookie.change(http?.value(forHTTPHeaderField: "Set-Cookie")) {
+    case .set(let name, let value)?: session.save(name: name, value: value)
+    case .cleared?: session.clear()
+    case nil: break
+    }
+    let text = String(decoding: data, as: UTF8.self)
+    let node = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : try? JSONNode.parse(text)
+    if let code = node?["error"]?.string {
+      if code == "signed-out" { session.clear() }
+      throw PitchError(code, node?["message"]?.string ?? "")
+    }
+    guard (200..<300).contains(status) else {
+      if status == 401 { session.clear() }
+      throw PitchError(status == 401 ? "signed-out" : status == 503 ? "unavailable" : status >= 500 ? "failed" : "unexpected-reply")
+    }
+    if let node {
+      guard node.kind == .object else { throw PitchError("unexpected-reply") }
+      return node
+    }
+    return try JSONNode.parse("{}")
+  }
+
+  private func account(_ node: JSONNode) throws -> Account {
+    guard let account = Account.read(node["account"]) else { throw PitchError("unexpected-reply") }
+    return account
+  }
+
+  /// `POST account/start`: mail a link and a six-digit code. `turnstile` is Cloudflare's
+  /// token where the app has one; the api checks it (observe mode refuses nothing).
+  public func start(email: String, over13: Bool, newsletter: Bool, turnstile: String? = nil) async throws {
+    var fields: [(String, JS)] = [
+      ("email", .string(email.trimmingCharacters(in: .whitespacesAndNewlines))),
+    ]
+    if let turnstile, !turnstile.isEmpty { fields.append(("turnstile", .string(turnstile))) }
+    fields += [("over13", .bool(over13)), ("newsletter", .bool(newsletter))]
+    try await call(request("account/start", method: "POST", body: .object(fields)))
+  }
+
+  /// `POST account/verify { email, code }`: signs in, the session kept.
+  public func verify(email: String, code: String) async throws -> Account {
+    let body = JS.object([
+      ("email", .string(email.trimmingCharacters(in: .whitespacesAndNewlines))),
+      ("code", .string(AccountInput.cleanCode(code))),
+    ])
+    return try account(try await call(request("account/verify", method: "POST", body: body)))
+  }
+
+  /// `POST account/verify { token }`: a mailed link's token, opened in the app.
+  public func verify(token: String) async throws -> Account {
+    try account(try await call(request("account/verify", method: "POST", body: .object([("token", .string(token))]))))
+  }
+
+  /// `GET account`: the account, or nil when signed out (asks nothing without a session).
+  public func me() async throws -> Account? {
+    guard holdsSession else { return nil }
+    do {
+      return try account(try await call(request("account")))
+    } catch let error as PitchError where error.code == "signed-out" {
+      return nil
+    }
+  }
+
+  /// `PUT account/card { name, king, city }`.
+  public func saveCard(name: String, king: String, city: AccountCity) async throws -> Account {
+    let body = JS.object([("name", .string(name)), ("king", .string(king)), ("city", .raw(city.raw))])
+    return try account(try await call(request("account/card", method: "PUT", body: body)))
+  }
+
+  /// `GET places?q=`: the city search, at most 8; nothing asked for under two characters.
+  public func places(_ q: String) async throws -> [AccountCity] {
+    let text = q.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard text.count >= 2 else { return [] }
+    let reply = try await call(request("places", query: [URLQueryItem(name: "q", value: String(text.prefix(60)))]))
+    return Array(reply["places"]?.items.compactMap(AccountCity.read).prefix(8) ?? [])
+  }
+
+  /// `PUT account/newsletter { on }`.
+  public func setNewsletter(_ on: Bool) async throws -> Account {
+    try account(try await call(request("account/newsletter", method: "PUT", body: .object([("on", .bool(on))]))))
+  }
+
+  /// `POST account/signout`: this device, or with `everywhere` every session. The kept
+  /// session goes whatever the api answers.
+  public func signOut(everywhere: Bool = false) async throws {
+    defer { session.clear() }
+    try await call(
+      request("account/signout", method: "POST", body: .object(everywhere ? [("everywhere", .bool(true))] : [])))
+  }
+
+  /// `GET account/export`: everything kept about the account, as the api's JSON text.
+  public func exportData() async throws -> JSONText {
+    try await call(request("account/export")).raw
+  }
+
+  /// `DELETE account`: the account and everything kept with it.
+  public func remove() async throws {
+    try await call(request("account", method: "DELETE"))
+    session.clear()
+  }
+
+  /// `POST account/card-token`: the card signed for the pitch server, good for an hour.
+  public func cardToken() async throws -> (card: String, expires: Date) {
+    let reply = try await call(request("account/card-token", method: "POST"))
+    guard let card = reply["card"]?.string, card.hasPrefix("tw1."), card.count <= 1600,
+      let ms = reply["expires"]?.double
+    else { throw PitchError("unexpected-reply") }
+    return (card, Date(timeIntervalSince1970: ms / 1000))
+  }
+}
+
+// MARK: - The card for the pitch
+
+/// The signed card a revision 3 join shows (PROTOCOL.md section 3b; the web's
+/// cardKeeper): kept in memory, asked for again when it has under five minutes left, and
+/// forgotten on sign-out. `current` never waits: a join without a fresh card goes as a
+/// guest and the next one has it.
+@MainActor public final class CardKeeper {
+  public static let renewBefore: TimeInterval = 5 * 60
+  private let ask: @MainActor () async throws -> (card: String, expires: Date)
+  private let now: @MainActor () -> Date
+  private var token: String?
+  private var expires = Date.distantPast
+  private var asking: Task<String?, Never>?
+  /// The api said there is no card to have (signed out, no card, accounts off).
+  private var none = false
+
+  public init(
+    ask: @escaping @MainActor () async throws -> (card: String, expires: Date),
+    now: @escaping @MainActor () -> Date = { Date() }
+  ) {
+    self.ask = ask
+    self.now = now
+  }
+  public convenience init(api: AccountAPI) {
+    self.init(ask: { [unowned api] in try await api.cardToken() })
+  }
+
+  private var fresh: Bool { token != nil && expires.timeIntervalSince(now()) >= Self.renewBefore }
+
+  /// The card to show on a join now, or nil (and one is asked for, for the next join).
+  public func current() -> String? {
+    if fresh { return token }
+    if !none { Task { _ = await self.ensure() } }
+    return nil
+  }
+
+  /// A fresh card, asking the api when the one held is old.
+  @discardableResult public func ensure() async -> String? {
+    if fresh { return token }
+    if none { return nil }
+    if let asking { return await asking.value }
+    let task = Task<String?, Never> { @MainActor in
+      defer { self.asking = nil }
+      do {
+        let r = try await self.ask()
+        self.token = r.card
+        self.expires = r.expires
+        self.none = false
+        self.schedule()
+      } catch let error as PitchError where ["signed-out", "no-card", "accounts-off"].contains(error.code) {
+        self.token = nil
+        self.none = true
+      } catch {}
+      return self.fresh ? self.token : nil
+    }
+    asking = task
+    return await task.value
+  }
+
+  /// A new card asked for a minute before the one held gets old, so a join (a reconnect
+  /// among them) always has a fresh one (the web's cardKeeper schedule).
+  private var timer: Task<Void, Never>?
+  private func schedule() {
+    timer?.cancel()
+    guard token != nil else { return }
+    let wait = max(1, expires.timeIntervalSince(now()) - Self.renewBefore - 60)
+    timer = Task { @MainActor [weak self] in
+      do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+      guard let self, !self.none else { return }
+      await self.renew()
+    }
+  }
+
+  /// The card changed or the pitch said it expired: the next ask goes to the api.
+  @discardableResult public func renew() async -> String? {
+    token = nil
+    none = false
+    return await ensure()
+  }
+
+  /// Signed out: nothing is shown on a join until a new sign-in.
+  public func forget() {
+    token = nil
+    expires = .distantPast
+    none = true
+    timer?.cancel()
+    timer = nil
+  }
+  /// Signed in again: the next ask goes to the api.
+  public func allow() { none = false }
+}
+
+/// Another member's card as a revision 3 member view carries it:
+/// `card: { name, king, country, signedIn: true, adorn?, badges? }`. Only the name, king
+/// and country are shown, with a signed-in mark.
+public struct MemberCard: Equatable, Sendable {
+  public let name: String
+  public let king: String
+  public let country: String
+
+  public static func of(_ member: JSONNode?) -> MemberCard? {
+    guard let card = member?["card"], card.kind == .object, card["signedIn"]?.bool == true,
+      let name = card["name"]?.string
+    else { return nil }
+    return MemberCard(name: name, king: card["king"]?.string ?? "", country: card["country"]?.string ?? "")
+  }
+}

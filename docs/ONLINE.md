@@ -286,6 +286,46 @@ at its own level. The web is the reference for every number and word (its docs/S
   `ComputerSeatLobbyTests` (the phone host's lobby, and a phone joining a pitch that
   already holds seats, through to a computer player's throw).
 
+## Accounts and the player card (2.1)
+
+The web's accounts, mirrored (its backend/api/API.md "Accounts", docs/CLIENT.md "Accounts",
+words from its src/ui/account.js). Optional, for players 13 and older: one unticked box,
+no birth date. Shown only while `/versions.json`'s `social.accounts` is exactly `true`
+(`SocialPart`, `GameModel.socialOn`; a Debug build may force parts with `SOCIAL=accounts,pitches`
+in its scheme).
+
+- **Home shows who you are** (Jamie, 2026-12-09: "I want sign in status to be visible on
+  the main screen not hidden in options"): `HomeAccountChip` in the masthead, beside the
+  gear: SIGN IN when signed out, the card's king and name when signed in (MAKE YOUR CARD
+  before there is one). Settings has the same as an Account row.
+- **Signing in** is the email and the six-digit code typed in the app (`SignInCardView`).
+  The mail's link opens the web's /signin/ and signs in that browser, not the app: the
+  association file keeps to `/p/*`, so a link never pulls a web player into the app. No
+  Turnstile token is sent yet (Jamie, 2026-12-09: "No token now, Turnstile later"); the
+  api's `TurnstileMode` is `observe`, which refuses nothing. A check must come to the app
+  before the api is set to `enforce`.
+- **The session** is the api's cookie (`__Host-tw_session`), read from Set-Cookie and kept
+  in the Keychain (`KeychainAccountSession`, this device only), sent as a Cookie header on
+  the account calls alone (`AccountAPI`, which never uses URLSession's cookie jar). A
+  `signed-out` answer forgets it. Never logged or put in a report.
+- **The card** is generated, picked and searched, never typed (`PlayerCardEditor`): the
+  name row with SHUFFLE, the nine kings (drawn as their app icons), a city from `places`,
+  sent back exactly as the search gave it. Saving it makes the card's name the device's
+  name (`followCard`), so a 2.0 member on the pitch sees the same name.
+- **On a pitch** (revision 3, while `social.pitches` is on; PROTOCOL.md section 3b and
+  section 12 item 16): every join says `rev: 3`, and a player's join shows the card token
+  from `account/card-token` (`CardKeeper`: kept in memory, renewed a minute before it has
+  five minutes left, forgotten on sign-out). A guest joins with `rev: 3` and no card. On
+  `joined.card` `why: "expired"` the app asks for a new card and joins again
+  (`PitchClient.rejoin`, at most once a minute). A member's card (`PitchMember.card`) is
+  its name, king and country and a signed-in mark. With `social.pitches` off, every join
+  is the 2.0 app's revision 2, byte for byte.
+- **Leaving**: SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA (the share sheet) and
+  DELETE ACCOUNT, as the web. `AccountStore.willSignOut` runs before any of them while the
+  session still works (Watch a pitch takes its push token off there).
+- Kid mode is just playing: nothing here shows in a Kid match. The Apple TV and Vision
+  Pro make no account.
+
 ## Telling a player to update
 
 The owner, 2026-11-28: "we should make sure that Throwing Wood is able to push users to

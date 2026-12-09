@@ -136,6 +136,12 @@ struct GameView: View {
           }
         }
       }
+      .overlay {
+        // the account cards (Account.swift) over whatever is on the screen
+        if let sheet = model.accountSheet, model.account.isOn {
+          AccountLayer(model: model, sheet: sheet).environment(\.screenGeometry, screen(geometry))
+        }
+      }
       .environment(\.reportViewport, geometry.size)
       .environment(\.meterRoom, meterRoom(geometry))
       .environment(\.screenGeometry, screen(geometry))
@@ -181,6 +187,7 @@ struct GameView: View {
       }
       if phase == .active {
         model.checkForUpdate()  // at launch and on return; a few asks a day at most
+        model.refreshAccount()  // who this device is signed in as (2.1, while accounts are on)
         model.online?.connect()
         model.online?.pitch.retryNow()  // the web's visibilitychange: retry or ping at once
         if model.screen == .reel { model.reel?.show() }  // asks once and goes on

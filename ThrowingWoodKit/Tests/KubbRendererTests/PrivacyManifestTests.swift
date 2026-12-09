@@ -83,14 +83,18 @@ import Testing
     }
   }
 
-  /// The iPhone: the worksheet's seven types; no Contact Info Name (every name is
+  /// The iPhone: the worksheet's nine types; no Contact Info Name (every name is
   /// generated from the game's words, none typed). Crash Data (2.1): MetricKit's crash,
   /// told on the next launch as an error report, not linked. Its error reports fall under
-  /// Other Diagnostic Data, declared linked for feedback.
-  @Test func theIPhoneCollectsTheWorksheetsSevenTypes() throws {
+  /// Other Diagnostic Data, declared linked for feedback. From 2.1 an optional account:
+  /// its Email Address (and the newsletter's box) and the card's city, Coarse Location.
+  @Test func theIPhoneCollectsTheWorksheetsNineTypes() throws {
     #expect(
       try collected(manifest("ThrowingWood"), unlinked: ["CrashData"])
-        == ["UserID", "DeviceID", "GameplayContent", "CustomerSupport", "OtherDiagnosticData", "CrashData", "ProductInteraction"])
+        == [
+          "UserID", "DeviceID", "GameplayContent", "CustomerSupport", "OtherDiagnosticData", "CrashData",
+          "ProductInteraction", "EmailAddress", "CoarseLocation",
+        ])
   }
 
   /// The Apple TV joins pitches as the iPhone does, but has no feedback, share or reel, and

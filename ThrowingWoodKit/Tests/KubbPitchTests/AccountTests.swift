@@ -1,0 +1,300 @@
+import Foundation
+import Testing
+
+@testable import KubbPitch
+
+/// A stand-in for the api's account routes (backend/api/API.md "Accounts"): it records
+/// each request, answers from a table by method and path, and sets the session cookie as
+/// the api does.
+final class FakeAccountAPI: @unchecked Sendable {
+  struct Answer {
+    var status = 200
+    var body = "{}"
+    var cookie: String?
+  }
+  private let lock = NSLock()
+  private var _requests: [URLRequest] = []
+  var answers: [String: Answer] = [:]
+  var requests: [URLRequest] { lock.withLock { _requests } }
+
+  var fetch: AccountAPI.Fetch {
+    { [self] request in
+      let key = "\(request.httpMethod ?? "GET") \(request.url!.path)"
+      let answer: Answer = lock.withLock {
+        _requests.append(request)
+        return answers[key] ?? Answer(status: 404, body: #"{"error":"not-found","message":"no"}"#)
+      }
+      var headers = ["Content-Type": "application/json"]
+      if let cookie = answer.cookie { headers["Set-Cookie"] = cookie }
+      let response = HTTPURLResponse(
+        url: request.url!, statusCode: answer.status, httpVersion: "HTTP/1.1", headerFields: headers)!
+      return (Data(answer.body.utf8), response)
+    }
+  }
+  func body(_ i: Int) throws -> JSONNode {
+    try JSONNode.parse(String(decoding: requests[i].httpBody ?? Data(), as: UTF8.self))
+  }
+}
+
+let accountJSON =
+  #"{"account":{"id":"AAAAAAAAAAAAAAAA","email":"player@example.com","newsletter":false,"card":null,"created":1}}"#
+let cardedJSON =
+  #"{"account":{"id":"AAAAAAAAAAAAAAAA","email":"player@example.com","newsletter":true,"card":{"name":"Mighty Maple","king":"snow","city":{"name":"Saint Paul","region":"Minnesota","country":"United States","lat":44.9,"lon":-93.1}},"created":1}}"#
+
+@Suite @MainActor struct AccountTests {
+  let base = URL(string: "http://127.0.0.1:8798/api/")!
+
+  @Test func emailsAndCodesAreCheckedBeforeSend() {
+    #expect(AccountInput.validEmail("someone@example.com"))
+    #expect(AccountInput.validEmail("  someone@example.co.uk "))
+    #expect(!AccountInput.validEmail("someone@example"))
+    #expect(!AccountInput.validEmail("some one@example.com"))
+    #expect(!AccountInput.validEmail("@example.com"))
+    #expect(!AccountInput.canSend(email: "someone@example.com", over13: false))
+    #expect(AccountInput.canSend(email: "someone@example.com", over13: true))
+    #expect(AccountInput.validCode("123 456"))
+    #expect(AccountInput.validCode("123-456"))
+    #expect(!AccountInput.validCode("12345"))
+    #expect(!AccountInput.validCode("12345a"))
+    #expect(AccountInput.cleanCode("12 34-56") == "123456")
+  }
+
+  @Test func theSessionCookieIsReadFromSetCookie() {
+    #expect(
+      AccountCookie.change("__Host-tw_session=AAAAAAAAAAAAAAAA.abcdefghijklmnop; Path=/; HttpOnly; SameSite=Lax; Max-Age=7776000; Secure")
+        == .set(name: "__Host-tw_session", value: "AAAAAAAAAAAAAAAA.abcdefghijklmnop"))
+    #expect(
+      AccountCookie.change("tw_session=AAAAAAAAAAAAAAAA.abcdefghijklmnop; Path=/; HttpOnly; SameSite=Lax; Max-Age=7776000")
+        == .set(name: "tw_session", value: "AAAAAAAAAAAAAAAA.abcdefghijklmnop"))
+    #expect(AccountCookie.change("__Host-tw_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure") == .cleared)
+    #expect(AccountCookie.change("other=1; Path=/") == nil)
+    #expect(AccountCookie.change(nil) == nil)
+    // not ours: a longer name ending in it
+    #expect(AccountCookie.change("x__Host-tw_session=AAAAAAAAAAAAAAAA.abc; Path=/") == nil)
+  }
+
+  @Test func signingInKeepsTheSessionAndSendsItBack() async throws {
+    let fake = FakeAccountAPI()
+    fake.answers["POST /api/account/start"] = .init(status: 202, body: #"{"sent":true}"#)
+    fake.answers["POST /api/account/verify"] = .init(
+      body: accountJSON,
+      cookie: "tw_session=AAAAAAAAAAAAAAAA.tokentokentoken; Path=/; HttpOnly; SameSite=Lax; Max-Age=7776000")
+    fake.answers["GET /api/account"] = .init(body: accountJSON)
+    let session = MemoryAccountSession()
+    let api = AccountAPI(base: base, appVersion: "2.1.0", session: session, fetch: fake.fetch)
+    #expect(try await api.me() == nil, "no session: nothing asked")
+    #expect(fake.requests.isEmpty)
+    try await api.start(email: " player@example.com ", over13: true, newsletter: false)
+    let start = try fake.body(0)
+    #expect(start["email"]?.string == "player@example.com")
+    #expect(start["over13"]?.bool == true && start["newsletter"]?.bool == false)
+    #expect(start["turnstile"] == nil, "no token yet (Jamie, 2026-12-09)")
+    #expect(fake.requests[0].value(forHTTPHeaderField: "Origin") == nil)
+    #expect(fake.requests[0].value(forHTTPHeaderField: "Cookie") == nil)
+    let account = try await api.verify(email: "player@example.com", code: "123 456")
+    #expect(account.email == "player@example.com" && account.card == nil)
+    #expect(try fake.body(1)["code"]?.string == "123456")
+    #expect(session.kept?.value == "AAAAAAAAAAAAAAAA.tokentokentoken")
+    #expect(try await api.me()?.id == "AAAAAAAAAAAAAAAA")
+    #expect(fake.requests[2].value(forHTTPHeaderField: "Cookie") == "tw_session=AAAAAAAAAAAAAAAA.tokentokentoken")
+    #expect(fake.requests[2].httpShouldHandleCookies == false)
+  }
+
+  @Test func aSignedOutAnswerForgetsTheSession() async throws {
+    let fake = FakeAccountAPI()
+    fake.answers["GET /api/account"] = .init(
+      status: 401, body: #"{"error":"signed-out","message":"Signed out."}"#,
+      cookie: "tw_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0")
+    let session = MemoryAccountSession()
+    session.save(name: "tw_session", value: "AAAAAAAAAAAAAAAA.gonegonegone")
+    let api = AccountAPI(base: base, appVersion: "2.1.0", session: session, fetch: fake.fetch)
+    #expect(try await api.me() == nil)
+    #expect(session.kept == nil)
+  }
+
+  @Test func refusalsCarryTheApisCodeInTheGamesWords() async throws {
+    let fake = FakeAccountAPI()
+    fake.answers["POST /api/account/verify"] = .init(status: 400, body: #"{"error":"bad-code","message":"x"}"#)
+    let api = AccountAPI(base: base, appVersion: "2.1.0", session: MemoryAccountSession(), fetch: fake.fetch)
+    do {
+      _ = try await api.verify(email: "player@example.com", code: "000000")
+      Issue.record("a wrong code signs nobody in")
+    } catch {
+      #expect((error as? PitchError)?.code == "bad-code")
+      #expect(AccountWords.of(error) == "That code is not right. Check the mail and try again.")
+    }
+    #expect(AccountWords.of(PitchError("closed")) == AccountWords.unreachable)
+  }
+
+  @Test func aCardSendsTheCityBackAsTheSearchGaveIt() async throws {
+    let fake = FakeAccountAPI()
+    fake.answers["GET /api/places"] = .init(
+      body:
+        #"{"places":[{"name":"Saint Paul","region":"Minnesota","country":"United States","lat":44.9,"lon":-93.1}]}"#)
+    fake.answers["PUT /api/account/card"] = .init(body: cardedJSON)
+    let session = MemoryAccountSession()
+    session.save(name: "tw_session", value: "AAAAAAAAAAAAAAAA.tokentokentoken")
+    let api = AccountAPI(base: base, appVersion: "2.1.0", session: session, fetch: fake.fetch)
+    #expect(try await api.places("S").isEmpty, "a search under two characters asks nothing")
+    #expect(fake.requests.isEmpty)
+    let places = try await api.places("Saint P")
+    #expect(places.count == 1 && places[0].text == "Saint Paul, Minnesota, United States")
+    #expect(fake.requests[0].url?.query == "q=Saint%20P")
+    let account = try await api.saveCard(name: "Mighty Maple", king: "snow", city: places[0])
+    let sent = try fake.body(1)
+    #expect(sent["city"]?.raw == places[0].raw)
+    #expect(sent["city"]?["lat"]?.double == 44.9)
+    #expect(account.card == AccountCard(name: "Mighty Maple", king: "snow", city: places[0]))
+    #expect(account.newsletter)
+  }
+
+  @Test func signOutAndDeleteAnswerNoContent() async throws {
+    let fake = FakeAccountAPI()
+    fake.answers["POST /api/account/signout"] = .init(status: 204, body: "")
+    fake.answers["DELETE /api/account"] = .init(status: 204, body: "")
+    let session = MemoryAccountSession()
+    let api = AccountAPI(base: base, appVersion: "2.1.0", session: session, fetch: fake.fetch)
+    session.save(name: "tw_session", value: "AAAAAAAAAAAAAAAA.tokentokentoken")
+    try await api.signOut(everywhere: true)
+    #expect(try fake.body(0)["everywhere"]?.bool == true)
+    #expect(session.kept == nil)
+    session.save(name: "tw_session", value: "AAAAAAAAAAAAAAAA.tokentokentoken")
+    try await api.remove()
+    #expect(fake.requests[1].httpMethod == "DELETE")
+    #expect(session.kept == nil)
+  }
+
+  @Test func theStoreRunsItsHooksAroundSignOut() async throws {
+    let fake = FakeAccountAPI()
+    fake.answers["GET /api/account"] = .init(body: cardedJSON)
+    fake.answers["POST /api/account/card-token"] = .init(body: #"{"card":"tw1.Mighty Maple.snow.US","expires":4102444800000}"#)
+    fake.answers["POST /api/account/signout"] = .init(status: 204, body: "")
+    let session = MemoryAccountSession()
+    session.save(name: "tw_session", value: "AAAAAAAAAAAAAAAA.tokentokentoken")
+    let store = AccountStore(api: AccountAPI(base: base, appVersion: "2.1.0", session: session, fetch: fake.fetch))
+    var cards: [String?] = []
+    store.cardChanged.append { cards.append($0?.name) }
+    await store.refresh()
+    #expect(store.signedIn && store.checked)
+    #expect(cards == ["Mighty Maple"])
+    #expect(store.cards.current() == "tw1.Mighty Maple.snow.US")
+    var order: [String] = []
+    store.willSignOut.append {
+      order.append("hook, signed in: \(session.kept != nil)")
+    }
+    try await store.signOut()
+    order.append("out")
+    #expect(order == ["hook, signed in: true", "out"])
+    #expect(!store.signedIn && cards == ["Mighty Maple", nil])
+    #expect(store.cards.current() == nil)
+  }
+
+  @Test func theCardKeeperRenewsAnOldCard() async throws {
+    var now = Date(timeIntervalSince1970: 1_000)
+    var asks = 0
+    let keeper = CardKeeper(
+      ask: {
+        asks += 1
+        return ("tw1.card\(asks)", now.addingTimeInterval(3600))
+      }, now: { now })
+    #expect(keeper.current() == nil, "nothing held: this join goes without, one is asked for")
+    #expect(await keeper.ensure() == "tw1.card1")
+    #expect(keeper.current() == "tw1.card1")
+    now = now.addingTimeInterval(3600 - 4 * 60)  // four minutes left
+    #expect(await keeper.ensure() == "tw1.card2")
+    keeper.forget()
+    #expect(keeper.current() == nil && (await keeper.ensure()) == nil)
+  }
+
+  @Test func theSocialSwitchesAreOnOnlyWhenExactlyTrue() throws {
+    let file = #"""
+      {"schema":1,"ios":{"appStore":"2.0.0","onlinePlay":null,"supported":null},
+       "social":{"accounts":true,"kidMode":"true","pitches":1,"badges":false,"names":true}}
+      """#
+    let settings = try #require(RemoteSettings.parse(Data(file.utf8)))
+    #expect(settings.social == [.accounts, .names])
+    #expect(settings.socialOn(.accounts) && !settings.socialOn(.pitches) && !settings.socialOn(.kidMode))
+    let none = try #require(RemoteSettings.parse(Data(#"{"schema":1}"#.utf8)))
+    #expect(none.social.isEmpty)
+  }
+}
+
+/// Revision 3 (PROTOCOL.md section 3b and section 12 item 16): `rev: 3` and the card on a
+/// player's join; nothing new on a 2.0-style client; an expired card answered on `joined`.
+@Suite @MainActor struct Revision3Tests {
+  @Test func aClientNotToldSpeaksRevisionTwoByteForByte() async throws {
+    let fake = FakePitch()
+    let a = try makeClient(fake.factory, store: MemoryID("Member_A1"))
+    defer { a.close() }
+    a.card = { "tw1.Mighty Maple.snow.US" }  // ignored without speaksCards
+    a.connect()
+    try await a.ready()
+    let join = try #require(fake.links(of: "Member_A1").first?.sent("join").first)
+    #expect(join["rev"]?.int == 2 && join["card"] == nil)
+    #expect(a.cardStatus == nil && a.joinedRevision == 2)
+  }
+
+  @Test func aSignedInPlayerShowsItsCard() async throws {
+    let fake = FakePitch()
+    let a = try makeClient(fake.factory, store: MemoryID("Member_A1"))
+    let b = try makeClient(fake.factory, store: MemoryID("Member_B1"))
+    defer {
+      a.close()
+      b.close()
+    }
+    a.speaksCards = true
+    a.card = { "tw1.Mighty Maple.snow.US" }
+    b.speaksCards = true  // signed out: rev 3, no card
+    a.connect()
+    try await a.ready()
+    b.connect()
+    try await b.ready()
+    let joinA = try #require(fake.links(of: "Member_A1").first?.sent("join").first)
+    #expect(joinA["rev"]?.int == 3 && joinA["card"]?.string == "tw1.Mighty Maple.snow.US")
+    let joinB = try #require(fake.links(of: "Member_B1").first?.sent("join").first)
+    #expect(joinB["rev"]?.int == 3 && joinB["card"] == nil)
+    #expect(a.cardStatus?.taken == true && b.cardStatus == nil)
+    let seen = b.members.first { $0["id"]?.string == "Member_A1" }
+    #expect(MemberCard.of(seen) == MemberCard(name: "Mighty Maple", king: "snow", country: "US"))
+    #expect(MemberCard.of(b.members.first { $0["id"]?.string == "Member_B1" }) == nil)
+  }
+
+  @Test func aWatcherNeverShowsACard() async throws {
+    let fake = FakePitch()
+    let host = try makeClient(fake.factory, store: MemoryID("Member_A1"))
+    defer { host.close() }
+    host.connect()
+    try await host.ready()
+    let w = try makeClient(fake.factory, store: MemoryID("Watcher_1"), observing: true)
+    defer { w.close() }
+    w.speaksCards = true
+    w.card = { "tw1.Mighty Maple.snow.US" }
+    w.connect()
+    try await w.ready()
+    let join = try #require(fake.links.last?.sent("join").first)
+    #expect(join["rev"]?.int == 3 && join["card"] == nil)
+  }
+
+  @Test func anExpiredCardIsRenewedAndJoinedAgain() async throws {
+    let fake = FakePitch()
+    let a = try makeClient(fake.factory, store: MemoryID("Member_A1"))
+    defer { a.close() }
+    var token = "tw1.expired.snow.US"
+    var told: [(Bool, String?)] = []
+    a.speaksCards = true
+    a.card = { token }
+    a.onCard = { taken, why in
+      told.append((taken, why))
+      if why == "expired" {
+        token = "tw1.Mighty Maple.snow.US"
+        a.rejoin()
+      }
+    }
+    a.connect()
+    try await a.ready()
+    try await eventually { a.cardStatus?.taken == true }
+    #expect(told.count == 2 && told[0].1 == "expired" && told[1].0)
+    #expect(fake.links(of: "Member_A1").count == 2, "joined again on a new socket")
+    #expect(fake.links(of: "Member_A1").last?.sent("join").first?["card"]?.string == "tw1.Mighty Maple.snow.US")
+  }
+}

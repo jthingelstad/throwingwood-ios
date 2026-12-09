@@ -108,6 +108,19 @@ public enum RemoteFeature: String, Sendable, CaseIterable {
   case errorReports
 }
 
+/// The social release's switches (2.1; the web's docs/VERSIONS.md, `social.<name>`): each
+/// on only when the file says exactly `true`, the opposite of `RemoteFeature`.
+public enum SocialPart: String, Sendable, CaseIterable {
+  /// Signing in, the player card, its status on home and the account card.
+  case accounts
+  case kidMode
+  /// Revision 3 joins with the card, house pitches, Playing now, near me, Watch a pitch.
+  case pitches
+  case badges
+  case names
+  case bots
+}
+
 /// The whole of /versions.json as this build reads it (the web's docs/VERSIONS.md "What
 /// the Apple apps mirror"): this platform's versions, the pitch server to play on, the
 /// switches, and the announcement. A file that is not JSON, or whose `schema` is not 1,
@@ -123,16 +136,22 @@ public struct RemoteSettings: Equatable, Sendable {
   public let off: Set<RemoteFeature>
   /// One plain line to show on the first screen, nil for none.
   public let announcement: String?
+  /// The social switches that are exactly `true`.
+  public let social: Set<SocialPart>
 
   public init(
     versions: AppVersions? = nil, pitchServer: URL? = nil, off: Set<RemoteFeature> = [],
-    announcement: String? = nil
+    announcement: String? = nil, social: Set<SocialPart> = []
   ) {
     self.versions = versions
     self.pitchServer = pitchServer
     self.off = off
     self.announcement = announcement
+    self.social = social
   }
+
+  /// A social part is on only when the file says exactly `true`.
+  public func socialOn(_ part: SocialPart) -> Bool { social.contains(part) }
 
   /// A feature is off only when the file says exactly `false`; anything else, and no
   /// file, is on.
@@ -155,11 +174,19 @@ public struct RemoteSettings: Equatable, Sendable {
         off.insert(feature)
       }
     }
+    let socialBlock = file["social"] as? [String: Any] ?? [:]
+    var social: Set<SocialPart> = []
+    for part in SocialPart.allCases {
+      if let v = socialBlock[part.rawValue] as? NSNumber, CFGetTypeID(v) == CFBooleanGetTypeID(), v.boolValue {
+        social.insert(part)
+      }
+    }
     return RemoteSettings(
       versions: AppVersions.block(file[platform.rawValue]),
       pitchServer: servers.lazy.compactMap { ($0 as? String).flatMap(pitchServer) }.first,
       off: off,
-      announcement: (file["announcement"] as? String).flatMap(announcement))
+      announcement: (file["announcement"] as? String).flatMap(announcement),
+      social: social)
   }
 
   /// An address an app may take: `wss://<name>.throwingwood.workers.dev`, with no user,

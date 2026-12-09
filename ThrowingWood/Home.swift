@@ -71,8 +71,8 @@ enum HomeLayout {
   static let wideWidth: CGFloat = 600
 }
 
-/// The masthead: KUBB over THROWING WOOD on the header's plate, and the settings gear in
-/// its top right corner: a quiet way to the device's settings, off the way to play (the
+/// The masthead: KUBB over THROWING WOOD on the header's plate, the sign-in state
+/// (`HomeAccountChip`, 2.1) and the settings gear in its top right corner: a quiet way to the device's settings, off the way to play (the
 /// owner, 2026-11-27: "The settings button is way too prominent and notable in the top.").
 struct HomeMasthead: View {
   let model: GameModel
@@ -91,6 +91,10 @@ struct HomeMasthead: View {
       .accessibilityAddTraits(.isHeader)
       .accessibilitySortPriority(4)
       Spacer(minLength: 4)
+      // signed in or not, on home itself (Jamie, 2026-12-09), while accounts are on
+      HomeAccountChip(model: model)
+        .padding(.top, wide ? 0 : 4)
+        .accessibilitySortPriority(0.6)
       HomeSettingsButton(action: model.openSettings)
         .accessibilitySortPriority(0.5)
     }
