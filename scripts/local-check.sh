@@ -28,7 +28,15 @@ cleanup() {
   git -C "$here" worktree remove --force "$work" 2>/dev/null
   rm -rf "$tmp"
 }
+stop_tree() { # a lane and everything it started
+  local child
+  for child in $(pgrep -P "$1"); do stop_tree "$child"; done
+  kill "$1" 2>/dev/null
+}
 interrupted() {
+  local lane
+  for lane in $(jobs -p); do stop_tree "$lane"; done
+  wait
   cleanup
   say "local-check: interrupted"
   exit 130
@@ -38,35 +46,60 @@ trap interrupted INT TERM HUP
 git -C "$here" worktree add --quiet --detach "$work" "$sha" || { cleanup; die "could not make a worktree of $sha"; }
 say "local-check: testing $sha, $xcode, in $work"
 
+# Three lanes run side by side, each with its own log, shown in turn when all
+# are done: the Debug kit tests; the optimized kit build, its tests and the
+# libm scan (its own scratch path, as SwiftPM locks one per run); and the
+# iPhone app with its UI tests (its own derived data). The release build
+# being apart costs nothing: the libm scan is told where it is.
+release=$work/ThrowingWoodKit/.build-release
+lanes=$tmp/lanes
+mkdir -p "$lanes"
+phase() { # <lane> <name> <command...>; a lane stops at its first failure
+  local lane=$1 name=$2 t0=$SECONDS left code
+  shift 2
+  [[ -e $lanes/$lane.failed ]] && { echo "$name: not run" >> "$lanes/$lane.times"; return 1; }
+  left=$(( limit - (SECONDS - started) ))
+  if (( left <= 0 )); then
+    echo "$name (out of time)" > "$lanes/$lane.failed"; echo "$name: not run" >> "$lanes/$lane.times"; return 1
+  fi
+  printf '\n== %s\n' "$name"
+  (cd "$work" && timeout "$left" "$@")
+  code=$?
+  echo "$name: $(( SECONDS - t0 ))s$( (( code )) && echo ", FAILED ($code)")" >> "$lanes/$lane.times"
+  (( code )) && echo "$name" > "$lanes/$lane.failed"
+  return $code
+}
+
+phase checks "vendored engine" scripts/vendor-engine.sh check > "$lanes/checks.log" 2>&1
+phase checks "version arithmetic" scripts/version.sh test >> "$lanes/checks.log" 2>&1
+
+(
+  phase debug "kit tests, Debug" env WATCH_SECONDS=1200 scripts/test-watch.sh swift test --package-path ThrowingWoodKit
+) > "$lanes/debug.log" 2>&1 &
+(
+  phase optimized "kit build, optimized" swift build --build-tests -c release -Xswiftc -enable-testing \
+    --package-path ThrowingWoodKit --scratch-path "$release"
+  phase optimized "kit tests, optimized" env WATCH_SECONDS=900 scripts/test-watch.sh swift test --skip-build -c release \
+    -Xswiftc -enable-testing --package-path ThrowingWoodKit --scratch-path "$release"
+) > "$lanes/optimized.log" 2>&1 &
+(
+  phase app "iPhone app and scene picker UI tests" xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood \
+    -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build/dd \
+    -parallel-testing-enabled NO -only-testing:ThrowingWoodUITests CODE_SIGNING_ALLOWED=NO test
+  phase app "app engine bundle" scripts/vendor-engine.sh check-artifact build/dd/Build/Products/Debug-iphonesimulator/ThrowingWood.app
+) > "$lanes/app.log" 2>&1 &
+wait
+# The scan reads both builds, so it waits for both lanes.
+phase checks "no Apple libm" env LIBM_RELEASE_SCRATCH="$release" scripts/check-libm.sh --no-build >> "$lanes/checks.log" 2>&1
+
 result=success
 failed=""
 timings=()
-phase() { # <name> <command...>
-  local name=$1 t0=$SECONDS left
-  shift
-  left=$(( limit - (SECONDS - started) ))
-  if (( left <= 0 )); then
-    result=failure; failed=${failed:-"$name (out of time)"}; timings+=("$name: not run"); return
-  fi
-  say ""
-  say "== $name"
-  (cd "$work" && timeout "$left" "$@")
-  local code=$?
-  timings+=("$name: $(( SECONDS - t0 ))s$( (( code )) && echo ", FAILED ($code)")")
-  if (( code )); then result=failure; failed=${failed:-$name}; fi
-}
-
-phase "vendored engine" scripts/vendor-engine.sh check
-phase "version arithmetic" scripts/version.sh test
-phase "kit tests, Debug" env WATCH_SECONDS=900 scripts/test-watch.sh swift test --package-path ThrowingWoodKit
-phase "kit build, optimized" swift build --build-tests -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
-phase "kit tests, optimized" scripts/test-watch.sh swift test --skip-build -c release -Xswiftc -enable-testing --package-path ThrowingWoodKit
-phase "no Apple libm" scripts/check-libm.sh --no-build
-phase "iPhone app and scene picker UI tests" xcodebuild -project ThrowingWood.xcodeproj -scheme ThrowingWood \
-  -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build/dd \
-  -parallel-testing-enabled NO -only-testing:ThrowingWoodUITests CODE_SIGNING_ALLOWED=NO test
-
-phase "app engine bundle" scripts/vendor-engine.sh check-artifact build/dd/Build/Products/Debug-iphonesimulator/ThrowingWood.app
+for lane in checks debug optimized app; do
+  cat "$lanes/$lane.log" >&2
+  while IFS= read -r t; do timings+=("$t"); done < "$lanes/$lane.times"
+  if [[ -e $lanes/$lane.failed ]]; then result=failure; failed=${failed:-$(cat "$lanes/$lane.failed")}; fi
+done
 
 trap - INT TERM HUP
 cleanup
