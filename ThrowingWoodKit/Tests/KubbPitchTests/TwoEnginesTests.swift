@@ -111,4 +111,84 @@ import Testing
     #expect(try await p.start(seed: 3, at: startAt) == false)
     #expect(p.state == .versionMismatch)
   }
+
+  // MARK: - Themed names and the older engine (the web's src/net/pitch-names.js)
+
+  /// A name with a themed word (engine 2.1's Gusty, Ironwood) and its classic words.
+  static let themed = "Gusty Ironwood"
+
+  func sentNames(_ fake: FakePitch, _ id: String) -> [String] {
+    fake.links(of: id).flatMap { $0.sent }.compactMap { $0["me"]?["name"]?.string }
+  }
+
+  /// The device's themed name goes on a pitch in classic words while a member carries
+  /// only an engine without the themes (the App Store's 2.0 refuses a match with one).
+  @Test func aThemedNameGoesInClassicWordsWhileAMemberLacksTheThemes() async throws {
+    let fake = FakePitch()
+    let p = try await player(fake, "Native_Member", engines: shelf())
+    defer { p.close() }
+    #expect(p.names.valid(.player, Self.themed).ok)
+    let classic = p.names.classic(.player, Self.themed)
+    #expect(classic != Self.themed && p.names.valid(.player, classic).ok)
+    try await p.joinTeam("A")
+    let old = try await seat(
+      p, fake, "Guest_Old",
+      me: [("name", .string("Lucky Larch")), ("engine", .string(Self.old + "+engines")), ("engines", .array([.string(Self.old)]))],
+      side: "B")
+    defer { old.close() }
+    try p.setMe(name: Self.themed)
+    #expect(!p.themesSafe())
+    try await eventually { sentNames(fake, "Native_Member").last == classic }
+    #expect(!sentNames(fake, "Native_Member").contains(Self.themed))
+  }
+
+  /// A match on the older engine takes every player's and team's name in classic words,
+  /// whatever a member last sent (the web's classicLineup).
+  @Test func aMatchOnTheOlderEngineTakesClassicNames() async throws {
+    let fake = FakePitch()
+    let p = try await player(fake, "Native_Member", engines: shelf())
+    defer { p.close() }
+    try p.setMe(name: "Mighty Maple")
+    try await p.joinTeam("A")
+    // a 2.1 member that sent its themed name, and one on the older engine
+    let newer = try await seat(
+      p, fake, "Guest_New",
+      me: [("name", .string(Self.themed)), ("engine", .string(Engine.newest + "+engines")),
+           ("engines", .array([.string(Engine.newest), .string(Self.old)]))],
+      side: "A")
+    let old = try await seat(
+      p, fake, "Guest_Old",
+      me: [("name", .string("Lucky Larch")), ("engine", .string(Self.old + "+engines")), ("engines", .array([.string(Self.old)]))],
+      side: "B")
+    defer { [newer, old].forEach { $0.close() } }
+    #expect(try await p.start(seed: 7, at: startAt))
+    #expect(p.engine.minor == Self.old)
+    let meta = try JSONNode.parse(try #require(fake.match).meta)
+    let a = meta["players"]?["A"]?.items.compactMap { $0["name"]?.string }
+    #expect(a == ["Mighty Maple", p.names.classic(.player, Self.themed)])
+    let teamA = try #require(meta["setup"]?["teams"]?["A"]?["name"]?.string)
+    #expect(teamA == p.names.classic(.team, teamA))
+  }
+
+  /// On a pitch of current players the device's themed name is sent as it is, and the
+  /// match keeps a member's themed name.
+  @Test func aPitchOfCurrentPlayersKeepsThemedNames() async throws {
+    let fake = FakePitch()
+    let p = try await player(fake, "Native_Member", engines: shelf())
+    defer { p.close() }
+    try await p.joinTeam("A")
+    try p.setMe(name: Self.themed)
+    let guest = try await seat(
+      p, fake, "Guest_New",
+      me: [("name", .string(Self.themed)), ("engine", .string(Engine.newest + "+engines")),
+           ("engines", .array([.string(Engine.newest), .string(Self.old)]))],
+      side: "B")
+    defer { guest.close() }
+    #expect(try await p.start(seed: 7, at: startAt))
+    #expect(p.engine.minor == Engine.newest)
+    let meta = try JSONNode.parse(try #require(fake.match).meta)
+    #expect(meta["players"]?["B"]?.items.first?["name"]?.string == Self.themed)
+    #expect(meta["players"]?["A"]?.items.first?["name"]?.string == Self.themed)
+    #expect(sentNames(fake, "Native_Member").last == Self.themed)
+  }
 }

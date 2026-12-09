@@ -288,11 +288,14 @@ import UIKit
       guard name != oldValue, let names = offline?.names else { return }
       name = PlayerName.store(name, in: .standard, names: names)
       nameRow?.set(name)
+      nameReels?.set(name)
       if let online { perform { try online.profile(name: name) } }
     }
   }
   /// The device's name row (NameRowModel), one for every screen that picks the name.
   private(set) var nameRow: NameRowModel?
+  /// Settings' name reels (2.1, `NameReelsModel`), where the engine has them; nil before.
+  private(set) var nameReels: NameReelsModel?
   /// The menu's Raising (Jamie, 2026-11-19): every kubb of this device's raised by the
   /// engine's choice for the rest of this match (AutoRaise). Not kept on the device.
   var raiseAutomatically: Bool {
@@ -344,6 +347,11 @@ import UIKit
     let row = NameRowModel(names: pitch.names, kind: .player, text: name, label: "Your name")
     row.onChange = { [weak self] in self?.name = $0 }
     nameRow = row
+    if NameReelsModel.available(pitch.names) {
+      let reels = NameReelsModel(names: pitch.names, kind: .player, text: name, label: "Your name")
+      reels.onChange = { [weak self] in self?.name = $0 }
+      nameReels = reels
+    }
     perform {
       #if targetEnvironment(simulator)
         if let mode = ProcessInfo.processInfo.environment["ONLINE_REVIEW"] {

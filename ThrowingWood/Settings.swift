@@ -105,6 +105,120 @@ struct NameSteppers: View {
   }
 }
 
+/// Settings' name reels (2.1; `NameReelsModel`, the web's src/ui/name-reels.js), in
+/// place of the steppers where the engine has them: the name, a reel per word (tap to
+/// spin that word, HOLD under it), Words from (Every word or a theme), then SPIN and
+/// SURPRISE ME. Plain on purpose: the look is the design session's.
+struct NameReelsView: View {
+  @Bindable var reels: NameReelsModel
+  var size: CGFloat = 30
+  @Environment(\.dynamicTypeSize) private var type
+  @Environment(\.accessibilityReduceMotion) private var still
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(reels.text).font(displayFont(size, relativeTo: .title2)).foregroundStyle(Color.woodInk)
+        .lineLimit(type >= .accessibility3 ? nil : 1).minimumScaleFactor(0.6)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityAddTraits(.isHeader)
+      reelRow
+      Text(NameReelsModel.fromWord).labelStyle().accessibilityHidden(true)
+      FlowRow(spacing: 6) {
+        chip(nil, NameReelsModel.everyWord)
+        ForEach(reels.themes, id: \.id) { chip($0.id, $0.name) }
+      }
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(NameReelsModel.fromWord)
+      HStack(spacing: 10) {
+        Button(NameReelsModel.spinWord) { reels.spinAll() }.buttonStyle(WoodButton())
+          .disabled(!reels.canSpinAll)
+          .accessibilityLabel(reels.spinAllLabel)
+        Button(NameReelsModel.surpriseWord) { reels.surprise() }.buttonStyle(WoodButton())
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(reels.label)
+    .onChange(of: reels.announcement) { _, said in
+      if let said { AccessibilityNotification.Announcement(said).post() }
+    }
+  }
+
+  @ViewBuilder private var reelRow: some View {
+    let row = ForEach(Array(reels.reels.enumerated()), id: \.offset) { _, r in
+      if let slot = r.slot { reel(slot, r.word) } else {
+        Text(r.word).font(bodyFont(15, .bold, relativeTo: .subheadline)).foregroundStyle(Color.woodInk)
+          .frame(minHeight: TW.touch)
+      }
+    }
+    if type >= .accessibility3 {
+      VStack(alignment: .leading, spacing: 10) { row }
+    } else {
+      HStack(alignment: .top, spacing: 10) { row }
+    }
+  }
+
+  private func reel(_ slot: Int, _ word: String) -> some View {
+    let on = reels.held.contains(slot)
+    let turned = reels.spun.contains(slot)
+    return VStack(spacing: 4) {
+      Button {
+        reels.spinOne(slot)
+      } label: {
+        Text(word).font(bodyFont(15, .bold, relativeTo: .subheadline))
+          .foregroundStyle(Color.woodPaper).lineLimit(1).minimumScaleFactor(0.6)
+          .padding(.horizontal, 8)
+          .frame(maxWidth: .infinity, minHeight: TW.touch)
+          .background(Color.woodInk)
+          .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
+          .contentShape(Rectangle())
+          // a reel that changed shows its turn (none with Reduce Motion)
+          .id(still ? 0 : (turned ? reels.turns : 0))
+          .transition(.push(from: .top))
+      }
+      .buttonStyle(.plain)
+      .animation(still ? nil : .easeOut(duration: 0.36), value: reels.turns)
+      .accessibilityLabel(reels.spinOneLabel(slot, word))
+      Button {
+        reels.toggleHold(slot)
+      } label: {
+        Text(on ? NameReelsModel.heldWord : NameReelsModel.holdWord)
+          .font(bodyFont(15, .bold, relativeTo: .subheadline))
+          .foregroundStyle(on ? Color.woodPaper : Color.woodInk)
+          .frame(maxWidth: .infinity, minHeight: TW.touch)
+          .background(on ? Color.woodInk : Color.woodField)
+          .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
+          .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.chipLine))
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(reels.holdLabel(word))
+      .accessibilityAddTraits(on ? .isSelected : [])
+    }
+    .frame(maxWidth: .infinity)
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(reels.reelGroupLabel(slot))
+  }
+
+  private func chip(_ id: String?, _ name: String) -> some View {
+    let on = reels.theme == id
+    return Button {
+      reels.pick(theme: id)
+    } label: {
+      Text(name).font(bodyFont(15, .bold, relativeTo: .subheadline))
+        .foregroundStyle(on ? Color.woodPaper : Color.woodInk)
+        .lineLimit(1)
+        .padding(.horizontal, 12)
+        .frame(minHeight: TW.touch)
+        .background(on ? Color.woodInk : Color.woodField)
+        .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
+        .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.chipLine))
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(name)
+    .accessibilityAddTraits(on ? .isSelected : [])
+  }
+}
+
 /// The You row of a set-up screen (the solo card, the lobby): the device's name in a
 /// name row, picked right here (the web's youRow). A change is the device's name, kept
 /// and, on a pitch, told to the room. There is no level for the player to set: from
@@ -138,7 +252,11 @@ struct SettingsCard: View {
         Text("Settings").cardTitle()
         // the web's one muted line (its src/ui/settings.js)
         Text("Kept on this device. The match options are on each match's card.").helperText()
-        if let row = model.nameRow {
+        if let reels = model.nameReels {
+          // the reels (2.1, engine 2.1.0 on), in place of the name row and its steppers
+          Text("Your name").labelStyle().accessibilityHidden(true)
+          NameReelsView(reels: reels, size: 30)
+        } else if let row = model.nameRow {
           Text("Your name").labelStyle().accessibilityHidden(true)
           NameRowView(row: row, size: 30)
           NameSteppers(row: row)

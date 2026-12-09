@@ -307,7 +307,8 @@ public enum LobbyEntry: Identifiable, Equatable {
     let engines = try EngineShelf(appVersion: appVersion, catalog: catalog)
     let engine = engines.newest
     teamMax = try JSONNode.parse(engine.call("pitch.constants"))["value"]!["TEAM_MAX"]!.int!
-    // the device's name, a generated one (PlayerName): sent as it is
+    // the device's name, a generated one (PlayerName): sent in classic words until the
+    // pitch may take a themed one (PitchController.wireName)
     self.name = name
     throwLevel = level
     let client = try PitchClient(
@@ -755,7 +756,8 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// nothing with it).
   public func profile(name: String) throws {
     if name != self.name, controller.names.valid(.player, name).ok {
-      pitch.setMe([("name", .string(name))])
+      // in classic words until the pitch may take a themed one (PitchController.wireName)
+      controller.rename(name)
       self.name = name
     }
   }
