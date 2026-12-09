@@ -17,6 +17,13 @@
 - **An App Store build needs `--external` on every platform.** Apple TV and Vision Pro 564
   were uploaded without it, came back `INTERNAL_ONLY` and could not be put on a version,
   hence 565.
+- **TestFlight 2.1.0 build 620 (2026-12-09)**: iPhone and iPad, from `fa7a4ae`, uploaded
+  with `scripts/testflight.sh --external` and processed VALID at 10:57 AM Central; the full
+  suite passed (515 s, the three lanes of PR 209). The first build with all of 2.1:
+  accounts, the player card, house pitches, Playing now, pitches near me, Watch a pitch
+  with STOP on home, badges and the badge moment; no Kid mode; engine 2.1.1 with 1.13.13
+  beside it. Build 616 (`35228a6`, the same without the watching list) went to internal
+  testers only. Not yet in the Beta group or at Beta App Review (Jamie's step).
 - **TestFlight 2.1.0 (2026-12-08)**: iPhone and iPad 2.1.0 build 589, from `85a6577`, uploaded
   with `scripts/testflight.sh --external` at the owner's word ("Put test flight builds of
   2.1 out for iPhone and iPad") and processed VALID at 10:28 PM Central; every local check
