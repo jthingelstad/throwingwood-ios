@@ -3,8 +3,8 @@ import KubbRenderer
 
 // The iPhone and iPad app's anonymous counts (docs/ANALYTICS.md, the one list): the screen
 // as it changes, and the fixed actions where they happen. Only names from the kit's lists
-// go (AppCounter); nothing from inside a Kid match but its start and its finish (the owner
-// has not ruled on Kid matches).
+// go (AppCounter); nothing at all from a Kid match, not even its start or finish
+// (Jamie, 2026-12-09: "No feedback in kid mode. No counting. Kid mode is just playing.").
 
 extension GameModel {
   /// A Kid match is the one on the pitch: the engine's `need.kid`, on every need of a Kid
@@ -49,10 +49,7 @@ extension GameModel {
     } else {
       countedSoloOpen = true
     }
-    if kidMatchShown || online?.kidPitch == true {
-      AppCounter.shared.count(.action(.matchStartedKid))
-      return
-    }
+    if kidMatchShown || online?.kidPitch == true { return }
     count(online == nil ? .matchStartedSolo : .matchStartedOnline)
     count(.scene(pitch.scene.look ?? "day"))
     if online == nil { count(.opponent(selections["computer"])) }
@@ -70,10 +67,7 @@ extension GameModel {
       guard countedSoloOpen else { return }
       countedSoloOpen = false
     }
-    if kidMatchShown || online?.kidPitch == true {
-      AppCounter.shared.count(.action(.matchFinishedKid))
-      return
-    }
+    if kidMatchShown || online?.kidPitch == true { return }
     count(online == nil ? .matchFinishedSolo : .matchFinishedOnline)
   }
 }

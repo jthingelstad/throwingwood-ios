@@ -70,14 +70,12 @@ public enum CountedScreen: String, CaseIterable, Sendable {
 
 /// The actions counted (docs/ANALYTICS.md). Each app counts its own.
 public enum CountedAction: String, CaseIterable, Sendable {
-  // a match or practice starting and ending, by kind (a Kid match counts only these two)
+  // a match or practice starting and ending, by kind (a Kid match counts nothing since 2.1)
   case matchStartedSolo = "match_started_solo"
   case matchStartedOnline = "match_started_online"
-  case matchStartedKid = "match_started_kid"
   case practiceStarted = "practice_started"
   case matchFinishedSolo = "match_finished_solo"
   case matchFinishedOnline = "match_finished_online"
-  case matchFinishedKid = "match_finished_kid"
   case matchResigned = "match_resigned"
   // the scene a match or practice is played in, one per scene id of the engine's catalogue
   case sceneDay = "scene_day"
@@ -89,7 +87,7 @@ public enum CountedAction: String, CaseIterable, Sendable {
   case sceneBW = "scene_bw"
   case sceneNeon = "scene_neon"
   case sceneMars = "scene_mars"
-  // the computer's level when a match against it starts (Kid is match_started_kid)
+  // the computer's level when a match against it starts (a Kid match counts none)
   case opponentBeginner = "opponent_beginner"
   case opponentClub = "opponent_club"
   case opponentPro = "opponent_pro"

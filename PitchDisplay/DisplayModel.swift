@@ -395,8 +395,8 @@ import SwiftUI
     Task {
       do {
         if try await game.start(seed: Int.random(in: 1...0x7fffffff), at: MatchClock.start().json) {
-          // a Kid pitch's match counts its start and finish only (docs/ANALYTICS.md)
-          AppCounter.shared.count(.action(Self.kid(game) ? .matchStartedKid : DisplayDevice.matchStarted))
+          // a Kid pitch's match (a 1.13 pitch from a 2.0 host) counts nothing (docs/ANALYTICS.md)
+          if !Self.kid(game) { AppCounter.shared.count(.action(DisplayDevice.matchStarted)) }
           return
         }
       } catch {
@@ -891,7 +891,7 @@ import SwiftUI
         countedFinish.map({ $0.pitch != ObjectIdentifier(game) || $0.n != n }) ?? true
       {
         countedFinish = (ObjectIdentifier(game), n)
-        AppCounter.shared.count(.action(Self.kid(game) ? .matchFinishedKid : DisplayDevice.matchFinished))
+        if !Self.kid(game) { AppCounter.shared.count(.action(DisplayDevice.matchFinished)) }
       }
       show = next
     }
@@ -915,7 +915,7 @@ import SwiftUI
       case .start: DisplayDevice.startScreen
       case .games, .play: nil
       case .pitch:
-        // nothing from inside a Kid match but its start and finish (docs/ANALYTICS.md)
+        // nothing from a Kid match (docs/ANALYTICS.md)
         online?.stage == .match
           ? (online.map(Self.kid) == true ? nil : DisplayDevice.matchScreen)
           : (made && online?.stage == .lobby ? DisplayDevice.lobbyScreen : nil)

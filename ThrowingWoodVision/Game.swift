@@ -246,9 +246,8 @@ import simd
       kind = .match
       resetPresentation()
       countedOpen = true
-      if kid || s.need?.kid == true {
-        AppCounter.shared.count(.action(.matchStartedKid))
-      } else {
+      // a Kid match counts nothing (docs/ANALYTICS.md "Kid matches")
+      if !(kid || s.need?.kid == true) {
         count(.matchStartedSolo)
         count(.scene(scene))
         count(.opponent(level))
@@ -318,7 +317,7 @@ import simd
       if moved { bump() }
       if countedOpen, kind == .match, s.need?.kind == "over" {
         countedOpen = false
-        AppCounter.shared.count(.action(s.need?.kid == true ? .matchFinishedKid : .matchFinishedSolo))
+        if s.need?.kid != true { AppCounter.shared.count(.action(.matchFinishedSolo)) }
       }
     } catch { fail(error) }
   }
@@ -688,8 +687,7 @@ import simd
 
   /// A match started and not yet counted finished (in memory only).
   @ObservationIgnored private var countedOpen = false
-  /// A Kid match is the one being played: nothing from inside it is counted but its start
-  /// and finish.
+  /// A Kid match is the one being played: nothing from it is counted.
   private var inKidMatch: Bool { kind == .match && session?.need?.kid == true }
   /// One screen from the fixed list, unless inside a Kid match.
   func count(_ screen: CountedScreen) {
