@@ -174,6 +174,10 @@ struct GameView: View {
     .onOpenURL { model.join($0.absoluteString) }
     // Watch a pitch's alerts open their pitch (PushAlerts.swift)
     .onAppear { model.connectAlerts() }
+    // a session restored at launch (or any change of account): the token again, sent once
+    .onChange(of: model.account.account?.id) { _, id in
+      if id != nil { Task { await PushAlerts.shared.refresh() } }
+    }
     .sheet(item: $model.webReplay) { WebReplaySheet(url: $0.url).ignoresSafeArea() }
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
       if let url = activity.webpageURL { model.join(url.absoluteString) }
