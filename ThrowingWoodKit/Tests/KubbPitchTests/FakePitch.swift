@@ -15,6 +15,8 @@ import Foundation
     let request: URLRequest
     var member: String?
     var closed = false
+    /// The revision its join spoke (2 or 3).
+    var rev = 2
     /// What the client sent on this socket (parsed; the literal keep-alive as `{t:"ping"}`).
     var sent: [JSONNode] = []
     /// What the pitch sent to it.
@@ -91,6 +93,9 @@ import Foundation
     var link: Link?
     /// The key minted on its first join (every member has one: revision 2 only).
     var key: String? = nil
+    /// Revision 3 (PROTOCOL.md section 3b): the card its last join showed and the pitch
+    /// took, as others see it; nil for a guest.
+    var card: JS? = nil
   }
   struct Act {
     let id: String
@@ -150,6 +155,10 @@ import Foundation
   var withholdsLog = false
   /// Every join is refused `bad-key` (a test of the second refusal being final).
   var refuseKeys = false
+  /// Revision 3 (section 3b): how the pitch reads a card token. The fake's tokens are
+  /// `tw1.<name>.<king>.<country>` (`tw1.expired...` is out of date); a real pitch checks
+  /// a mac. Nil: taken; else the refusal's `why`.
+  var cardRefusal: (String) -> String? = { $0.hasPrefix("tw1.expired") ? "expired" : nil }
 
   init(code: String = "abcdefghjk") { self.code = code }
 
@@ -175,10 +184,13 @@ import Foundation
     return (s, tick())
   }
   private func view(_ id: String, _ m: Member) -> JS {
-    .object([
+    var f: [(String, JS)] = [
       ("id", .string(id)), ("role", .string(m.role)), ("connected", .bool(m.link != nil)),
       ("joined", .int(m.joined)), ("since", .int(m.since)), ("me", .object(m.me)),
-    ])
+    ]
+    // the fake sends a card to every link; a real pitch sends none to a revision 2 one
+    if let card = m.card { f.append(("card", card)) }
+    return .object(f)
   }
   var membersJS: JS {
     .array(members.sorted { $0.value.joined < $1.value.joined }.map { view($0.key, $0.value) })
@@ -381,7 +393,8 @@ import Foundation
     let role = msg["role"]?.string ?? "player"
     guard let id = msg["member"]?.string else { return error(link, "bad-member", re: "join", id: nil) }
     // revision 2 only: a join from a build before it (no `rev: 2`) is told to update
-    if refusesUpdate || msg["rev"]?.int != 2 {
+    let rev = msg["rev"]?.int ?? 0
+    if refusesUpdate || !(rev == 2 || rev == 3) {
       return link.push(
         .object([
           ("t", .string("error")), ("code", .string("update")), ("message", .string("update")),
@@ -404,6 +417,22 @@ import Foundation
       members[id]!.key = PitchClient.randomID(32)
     }
     merge(id, msg["me"])
+    // every join sets the card again; a revision 2 join's `card` is never read
+    var cardAnswer: JS?
+    members[id]!.card = nil
+    if rev == 3, let token = msg["card"]?.string {
+      if let why = cardRefusal(token) {
+        cardAnswer = .object([("taken", .bool(false)), ("why", .string(why)), ("message", .string(why))])
+      } else {
+        let parts = token.split(separator: ".").map(String.init)
+        members[id]!.card = .object([
+          ("name", .string(parts.count > 1 ? parts[1] : "")), ("king", .string(parts.count > 2 ? parts[2] : "day")),
+          ("country", .string(parts.count > 3 ? parts[3] : "")), ("signedIn", .bool(true)),
+        ])
+        cardAnswer = .object([("taken", .bool(true))])
+      }
+    }
+    link.rev = rev
     let old = members[id]!.link
     members[id]!.link = link
     members[id]!.since = now
@@ -425,7 +454,8 @@ import Foundation
     ]
     if !(msg["v"]?.int == v && v > 0) { f.append(("doc", .raw(doc))) }
     f.append(("match", matchView(n: msg["n"]?.int, seq: msg["seq"]?.int)))
-    f += [("rev", .int(2)), ("key", .string(members[id]!.key!))]
+    f += [("rev", .int(rev)), ("key", .string(members[id]!.key!))]
+    if let cardAnswer { f.append(("card", cardAnswer)) }
     pushWhole(link, .object(f))
   }
 

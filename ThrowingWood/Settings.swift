@@ -261,6 +261,10 @@ struct SettingsCard: View {
           NameRowView(row: row, size: 30)
           NameSteppers(row: row)
         }
+        if model.account.isOn {
+          Rule().padding(.top, 4)
+          SettingsAccountRow(model: model)
+        }
         Rule().padding(.top, 4)
         FeedbackSettings(feedback: model.feedback)
         if icon.available {
@@ -292,5 +296,24 @@ struct SettingsButton: View {
       Text("SETTINGS").frame(maxWidth: .infinity)
     }
     .accessibilityHint("Your name, sound, haptics and app icon")
+  }
+}
+
+/// Settings' Account row (2.1, while accounts are on): who this device is signed in as,
+/// and the way to the account card (home's masthead has the same).
+struct SettingsAccountRow: View {
+  let model: GameModel
+  var body: some View {
+    let store = model.account
+    FormRow(AccountText.section) { _ in
+      Button(store.signedIn ? "ACCOUNT" : AccountText.signIn, action: model.openAccount)
+        .buttonStyle(WoodButton(side: 10))
+        .accessibilityIdentifier("settings-account")
+    }
+    Text(
+      store.account.map { a in a.card.map { "Signed in as \($0.name)." } ?? AccountText.signedInAs(a.email) }
+        ?? AccountText.signedOut
+    )
+    .helperText()
   }
 }

@@ -47,6 +47,19 @@ public struct PitchLink: Equatable, Sendable {
   }
 }
 
+/// Where a pitch gets the signed-in player's card (2.1; the app's `CardKeeper`): the
+/// token for a join now (never waited on), and a new one when the pitch said it expired.
+public struct PitchCards {
+  public let current: @MainActor () -> String?
+  public let renew: @MainActor () async -> String?
+  public init(current: @escaping @MainActor () -> String?, renew: @escaping @MainActor () async -> String?) {
+    self.current = current
+    self.renew = renew
+  }
+}
+
+@MainActor final class CardRenewal { var at: Date? }
+
 public struct PitchMember: Identifiable, Equatable {
   public let id, name: String
   public let connected, host, you: Bool
@@ -54,6 +67,10 @@ public struct PitchMember: Identifiable, Equatable {
   /// The member's throw (engine 1.3, `me.throw`), nil where the lobby's engine has none;
   /// Standard when the member names none.
   public var throwLevel: String? = nil
+  /// A signed-in member's card (revision 3, PROTOCOL.md section 3b): its king and
+  /// country beside the name, and a signed-in mark. Nil for a guest, and always on
+  /// revision 2.
+  public var card: MemberCard? = nil
 }
 
 /// A computer seat in the lobby (engine 0.17, docs/PITCH.md "Computer seats"): its id
@@ -278,7 +295,8 @@ public enum LobbyEntry: Identifiable, Equatable {
     observerStore: any MemberIDStore = ObserverMemberIDStore.shared,
     timing: PitchClient.Timing = .init(), defaults: UserDefaults = .standard,
     api: PitchAPI? = nil, identities: (any PitchIdentityStore)? = nil, reveals: (any PitchRevealStore)? = nil,
-    factory: PitchClient.Factory? = nil, catalog: EngineCatalog = .bundled
+    factory: PitchClient.Factory? = nil, catalog: EngineCatalog = .bundled,
+    cards: PitchCards? = nil
   ) throws {
     self.link = link
     self.api = api
@@ -300,6 +318,24 @@ public enum LobbyEntry: Identifiable, Equatable {
       store: store.joining(observing: link.observe, observer: observerStore),
       observing: link.observe, create: create, timing: timing, identities: identities,
       factory: factory ?? { WebSocketTransport(request: $0) })
+    // revision 3 (2.1): the signed-in player's card on every join (PROTOCOL.md 3b)
+    if let cards {
+      client.speaksCards = true
+      client.card = cards.current
+      let last = CardRenewal()
+      client.onCard = { [weak client] taken, why in
+        guard let client else { return }
+        // an expired card: a new one, and the pitch joined again with it, at most once a
+        // minute (a device clock far off would otherwise rejoin for ever)
+        guard !taken, why == "expired", !client.observing else { return }
+        if let at = last.at, Date().timeIntervalSince(at) < 60 { return }
+        last.at = Date()
+        Task { @MainActor [weak client] in
+          guard let token = await cards.renew(), token.hasPrefix("tw1."), let client else { return }
+          if client.cardStatus?.why == "expired" { client.rejoin() }
+        }
+      }
+    }
     controller = try PitchController(pitch: client, engines: engines)
     // (engine 1.7.0) the pitch's engine computes throws a slice a frame, pumped by `tick`
     controller.slicing = true
@@ -558,7 +594,8 @@ public enum LobbyEntry: Identifiable, Equatable {
         connected: m["connected"]?.bool == true, host: pitch.host == id, you: id == pitch.you,
         side: a.contains(id) ? "A" : b.contains(id) ? "B" : nil,
         throwLevel: takesThrow
-          ? (id == pitch.you ? throwLevel : (m["me"]?["throw"]?.string ?? ThrowChoice.standard)) : nil)
+          ? (id == pitch.you ? throwLevel : (m["me"]?["throw"]?.string ?? ThrowChoice.standard)) : nil,
+        card: pitch.speaksCards ? MemberCard.of(m) : nil)
     }
     isOpen = l["open"]?.bool == true
     pitchName = PitchNaming.shown(controller.engines.newest, doc: doc)

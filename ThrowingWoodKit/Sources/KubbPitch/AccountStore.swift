@@ -1,0 +1,97 @@
+import Foundation
+import Observation
+
+/// The device's sign-in, one for the app (the web's accountSection state): the account
+/// once the api has answered, the card for the pitch, and the hooks other parts hang on
+/// a sign-in and a sign-out (Watch a pitch takes its push token off the account first).
+/// Accounts show only while /versions.json's `social.accounts` is exactly true (`isOn`).
+@Observable @MainActor public final class AccountStore {
+  @ObservationIgnored public let api: AccountAPI
+  @ObservationIgnored public let cards: CardKeeper
+  /// The account, nil when signed out (or not yet checked: see `checked`).
+  public private(set) var account: Account?
+  /// The api has answered once since launch (or the device holds no session at all).
+  public private(set) var checked = false
+  /// The last call could not reach the api (the kept session stays; the next check asks again).
+  public private(set) var unreachable = false
+  /// Accounts are on (`social.accounts`); off shows nothing about them anywhere.
+  public var isOn = false
+  /// Run, in order, before a sign-out, a sign-out everywhere or a deleted account, while
+  /// the session still works.
+  @ObservationIgnored public var willSignOut: [@MainActor () async -> Void] = []
+  /// Run after every sign-in, with the account.
+  @ObservationIgnored public var didSignIn: [@MainActor (Account) -> Void] = []
+  /// Run whenever the card changes (saved, or signed in or out): the pitch's name follows it.
+  @ObservationIgnored public var cardChanged: [@MainActor (AccountCard?) -> Void] = []
+
+  public init(api: AccountAPI) {
+    self.api = api
+    cards = CardKeeper(api: api)
+    if !api.holdsSession {
+      checked = true
+      cards.forget()
+    }
+  }
+
+  public var signedIn: Bool { account != nil }
+
+  /// Ask the api who this device is (at launch, and when the app comes back).
+  public func refresh() async {
+    guard api.holdsSession else {
+      set(nil)
+      checked = true
+      return
+    }
+    do {
+      set(try await api.me())
+      unreachable = false
+      if account?.card != nil { await cards.ensure() }
+    } catch {
+      unreachable = true
+    }
+    checked = true
+  }
+
+  /// A sign-in the sheet finished: kept, the card asked for, the hooks told.
+  public func signedIn(_ account: Account) {
+    cards.allow()
+    set(account)
+    checked = true
+    for hook in didSignIn { hook(account) }
+    Task { await cards.renew() }
+  }
+
+  /// The api answered a new account (card or newsletter saved).
+  public func update(_ account: Account) {
+    let cardMoved = account.card != self.account?.card
+    set(account)
+    if cardMoved { Task { await cards.renew() } }
+  }
+
+  public func saveCard(name: String, king: String, city: AccountCity) async throws {
+    update(try await api.saveCard(name: name, king: king, city: city))
+  }
+
+  public func setNewsletter(_ on: Bool) async throws {
+    update(try await api.setNewsletter(on))
+  }
+
+  public func signOut(everywhere: Bool = false) async throws {
+    for hook in willSignOut { await hook() }
+    defer { set(nil) }
+    try await api.signOut(everywhere: everywhere)
+  }
+
+  public func remove() async throws {
+    for hook in willSignOut { await hook() }
+    try await api.remove()
+    set(nil)
+  }
+
+  private func set(_ next: Account?) {
+    let before = account?.card
+    account = next
+    if next == nil { cards.forget() }
+    if next?.card != before { for hook in cardChanged { hook(next?.card) } }
+  }
+}

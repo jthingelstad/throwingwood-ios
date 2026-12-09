@@ -28,6 +28,23 @@ import Foundation
   ]
   /// The protocol revision this client speaks (PROTOCOL.md section 3a): every `join` says it.
   public static let revision = 2
+  /// The revision that carries player cards (PROTOCOL.md section 3b; the 2.1 apps).
+  public static let revisionCards = 3
+  /// Speak revision 3 (2.1, while /versions.json's `social.pitches` is on): every `join`
+  /// says `rev: 3`, and a player's join shows `card` when there is one. Off, every join
+  /// is the 2.0 app's revision 2, byte for byte.
+  public var speaksCards = false
+  /// The signed-in player's card token for the next join (`CardKeeper.current`), or nil
+  /// to join as a guest. Read on every join, never waited on.
+  public var card: (@MainActor () -> String?)?
+  /// `joined.card` (revision 3): whether the card shown was taken, and why not
+  /// (`expired`, `invalid`, `name`, `off`). Nil when the join showed none.
+  public private(set) var cardStatus: (taken: Bool, why: String?)?
+  /// Told after each `joined` whose join showed a card (PROTOCOL.md section 12 item 16:
+  /// on `expired`, ask for a new card and `rejoin()`).
+  public var onCard: (@MainActor (_ taken: Bool, _ why: String?) -> Void)?
+  /// The revision the pitch answered on the last `joined` (2 or 3).
+  public private(set) var joinedRevision = 2
   /// A member id the pitch takes: 8 to 40 of `A-Z a-z 0-9 _ -`.
   nonisolated public static func validMember(_ id: String) -> Bool {
     id.range(of: "^[A-Za-z0-9_-]{8,40}$", options: .regularExpression) != nil
@@ -295,12 +312,22 @@ import Foundation
     if version > 0 { fields.append(("v", .int(version))) }
     if let at = cursor?() { fields += [("n", .int(at.n)), ("seq", .int(at.seq))] }
     if create { fields.append(("create", .bool(true))) }
-    fields.append(("rev", .int(Self.revision)))
+    fields.append(("rev", .int(speaksCards ? Self.revisionCards : Self.revision)))
+    if speaksCards, !observing, let token = card?(), token.hasPrefix("tw1."), token.count <= 1600 {
+      fields.append(("card", .string(token)))
+    }
     if let key { fields.append(("key", .string(key))) }
     return .object(fields)
   }
 
-  private func disconnected(_ gen: Int) {
+  /// Join again on a new socket now (a card renewed): the member and its state stay, and
+  /// a write in flight is settled by the next `joined`, as after any drop.
+  public func rejoin() {
+    guard !stopped, status != .replaced, status != .closed else { return }
+    disconnected(generation, now: true)
+  }
+
+  private func disconnected(_ gen: Int, now: Bool = false) {
     guard generation == gen, !stopped else { return }
     generation += 1
     socket?.close()
@@ -319,7 +346,9 @@ import Foundation
     for id in Array(starts.keys) { finish(&starts, id, .failure(PitchError("uncertain"))) }
     setStatus(joinedOnce ? .reconnecting : .connecting)
     let delay =
-      attempt == 0
+      now
+      ? Duration.zero
+      : attempt == 0
       ? timing.firstRetry * Double.random(in: 0..<1)
       : min(timing.retry * pow(2, Double(min(attempt - 1, 8))), timing.retryMax) * Double.random(in: 0.75...1.25)
     attempt += 1
@@ -426,6 +455,13 @@ import Foundation
         }
         key = minted
         identities?.save(pitch: code, observing: observing, PitchIdentity(member: you, key: key))
+        joinedRevision = msg["rev"]?.int ?? Self.revision
+        // revision 3: whether the card was taken (PROTOCOL.md section 3b)
+        if let c = msg["card"], c.kind == .object {
+          cardStatus = (c["taken"]?.bool == true, c["why"]?.string)
+        } else {
+          cardStatus = nil
+        }
       }
       resyncing = false
       lastJoin = msg
@@ -460,6 +496,7 @@ import Foundation
       if !waitLog { emit(.state) }
       emit(.members)
       if t == "joined" {
+        if let c = cardStatus { onCard?(c.taken, c.why) }
         for entry in outbox { enqueue(entry.frame) }
         let waits = afterJoin
         afterJoin.removeAll()
