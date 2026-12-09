@@ -31,7 +31,12 @@ struct PlayingNowSection: View {
       } else {
         older(list)
       }
-      if model.socialOn(.pitches), model.account.isOn { nearBox }
+      if model.socialOn(.pitches), model.account.isOn {
+        nearBox
+        // the web's order: near me, then the pitches you watch, each with OPEN and STOP
+        // (auto-watch: every pitch played on is watched, so STOP must be on home too)
+        WatchingSection(model: model)
+      }
     }
     .task(id: model.account.signedIn) { await lookNear() }
     .task(id: phase) {
