@@ -297,8 +297,12 @@ the owner puts the old rule back, the table comes back with it.
 
 ## Internal testers
 
-Each TestFlight upload first runs the complete Mac suite on the exact commit
-being released. The run log stays in the build's folder under
+Each TestFlight upload first asks App Store Connect whether the platform
+already has this build number (the commit count), and stops if it does: the
+commit is already in TestFlight. Then it runs the complete Mac suite on the
+exact commit being released, in three lanes at once (Debug kit tests; the
+optimized kit build and tests; the iPhone app and its UI tests), then the libm
+scan. The run log stays in the build's folder under
 `build/testflight/`. The upload posts a successful `release-tests` status on
 that commit after export succeeds. If GitHub is unavailable at that point,
 the script prints the status command to retry on its own. App Store promotion
