@@ -13,15 +13,25 @@ struct PlayingNowSection: View {
   @Environment(\.scenePhase) private var phase
   @State private var list: OpenList?
   @State private var failed = false
+  /// Pitches near me (2.1): the device's point once the player gave it, the list, and
+  /// what the box says.
+  @State private var here: PitchPoint?
+  @State private var near: [NearPitch] = []
+  @State private var nearHow = ""
+  @State private var nearSaid = ""
+  @State private var locating = false
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       Divider().padding(.vertical, 4)
-      if let list, list.isPlayingNow {
+      // 2.1's sections only while versions.json's `social.pitches` is on
+      if let list, list.isPlayingNow, model.socialOn(.pitches) {
         playingNow(list)
       } else {
         older(list)
       }
+      if model.socialOn(.pitches), model.account.isOn { nearBox }
     }
+    .task(id: model.account.signedIn) { await lookNear() }
     .task(id: phase) {
       guard phase == .active else { return }
       while !Task.isCancelled {
@@ -60,6 +70,59 @@ struct PlayingNowSection: View {
           QuietButton(PlayingNow.watch) { open(g.pitch, observe: true) }
         }
       }
+    }
+  }
+
+  /// Pitches near me (the web's playing-now.js): listed pitches nearest the device's
+  /// point (asked only on USE MY LOCATION, or used at once when already allowed), else
+  /// nearest the signed-in card's city; with neither, USE MY LOCATION alone.
+  @ViewBuilder private var nearBox: some View {
+    Text(PlaceWords.nearTitle).font(displayFont(22, relativeTo: .title3))
+    Text(PlaceWords.nearLead).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+    if !nearHow.isEmpty { Text(nearHow).font(.subheadline) }
+    ForEach(near) { p in
+      row([p.name ?? PlayingNow.aPitch, PlaceWords.nearLine(p)].joined(separator: " · ")) {
+        Button(PlayingNow.open) { open(p.code, observe: false) }.buttonStyle(WoodButton())
+      }
+    }
+    if !nearSaid.isEmpty { Text(nearSaid).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+    if here == nil {
+      Button(PlaceWords.nearUse) { useHere() }.buttonStyle(WoodButton()).disabled(locating)
+    }
+  }
+
+  private func useHere() {
+    locating = true
+    Task { @MainActor in
+      defer { locating = false }
+      do {
+        here = try await DeviceLocation.shared.locate()
+        await lookNear()
+      } catch {
+        nearSaid = (error as? PitchError)?.code == "denied" ? PlaceWords.nearDenied : PlaceWords.nearNoFix
+      }
+    }
+  }
+
+  private func lookNear() async {
+    guard model.socialOn(.pitches), model.account.isOn else { return }
+    // already allowed on this device: no question, its point
+    if here == nil, DeviceLocation.shared.allowed { here = try? await DeviceLocation.shared.locate() }
+    guard here != nil || model.account.signedIn else {
+      near = []
+      nearHow = ""
+      nearSaid = PlaceWords.nearAsk
+      return
+    }
+    do {
+      near = try await model.account.api.near(here)
+      nearHow = here != nil ? PlaceWords.nearByHere : PlaceWords.nearByCity
+      nearSaid = near.isEmpty ? PlaceWords.nearNone : ""
+    } catch {
+      near = []
+      nearHow = ""
+      let code = (error as? PitchError)?.code
+      nearSaid = code == "bad-place" || code == "signed-out" ? PlaceWords.nearAsk : PlaceWords.offline
     }
   }
 
@@ -112,7 +175,7 @@ struct PlayingNowSection: View {
     } catch {
       // a list already shown stays; before one, the screen says it could not be loaded
       failed = true
-      if list?.isPlayingNow != true { list = nil }
+      if list?.isPlayingNow != true || !model.socialOn(.pitches) { list = nil }
     }
   }
   private func open(_ code: String, observe: Bool) {

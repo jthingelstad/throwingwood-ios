@@ -1004,6 +1004,30 @@ would otherwise come back as a host that never acts, and the pitch would stall
   host's SPIN AGAIN (SPIN A NAME on a pitch made before) turns both words and says
   "This pitch is Kelp Cove." once to VoiceOver. A house pitch is never renamed.
 
+## Pitch places and Pitches near me
+
+2.1 (the web's src/ui/pitch-place.js and playing-now.js, their words; backend/api/API.md
+"Pitch places" and "Pitches near me"), while accounts and `social.pitches` are on. A
+pitch's place is a point (Jamie, 2026-12-09), never a town.
+
+- **Where.** `DeviceLocation`: CoreLocation when in use, reduced accuracy, one fix,
+  asked only when the player taps USE MY LOCATION (or used at once where iOS already
+  allows it), rounded to 0.01 degree (`PitchPoint`) before anything sees it. Without it,
+  a town from the api's city search gives its point, and Near me uses the card's city.
+- **The place** (`PitchPlacePanel`, in the lobby, never on a house pitch): its line for
+  everyone, SET ITS PLACE for a signed-in player: a name from the scene's words with
+  SHUFFLE, USE MY LOCATION or a town, listed or not. The api takes it only from the
+  pitch's maker, proved by `PitchClient.makerProof()` (sha256 of the member key's
+  sentence; the key never leaves the device).
+- **Pitches near me** (in Playing now): listed pitches nearest the device's point, else
+  the card's city ("Kelp Cove · 3 km · 1 regular · 1 game", OPEN); with neither, USE MY
+  LOCATION alone.
+- **Player cards** in the lobby: a signed-in member's king, its country and a ✓ beside
+  the name (the web's memberRow).
+
+The social switches: Playing now's 2.1 sections need `social.pitches`; a pitch's own name
+needs `accounts` and `names` (the web's `namesOn`). The bot words are not switched.
+
 ## Bots
 
 2.1 says "bot" where the app said "computer" (Jamie, 2026-12-08; the web's

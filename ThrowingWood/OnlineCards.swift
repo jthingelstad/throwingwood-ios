@@ -344,6 +344,12 @@ struct LobbyCard: View {
     if let series = online.lobbySeries {
       Text(series).font(bodyFont(16, .bold)).fixedSize(horizontal: false, vertical: true)
     }
+    // the pitch's place (2.1, signed-in parts while accounts and `social.pitches` are on;
+    // a house pitch has none)
+    if model.account.isOn, model.socialOn(.pitches), online.houseLevel == nil {
+      Rule()
+      PitchPlacePanel(model: model, online: online)
+    }
     if let line = online.engineLine, line != online.note { Text(line).font(bodyFont(16, .bold)) }
     if !online.note.isEmpty { Text(online.note).font(bodyFont(16, .bold)) }
     if !online.isHost {
@@ -355,6 +361,17 @@ struct LobbyCard: View {
       Image(systemName: m.connected ? "circle.fill" : "circle").font(.caption2)
         .accessibilityLabel(m.connected ? "Connected" : "Away")
       Text(m.name).font(bodyFont(16, .semibold))
+      if let card = m.card {
+        // a signed-in player's card (2.1, revision 3; the web's lobby.js memberRow): the
+        // king and the country beside the name, and a signed-in mark
+        let words = [KingNames.name(card.king).map(AccountText.kingOf), card.country.isEmpty ? nil : card.country]
+          .compactMap { $0 }
+        if !card.king.isEmpty { KingPicture(king: card.king, size: 20).accessibilityHidden(true) }
+        if !words.isEmpty {
+          Text(" · " + words.joined(separator: " · ")).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)
+        }
+        Text("✓").font(bodyFont(14, .bold)).accessibilityLabel(PlayingNow.signedIn)
+      }
       if let level = m.throwLevel {
         // the web's roster words: " · Easy throw" (Standard shows nothing)
         Text(" · \(ThrowChoice.name(level)) throw").font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)

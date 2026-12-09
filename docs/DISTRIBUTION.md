@@ -477,8 +477,12 @@ add **Contact Info — Email Address**, linked, used for **App Functionality** (
 and **Developer's Advertising or Marketing** (the newsletter, only when its box is
 ticked), not used for tracking; and **Location — Coarse Location**, linked, **App
 Functionality**: the player card's city, picked from the api's search (rounded to 0.1
-degree), which pitches near me read. The app asks for no device location. The manifest
-says both (`PrivacyManifestTests`). An account is deleted in the app (DELETE ACCOUNT on
+degree), which pitches near me read, and the device's approximate location when the
+player taps USE MY LOCATION (Jamie, 2026-12-09): asked when in use only, at reduced
+accuracy, rounded to 0.01 degree before it is sent, for Pitches near me (used for the
+search, not kept) and a pitch's place (kept with the place, told only to its maker;
+`NSLocationWhenInUseUsageDescription` says so). The manifest says both
+(`PrivacyManifestTests`). An account is deleted in the app (DELETE ACCOUNT on
 the account card), as App Review requires of an app that makes one. The Apple TV and
 Vision Pro apps make no account.
 

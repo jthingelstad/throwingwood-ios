@@ -100,6 +100,8 @@ public enum PlayingNow {
   /// The bot mark beside a bot seat's name, and what VoiceOver says for it.
   public static let bot = "BOT"
   public static let botSpoken = "bot"
+  /// A signed-in member's mark beside its card in the lobby.
+  public static let signedIn = "Signed in"
 
   /// A house pitch's mark in its lobby: "HOUSE · CLUB".
   public static func houseTag(_ level: String) -> String { "HOUSE · \(Self.level(level).uppercased())" }
