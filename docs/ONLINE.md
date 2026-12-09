@@ -1046,6 +1046,51 @@ n's replay on that link; the api's `GET replay?pitch=&n=`).
   link): that game's replay in the same sheet, never a join (`GameModel.join`). A pitch
   link without `#<n>` joins as before.
 
+## Watch a pitch and badges (2.1)
+
+The web's 1.47.0 is the reference (its backend/api/API.md "Watch a pitch" and "Badges",
+docs/CLIENT.md "Badges"); the plan is "Throwing Wood: Accounts, Pitches and Badges"
+(Jamie, 2026-12-08). Both need a signed-in account (the account client, `AccountStore`)
+and go through its one door, `AccountAPI.send`. Neither is offered in Kid mode, on a
+sealed pitch or to a watcher.
+
+**Watch a pitch** (KubbPitch `Watch.swift`, the app's `PushAlerts.swift`). WATCH THIS PITCH
+sits in the lobby (and in a pitch's place panel once it has one); "Pitches you watch"
+(`WatchingSection`) lists the account's pitches with OPEN and Stop. The list is the
+account's (`account/watch`), at most 50. The first tap of WATCH asks for alerts, never at
+launch; a player who says no still watches and is told alerts are off. With alerts
+allowed and signed in, the device's APNs token goes to the account (`PUT account/device {
+token, platform: "ios", sandbox? }`), at most once per account and token, and again at a
+launch that brings a new one; `sandbox` is true only for a build whose embedded profile
+says `aps-environment` `development` (an Xcode build; TestFlight and the App Store carry
+none). Before signing out or deleting the account, the token comes off it (`DELETE
+account/device`). An alert ("2 players on Driftwood Cove (Club). Tap to join.") carries its
+pitch's code as `pitch`: tapping it opens that pitch as its link does. While the app is
+open an alert shows as a banner, unless it is about the pitch on the screen. The Apple TV
+and the Vision Pro get no alerts.
+
+**The badge moment** (KubbPitch `Badges.swift`, the app's `BadgeMoment.swift`). After the
+winner card shows, while versions.json's `social` names `accounts` and `badges`, for a
+match on an engine with badges (2.1 and later): the match's facts are worked out on a fresh
+engine of its own release off the main thread (`badges.facts`), counted on top of what each
+person is known to have (yours from `account/badges`, the others' from their cards), and
+`badges.diff` says what is new. Each card with something new turns over in turn, yours
+first, in the engine's words ("Triple, Club"); bots sit out; a match with nothing new shows
+nothing. SKIP closes it, the winner card's go (REMATCH, PLAY AGAIN, NEXT GAME) is on it,
+and it moves to the next card by itself after 2.6 seconds (not past your own sign-in, not
+while VoiceOver runs). A guest's card is faded; on your own, "Sign in to keep these" opens
+the sign-in sheet, then keeps the match: a pitch's by `POST account/claim { pitch, n, proof
+}` (the proof is sha256 of "throwing-wood seat <code> <n> <member key>"; the key, from the
+Keychain, never leaves the device; `not-yet` is asked again four times), a solo match by
+sending it with the session. A signed-in player on a pitch whose join carried no card is
+claimed quietly at the match's end.
+
+**A signed-in player's solo matches are sent** (the plan's "How a badge is kept": games on
+a device earn Throws and Matches, Jamie, 2026-12-08): at the winner card of a finished,
+complete, non-Kid match on 2.1 or later, `POST game { g: { mode: "solo", client: "ios",
+engine, start, actions, hashes } }` with the session. A guest's solo matches stay on the
+device as before; practice is never sent.
+
 ## An iPad as the pitch display
 
 The owner, 2026-12-04: "I do also want to bring the kiosk option to iPad so friends could

@@ -1,0 +1,183 @@
+import Foundation
+import KubbEngine
+import Testing
+
+@testable import KubbPitch
+
+/// Watch a pitch and badges (Throwing Wood 2.1; the web's backend/api/API.md "Watch a
+/// pitch" and "Badges", src/net/badges.js): the calls as the api takes them, the seat
+/// proof, and the badge moment worked out on the engine.
+@Suite struct WatchBadgesTests {
+  /// A fake account door: what was sent, and a canned answer (or refusal) by path.
+  final class Door: @unchecked Sendable {
+    var sent: [(path: String, method: String, body: String?)] = []
+    var answers: [String: Result<String, PitchError>] = [:]
+    var refusals: [PitchError] = []
+    var send: WatchCalls.Send {
+      { [self] path, method, body in
+        sent.append((path, method, body?.ascii))
+        if !refusals.isEmpty { throw refusals.removeFirst() }
+        switch answers[path] ?? .success("{}") {
+        case .success(let text): return try JSONNode.parse(text)
+        case .failure(let e): throw e
+        }
+      }
+    }
+  }
+
+  // ---------- Watch a pitch ----------
+
+  @Test func watchCallsAreTheApis() async throws {
+    let door = Door()
+    door.answers["account/watch"] = .success(
+      #"{"watching":[{"code":"23456789ab","name":"Driftwood Cove","scene":"beach","at":5},{"code":"BAD"},{"code":"3456789abc","name":null,"scene":null,"at":6}]}"#
+    )
+    let calls = WatchCalls(send: door.send)
+    let list = try await calls.watching()
+    #expect(list == [
+      WatchedPitch(code: "23456789ab", name: "Driftwood Cove", scene: "beach", at: 5),
+      WatchedPitch(code: "3456789abc", name: nil, scene: nil, at: 6),
+    ])
+    try await calls.watch("23456789ab")
+    try await calls.unwatch("23456789ab")
+    try await calls.register(token: "ab01", sandbox: true)
+    try await calls.register(token: "ab01", sandbox: false)
+    try await calls.forget(token: "ab01")
+    #expect(door.sent.map(\.path) == [
+      "account/watch", "account/watch/23456789ab", "account/watch/23456789ab", "account/device",
+      "account/device", "account/device",
+    ])
+    #expect(door.sent.map(\.method) == ["GET", "PUT", "DELETE", "PUT", "PUT", "DELETE"])
+    #expect(door.sent[3].body == #"{"token":"ab01","platform":"ios","sandbox":true}"#)
+    #expect(door.sent[4].body == #"{"token":"ab01","platform":"ios"}"#)
+    #expect(door.sent[5].body == #"{"token":"ab01"}"#)
+    await #expect(throws: PitchError("bad-pitch")) { try await calls.watch("../account") }
+  }
+
+  @Test func pushTokensAndPayloads() {
+    #expect(PushToken.hex(Data([0x00, 0xab, 0x10, 0xff])) == "00ab10ff")
+    // the api's push: { aps: {...}, pitch } (backend/api/accounts-services.mjs apnsRequest)
+    #expect(PushToken.pitch(["aps": ["alert": ["body": "2 players"]], "pitch": "23456789ab"]) == "23456789ab")
+    #expect(PushToken.pitch(["pitch": "nope"]) == nil)
+    #expect(PushToken.pitch([:]) == nil)
+    let profile = { (env: String) in
+      Data("junk<plist><dict><key>Entitlements</key><dict><key>aps-environment</key>\n\t<string>\(env)</string></dict></dict></plist>junk".utf8)
+    }
+    #expect(PushToken.sandbox(profile: profile("development")))
+    #expect(!PushToken.sandbox(profile: profile("production")))
+    #expect(!PushToken.sandbox(profile: nil))
+    #expect(!PushToken.sandbox(profile: Data("<key>get-task-allow</key><true/>".utf8)))
+  }
+
+  @Test func watchWordsAreTheWebs() {
+    #expect(WatchWords.watchPitch == "WATCH THIS PITCH")
+    #expect(WatchWords.note(device: "iPhone") == "Your iPhone tells you when someone joins.")
+    #expect(WatchWords.refusal("too-many").contains("50"))
+    #expect(WatchWords.refusal("anything") == WatchWords.offline)
+  }
+
+  // ---------- badges ----------
+
+  @Test func seatProofIsTheApis() {
+    // sha256 hex of "throwing-wood seat <code> <n> <key>" (backend/api/API.md "Claiming a match")
+    #expect(
+      Badges.seatProof(code: "23456789ab", n: 3, key: "k3y")
+        == "c27dfb3a59323feee86727f58ca168181691c3127a818ecac782b1e02cfaeef0")
+  }
+
+  @Test func engineAndDay() {
+    #expect(Badges.engineHas("2.1.0"))
+    #expect(Badges.engineHas("2.1"))
+    #expect(Badges.engineHas("3.0.0"))
+    #expect(!Badges.engineHas("1.13.13"))
+    #expect(!Badges.engineHas("2.0.4"))
+    #expect(!Badges.engineHas(nil))
+    #expect(Badges.today(Date(timeIntervalSince1970: 1_796_774_399)) == "2026-12-08")
+    #expect(Badges.today(Date(timeIntervalSince1970: 1_796_774_400)) == "2026-12-09")
+  }
+
+  @Test func knownFromTheListAndACard() throws {
+    let list = try JSONNode.parse(
+      #"{"badges":[{"id":"played","count":12,"level":"club","earned":{}},{"id":"triple","count":0,"level":null}],"levels":2,"adornment":0}"#
+    )
+    #expect(Badges.known(list) == ["played": BadgeCount(12, 2), "triple": BadgeCount(0, 0)])
+    #expect(Badges.known(try JSONNode.parse(#"{"played":[3,1],"odd":[1]}"#)) == ["played": BadgeCount(3, 1)])
+    #expect(Badges.known(nil).isEmpty)
+  }
+
+  @Test func mineAndClaim() async throws {
+    let door = Door()
+    door.answers["account/badges"] = .success(#"{"badges":[{"id":"played","count":1,"level":"beginner"}],"levels":1,"adornment":0}"#)
+    let calls = BadgeCalls(send: door.send)
+    #expect(try await calls.mine() == MyBadges(known: ["played": BadgeCount(1, 1)], levels: 1, adornment: 0))
+    door.answers["account/badges"] = .failure(PitchError("signed-out"))
+    #expect(try await calls.mine() == nil)
+
+    // not-yet is asked again; the proof goes, the key never
+    door.refusals = [PitchError("not-yet"), PitchError("not-yet")]
+    door.answers["account/claim"] = .success(#"{"claimed":true,"pending":false,"badges":[],"levels":0,"adornment":0}"#)
+    let answer = try await calls.claim(pitch: "23456789ab", n: 3, key: "k3y", pause: { _ in })
+    #expect(answer.pending == false)
+    let claims = door.sent.filter { $0.path == "account/claim" }
+    #expect(claims.count == 3)
+    #expect(claims[0].method == "POST")
+    #expect(
+      claims[0].body
+        == #"{"pitch":"23456789ab","n":3,"proof":"c27dfb3a59323feee86727f58ca168181691c3127a818ecac782b1e02cfaeef0"}"#)
+    #expect(claims.allSatisfy { $0.body?.contains("k3y") == false })
+
+    door.refusals = [PitchError("claimed")]
+    #expect(try await calls.claim(pitch: "23456789ab", n: 3, key: "k3y", pause: { _ in }).pending == false)
+    door.refusals = [PitchError("not-yours")]
+    await #expect(throws: PitchError("not-yours")) {
+      try await calls.claim(pitch: "23456789ab", n: 3, key: "k3y", pause: { _ in })
+    }
+  }
+
+  /// A match of bots, played on this release's engine as a pitch keeps it (the engine's
+  /// tests/node/badges.test.mjs `record`).
+  static func botMatch(_ engine: Engine) throws -> MomentInputs {
+    let setup = #"{"seed":12,"cpu":"both","computer":"pro","raising":"auto","mode":"match","start":{"year":2027,"month":1,"day":5,"hour":19,"min":0},"teams":{"A":{"name":"North","players":[{"name":"Alex"}]},"B":{"name":"South","players":[{"name":"Sam"}]}}}"#
+    _ = try engine.call("new", json: setup)
+    let h0 = try engine.hash()
+    let start = try engine.call("snapshot")
+    var log: [(a: JSONText, h: String?)] = []
+    for _ in 0..<60 {
+      let r = try JSONNode.parse(try engine.call("cpuPlay", json: "{}"))
+      for st in r["steps"]?.items ?? [] { log.append((st["a"]!.raw, st["h"]?.string)) }
+      if r["need"]?["kind"]?.string == "over" { return MomentInputs(start: start, h0: h0, log: log) }
+    }
+    throw PitchError("the match did not end")
+  }
+
+  @Test func theMomentOnTheEngine() throws {
+    let played = try Self.botMatch(Engine(appVersion: "0.0-test"))
+    let fresh = try Engine(appVersion: "0.0-test")
+    // bots sit out
+    #expect(try Badges.moment(engine: fresh, inputs: played, where: "pitch", date: "2027-01-05", players: []).isEmpty)
+    // the same seats as people's: a first match is Played, Beginner; yours first
+    let seats = [
+      MomentSeat(side: "A", seat: 1, name: "Alex", me: false, guest: true),
+      MomentSeat(side: "B", seat: 1, name: "Sam", me: true, guest: false),
+    ]
+    let cards = try Badges.moment(
+      engine: fresh, inputs: played, where: "pitch", date: "2027-01-05", players: seats, botsAsPeople: true)
+    #expect(cards.map(\.name) == ["Sam", "Alex"])
+    #expect(cards.allSatisfy { $0.changes.contains { $0.id == "played" && $0.to == "beginner" } })
+    #expect(cards.allSatisfy(\.hasNews))
+    // known already at Beginner: nothing new for Played
+    let known = seats.map { s -> MomentSeat in
+      var s = s
+      s.known = ["played": BadgeCount(1, 1)]
+      return s
+    }
+    let again = try Badges.moment(
+      engine: fresh, inputs: played, where: "pitch", date: "2027-01-05", players: known, botsAsPeople: true)
+    #expect(again.allSatisfy { !$0.changes.contains { $0.id == "played" } })
+    #expect(Badges.changeWords(cards[0].changes.first { $0.id == "played" }!).hasSuffix(", Beginner"))
+    // a log the engine cannot rebuild: no moment, no error
+    var broken = played
+    broken.log.removeLast()
+    #expect(try Badges.moment(engine: fresh, inputs: broken, where: "pitch", date: "2027-01-05", players: seats).isEmpty)
+  }
+}

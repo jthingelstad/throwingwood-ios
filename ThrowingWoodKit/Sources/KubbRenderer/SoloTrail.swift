@@ -52,6 +52,10 @@ public struct FinishedSoloMatch {
   /// The first snapshot the log starts from, exactly as the engine wrote it.
   public let start: String
   let entries: [TrailEntry]
+  /// Every action from the first snapshot, and the engine's hash after each (the badge
+  /// moment's facts and a signed-in player's `game`, BadgeMoment.swift).
+  public var actions: [JSONText] { entries.map(\.action) }
+  public var hashes: [String] { entries.map(\.hash) }
 
   /// The replay's log as `replayLoad` takes it: `{ "a": <action> }` each, no hashes.
   public var log: [JSONText] { entries.map { JS.object([("a", .raw($0.action))]).json } }

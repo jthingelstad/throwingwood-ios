@@ -1968,6 +1968,16 @@ import KubbEngine
     return ReelMatch(n: head.n, hash: head.h)
   }
 
+  /// The finished match as the badge moment works it out (`Badges.moment`, Throwing Wood
+  /// 2.1): its first snapshot (or the options it was made from), the hash before the first
+  /// action and every action with the hash after it. Nil until the match is over here with
+  /// nothing outstanding, and when this member does not hold it from its start.
+  public var finishedInputs: MomentInputs? {
+    guard let head, head.over, outstanding.isEmpty, let h0, startSnap != nil || startSetup != nil else { return nil }
+    return MomentInputs(
+      start: startSnap, setup: startSnap == nil ? startSetup : nil, h0: h0, log: log.map { ($0.a, Optional($0.h)) })
+  }
+
   /// Take a user action only in this member's seat. The engine validates the action.
   /// True once it is applied and sent; the pitch's answer is never waited for.
   /// `reveal` (engine 1.5.0): the blind throw to go's reveal of the commitment `action`

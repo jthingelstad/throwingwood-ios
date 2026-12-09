@@ -1,0 +1,128 @@
+import Foundation
+
+// Watch a pitch (Throwing Wood 2.1; the plan's "Watch a pitch", Jamie, 2026-12-08; the
+// web's backend/api/API.md "Watch a pitch"): a signed-in player watches pitches, and when
+// someone comes to one's lobby their iPhone or iPad says so, "2 players on Driftwood Cove
+// (Club). Tap to join.", naming the pitch and how many are on it, never a player. The watch
+// list is the account's, so it follows the player to every device; the alert goes to every
+// iPhone and iPad the account registered (`account/device`). The Apple TV and the Vision
+// Pro get no alerts. Permission is asked on the first tap of WATCH, never at launch.
+
+/// A pitch the account watches (`account/watch`'s `watch`): its name and scene from the
+/// pitch's place, nil without one; `at` when it was watched (epoch ms).
+public struct WatchedPitch: Sendable, Equatable, Identifiable {
+  public let code: String
+  public let name: String?
+  public let scene: String?
+  public let at: Int?
+  public var id: String { code }
+  public init(code: String, name: String? = nil, scene: String? = nil, at: Int? = nil) {
+    self.code = code
+    self.name = name
+    self.scene = scene
+    self.at = at
+  }
+
+  static func read(_ node: JSONNode) -> WatchedPitch? {
+    guard let code = node["code"]?.string, WatchCalls.isCode(code) else { return nil }
+    return WatchedPitch(
+      code: code, name: node["name"]?.string, scene: node["scene"]?.string, at: node["at"]?.int)
+  }
+}
+
+/// The signed-in calls of Watch a pitch, through the account's one door (`AccountAPI.send`):
+/// `send(path, method, body)` with the session, a refusal thrown as its code.
+public struct WatchCalls: Sendable {
+  public typealias Send = @Sendable (_ path: String, _ method: String, _ body: JS?) async throws -> JSONNode
+  private let send: Send
+  public init(send: @escaping Send) { self.send = send }
+
+  /// A pitch code as the pitch server makes them (PitchAPI.checkCode's).
+  public static func isCode(_ code: String) -> Bool {
+    code.range(of: "^[2-9a-hjkmnp-z]{8,24}$", options: .regularExpression) != nil
+  }
+
+  /// `GET account/watch`: the pitches the account watches, in the api's order.
+  public func watching() async throws -> [WatchedPitch] {
+    let reply = try await send("account/watch", "GET", nil)
+    return (reply["watching"]?.items ?? []).compactMap(WatchedPitch.read)
+  }
+  /// `PUT account/watch/<code>`: watch it (again changes nothing; `too-many` past 50).
+  public func watch(_ code: String) async throws {
+    guard Self.isCode(code) else { throw PitchError("bad-pitch") }
+    _ = try await send("account/watch/\(code)", "PUT", nil)
+  }
+  /// `DELETE account/watch/<code>`.
+  public func unwatch(_ code: String) async throws {
+    guard Self.isCode(code) else { throw PitchError("bad-pitch") }
+    _ = try await send("account/watch/\(code)", "DELETE", nil)
+  }
+  /// `PUT account/device { token, platform: "ios", sandbox? }`: this iPhone or iPad's APNs
+  /// token for the signed-in account (a token belongs to one account: signed in to
+  /// another, it moves). `sandbox` for a build Xcode signed for development.
+  public func register(token: String, sandbox: Bool) async throws {
+    var fields: [(String, JS)] = [("token", .string(token)), ("platform", .string("ios"))]
+    if sandbox { fields.append(("sandbox", .bool(true))) }
+    _ = try await send("account/device", "PUT", .object(fields))
+  }
+  /// `DELETE account/device { token }`: before signing out, so a signed-out phone is told
+  /// nothing more.
+  public func forget(token: String) async throws {
+    _ = try await send("account/device", "DELETE", .object([("token", .string(token))]))
+  }
+}
+
+/// An APNs token as the api takes it: lower-case hex.
+public enum PushToken {
+  public static func hex(_ data: Data) -> String {
+    data.map { String(format: "%02x", $0) }.joined()
+  }
+
+  /// The pitch an alert is about: the push's `pitch` (backend/api/accounts-services.mjs
+  /// `apnsRequest`), when it is a pitch code.
+  public static func pitch(_ userInfo: [AnyHashable: Any]) -> String? {
+    guard let code = userInfo["pitch"] as? String, WatchCalls.isCode(code) else { return nil }
+    return code
+  }
+
+  /// Whether this build's signature asks for Apple's development push server: a build
+  /// Xcode signed carries an embedded profile whose `aps-environment` is `development`;
+  /// TestFlight and the App Store carry none and use production.
+  public static func sandbox(profile: Data?) -> Bool {
+    guard let profile else { return false }
+    let text = String(decoding: profile, as: UTF8.self)
+    guard let key = text.range(of: "<key>aps-environment</key>") else { return false }
+    let rest = text[key.upperBound...]
+    guard let open = rest.range(of: "<string>"), let close = rest.range(of: "</string>"),
+      open.upperBound <= close.lowerBound
+    else { return false }
+    return rest[open.upperBound..<close.lowerBound].trimmingCharacters(in: .whitespaces) == "development"
+  }
+}
+
+/// The words of Watch a pitch, the web's (src/net/finding.js `FIND_WORDS`), with the
+/// device's own name where the web says what an iPhone does.
+public enum WatchWords {
+  public static let watchPitch = "WATCH THIS PITCH"
+  public static let watchingPitch = "WATCHING"
+  public static func note(device: String) -> String { "Your \(device) tells you when someone joins." }
+  public static let watchingTitle = "Pitches you watch"
+  public static let watchingNone = "You watch no pitches yet. Tap WATCH in a pitch's lobby."
+  public static func watchingNote(device: String) -> String {
+    "Your \(device) tells you when someone joins a pitch you watch."
+  }
+  public static let unwatch = "Stop"
+  public static let open = "OPEN"
+  public static let aPitch = "A pitch"
+  /// Notifications are off for the app: watching still keeps the pitch on the list.
+  public static func alertsOff(device: String) -> String {
+    "Alerts are off for Throwing Wood. Turn them on in the \(device)'s Settings to hear about this pitch."
+  }
+  public static let offline = "Could not reach the server. Check the connection and try again."
+  public static let refused: [String: String] = [
+    "too-many": "You watch 50 pitches already. Stop watching one first.",
+    "signed-out": "Sign in to watch this pitch.",
+    "slow-down": "Too many changes. Wait a few minutes and try again.",
+  ]
+  public static func refusal(_ code: String) -> String { refused[code] ?? offline }
+}

@@ -172,6 +172,8 @@ struct GameView: View {
       AccessibilityNotification.Announcement(model.raiseNews).post()
     }
     .onOpenURL { model.join($0.absoluteString) }
+    // Watch a pitch's alerts open their pitch (PushAlerts.swift)
+    .onAppear { model.connectAlerts() }
     .sheet(item: $model.webReplay) { WebReplaySheet(url: $0.url).ignoresSafeArea() }
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
       if let url = activity.webpageURL { model.join(url.absoluteString) }
