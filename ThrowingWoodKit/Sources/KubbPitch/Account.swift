@@ -417,6 +417,9 @@ public enum AccountCookie {
   private var asking: Task<String?, Never>?
   /// The api said there is no card to have (signed out, no card, accounts off).
   private var none = false
+  /// Moves on every forget and renew: an answer asked for before is dropped, so a sign-out
+  /// while a card is on its way never brings the old account's card back (Codex on #204).
+  private var epoch = 0
 
   public init(
     ask: @escaping @MainActor () async throws -> (card: String, expires: Date),
@@ -443,19 +446,22 @@ public enum AccountCookie {
     if fresh { return token }
     if none { return nil }
     if let asking { return await asking.value }
+    let mine = epoch
     let task = Task<String?, Never> { @MainActor in
-      defer { self.asking = nil }
+      defer { if self.epoch == mine { self.asking = nil } }
       do {
         let r = try await self.ask()
+        guard self.epoch == mine else { return nil }
         self.token = r.card
         self.expires = r.expires
         self.none = false
         self.schedule()
       } catch let error as PitchError where ["signed-out", "no-card", "accounts-off"].contains(error.code) {
+        guard self.epoch == mine else { return nil }
         self.token = nil
         self.none = true
       } catch {}
-      return self.fresh ? self.token : nil
+      return self.epoch == mine && self.fresh ? self.token : nil
     }
     asking = task
     return await task.value
@@ -477,6 +483,8 @@ public enum AccountCookie {
 
   /// The card changed or the pitch said it expired: the next ask goes to the api.
   @discardableResult public func renew() async -> String? {
+    epoch += 1
+    asking = nil
     token = nil
     none = false
     return await ensure()
@@ -484,6 +492,8 @@ public enum AccountCookie {
 
   /// Signed out: nothing is shown on a join until a new sign-in.
   public func forget() {
+    epoch += 1
+    asking = nil
     token = nil
     expires = .distantPast
     none = true

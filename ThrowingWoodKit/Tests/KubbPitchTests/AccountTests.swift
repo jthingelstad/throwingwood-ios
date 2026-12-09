@@ -207,6 +207,38 @@ let cardedJSON =
     #expect(await keeper.ensure() == nil)
   }
 
+  /// A sign-out while a card is on its way: the answer that comes after is dropped, never
+  /// shown on a join (Codex on #204).
+  @Test func aCardAskedForBeforeASignOutIsDropped() async throws {
+    var release: CheckedContinuation<Void, Never>?
+    let keeper = CardKeeper(ask: {
+      await withCheckedContinuation { release = $0 }
+      return ("tw1.old", Date().addingTimeInterval(3600))
+    })
+    let asked = Task { await keeper.ensure() }
+    try await eventually { release != nil }
+    keeper.forget()
+    release?.resume()
+    #expect(await asked.value == nil)
+    #expect(keeper.current() == nil)
+  }
+
+  /// A card made or changed on the web is signed again when the app asks who it is.
+  @Test func aCardChangedElsewhereIsSignedAgainOnRefresh() async throws {
+    let fake = FakeAccountAPI()
+    fake.answers["GET /api/account"] = .init(body: accountJSON)
+    fake.answers["POST /api/account/card-token"] = .init(status: 409, body: #"{"error":"no-card","message":"x"}"#)
+    let session = MemoryAccountSession()
+    session.save(name: "tw_session", value: "AAAAAAAAAAAAAAAA.tokentokentoken")
+    let store = AccountStore(api: AccountAPI(base: base, appVersion: "2.1.0", session: session, fetch: fake.fetch))
+    await store.refresh()
+    #expect(await store.cards.ensure() == nil, "no card yet")
+    fake.answers["GET /api/account"] = .init(body: cardedJSON)
+    fake.answers["POST /api/account/card-token"] = .init(body: #"{"card":"tw1.Mighty Maple.snow.US","expires":4102444800000}"#)
+    await store.refresh()
+    #expect(store.cards.current() == "tw1.Mighty Maple.snow.US")
+  }
+
   @Test func theSocialSwitchesAreOnOnlyWhenExactlyTrue() throws {
     let file = #"""
       {"schema":1,"ios":{"appStore":"2.0.0","onlinePlay":null,"supported":null},
