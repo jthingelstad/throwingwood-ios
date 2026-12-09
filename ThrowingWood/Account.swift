@@ -147,7 +147,7 @@ struct HomeAccountChip: View {
             Text("MAKE YOUR CARD").lineLimit(1).minimumScaleFactor(0.7)
           } else {
             Image(systemName: "person.crop.circle").font(.system(size: 18, weight: .semibold))
-            Text(AccountText.signIn).lineLimit(1)
+            Text(AccountText.signIn).lineLimit(1).minimumScaleFactor(0.7)
           }
         }
         .font(bodyFont(15, .bold, relativeTo: .subheadline))

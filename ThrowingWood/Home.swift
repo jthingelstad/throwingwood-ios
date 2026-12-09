@@ -77,19 +77,32 @@ enum HomeLayout {
 struct HomeMasthead: View {
   let model: GameModel
   let wide: Bool
+  @Environment(\.dynamicTypeSize) private var typeSize
   var body: some View {
-    HStack(alignment: .top, spacing: 10) {
-      VStack(alignment: .leading, spacing: wide ? -3 : -5) {
-        Text("KUBB").font(displayFont(wide ? 38 : 50, relativeTo: .largeTitle))
-        Text("THROWING WOOD").font(displayFont(wide ? 17 : 21, relativeTo: .title3))
+    // at the accessibility text sizes the chip takes a row of its own under the title,
+    // so neither SIGN IN nor THROWING WOOD is cut short
+    if typeSize.isAccessibilitySize {
+      VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .top, spacing: 10) {
+          title
+          Spacer(minLength: 4)
+          HomeSettingsButton(action: model.openSettings)
+            .accessibilitySortPriority(0.5)
+        }
+        HomeAccountChip(model: model)
+          .padding(.bottom, 6)
+          .accessibilitySortPriority(0.6)
       }
-      .foregroundStyle(Color.woodInk)
-      .lineLimit(1).minimumScaleFactor(0.6)
-      .padding(.vertical, wide ? 2 : 4)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Kubb: Throwing Wood")
-      .accessibilityAddTraits(.isHeader)
-      .accessibilitySortPriority(4)
+      .padding(.leading, 10)
+      .modifier(Plate(fill: .woodBaton, inset: 6))
+    } else {
+      row
+    }
+  }
+
+  private var row: some View {
+    HStack(alignment: .top, spacing: 10) {
+      title
       Spacer(minLength: 4)
       // signed in or not, on home itself (Jamie, 2026-12-09), while accounts are on
       HomeAccountChip(model: model)
@@ -100,6 +113,20 @@ struct HomeMasthead: View {
     }
     .padding(.leading, 10)
     .modifier(Plate(fill: .woodBaton, inset: 6))
+  }
+
+  private var title: some View {
+    VStack(alignment: .leading, spacing: wide ? -3 : -5) {
+      Text("KUBB").font(displayFont(wide ? 38 : 50, relativeTo: .largeTitle))
+      Text("THROWING WOOD").font(displayFont(wide ? 17 : 21, relativeTo: .title3))
+    }
+    .foregroundStyle(Color.woodInk)
+    .lineLimit(1).minimumScaleFactor(0.6)
+    .padding(.vertical, wide ? 2 : 4)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Kubb: Throwing Wood")
+    .accessibilityAddTraits(.isHeader)
+    .accessibilitySortPriority(4)
   }
 }
 
