@@ -17,6 +17,12 @@
 - **An App Store build needs `--external` on every platform.** Apple TV and Vision Pro 564
   were uploaded without it, came back `INTERNAL_ONLY` and could not be put on a version,
   hence 565.
+- **TestFlight 2.1.0 (2026-12-08)**: iPhone and iPad 2.1.0 build 589, from `85a6577`, uploaded
+  with `scripts/testflight.sh --external` at the owner's word ("Put test flight builds of
+  2.1 out for iPhone and iPad") and processed VALID at 10:28 PM Central; every local check
+  passed. Engine 2.1.0 with 1.13.13 beside it for 2.0 players; Kid mode its own game. Not
+  yet in the Beta group or at Beta App Review (Jamie's step). No Apple TV or Vision Pro
+  2.1 upload yet.
 - **TestFlight**: 2.0.0 564 (all three) and 565 (Apple TV, Vision Pro); before them 1.11.0
   (549) in the Beta group. The private `throwingwood` repo's STATE.md is the live record
   of what is where.
