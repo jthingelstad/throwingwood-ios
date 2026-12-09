@@ -47,12 +47,14 @@ import Testing
     }
     let settings = try body("Settings.swift", "SettingsCard")
     // the name row (the name and SHUFFLE) and, in Settings alone, a stepper per word
-    for c in controls + ["NameRowView(row: row", "NameSteppers(row: row)", "model.nameRow"] {
+    // and (2.1) the name reels in their place where the engine has them (NameReelsView)
+    for c in controls + ["NameRowView(row: row", "NameSteppers(row: row)", "model.nameRow", "NameReelsView(reels: reels", "model.nameReels"] {
       #expect(settings.contains(c), "Settings has \(c)")
     }
     #expect(try body("Settings.swift", "PlayerLine").contains("NameRowView(row: row"))
     for name in files where name != "Settings.swift" {
       #expect(!(try file(name)).contains("NameSteppers("), "\(name) steps a name's words outside Settings")
+      #expect(!(try file(name)).contains("NameReelsView("), "\(name) spins the name's reels outside Settings")
     }
     #expect(try body("MatchCards.swift", "MatchOptionsCard").contains("PlayerLine(model: model)"))
     #expect(try body("OnlineCards.swift", "LobbyCard").contains("PlayerLine(model: model)"))
