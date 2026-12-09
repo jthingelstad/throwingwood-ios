@@ -11,9 +11,9 @@
   they keep their records. The words are `docs/store/LISTING.md` and
   `docs/store/REVIEW-NOTES.md`. The pictures are in "Screenshots" below. 2.0.0 has no
   app previews: 1.4.0's showed the clock and were removed.
-- **App Store now**: iPhone and iPad 1.9.0 (481), released 2026-12-03 (the web
-  repository's src/site/versions.mjs `appStore`). The Apple TV and Vision Pro have not been
-  in the store yet.
+- **App Store now**: 2.0.0 on every platform: iPhone and iPad (564), released 2026-12-07;
+  Apple Vision Pro (565), released 2026-12-07; Apple TV (565), released 2026-12-09 (the web
+  repository's src/site/versions.mjs `appStore` for each).
 - **An App Store build needs `--external` on every platform.** Apple TV and Vision Pro 564
   were uploaded without it, came back `INTERNAL_ONLY` and could not be put on a version,
   hence 565.
