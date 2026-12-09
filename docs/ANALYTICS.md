@@ -49,9 +49,9 @@ meaning.
   the collector.
 - **Kid matches count nothing** (Jamie, 2026-12-09: "No feedback in kid mode. No
   counting. Kid mode is just playing."): no start or finish, no screen, scene, level,
-  throw control or resign, on any app, and a Kid match has no FEEDBACK. A 1.13 Kid pitch
-  made by a 2.0 app counts nothing either. `match_started_kid` and `match_finished_kid`
-  went with app 2.1.
+  throw control or resign, on any app, and a Kid match has no FEEDBACK. Since Kid mode left
+  the apps (2.1) the only Kid match is a 1.13 Kid pitch made by a 2.0 app, and it counts
+  nothing. `match_started_kid` and `match_finished_kid` went with app 2.1.
 - **The collector** is Throwing Wood's App analytics site,
   `https://tinylytics.app/collector/app/kBzN1rZU3w1qyYHdjiFm` (a public site uid, not a
   secret; no key exists). All four apps and the web game count there, told apart by `platform`.

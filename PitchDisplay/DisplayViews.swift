@@ -695,8 +695,8 @@ struct DisplayLobby: View {
   }
 
   /// The Computer row beside the seats (the iPhone's ComputerRow, SeatWords.computerRow):
-  /// the level of the computer on an empty side. Never Kid: since engine 2.1 Kid mode is its
-  /// own offline game and a pitch has no Kid match switch (a 1.13 Kid pitch a 2.0 host
+  /// the level of the computer on an empty side. Never Kid: Kid mode is gone from the apps
+  /// since 2.1 and a pitch has no Kid match switch (a 1.13 Kid pitch a 2.0 host
   /// made still shows read only: the seats' Kid lines, the start line's Kid words).
   private func computerRow(_ form: SeatWords.ComputerRow, _ option: MatchOption) -> some View {
     chips(

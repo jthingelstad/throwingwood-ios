@@ -4,8 +4,7 @@ import KubbRenderer
 import SwiftUI
 
 /// The first window: the scene, always in view, and a few large choices that act on it.
-/// Play the computer (then the opponent), Kid mode (its own game since engine 2.1),
-/// practise, look at the scene's set, or carry on a kept match.
+/// Play the computer (then the opponent), practise, look at the scene's set, or carry on a kept match.
 struct HomeView: View {
   @Bindable var game: Game
   let enter: () -> Void
@@ -43,22 +42,13 @@ struct HomeView: View {
         scenes
         VStack(spacing: 18) {
           if game.canResume {
-            big(
-              "\(game.resumeKid ? "Resume Kid match" : "Resume match") · \(game.resumeScene)", systemImage: "play.fill",
-              prominent: true, id: "resume"
-            ) {
+            big("Resume match · \(game.resumeScene)", systemImage: "play.fill", prominent: true, id: "resume") {
               game.resume()
               enter()
             }
           }
           big("Play a bot", systemImage: "figure.cricket", prominent: !game.canResume, id: "play-computer") {
             choosingLevel = true
-          }
-          // Kid mode is its own game, never a level (engine 2.1): a gentle match against the
-          // Kid computer, on this headset only
-          big("Kid mode", systemImage: "figure.and.child.holdinghands", id: "kid-mode") {
-            game.startKidMatch(scene: game.scene)
-            enter()
           }
           HStack(spacing: 18) {
             big("Practice", systemImage: "scope", id: "practice") {
@@ -153,7 +143,7 @@ struct HomeView: View {
           enter()
         }
       }
-      Text("The bot plays at its standard. For a child, choose Kid mode on Home.")
+      Text("The bot plays at its standard.")
         .font(.callout).foregroundStyle(.secondary)
       Button("Back") { choosingLevel = false }.font(.title3)
     }

@@ -242,11 +242,12 @@ let cardedJSON =
   @Test func theSocialSwitchesAreOnOnlyWhenExactlyTrue() throws {
     let file = #"""
       {"schema":1,"ios":{"appStore":"2.0.0","onlinePlay":null,"supported":null},
-       "social":{"accounts":true,"kidMode":"true","pitches":1,"badges":false,"names":true}}
+       "social":{"accounts":true,"kidMode":true,"pitches":1,"badges":false,"names":true}}
       """#
     let settings = try #require(RemoteSettings.parse(Data(file.utf8)))
     #expect(settings.social == [.accounts, .names])
-    #expect(settings.socialOn(.accounts) && !settings.socialOn(.pitches) && !settings.socialOn(.kidMode))
+    // a switch this build has no part for (kidMode: Kid mode is gone) is ignored
+    #expect(settings.socialOn(.accounts) && !settings.socialOn(.pitches))
     let none = try #require(RemoteSettings.parse(Data(#"{"schema":1}"#.utf8)))
     #expect(none.social.isEmpty)
   }

@@ -5,8 +5,8 @@ import UniformTypeIdentifiers
 
 /// Play the computer (the 1.0 design, direction A, scene first): the name row, Scene as
 /// seven picture tiles drawn by the app's own renderer, Surface under it only where the
-/// scene leaves one (Black & White), then Computer (Beginner, Club, Pro: since engine 2.1
-/// Kid is not a level but KID MODE on home, `GameModel.kid`), Opening, Raising and Wind
+/// scene leaves one (Black & White), then Computer (Beginner, Club, Pro: Kid mode is gone
+/// from the apps since 2.1), Opening, Raising and Wind
 /// as segmented bars, the rows the engine's card for the chosen scene
 /// (`SoloOptions.cardRows`, `pitch.optionRows`); no Kubbs row, the scene decides the set.
 /// A Kid level kept from before 2.1 comes back as the default (`SoloOptions.load` keeps
@@ -370,7 +370,7 @@ struct MatchMenu: View {
 
 /// The menus' two by two grid of plain buttons: SETTINGS, SCORE SHEET, HOW TO THROW and
 /// FEEDBACK (the 1.0 design). At the largest text sizes, one under another. A Kid match
-/// has no FEEDBACK (Jamie, 2026-12-09: "No feedback in kid mode. No counting. Kid mode is
+/// (since 2.1 only a 2.0 host's Kid pitch on engine 1.13) has no FEEDBACK (Jamie, 2026-12-09: "No feedback in kid mode. No counting. Kid mode is
 /// just playing."), so its grid is the other three.
 struct MenuGrid: View {
   let model: GameModel
@@ -1222,8 +1222,8 @@ struct MatchScreen: View {
 
   /// The winner card's go: online, PLAY AGAIN, or NEXT GAME while a best-of series is
   /// undecided, every player's since engine 1.13.1 (the host's device starts the match);
-  /// against the computer REMATCH, back to the options (a Kid match's: another Kid match,
-  /// `GameModel.rematch`); none for a watcher or a sealed pitch opened by its code.
+  /// against the computer REMATCH, back to the options; none for a watcher or a sealed
+  /// pitch opened by its code.
   @ViewBuilder private var rematchButton: some View {
     if let online = model.online {
       if !online.observing {
@@ -1232,7 +1232,7 @@ struct MatchScreen: View {
         }.buttonStyle(WoodButton(accent: true))
       }
     } else if model.sealed == nil {
-      Button(action: model.rematch) { Text("REMATCH").frame(maxWidth: .infinity) }
+      Button { model.screen = .options } label: { Text("REMATCH").frame(maxWidth: .infinity) }
         .buttonStyle(WoodButton(accent: true))
     }
   }
@@ -1262,8 +1262,8 @@ struct MatchScreen: View {
   /// card first, ShareCard.swift); a shared match opened by its code, whose reel is of
   /// its kept match. The card it opens says how the reel stands.
   /// versions.json's switches hide it (the web's docs/VERSIONS.md): `reels` off, every
-  /// SHARE here (each is a reel's); `share` off, the computer match's. A Kid match has
-  /// none: it never leaves the device (`prepareShare` makes no share for it).
+  /// SHARE here (each is a reel's); `share` off, the computer match's. A Kid match (a kept
+  /// one from before 2.1) has none: `prepareShare` makes no share for it.
   @ViewBuilder private var shareButton: some View {
     if !model.isOn(.reels) {
       EmptyView()

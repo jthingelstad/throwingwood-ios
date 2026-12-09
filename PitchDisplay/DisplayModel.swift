@@ -189,9 +189,6 @@ import SwiftUI
     func practice() { startPlay(.practice(scene: attract?.scene ?? "day")) }
     /// PLAY THE COMPUTER: a match against the computer at `playLevel`.
     func playComputer() { startPlay(.match(scene: attract?.scene ?? "day", level: playLevel)) }
-    /// KID MODE: a Kid match against the Kid computer at once (engine 2.1: its own offline
-    /// game, not a level; kubb-engine docs/notes/kid-mode.md "Its own game, offline").
-    func kidMode() { startPlay(.kid(scene: attract?.scene ?? "day")) }
     /// CHECK THE REMOTE: the latency check on its own, then the start again.
     func calibrate() { startPlay(nil) }
 

@@ -3,7 +3,8 @@ import KubbRenderer
 
 // The iPhone and iPad app's anonymous counts (docs/ANALYTICS.md, the one list): the screen
 // as it changes, and the fixed actions where they happen. Only names from the kit's lists
-// go (AppCounter); nothing at all from a Kid match, not even its start or finish
+// go (AppCounter); nothing at all from a Kid match (since 2.1 only a 2.0 host's Kid pitch on
+// engine 1.13), not even its start or finish
 // (Jamie, 2026-12-09: "No feedback in kid mode. No counting. Kid mode is just playing.").
 
 extension GameModel {

@@ -27,9 +27,8 @@ import SwiftUI
 extension GameModel {
   /// The winner card of a solo match appeared: the share for it, when it may be shared
   /// (a finished match against the computer whose whole trail is kept and ends on the
-  /// match shown). The same match keeps its share, and so its code. A Kid match has none:
-  /// it never leaves the device (engine 2.1's `need.kid`; kubb-engine docs/CLIENTS.md
-  /// "2.1.0": no share link, reel or embed, no record).
+  /// match shown). The same match keeps its share, and so its code. A Kid match (`need.kid`,
+  /// only ever one kept from before Kid mode left the apps) has none.
   func prepareShare() {
     guard online == nil, sealed == nil else { return }
     #if targetEnvironment(simulator)

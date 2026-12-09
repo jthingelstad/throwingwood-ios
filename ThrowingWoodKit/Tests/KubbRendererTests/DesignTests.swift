@@ -158,7 +158,7 @@ import Testing
   /// An installation that kept a non-Classic set before the Kubbs row went (Codex on
   /// PR #41), or a surface the kept scene does not allow: loading goes through the scene,
   /// so the old set and ground never linger unseen, and a kept Kid computer (a level before
-  /// engine 2.1, KID MODE since) loads as the default level.
+  /// engine 2.1; Kid mode is gone since) loads as the default level.
   @Test func aKeptSetFromBeforeIsNotPlayed() throws {
     let name = "solo-set-\(UUID().uuidString)"
     let d = try #require(UserDefaults(suiteName: name))

@@ -148,8 +148,6 @@ import simd
   private(set) var canResume = false
   /// The kept match's scene name, for Resume.
   private(set) var resumeScene = ""
-  /// The kept match is a Kid match (Resume says so: Kid mode is its own game).
-  private(set) var resumeKid = false
   /// The kept match last refused as too old, by its digest: it is said once, not every time
   /// Home appears (the file stays until a new match replaces it).
   private static let refusedKey = "vision.refusedSave"
@@ -160,13 +158,16 @@ import simd
     var digest = "", kept = ""
     do {
       let s = try ensureSession()
-      guard let text = try save.read(), !text.isEmpty else { canResume = false; return }
+      // a kept Kid match is never carried on (Kid mode is gone: `PitchSession.isKidMatch`)
+      guard let text = try save.read(), !text.isEmpty, !PitchSession.isKidMatch(text) else {
+        canResume = false
+        return
+      }
       kept = text
       digest = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
       try s.restore(text, save: save)
       canResume = s.need != nil && s.need?.kind != "over"
       resumeScene = SceneID.entry(s.spatialLook).name
-      resumeKid = PitchSession.isKidMatch(text) || s.need?.kid == true
     } catch is OldMatch {
       // a match on an engine this build no longer carries: say so once, never just hide it
       canResume = false
@@ -213,45 +214,31 @@ import simd
     } ?? SceneID.shownNames
   }
 
-  /// The computer's levels from the engine's row: Beginner, Club and Pro. Kid is never one
-  /// (engine 2.1: Kid mode is its own game, `startKidMatch`; a row that still lists it is
-  /// read without it).
+  /// The computer's levels from the engine's row: Beginner, Club and Pro (Kid mode is gone
+  /// from the apps; a row that still lists Kid is read without it).
   var levels: [(id: String, name: String)] {
     let row = (try? ensureSession())?.options.rows.first { $0.id == "computer" }?.choices ?? []
     return SeatWords.withoutKid(row).compactMap { $0.count >= 2 ? ($0[0], $0[1]) : nil }
   }
 
-  /// What `lastStart` holds for a Kid match (Play again starts Kid mode again).
-  static let kidMode = "kid"
-
-  /// The last match's scene and opponent (`kidMode` for Kid mode), for Play again.
+  /// The last match's scene and opponent, for Play again.
   private(set) var lastStart: (scene: String, level: String)?
-
-  /// Kid mode, its own game (engine 2.1, kubb-engine docs/notes/kid-mode.md "Its own
-  /// game, offline"): a Kid match against the Kid computer in `scene`, through the
-  /// engine's Kid door.
-  func startKidMatch(scene: String) { startMatch(scene: scene, level: Self.kidMode) }
 
   func startMatch(scene: String, level: String) {
     lastStart = (scene, level)
-    let kid = level == Self.kidMode
     perform { s in
       // the engine's own rules (the opening throw to the king, raising by hand, its wind):
       // the headset asks only where and whom, so nothing kept from another card applies
       var picks = s.options.choosing(scene: scene, s.options.defaults)
-      // Kid mode's computer and rules are the engine's (`new { mode = "kid" }`)
-      if !kid { picks["computer"] = level }
+      picks["computer"] = level
       let name = PlayerName.load(.standard, names: s.names)
-      try s.startSolo(name: name, selections: picks, throw: ThrowChoice.load(.standard), save: save, kid: kid)
+      try s.startSolo(name: name, selections: picks, throw: ThrowChoice.load(.standard), save: save)
       kind = .match
       resetPresentation()
       countedOpen = true
-      // a Kid match counts nothing (docs/ANALYTICS.md "Kid matches")
-      if !(kid || s.need?.kid == true) {
-        count(.matchStartedSolo)
-        count(.scene(scene))
-        count(.opponent(level))
-      }
+      count(.matchStartedSolo)
+      count(.scene(scene))
+      count(.opponent(level))
     }
   }
 
@@ -317,7 +304,7 @@ import simd
       if moved { bump() }
       if countedOpen, kind == .match, s.need?.kind == "over" {
         countedOpen = false
-        if s.need?.kid != true { AppCounter.shared.count(.action(.matchFinishedSolo)) }
+        AppCounter.shared.count(.action(.matchFinishedSolo))
       }
     } catch { fail(error) }
   }
@@ -687,16 +674,13 @@ import simd
 
   /// A match started and not yet counted finished (in memory only).
   @ObservationIgnored private var countedOpen = false
-  /// A Kid match is the one being played: nothing from it is counted.
-  private var inKidMatch: Bool { kind == .match && session?.need?.kid == true }
-  /// One screen from the fixed list, unless inside a Kid match.
+  /// One screen from the fixed list.
   func count(_ screen: CountedScreen) {
-    guard !inKidMatch else { return }
     AppCounter.shared.count(.screen(screen))
   }
-  /// One action from the fixed list, unless inside a Kid match.
+  /// One action from the fixed list.
   private func count(_ action: CountedAction?) {
-    guard let action, !inKidMatch else { return }
+    guard let action else { return }
     AppCounter.shared.count(.action(action))
   }
 
@@ -717,7 +701,6 @@ import simd
       return b
     }
     let n = s.need
-    if n?.kid == true { b.scene += " · Kid match" }
     let teams = n?.teams ?? [:]
     b.teamA = teams["A"] ?? "You"
     b.teamB = teams["B"] ?? "Computer"

@@ -65,21 +65,22 @@ public enum SeatWords {
   }
 
   /// A Kid pitch: every computer plays as Kid, whatever its seat says. Only a pitch on
-  /// engine 1.13 made by a 2.0 app can be one; this app never makes one (engine 2.1: Kid
-  /// is its own offline game, kubb-engine docs/notes/kid-mode.md).
+  /// engine 1.13 made by a 2.0 app can be one; this app never makes one (Kid mode is gone
+  /// from Throwing Wood since 2.1, Jamie, 2026-12-09), and joins a 2.0 host's as it is.
   public static let kidNote = "Kid match: every bot plays as Kid."
 
   /// The Computer row beside seats: the level of the computer on an empty side while a
   /// side has nobody and no seat; else no row (no computer plays, or the seats carry their
-  /// own levels). The Kid match switch is gone since 2.1 (a pitch never plays a Kid match).
+  /// own levels). The Kid match switch is gone since 2.1 (this app never makes a Kid pitch).
   public enum ComputerRow: Equatable { case empty }
   public static func computerRow(emptySide: Bool, anySeat: Bool) -> ComputerRow? {
     emptySide ? .empty : nil
   }
   public static func label(_ row: ComputerRow) -> String { "An empty side plays as" }
   /// The computer's levels a pitch offers: the engine's Computer row without Kid. Engine
-  /// 2.1's row has none; a 1.13 pitch's still lists it, and this app never offers it
-  /// (the pitch server refuses a Kid match's START from 2.1's release day).
+  /// 2.1's row has none; a 1.13 pitch's still lists it, and this app never offers it.
+  /// A 2.0 host's Kid pitch still plays as its host set it (the pitch server never refuses
+  /// it: that would break the App Store's 2.0).
   public static func withoutKid(_ choices: [[String]]) -> [[String]] {
     choices.filter { $0.first != "kid" }
   }

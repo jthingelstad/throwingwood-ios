@@ -221,7 +221,7 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
 A pitch team may hold computer players beside its people, each at its own level. The
 host's controls call the engine's `addComputer`, `setComputerLevel`, `moveComputer` and
 `removeComputer` through `PitchController`, which decide every rule; the words are the
-web's (`SeatWords`). A level (Kid, Beginner, Club, Pro) is the computer's only. A person
+web's (`SeatWords`). A level (Beginner, Club, Pro; Kid only on a 2.0 host's 1.13 pitch: Kid mode is gone from the apps) is the computer's only. A person
 has a throw, Easy, Standard or Hard, which only sets the width of the meter's bars
 (`ThrowChoice`, the device's `pitch.throw`, Standard sent as nothing).
 

@@ -47,7 +47,7 @@ extension PitchSession {
   /// `seed`: a test's fixed pitch (nil: a random one, as a player's match always has).
   public func startSolo(
     name: String, selections chosen: [String: String], throw level: String? = nil, save: MatchSave?,
-    seed: Int? = nil, kid: Bool = false
+    seed: Int? = nil
   ) throws {
     // the set is the scene's (the card has no Kubbs row): never one kept from before
     let selections = options.starting(chosen)
@@ -64,15 +64,8 @@ extension PitchSession {
       setup["computer"] = nil
       cpu["level"] = computer
     }
-    if kid {
-      // Kid mode's door (engine 2.1, kubb-engine docs/notes/kid-mode.md "Its own game,
-      // offline"): `new { mode = "kid" }` makes the Kid computer and the Kid rules itself,
-      // and a Kid match has no throw to go
-      setup["computer"] = nil
-      setup["togo"] = nil
-    }
     setup.merge([
-      "mode": kid ? "kid" : "match", "cpu": "B", "first": "A", "seed": seed ?? Int.random(in: 0..<2_147_483_648),
+      "mode": "match", "cpu": "B", "first": "A", "seed": seed ?? Int.random(in: 0..<2_147_483_648),
       "teams": [
         "A": ["name": player, "players": [person]],
         "B": ["name": "Computer", "players": [cpu]],
@@ -121,9 +114,10 @@ extension PitchSession {
   /// on the build that made it (that build's newest), and is an old match (`OldMatch`) when
   /// none is carried. Nil when the snapshot is not JSON.
   /// Whether a kept snapshot is a Kid match (the session keeps `opts.rules = "kid"` in it
-  /// only then; the web's kid-mode.js `kidStart`). KID MODE offers only a Kid match to
-  /// carry on and PLAY THE COMPUTER only one that is not, so a player never lands in the
-  /// other game.
+  /// only then). Kid mode is gone from the apps (Jamie, 2026-12-09: "remove kid mode from
+  /// throwing wood entirely"), so the device's own kept Kid match, one a 2.0 app made on
+  /// engine 1.13 or a 2.1.0 test build made, is never carried on: PLAY THE COMPUTER opens
+  /// the options card and the next match replaces it.
   public nonisolated static func isKidMatch(_ snapshot: String) -> Bool {
     guard let snap = try? JSONNode.parse(snapshot), snap.kind == .object else { return false }
     return snap["opts"]?["rules"]?.string == "kid"

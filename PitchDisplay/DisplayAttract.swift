@@ -94,15 +94,12 @@ struct DisplayStart: View {
           line: model.isOn(.openGames) ? DisplayWords.watchLine : DisplayWords.watchCodeLine
         ) { model.openGames() }
         #if os(tvOS)
-          // the TV's own pitch, thrown with the remote (docs/TVOS.md "Playing on the TV"); KID
-          // MODE is its own game, never a level (engine 2.1)
-          HStack(spacing: 24) {
+          // the TV's own pitch, thrown with the remote (docs/TVOS.md "Playing on the TV")
+          HStack(spacing: 28) {
             DisplayButton(title: TVPlayWords.practice) { model.practice() }
               .accessibilityIdentifier("tv-practice")
             DisplayButton(title: TVPlayWords.playComputer) { model.playComputer() }
               .accessibilityIdentifier("tv-play-computer")
-            DisplayButton(title: TVPlayWords.kidMode) { model.kidMode() }
-              .accessibilityIdentifier("tv-kid-mode")
           }
           .remoteSection()
         #endif
@@ -136,8 +133,7 @@ struct DisplayStart: View {
           }
         }
       }
-      // the TV's row of three (PRACTICE, PLAY THE COMPUTER, KID MODE) needs a little more
-      .frame(width: DisplayDevice.isTV ? 880 : 820)
+      .frame(width: 820)
     }
     .padding(70)
     .remoteFocusScope(namespace)

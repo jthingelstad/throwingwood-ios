@@ -392,15 +392,6 @@ import UIKit
             screen = .settings
             return
           }
-          if mode.hasPrefix("kid") {
-            // a Kid match against the Kid computer in the review's scene (no fixture: the
-            // engine starts it, through Kid mode's own door since engine 2.1), at its first
-            // hand-off or aim
-            try pitch.startSolo(name: name, selections: selections, save: nil, kid: true)
-            screen = .match
-            if mode != "kidhandoff" { pitch.dismissHandoff() }
-            return
-          }
           if mode == "spin" {
             // the practice pitch in the review's scene, drilling a kubb at SPIN's most
             practiceScene = ProcessInfo.processInfo.environment["REVIEW_SCENE"] ?? "day"
@@ -448,7 +439,8 @@ import UIKit
           return
         }
       #endif
-      if let snapshot = try save.read(), try resumeKept(snapshot, on: pitch) {
+      // a kept Kid match is never carried on (Kid mode is gone: `PitchSession.isKidMatch`)
+      if let snapshot = try save.read(), !PitchSession.isKidMatch(snapshot), try resumeKept(snapshot, on: pitch) {
         screen = .match
       }
     }
@@ -676,8 +668,9 @@ import UIKit
       screen = .home
     }
   }
-  /// PLAY THE COMPUTER: the kept match carried on, unless it is a Kid match (that one is
-  /// KID MODE's to offer, and stays kept for it), else the options card.
+  /// PLAY THE COMPUTER: the kept match carried on, else the options card. A kept Kid
+  /// match is never carried on (Kid mode is gone from the apps, Jamie, 2026-12-09:
+  /// `PitchSession.isKidMatch`): the options card, and the next match replaces it.
   func solo() {
     perform {
       if let pitch, let text = try save.read(), !PitchSession.isKidMatch(text), try resumeKept(text, on: pitch) {
@@ -685,40 +678,6 @@ import UIKit
       } else {
         screen = .options
       }
-    }
-  }
-  /// KID MODE (engine 2.1, kubb-engine docs/notes/kid-mode.md "Its own game, offline";
-  /// Jamie, 2026-12-08: "Kid mode is not a level. It is a specific game mode. And online
-  /// play should not even be an option in kid mode"): the kept Kid match carried on, else
-  /// a Kid match at once, no options card, against the Kid computer on the scene the solo
-  /// card kept (the web's kid-mode.js `kidOptions`). A kept match that is not a Kid match
-  /// is not offered here (the web's `saveForMode`); starting one overwrites the device's
-  /// one kept match, as on the web. Its selections are not kept for the solo card.
-  func kid() {
-    perform {
-      if let pitch, let text = try save.read(), PitchSession.isKidMatch(text), try resumeKept(text, on: pitch) {
-        screen = .match
-      } else {
-        try startKid()
-      }
-    }
-  }
-  /// A new Kid match (KID MODE, and its winner card's REMATCH).
-  func startKid() throws {
-    share = nil
-    // the device's own pitch: a Kid match is never on a shared one
-    guard online == nil, sealed == nil, let pitch = offline else { return }
-    try pitch.startSolo(name: name, selections: selections, throw: throwLevel, save: save, kid: true)
-    countMatchStarted()
-    screen = .match
-  }
-  /// The winner card's REMATCH against the computer: a Kid match's is another Kid match at
-  /// once (the web's "Kid mode's PLAY AGAIN"), any other's the options card.
-  func rematch() {
-    if kidMatchShown {
-      perform { try startKid() }
-    } else {
-      screen = .options
     }
   }
   func start() {

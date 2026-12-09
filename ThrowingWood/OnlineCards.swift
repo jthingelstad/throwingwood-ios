@@ -450,9 +450,9 @@ struct SeatRow: View {
 
 /// The Computer row beside computer seats (the web's lobby.js computerRow): "An empty side
 /// plays as" with the engine's levels while a side has nobody and no seat. Since engine 2.1
-/// there is no "Kid match" switch (Jamie, 2026-12-08: "online play should not even be an
-/// option in kid mode"): Kid mode is home's KID MODE, on this device alone. A 1.13 pitch a
-/// 2.0 host made a Kid match is still shown so, read only (SeatRow, `SeatWords.kidNote`).
+/// there is no "Kid match" switch (Jamie, 2026-12-09: Kid mode is gone from Throwing
+/// Wood). A 1.13 pitch a 2.0 host made a Kid match is still shown so, read only (SeatRow,
+/// `SeatWords.kidNote`), and plays as its host set it.
 struct ComputerRow: View {
   let model: GameModel, online: OnlinePitch, option: MatchOption, form: SeatWords.ComputerRow
   var body: some View {

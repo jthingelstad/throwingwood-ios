@@ -36,7 +36,6 @@ import SwiftUI
 @MainActor enum TVPlayWords {
   static let practice = "PRACTICE"
   static let playComputer = "PLAY A BOT"
-  static let kidMode = "KID MODE"
   static let computer = "BOT"
   static let calibrate = "CHECK THE REMOTE"
   static func lagNow(_ s: Double) -> String { "This TV: \(ms(s)) lag." }
@@ -110,10 +109,8 @@ enum TVPressSource { case controller, window, command }
   enum Kind: Equatable {
     case practice(scene: String)
     case match(scene: String, level: String)
-    /// KID MODE (engine 2.1, its own offline game): the Kid computer and the Kid rules.
-    case kid(scene: String)
 
-    /// A match against the computer, Kid or not (practice is not one).
+    /// A match against the computer (practice is not one).
     var isMatch: Bool {
       if case .practice = self { return false }
       return true
@@ -194,7 +191,7 @@ enum TVPressSource { case controller, window, command }
       case .practice(let scene):
         try s.practice(scene: scene)
         AppCounter.shared.count(.action(.practiceStarted))
-      case .match, .kid:
+      case .match:
         try startMatch(s, name: name)
       }
     } catch { message = String(describing: error) }
@@ -202,19 +199,13 @@ enum TVPressSource { case controller, window, command }
     bump()
   }
 
-  /// A match on the TV's pitch: against the computer at its level, or KID MODE's Kid match
-  /// through the engine's own door (`startSolo(kid:)`: the Kid computer and rules, no
-  /// throw to go), raising automatic as the couch match's.
+  /// A match on the TV's pitch: against the computer at its level, raising automatic as
+  /// the couch match's.
   private func startMatch(_ s: PitchSession, name: String) throws {
     switch kind {
     case .match(let scene, let level):
       try s.startCouchSolo(name: name, scene: scene, level: level, throw: nil)
       AppCounter.shared.count(.action(.matchStartedSolo))
-    case .kid(let scene):
-      var picks = s.options.choosing(scene: scene, s.options.defaults)
-      picks["raising"] = "auto"
-      // a Kid match counts nothing (docs/ANALYTICS.md "Kid matches")
-      try s.startSolo(name: name, selections: picks, throw: nil, save: nil, kid: true)
     case .practice, nil:
       return
     }
@@ -585,7 +576,7 @@ enum TVPressSource { case controller, window, command }
     stepTimed(now)
     if countedOpen, s.need?.kind == "over" {
       countedOpen = false
-      if s.need?.kid != true { AppCounter.shared.count(.action(.matchFinishedSolo)) }
+      AppCounter.shared.count(.action(.matchFinishedSolo))
       bump()
     }
     // the session is not observable: the overlay is told when what it shows has moved on

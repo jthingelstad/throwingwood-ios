@@ -7,18 +7,26 @@ import Testing
 @testable import KubbRenderer
 
 /// Kid matches (engine 0.15, kubb-engine docs/notes/kid-mode.md): the Kid computer makes
-/// the match a Kid match; since engine 2.1 it is its own game, KID MODE (`new { mode =
-/// "kid" }`, `startSolo(kid: true)`), never a level. The app draws the Kid line, words
-/// STAND for it and says "Kid match", and never tells a child they were punished or lost.
+/// the match a Kid match. Kid mode is gone from the apps (Jamie, 2026-12-09: "remove kid
+/// mode from throwing wood entirely"); the app still draws one for a 2.0 host's Kid pitch,
+/// which plays on engine 1.13, the last engine with Kid: the Kid line, STAND worded for it,
+/// "Kid match", and never telling a child they were punished or lost. These tests play
+/// their Kid matches on the carried 1.13 engine, and go when 1.13 is retired.
 @MainActor struct KidTests {
+  /// The carried 1.13 engine as a session's newest, so a solo match plays on it.
+  static func kidCatalog() throws -> EngineCatalog {
+    EngineCatalog(newest: try EngineCatalog.bundled.directory(minor: "1.13"))
+  }
+
   static func kidMatch(scene: String = "day") throws -> PitchSession {
-    let app = try PitchSession(appVersion: "test")
-    let chosen = app.options.choosing(scene: scene, app.options.defaults)
-    try app.startSolo(name: "Mighty Maple", selections: chosen, save: nil, kid: true)
+    let app = try PitchSession(appVersion: "test", catalog: kidCatalog())
+    var chosen = app.options.choosing(scene: scene, app.options.defaults)
+    chosen["computer"] = "kid"
+    try app.startSolo(name: "Mighty Maple", selections: chosen, save: nil)
     return app
   }
 
-  /// Engine 2.1: the Computer row is Beginner, Club and Pro; Kid is KID MODE on home.
+  /// The newest engine has no Kid: the Computer row is Beginner, Club and Pro.
   @Test func kidIsOffTheComputerRow() throws {
     let app = try PitchSession(appVersion: "test")
     let row = try #require(app.options.cardRows(app.options.defaults).first { $0.id == "computer" })
@@ -26,19 +34,14 @@ import Testing
     #expect(!app.options.levels.contains("kid"))
   }
 
-  /// Kid mode's door: a Kid match whatever the card's computer and throw to go say, and
-  /// its kept snapshot says it is one (KID MODE resumes only it, PLAY THE COMPUTER never).
-  @Test func kidModesDoorMakesAKidMatch() throws {
-    let app = try PitchSession(appVersion: "test")
-    var chosen = app.options.defaults
-    chosen["computer"] = "pro"
-    chosen["togo"] = "on"
-    try app.startSolo(name: "Mighty Maple", selections: chosen, save: nil, kid: true)
-    #expect(app.need?.kid == true && app.need?.kind == "throw")
-    #expect(PitchSession.isKidMatch(try app.engine.call("snapshot")))
-    try app.startSolo(name: "Mighty Maple", selections: chosen, save: nil)
-    #expect(app.need?.kid != true)
-    #expect(!PitchSession.isKidMatch(try app.engine.call("snapshot")))
+  /// A kept Kid match is known by its snapshot, so the app never carries one on
+  /// (`PitchSession.isKidMatch`); any other match is not one.
+  @Test func aKeptKidMatchIsKnown() throws {
+    let kid = try Self.kidMatch()
+    #expect(PitchSession.isKidMatch(try kid.engine.call("snapshot")))
+    let club = try PitchSession(appVersion: "test")
+    try club.startSolo(name: "Mighty Maple", selections: club.options.defaults, save: nil)
+    #expect(!PitchSession.isKidMatch(try club.engine.call("snapshot")))
     #expect(!PitchSession.isKidMatch("not json"))
   }
 

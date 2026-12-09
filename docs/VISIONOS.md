@@ -13,13 +13,10 @@ touch throw the iPhone's timed throw sends. Nothing in the app decides a rule or
 - **Scene**: the nine scenes as swatches with their names, three rows of three, the chosen one marked. A scene is a
   unit: its ground, its set and its sounds; there is no other picker. The choice is kept on the device
   (`vision.scene`).
-- **Resume match · Camping**, when a kept match is not over, naming its scene ("Resume Kid match · Camping" for a
-  Kid match).
+- **Resume match · Camping**, when a kept match is not over, naming its scene. A kept Kid
+  match (from before Kid mode left the apps) is not offered.
 - **Play the computer**: on the chosen scene; the one further step is the opponent (the engine's Beginner, Club,
   Pro).
-- **Kid mode**: its own game, never a level (engine 2.1, kubb-engine docs/notes/kid-mode.md "Its own game,
-  offline"): a Kid match against the Kid computer on the chosen scene at once, through the engine's Kid door
-  (`startSolo(kid: true)`). Nothing in it is counted.
 - **Practice**: throw on the chosen scene.
 - **Inspect a set**: the chosen scene's set stands at true size in a volume beside Home, so Home stays pressable.
 
@@ -266,7 +263,7 @@ time the real presses); press a throw without hand tracking and step the display
 timing strip; feed the tracked-hand path one synthetic timed throw (`VISION_FAKE_SWING`, Debug only: a pinch at the wood, a pull
 to the middle of the power band, the fingers opened, and a pinch timed on the middle of the release band); switch to the table
 and back; open the last throw's replay and inspect it with contacts and the surface readout; relaunch and resume;
-resign a Kid match and play again; practise in every scene and in Techno; show the wood on the table; open a
+resign a match against the Beginner computer and play again; practise in every scene and in Techno; show the wood on the table; open a
 set; pick Camping on Home, start a match on it and see Resume name it after Home on the board; use New match… and,
 in practice, Change scene from More, then Home on the table's board; and open two sets from Home in turn. With
 `TEST_RUNNER_KING_BEHIND` and `TEST_RUNNER_KING_CLEAR` set to the text of the kit's `Fixtures/king/behind.json` and

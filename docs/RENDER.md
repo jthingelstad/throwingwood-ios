@@ -74,7 +74,7 @@ The scenery stands off the pitch (outside |x| 3.5 m, or past y 10.5 m) and is dr
 - **The skin**: `SceneSkin` holds the web's NIGHT.skin and NEON.skin for the plates, cards, sliders, STAND, both meters, the bursts and the HUD's plaques; the app reads it through `SkinStore`. `SceneSkinTests` checks every pair of words and ground at 7:1 or better. The day is the 1.0 system's tokens (AGENTS.md "The 1.0 design"); its meters, bursts and STAND keep the app's colours from before scenes.
 - **Ground impacts** (`Impacts.swift`, the web's impacts.js): the session asks for them once per Lua state (`setImpacts`), and each recording's `timeline.impacts` lists where pieces met the ground hard. Techno rings: a circle on the ground growing from 0.06 m to 0.22 + 0.17 × speed m (at most 0.95) over 0.75 s of the throw's clock (slow motion included), in the piece's side's light (the king his own, the baton white), with a bloom of 7 and 3.5 pt, none nearer the camera than 2.2 m; each ring of a tenth of the strength or more taps lightly (`PitchHaptic.impact`), but where the baton's own landing already does. Beach and Minnesota puff a small cartoon cloud (three discs of sand or snow with the ink line, swelling, rising 0.12 m and shrinking away over 0.55 s, never over 11 pt across) where a piece comes down faster than 1.4 m/s.
 - **Reduce Motion**: no stardust trail and no ribbon, fewer and shorter puffs, no hit flash, rings that hold 45% of their size and fade where they struck, puffs that only shrink, no falling snow.
-- **The Kid line** (a Kid match, engine 0.15's `aim.kidY`): short dots across the pitch (0.05 m on, 0.09 off, the web's), never drawn over the advantage line itself, with a traffic cone 0.3 m tall just off each sideline (x ±2.85: orange with a white band, Black & White's white with a black band, Techno's lit), in every scene and on the minimap (dots). The thrower stands on it, so the aim's own view is past it; the side view, the wide view, the minimap and STAND show it.
+- **The Kid line** (a Kid match, engine 0.15's `aim.kidY`; since 2.1 only a 2.0 host's Kid pitch on engine 1.13): short dots across the pitch (0.05 m on, 0.09 off, the web's), never drawn over the advantage line itself, with a traffic cone 0.3 m tall just off each sideline (x ±2.85: orange with a white band, Black & White's white with a black band, Techno's lit), in every scene and on the minimap (dots). The thrower stands on it, so the aim's own view is past it; the side view, the wide view, the minimap and STAND show it.
 - **A spin the frames cannot show** (`Spin.swift`, the web's spinAmount and drawSpin; a close drive, engine 0.16, does not turn and is never drawn as one): each shown frame measures each piece's turn since the frame before, split into the twist about its long axis and the swing. Past 30 degrees a frame of twist (fully at 50; a square section repeats every quarter turn, so an eighth a frame reads backwards; a baton's twist never shows) or 60 of swing (fully at 100: end over end a half turn repeats), a kubb keeps its current solid silhouette and four intermediate rotations soften its faces inside that outline. Batons and kings retain the four intermediate poses along their motion, each at 0.42 at full blur, with their own pose at 0.45. Each translucent sample composites only within the projected piece’s bounds. SPIN at its most launches a kubb at about 69 rad/s, 66 degrees a frame at 60 Hz: a full spin; at 120 Hz the turn a frame halves to 33 degrees, a touch of blur; slow motion shows none. Black & White draws the poses solid. The physics is never touched (`SpinTests`).
 - **Glows** are the web's glow.js: one round sprite per colour, drawn once and stamped (`Glow.swift`). The geometry, colours and effect counts follow the web's code; the stars' exact pixels and the antialiasing are Core Graphics' own.
 
@@ -90,7 +90,7 @@ The scenery stands off the pitch (outside |x| 3.5 m, or past y 10.5 m) and is dr
 
 On the iPhone 17 simulator (iOS 26.2, Debug, about 60 Hz, `PITCH_REVIEW=timing`) a throw had 154 display callbacks 16.67 ms apart at the median in the day, 128 to 141 at 17.2 to 17.8 ms in the night (p95 23 to 33; 79 to 85 at 29 to 33 ms before), and 143 to 145 at 16.67 ms in the neon (p95 about 32). What the night still spends is its look: the milky band's 28 big glows (about 4.5 ms, up to 9 looking up), the moon's halo (1 to 4), the clearing's seven tones (about 5) and the lines' glow (about 2.7). Each could be thinned (fewer or smaller glows, a smaller halo, fewer tones, a lower-resolution sky); none has been. A physical phone's numbers are still to measure.
 
-The review tools take `--scene` with any scene's id (a fixture shown in a scene takes its ground and set, as a match started in it would), and the solo tool's `--only` adds `kidhandoff`, `kidaim`, `kidplan` and `kidstand` (a Kid match the app starts against the Kid computer), `ring` (with `--scene neon`: a throw played until a ring is part way grown) and `spin` (the practice pitch drilling a kubb at SPIN's most, frozen while it spins). The Kit's `SCENE_LOOKS_OUT=<dir>` writes each scene's thrower, side and wide views from `SceneLooksTests`, `KidTests` and `SpinTests`. Earlier: `--scene night` or `neon` (solo: `REVIEW_SCENE` picks the options' Scene; online: the host picks it in the lobby) and name the pictures `<phone>-<scene>[-landscape]-<shot>.png`, e.g. [night, aim](review/iphone-16e-night-aim.png), [night on its side](review/iphone-17-pro-max-night-landscape-flight.png), [neon, the winner](review/iphone-17-pro-max-neon-winner.png), [neon on an iPad](review/ipad-pro-13-neon-aim.png), [the night lobby as host](review/online/iphone-16e-night-host.png) and [the options' Scene row](review/iphone-16e-options.png).
+The review tools take `--scene` with any scene's id (a fixture shown in a scene takes its ground and set, as a match started in it would), and the solo tool's `--only` adds `ring` (with `--scene neon`: a throw played until a ring is part way grown) and `spin` (the practice pitch drilling a kubb at SPIN's most, frozen while it spins). The Kit's `SCENE_LOOKS_OUT=<dir>` writes each scene's thrower, side and wide views from `SceneLooksTests`, `KidTests` and `SpinTests`. Earlier: `--scene night` or `neon` (solo: `REVIEW_SCENE` picks the options' Scene; online: the host picks it in the lobby) and name the pictures `<phone>-<scene>[-landscape]-<shot>.png`, e.g. [night, aim](review/iphone-16e-night-aim.png), [night on its side](review/iphone-17-pro-max-night-landscape-flight.png), [neon, the winner](review/iphone-17-pro-max-neon-winner.png), [neon on an iPad](review/ipad-pro-13-neon-aim.png), [the night lobby as host](review/online/iphone-16e-night-host.png) and [the options' Scene row](review/iphone-16e-options.png).
 
 ### Sampled pitches and fixed fixtures
 
@@ -247,7 +247,7 @@ through it.
 
 ## Review pictures
 
-Each image is a real iOS 26.2 simulator capture of a Release build of the app with a synthetic match (the fixtures in `ThrowingWoodKit/Tests/KubbRendererTests/Fixtures/solo/`, or a Kid match or practice the app starts itself), the status bar at 9:41 with a full battery. The five original 640 × 384 landscape renderer PNGs remain byte-identical. Names: `<device>[-<scene>][-ax3][-landscape]-<shot>.png`, the devices `iphone-16e`, `iphone-17-pro-max`, `ipad-mini` and `ipad-pro-13`.
+Each image is a real iOS 26.2 simulator capture of a Release build of the app with a synthetic match (the fixtures in `ThrowingWoodKit/Tests/KubbRendererTests/Fixtures/solo/`, or practice the app starts itself), the status bar at 9:41 with a full battery. The five original 640 × 384 landscape renderer PNGs remain byte-identical. Names: `<device>[-<scene>][-ax3][-landscape]-<shot>.png`, the devices `iphone-16e`, `iphone-17-pro-max`, `ipad-mini` and `ipad-pro-13`.
 
 ### Retaking the review set
 
@@ -258,10 +258,10 @@ Each image is a real iOS 26.2 simulator capture of a Release build of the app wi
 | `phones` | Every solo shot below on both phones, upright (`tools/solo-snapshots.py`) |
 | `phones-side` | The shots on their side: the 16e turned right, the Pro Max left |
 | `ipads`, `ipads-side` | The same on the iPad mini and the iPad Pro 13-inch, upright and turned left |
-| `scenes` | In each scene but the day and the Tournament (Beach, Camping, Techno, Minnesota, Black & White): Play the computer with its tile chosen, the practice menu, hand-off, aim, ARC and STAND open, flight, verdict, the computer's turn, match menu, Settings from it, winner, score sheet, the coach and a Kid match's aim; Techno also its ring (`<phone>-<scene>-<shot>.png`) |
+| `scenes` | In each scene but the day and the Tournament (Beach, Camping, Techno, Minnesota, Black & White): Play the computer with its tile chosen, the practice menu, hand-off, aim, ARC and STAND open, flight, verdict, the computer's turn, match menu, Settings from it, winner, score sheet and the coach; Techno also its ring (`<phone>-<scene>-<shot>.png`) |
 | `scenes-side` | Hand-off, aim, ARC open, flight, verdict, menu and winner in each scene, on their side |
 | `scenes-ipad` | Aim, flight and winner in each scene on both iPads |
-| `ax3` | The cards at the largest accessibility text size (AX3XL) on the 16e: Play the computer, Settings, the App icon row, the practice menu, hand-off, Kid hand-off, match menu, winner and score sheet (`iphone-16e-ax3-<shot>.png`) |
+| `ax3` | The cards at the largest accessibility text size (AX3XL) on the 16e: Play the computer, Settings, the App icon row, the practice menu, hand-off, match menu, winner and score sheet (`iphone-16e-ax3-<shot>.png`) |
 | `meters` | The practice pitch's meters (`tools/meter-snapshots.py --review-names`), the phones upright and on their side |
 | `share` | The share card's states (`tools/share-snapshots.py`) into `docs/review/share` |
 | `reel` | The highlight reel card's states into `docs/review/reel` (`REEL_VIDEOS`: a reel made by the web's renderer in a copy of the web checkout, docs/ONLINE.md "The highlight reel") |
@@ -312,9 +312,6 @@ The release set (app 1.0.0 on engine 1.0.0, the build submitted to the App Store
 | Settings from the match menu | [16e](review/iphone-16e-matchsettings.png) | [17 Pro Max](review/iphone-17-pro-max-matchsettings.png) |
 | Winner | [16e](review/iphone-16e-winner.png) | [17 Pro Max](review/iphone-17-pro-max-winner.png) |
 | Score sheet | [16e](review/iphone-16e-sheet.png) | [17 Pro Max](review/iphone-17-pro-max-sheet.png) |
-| Kid match, hand-off | [16e](review/iphone-16e-kidhandoff.png) | [17 Pro Max](review/iphone-17-pro-max-kidhandoff.png) |
-| Kid match, aim | [16e](review/iphone-16e-kidaim.png) | [17 Pro Max](review/iphone-17-pro-max-kidaim.png) |
-| Kid match, STAND (the Kid line) | [16e](review/iphone-16e-kidstand.png) | [17 Pro Max](review/iphone-17-pro-max-kidstand.png) |
 | Spin (practice, SPIN at its most) | [16e](review/iphone-16e-spin.png) | [17 Pro Max](review/iphone-17-pro-max-spin.png) |
 | Raise | [16e](review/iphone-16e-raise.png) | [17 Pro Max](review/iphone-17-pro-max-raise.png) |
 | Raise, two to go | [16e](review/iphone-16e-raisemany.png) | [17 Pro Max](review/iphone-17-pro-max-raisemany.png) |
@@ -352,9 +349,6 @@ On its side the 16e is turned right and the Pro Max left, so both ways are cover
 | Match menu | [16e](review/iphone-16e-landscape-menu.png) | [17 Pro Max](review/iphone-17-pro-max-landscape-menu.png) |
 | Winner | [16e](review/iphone-16e-landscape-winner.png) | [17 Pro Max](review/iphone-17-pro-max-landscape-winner.png) |
 | Score sheet | [16e](review/iphone-16e-landscape-sheet.png) | [17 Pro Max](review/iphone-17-pro-max-landscape-sheet.png) |
-| Kid match, hand-off | [16e](review/iphone-16e-landscape-kidhandoff.png) | [17 Pro Max](review/iphone-17-pro-max-landscape-kidhandoff.png) |
-| Kid match, aim | [16e](review/iphone-16e-landscape-kidaim.png) | [17 Pro Max](review/iphone-17-pro-max-landscape-kidaim.png) |
-| Kid match, STAND | [16e](review/iphone-16e-landscape-kidstand.png) | [17 Pro Max](review/iphone-17-pro-max-landscape-kidstand.png) |
 | Spin | [16e](review/iphone-16e-landscape-spin.png) | [17 Pro Max](review/iphone-17-pro-max-landscape-spin.png) |
 | Practice, clock right | [16e](review/iphone-16e-landscape-practice.png) | [17 Pro Max](review/iphone-17-pro-max-landscape-practice.png) |
 | Practice, linear left | [16e](review/iphone-16e-landscape-practice-left.png) | [17 Pro Max](review/iphone-17-pro-max-landscape-practice-left.png) |
@@ -381,7 +375,7 @@ The Tournament's own pictures (`iphone-16e-tournament-*`, `-neighbours`, `-neigh
 | Minnesota | [16e](review/iphone-16e-minnesota-options.png) | [16e](review/iphone-16e-minnesota-aim.png) | [Pro Max](review/iphone-17-pro-max-minnesota-arc.png) | [16e](review/iphone-16e-minnesota-flight.png) | [Pro Max](review/iphone-17-pro-max-minnesota-winner.png) | [16e](review/iphone-16e-minnesota-landscape-aim.png), [Pro Max](review/iphone-17-pro-max-minnesota-landscape-flight.png) | [mini](review/ipad-mini-minnesota-aim.png), [Pro](review/ipad-pro-13-minnesota-flight.png) |
 | Black & White | [16e](review/iphone-16e-bw-options.png) | [16e](review/iphone-16e-bw-aim.png) | [Pro Max](review/iphone-17-pro-max-bw-arc.png) | [16e](review/iphone-16e-bw-flight.png) | [Pro Max](review/iphone-17-pro-max-bw-winner.png) | [16e](review/iphone-16e-bw-landscape-aim.png), [Pro Max](review/iphone-17-pro-max-bw-landscape-flight.png) | [mini](review/ipad-mini-bw-aim.png), [Pro](review/ipad-pro-13-bw-flight.png) |
 
-Techno's ring: [16e](review/iphone-16e-neon-ring.png), [17 Pro Max](review/iphone-17-pro-max-neon-ring.png). Each scene's Kid aim, practice menu, Settings from the match and score sheet follow the same names (`iphone-16e-minnesota-kidaim.png`).
+Techno's ring: [16e](review/iphone-16e-neon-ring.png), [17 Pro Max](review/iphone-17-pro-max-neon-ring.png). Each scene's practice menu, Settings from the match and score sheet follow the same names (`iphone-16e-minnesota-practicemenu.png`).
 
 ### The largest text size
 
@@ -390,7 +384,7 @@ Techno's ring: [16e](review/iphone-16e-neon-ring.png), [17 Pro Max](review/iphon
 | Play the computer | [16e](review/iphone-16e-ax3-options.png) |
 | Settings | [top](review/iphone-16e-ax3-settings.png), [the App icon row](review/iphone-16e-ax3-appicon.png) |
 | Practice menu | [16e](review/iphone-16e-ax3-practicemenu.png) |
-| Hand-off | [16e](review/iphone-16e-ax3-handoff.png), [Kid](review/iphone-16e-ax3-kidhandoff.png) |
+| Hand-off | [16e](review/iphone-16e-ax3-handoff.png) |
 | Match menu | [16e](review/iphone-16e-ax3-menu.png) |
 | Winner | [16e](review/iphone-16e-ax3-winner.png) |
 | Score sheet | [16e](review/iphone-16e-ax3-sheet.png) |
@@ -408,7 +402,6 @@ The iPads are the iPad mini (A17 Pro) and the iPad Pro 13-inch (M5) under iOS 26
 | Linear, left, aim | [mini](review/ipad-mini-linear-left-aim.png) | [turned](review/ipad-mini-landscape-linear-left-aim.png) | [Pro](review/ipad-pro-13-linear-left-aim.png) | [turned](review/ipad-pro-13-landscape-linear-left-aim.png) |
 | STAND open | [mini](review/ipad-mini-stand.png) | [turned](review/ipad-mini-landscape-stand.png) | [Pro](review/ipad-pro-13-stand.png) | [turned](review/ipad-pro-13-landscape-stand.png) |
 | Flight | [mini](review/ipad-mini-flight.png) | [turned](review/ipad-mini-landscape-flight.png) | [Pro](review/ipad-pro-13-flight.png) | [turned](review/ipad-pro-13-landscape-flight.png) |
-| Kid match, aim | [mini](review/ipad-mini-kidaim.png) | [turned](review/ipad-mini-landscape-kidaim.png) | [Pro](review/ipad-pro-13-kidaim.png) | [turned](review/ipad-pro-13-landscape-kidaim.png) |
 | Menu | [mini](review/ipad-mini-menu.png) | [turned](review/ipad-mini-landscape-menu.png) | [Pro](review/ipad-pro-13-menu.png) | [turned](review/ipad-pro-13-landscape-menu.png) |
 | Winner | [mini](review/ipad-mini-winner.png) | [turned](review/ipad-mini-landscape-winner.png) | [Pro](review/ipad-pro-13-winner.png) | [turned](review/ipad-pro-13-landscape-winner.png) |
 | Sheet | [mini](review/ipad-mini-sheet.png) | [turned](review/ipad-mini-landscape-sheet.png) | [Pro](review/ipad-pro-13-sheet.png) | [turned](review/ipad-pro-13-landscape-sheet.png) |
