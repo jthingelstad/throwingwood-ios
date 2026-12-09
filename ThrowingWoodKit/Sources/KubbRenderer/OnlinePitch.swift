@@ -188,6 +188,10 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// one game; a series already on the pitch plays on, and a guest plays what the host set.
   /// Set once, as the pitch is joined.
   public var bestOf = true
+  /// Whether this lobby names pitches (2.1, versions.json's `social` accounts and names,
+  /// the web's `namesOn`): false shows no pitch name, spins none and offers no SPIN AGAIN.
+  /// Set once, as the pitch is joined.
+  public var pitchNames = true
   /// The scene the lobby shows: the room's `settings.scene` on an engine that takes one,
   /// else the day. An id this build does not draw is the day, and kept in the room.
   public var lobbyScene: String {
@@ -478,8 +482,10 @@ public enum LobbyEntry: Identifiable, Equatable {
               if !bestOf { kept["games"] = nil }
               // the pitch's own name, spun from its scene's words (2.1); SPIN AGAIN in the
               // lobby turns it again
-              let named = PitchNaming.spin(
-                controller.engines.newest, scene: kept["scene"] ?? "day", seed: Names.randomSeed())
+              let named =
+                pitchNames
+                ? PitchNaming.spin(controller.engines.newest, scene: kept["scene"] ?? "day", seed: Names.randomSeed())
+                : nil
               try await controller.prepareLobby(options: kept, name: named?.name)
             } catch { if !ended && !suspended { note = "Could not prepare the lobby." } }
           }
@@ -598,8 +604,8 @@ public enum LobbyEntry: Identifiable, Equatable {
         card: pitch.speaksCards ? MemberCard.of(m) : nil)
     }
     isOpen = l["open"]?.bool == true
-    pitchName = PitchNaming.shown(controller.engines.newest, doc: doc)
-    canSpinName = isHost && !observing && houseLevel == nil
+    pitchName = pitchNames ? PitchNaming.shown(controller.engines.newest, doc: doc) : nil
+    canSpinName = pitchNames && isHost && !observing && houseLevel == nil
     // every option, the engine's own (computer, scene) too, on the engine the next
     // match would run on (PitchController.roomOptions)
     options = try controller.roomOptions(pitch.document)

@@ -84,6 +84,8 @@ import Foundation
   /// The key the pitch minted for this member (revision 2), shown on every join; nil for
   /// a member an older build made, or before the first join. Never logged or shown.
   private var key: String?
+  /// The key, inside this module only: the maker's proof is made from it (PitchPlaces).
+  var memberKey: String? { key }
   /// Where this member is kept per pitch (nil: for this client's life only).
   private let identities: (any PitchIdentityStore)?
   /// A refused key has been given up for a new member id once.

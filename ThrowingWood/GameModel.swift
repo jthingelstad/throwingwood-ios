@@ -534,6 +534,7 @@ import UIKit
       if online != nil { leaveOnline() }
       sealed = nil
       pitch.bestOf = isOn(.bestOf)
+      pitch.pitchNames = socialOn(.accounts) && socialOn(.names)
       hollerOn = isOn(.holler)
       pitch.board.handoffCues = true
       feedback.silence()
