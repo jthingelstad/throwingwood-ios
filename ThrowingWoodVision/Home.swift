@@ -51,7 +51,7 @@ struct HomeView: View {
               enter()
             }
           }
-          big("Play the computer", systemImage: "figure.cricket", prominent: !game.canResume, id: "play-computer") {
+          big("Play a bot", systemImage: "figure.cricket", prominent: !game.canResume, id: "play-computer") {
             choosingLevel = true
           }
           // Kid mode is its own game, never a level (engine 2.1): a gentle match against the
@@ -153,7 +153,7 @@ struct HomeView: View {
           enter()
         }
       }
-      Text("The computer plays at its standard. For a child, choose Kid mode on Home.")
+      Text("The bot plays at its standard. For a child, choose Kid mode on Home.")
         .font(.callout).foregroundStyle(.secondary)
       Button("Back") { choosingLevel = false }.font(.title3)
     }

@@ -15,19 +15,28 @@ public enum SeatWords {
     default: id ?? ""
     }
   }
+  /// "Bot" for "computer" in the words a player reads (Throwing Wood 2.1, Jamie,
+  /// 2026-12-08; the web's src/ui/bot-words.js): the engine's own labels it hands the
+  /// screens, "Computer" its option row's. Only words change: the engine's names
+  /// (`cpu:1`, `addComputer`, the `computer` option, counts) and the name a match gives the
+  /// computer's side ("Computer", the engine's default, which names.check takes) stay.
+  public static let botWords: [String: String] = [
+    "Computer": "Bot", "Computer level": "Bot level", "computer": "bot", "COMPUTER": "BOT",
+  ]
+  public static func bot(_ words: String) -> String { botWords[words] ?? words }
   /// The levels a seat may have, in the bar's order (the engine's `SEAT_LEVELS`).
   public static let seatLevels = ["beginner", "club", "pro"]
   public static func team(_ side: String) -> String { "Team \(side)" }
 
-  /// Everyone else's row: "Bold Birch · computer · Pro".
+  /// Everyone else's row: "Bold Birch · bot · Pro".
   public static func line(_ name: String, _ level: String) -> String {
-    "\(name) · computer · \(Self.level(level))"
+    "\(name) · bot · \(Self.level(level))"
   }
   /// The host's row's head after the name.
-  public static let computerTag = " · computer"
-  /// The row read as one thing: "Bold Birch, computer, Pro, 2 of 3 in Team A".
+  public static let computerTag = " · bot"
+  /// The row read as one thing: "Bold Birch, bot, Pro, 2 of 3 in Team A".
   public static func spoken(_ name: String, _ level: String, place: Int, of: Int, side: String) -> String {
-    "\(name), computer, \(Self.level(level)), \(place) of \(of) in \(team(side))"
+    "\(name), bot, \(Self.level(level)), \(place) of \(of) in \(team(side))"
   }
   /// The host's controls, spoken.
   public static func levelLabel(_ name: String) -> String { "\(name)'s level" }
@@ -35,8 +44,8 @@ public enum SeatWords {
   public static func downLabel(_ name: String) -> String { "Move \(name) down" }
   public static func acrossLabel(_ name: String, to side: String) -> String { "Move \(name) to \(team(side))" }
   public static func removeLabel(_ name: String) -> String { "Remove \(name)" }
-  public static func addLabel(_ side: String) -> String { "Add a computer player to \(team(side))" }
-  public static let add = "ADD COMPUTER"
+  public static func addLabel(_ side: String) -> String { "Add a bot to \(team(side))" }
+  public static let add = "ADD BOT"
   public static let remove = "REMOVE"
   public static func across(_ side: String) -> String { "TO \(side)" }
 
@@ -58,7 +67,7 @@ public enum SeatWords {
   /// A Kid pitch: every computer plays as Kid, whatever its seat says. Only a pitch on
   /// engine 1.13 made by a 2.0 app can be one; this app never makes one (engine 2.1: Kid
   /// is its own offline game, kubb-engine docs/notes/kid-mode.md).
-  public static let kidNote = "Kid match: every computer plays as Kid."
+  public static let kidNote = "Kid match: every bot plays as Kid."
 
   /// The Computer row beside seats: the level of the computer on an empty side while a
   /// side has nobody and no seat; else no row (no computer plays, or the seats carry their
@@ -79,26 +88,26 @@ public enum SeatWords {
   public static func count(_ n: Int, of max: Int) -> String { "\(n) of \(max)" }
   /// An empty side's line.
   public static func emptySide(otherHasPlayers: Bool) -> String {
-    otherHasPlayers ? "The computer plays this side." : "Nobody yet."
+    otherHasPlayers ? "A bot plays this side." : "Nobody yet."
   }
 
   // MARK: - In the match
 
   /// The header line's end while a computer player throws (`need.setup.thrower.cpu` and
-  /// `.level`): " · computer · pro", as the web's hud.js writes the line (lower case after
+  /// `.level`): " · bot · pro", as the web's hud.js writes the line (lower case after
   /// its first word).
   public static func headerTail(cpu: Bool?, level: String?) -> String? {
     guard cpu == true else { return nil }
-    return " · computer" + (level.map { " · " + Self.level($0).lowercased() } ?? "")
+    return " · bot" + (level.map { " · " + Self.level($0).lowercased() } ?? "")
   }
   /// The thrower's line for a computer player's throw: "Bold Birch throws". (A side the
   /// computer plays whole still says "Computer throws".)
   public static func throwing(_ name: String) -> String { "\(name) throws" }
   /// The hand-off's second line when the turn opens with a computer player (the engine's
-  /// `card.handoff.throwerCpu`, `throwerLevel`): "Bold Birch throws first · computer · Pro".
+  /// `card.handoff.throwerCpu`, `throwerLevel`): "Bold Birch throws first · bot · Pro".
   public static func handoffFirst(thrower: String?, cpu: Bool?, level: String?) -> String? {
     guard cpu == true, let thrower, !thrower.isEmpty else { return nil }
     let l = level.map(Self.level) ?? ""
-    return "\(thrower) throws first · computer" + (l.isEmpty ? "" : " · \(l)")
+    return "\(thrower) throws first · bot" + (l.isEmpty ? "" : " · \(l)")
   }
 }

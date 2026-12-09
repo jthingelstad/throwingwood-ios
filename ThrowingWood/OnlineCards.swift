@@ -64,9 +64,10 @@ struct OnlineCards: View {
         }
         // Your online games (YourGamesCard.swift), kept on this device
         Button(OnlineGameWords.button) { model.screen = .onlineGames }.buttonStyle(WoodButton())
-        // the open games list, unless versions.json's `openGames` switch is off (a link
-        // or code still joins and watches)
-        if model.isOn(.openGames) { OpenGamesSection(model: model) }
+        // Playing now (2.1: the house pitches, Join, Watch; the older Open games list from a
+        // server without them), unless versions.json's `openGames` switch is off (a link or
+        // code still joins and watches)
+        if model.isOn(.openGames) { PlayingNowSection(model: model) }
       case .onlineGames:
         YourGamesSection(model: model)
       case .join:
@@ -167,7 +168,7 @@ struct OnlineCards: View {
         Text(TrustWords.title).cardTitle()
         Text(online.outOfStepLine).fixedSize(horizontal: false, vertical: true)
         if online.isHost, !online.observing {
-          if let sender = online.outOfStepSender {
+          if let sender = online.outOfStepSender, online.houseLevel == nil {
             Button(TrustWords.takeOff(sender.name)) { online.takeOff(sender.id) }
               .buttonStyle(WoodButton())
           }
@@ -202,6 +203,26 @@ struct LobbyCard: View {
       .onChange(of: online.seatNews?.count) {
         if let text = online.seatNews?.text { AccessibilityNotification.Announcement(text).post() }
       }
+    // the pitch's own name (2.1): a house pitch's fixed one and its level, or the one its
+    // maker spun from the scene's words, with the host's SPIN AGAIN (the web's lobby.js)
+    if online.pitchName != nil || online.canSpinName || online.houseLevel != nil {
+      HStack(spacing: 8) {
+        if let name = online.pitchName {
+          Text(name).font(displayFont(22, relativeTo: .title3))
+        }
+        if let level = online.houseLevel {
+          Text(PlayingNow.houseTag(level)).modifier(Chip())
+        }
+        Spacer(minLength: 4)
+        if online.canSpinName {
+          Button(online.pitchName == nil ? PitchNaming.spinFirst : PitchNaming.spinAgain) {
+            model.runOnline { try await online.spinName() }
+          }
+          .buttonStyle(WoodButton())
+          .accessibilityLabel(PitchNaming.spinLabel)
+        }
+      }
+    }
     Text(online.link.url.absoluteString).font(.system(size: 14, design: .monospaced)).textSelection(.enabled)
     HStack {
       ShareLink(item: online.link.url) { Label("SHARE", systemImage: "square.and.arrow.up") }
@@ -262,8 +283,8 @@ struct LobbyCard: View {
           Text(SeatWords.kidNote).helperText()
         }
         if online.isHost {
-          // the host's: a computer player last in this team's order, at Club
-          Button(SeatWords.add) { model.runOnline { try await online.addComputer(side) } }
+          // the host's: a bot last in this team's order, at Club (a house pitch's at its level)
+          Button(SeatWords.add) { model.runOnline { try await online.addComputer(side, level: online.houseLevel ?? "club") } }
             .buttonStyle(WoodButton())
             .disabled(full)
             .accessibilityLabel(SeatWords.addLabel(side))
@@ -282,7 +303,7 @@ struct LobbyCard: View {
     ForEach(watching) { row($0) }
     Rule()
     FormRow("Who can join") { full in
-      if online.isHost {
+      if online.isHost, online.houseLevel == nil {
         Segmented(
           label: "Who can join", choices: [(false, "Invite only"), (true, "Open")],
           value: Binding(
@@ -293,7 +314,8 @@ struct LobbyCard: View {
         Text(online.isOpen ? "Open" : "Invite only").font(bodyFont(15, .bold))
       }
     }
-    ForEach(online.optionRows.filter { $0.id != "computer" || online.computerRow != nil }) { option in
+    // a house pitch's bots stay at its level (PROTOCOL.md 4b): no Bot level row there
+    ForEach(online.optionRows.filter { $0.id != "computer" || (online.computerRow != nil && online.houseLevel == nil) }) { option in
       // a scene this build does not draw shows as the day it is drawn as, and is
       // kept in the room until the host picks another
       let value = option.id == "scene" ? SceneID.shown(online.options["scene"]) : online.options[option.id] ?? ""
@@ -339,7 +361,8 @@ struct LobbyCard: View {
       if m.you { Text("YOU").modifier(Chip(fill: .woodInk, ink: .woodPaper)) }
       if m.host { Text("HOST").modifier(Chip()) }
       if !m.connected { Text("Away").font(bodyFont(14)) }
-      if online.isHost, !online.observing, !m.you {
+      // nobody is taken off a house pitch (Jamie, 2026-12-08; PROTOCOL.md 4b)
+      if online.isHost, !online.observing, !m.you, online.houseLevel == nil {
         Spacer(minLength: 4)
         // the host's: take a member off this pitch (the pitch protocol's revision 2, `kick`),
         // asked first (the web's lobby)
@@ -383,8 +406,9 @@ struct SeatRow: View {
           "\(Text(seat.name).font(bodyFont(16, .bold)))\(Text(SeatWords.computerTag).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted))"
         )
         .fixedSize(horizontal: false, vertical: true)
-        if seat.shownLevel == "kid" {
-          Text(SeatWords.level("kid")).font(bodyFont(15, .bold)).frame(minHeight: TW.touch)
+        if seat.shownLevel == "kid" || online.houseLevel != nil {
+          // a 1.13 Kid pitch's seat, or a house pitch's, whose bots stay at its level
+          Text(SeatWords.level(seat.shownLevel)).font(bodyFont(15, .bold)).frame(minHeight: TW.touch)
         } else {
           Segmented(
             label: SeatWords.levelLabel(seat.name),
@@ -605,56 +629,5 @@ struct WatchCard: View {
     if !online.note.isEmpty { Text(online.note).font(.callout.bold()) }
     Button("JOIN THIS PITCH") { model.enter(online.link.observing(false), create: false) }
       .buttonStyle(WoodButton(accent: true))
-  }
-}
-
-/// The Open games list where the online entry is (the web's public/js/open-games.js):
-/// one look at the pitch server's `/open` every 30 s while the screen shows and the app is in
-/// front, JOIN and WATCH on each row. Never a name.
-struct OpenGamesSection: View {
-  let model: GameModel
-  @Environment(\.scenePhase) private var phase
-  @State private var games: [OpenGame] = []
-  @State private var now = 0
-  @State private var status: String? = OpenGames.looking
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Divider().padding(.vertical, 4)
-      Text(OpenGames.title).font(displayFont(28))
-      Text(OpenGames.intro).font(.subheadline)
-      if let status { Text(status).font(.subheadline.bold()) }
-      ForEach(games) { g in
-        VStack(alignment: .leading, spacing: 6) {
-          Text(OpenGames.line(g, now: now)).font(.subheadline)
-          HStack {
-            Button("JOIN") { open(g, observe: false) }.buttonStyle(WoodButton(accent: true))
-            Button("WATCH") { open(g, observe: true) }.buttonStyle(WoodButton())
-          }
-        }
-        .accessibilityElement(children: .contain)
-        .padding(.bottom, 8)
-      }
-    }
-    .task(id: phase) {
-      guard phase == .active else { return }
-      while !Task.isCancelled {
-        await look()
-        do { try await Task.sleep(for: OpenGames.every) } catch { return }
-      }
-    }
-  }
-  private func look() async {
-    do {
-      let out = try await PitchAPI.openGames(server: PitchConfiguration.server(from: model.settings), appVersion: GameModel.version)
-      (now, games) = (out.now, out.games)
-      status = games.isEmpty ? OpenGames.empty : nil
-    } catch {
-      games = []
-      status = OpenGames.failed
-    }
-  }
-  private func open(_ g: OpenGame, observe: Bool) {
-    guard let link = PitchLink(g.pitch) else { return }
-    model.join(link.observing(observe))
   }
 }

@@ -13,7 +13,8 @@ public struct MatchOption: Decodable, Identifiable, Sendable {
   public init(from decoder: Decoder) throws {
     var row = try decoder.unkeyedContainer()
     id = try row.decode(String.self)
-    label = try row.decode(String.self)
+    // the engine's "Computer" row reads "Bot" (2.1, SeatWords.bot)
+    label = SeatWords.bot(try row.decode(String.self))
     choices = try row.decode([[String]].self)
   }
 }

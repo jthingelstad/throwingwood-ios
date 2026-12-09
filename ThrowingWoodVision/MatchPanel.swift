@@ -37,7 +37,7 @@ struct MatchPanel: View {
       } else if let sheet {
         sheetView(sheet)
       } else if confirmResign {
-        Text("Resign this match? The computer wins.").font(.title2.weight(.semibold))
+        Text("Resign this match? The bot wins.").font(.title2.weight(.semibold))
         HStack(spacing: 12) {
           Button("Keep playing") { confirmResign = false }.buttonStyle(.borderedProminent)
           Button("Resign", role: .destructive) { confirmResign = false; game.resign() }

@@ -81,7 +81,7 @@ struct VersionWordsTests {
     #expect(UpdateWords.onlineTitle == "Update to play online")
     #expect(
       UpdateWords.onlineText
-        == "This version of Throwing Wood can no longer play online. Update Throwing Wood to keep playing with friends. You can still play the computer and practice.")
+        == "This version of Throwing Wood can no longer play online. Update Throwing Wood to keep playing with friends. You can still play a bot and practice.")
     #expect(UpdateWords.keepTitle == "Update to keep playing")
     #expect(UpdateWords.keepText == "This version of Throwing Wood is too old to play. Update to keep playing.")
     #expect(UpdateWords.button == "UPDATE")

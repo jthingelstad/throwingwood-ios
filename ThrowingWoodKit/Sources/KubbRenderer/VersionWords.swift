@@ -116,7 +116,7 @@ public enum UpdateWords {
   /// The card in place of online play (older than the oldest that plays online).
   public static let onlineTitle = "Update to play online"
   public static let onlineText =
-    "This version of Throwing Wood can no longer play online. \(VersionWords.updateToPlay) You can still play the computer and practice."
+    "This version of Throwing Wood can no longer play online. \(VersionWords.updateToPlay) You can still play a bot and practice."
   /// The one card on launch (older than the oldest supported; only if the owner sets it).
   public static let keepTitle = "Update to keep playing"
   public static let keepText = "This version of Throwing Wood is too old to play. Update to keep playing."

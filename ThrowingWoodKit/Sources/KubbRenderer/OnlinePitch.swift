@@ -115,6 +115,9 @@ public enum LobbyEntry: Identifiable, Equatable {
   public let teamMax: Int
   public let appVersion: String
   public private(set) var sealedReplay: KeptReplay?
+  /// The house copy to open instead of this one (2.1, `PitchClient.houseGo`): this pitch
+  /// has ended, joined nothing, and the screen opens the link it names.
+  public private(set) var houseCopy: PitchLink?
   public internal(set) var stage = Stage.connecting
   public private(set) var members: [PitchMember] = []
   /// Each team in throwing order, its members on the pitch and its computer seats
@@ -140,6 +143,15 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// player carries (`pitch.engineFor`); nil while it can. Shown in the lobby.
   public private(set) var engineLine: String?
   public private(set) var isOpen = false
+  /// A house pitch's level (2.1, the document's `house` mark; PROTOCOL.md section 4b),
+  /// nil on any other pitch. A house pitch stays open at its level, and nobody is taken
+  /// off it: the lobby offers no TAKE OFF, door or bot level there.
+  public private(set) var houseLevel: String?
+  /// The pitch's own name as shown (2.1, `PitchNaming.shown`): a house pitch's fixed
+  /// name, else the document's when the engine takes it.
+  public private(set) var pitchName: String?
+  /// The host may spin the pitch's name (SPIN AGAIN): in the lobby, never on a house pitch.
+  public private(set) var canSpinName = false
   /// Each side's team name as shown (the document's `teamNames` when it passes, else
   /// "Team A" / "Team B"): a side of several plays under it, and the lobby shows PLAYS AS.
   public private(set) var teamNames: [String: String] = ["A": "Team A", "B": "Team B"]
@@ -383,7 +395,14 @@ public enum LobbyEntry: Identifiable, Equatable {
         case .open: return
         case .replaced: finish(pitch.kicked ? .kicked : .replaced)
         case .closed:
-          if pitch.needsUpdate {
+          if let go = pitch.houseGo, let next = PitchLink(go) {
+            // a busy house copy sent this player on to the next (2.1, PROTOCOL.md 4b
+            // "Nobody waits"): the screen opens it, and says nothing of the move
+            ended = true
+            timeout?.cancel()
+            stage = .connecting
+            houseCopy = next
+          } else if pitch.needsUpdate {
             finish(.update)
           } else if pitch.finalError != nil {
             // a second bad-key, bad-message or unreadable frames: final, never reconnected
@@ -420,7 +439,11 @@ public enum LobbyEntry: Identifiable, Equatable {
             do {
               var kept = Self.keptOptions(defaults)
               if !bestOf { kept["games"] = nil }
-              try await controller.prepareLobby(options: kept)
+              // the pitch's own name, spun from its scene's words (2.1); SPIN AGAIN in the
+              // lobby turns it again
+              let named = PitchNaming.spin(
+                controller.engines.newest, scene: kept["scene"] ?? "day", seed: Names.randomSeed())
+              try await controller.prepareLobby(options: kept, name: named?.name)
             } catch { if !ended && !suspended { note = "Could not prepare the lobby." } }
           }
         }
@@ -472,6 +495,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     if hostChanged { openKey = nil }
     let doc = try JSONNode.parse(pitch.document)
     isOpen = doc["open"]?.bool == true
+    houseLevel = PitchNaming.houseLevel(doc)
     if controller.state == .namesRefused, doc["started"]?.bool == true {
       stage = .namesRefused
       return
@@ -536,6 +560,8 @@ public enum LobbyEntry: Identifiable, Equatable {
           ? (id == pitch.you ? throwLevel : (m["me"]?["throw"]?.string ?? ThrowChoice.standard)) : nil)
     }
     isOpen = l["open"]?.bool == true
+    pitchName = PitchNaming.shown(controller.engines.newest, doc: doc)
+    canSpinName = isHost && !observing && houseLevel == nil
     // every option, the engine's own (computer, scene) too, on the engine the next
     // match would run on (PitchController.roomOptions)
     options = try controller.roomOptions(pitch.document)
@@ -679,7 +705,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   }
   /// The host takes a member off the pitch (revision 2, `kick`).
   public func takeOff(_ id: String) {
-    guard isHost, !observing else { return }
+    guard isHost, !observing, houseLevel == nil else { return }  // never on a house pitch
     controller.kick(id)
   }
   public func watch() {
@@ -789,6 +815,18 @@ public enum LobbyEntry: Identifiable, Equatable {
     var sent: [(String, JS)] = [(key, .string(value))]
     if key != "scene", controller.lobbyTakesScene() { sent.append(("scene", .string(options["scene"] ?? "day"))) }
     _ = try await controller.reduce("setOptions", fields: [("options", .object(sent))])
+  }
+  /// The host's SPIN AGAIN (2.1): another name from the scene's words, said once.
+  public func spinName() async throws {
+    guard canSpinName else { return }
+    let scene = options["scene"] ?? lobbyScene
+    guard
+      let name = PitchNaming.spinNew(
+        controller.engines.newest, scene: scene, before: pitchName, seed: Names.randomSeed)
+    else { return }
+    if try await controller.setPitchName(name) {
+      seatNews = ((seatNews?.count ?? 0) + 1, PitchNaming.said(name))
+    }
   }
   public func access(open: Bool) async throws {
     _ = try await controller.reduce("setAccess", fields: [("open", .bool(open))])

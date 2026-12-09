@@ -78,6 +78,11 @@ import Foundation
   /// join, or a close 4003 `update`): the client ends, never reconnects, and the screen
   /// says "Update to play online" (PROTOCOL.md section 12 item 12).
   public private(set) var needsUpdate = false
+  /// A house copy that would have made this player wait sent it on (2.1, PROTOCOL.md
+  /// section 4b "Nobody waits": `{ t: "house", go }`, answered only to a revision 3
+  /// join): the next copy's code. Nothing was joined; the client has closed, and the
+  /// screen opens `go` with the same name and shows nothing for the move.
+  public private(set) var houseGo: String?
   /// The match's start and log as the pitch sent them after the last full `joined` or
   /// `state` (revision 2, PROTOCOL.md section 7a), for the engine's `rebuild`; nil when
   /// none came (a resume, a pitch before revision 2, or one still on its way).
@@ -384,6 +389,14 @@ import Foundation
       return
     }
     guard let t = msg["t"]?.string else { return }
+    if t == "house" {
+      // a busy house copy names the next (unstamped, to this socket only, before any
+      // `joined`): close and let the screen open it (the web's pitch-client.js onHouse)
+      guard !joined, !observing, let go = msg["go"]?.string, OpenGames.isCode(go), go != code else { return }
+      houseGo = go
+      close(as: .closed, error: PitchError("house", "Another copy of this house pitch."))
+      return
+    }
     // Nothing counts before this connection's `joined` (a frame for an earlier member).
     if !joined && t != "joined" && t != "error" { return }
     if Self.stamped.contains(t) || (t == "ok" && msg["dup"]?.bool != true) {

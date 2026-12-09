@@ -17,7 +17,7 @@ struct MatchOptionsCard: View {
   var body: some View {
     CardScreen(width: 440) {
       VStack(alignment: .leading, spacing: 10) {
-        Text("Play the computer").cardTitle()
+        Text("Play a bot").cardTitle()
         // the player's name is the device's (Settings); this card's rows are the
         // game's, its Computer level the match's `computer` option
         PlayerLine(model: model)
@@ -911,16 +911,16 @@ struct MatchScreen: View {
         Text(CpuSpeed.label(model.cpuSpeed)).monospacedDigit().frame(minWidth: 48)
       }
       .buttonStyle(WoodButton())
-      .accessibilityLabel("Computer's speed")
+      .accessibilityLabel("Bot's speed")
       .accessibilityValue(CpuSpeed.spoken(model.cpuSpeed))
-      .accessibilityHint("Watch the computer's turn faster")
+      .accessibilityHint("Watch the bot's turn faster")
       Button {
         model.perform { try pitch.skipComputer() }
       } label: {
         Image(systemName: "forward.end.fill").font(.system(size: 20, weight: .bold)).frame(minWidth: 48)
       }
       .buttonStyle(WoodButton())
-      .accessibilityLabel("Skip the computer's turn")
+      .accessibilityLabel("Skip the bot's turn")
     }
   }
 

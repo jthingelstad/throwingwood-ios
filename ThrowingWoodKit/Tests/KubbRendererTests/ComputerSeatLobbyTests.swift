@@ -54,21 +54,21 @@ private func quick() -> PitchClient.Timing {
 
 @Suite @MainActor struct ComputerSeatLobbyTests {
   @Test func theWordsAreTheWebs() {
-    #expect(SeatWords.line("Bold Birch", "pro") == "Bold Birch · computer · Pro")
-    #expect(SeatWords.spoken("Bold Birch", "pro", place: 2, of: 3, side: "A") == "Bold Birch, computer, Pro, 2 of 3 in Team A")
+    #expect(SeatWords.line("Bold Birch", "pro") == "Bold Birch · bot · Pro")
+    #expect(SeatWords.spoken("Bold Birch", "pro", place: 2, of: 3, side: "A") == "Bold Birch, bot, Pro, 2 of 3 in Team A")
     #expect(SeatWords.says("Bold Birch", .add(side: "A", level: "club")) == "Bold Birch joins Team A at Club.")
     #expect(SeatWords.says("Bold Birch", .level("pro")) == "Bold Birch now plays at Pro.")
     #expect(SeatWords.says("Bold Birch", .up) == "Bold Birch moves up.")
     #expect(SeatWords.says("Bold Birch", .down) == "Bold Birch moves down.")
     #expect(SeatWords.says("Bold Birch", .across("B")) == "Bold Birch moves to Team B.")
     #expect(SeatWords.says("Bold Birch", .remove) == "Bold Birch is off the team.")
-    #expect(SeatWords.addLabel("A") == "Add a computer player to Team A")
+    #expect(SeatWords.addLabel("A") == "Add a bot to Team A")
     #expect(SeatWords.levelLabel("Bold Birch") == "Bold Birch's level")
     #expect(SeatWords.upLabel("Bold Birch") == "Move Bold Birch up")
     #expect(SeatWords.downLabel("Bold Birch") == "Move Bold Birch down")
     #expect(SeatWords.acrossLabel("Bold Birch", to: "B") == "Move Bold Birch to Team B")
     #expect(SeatWords.removeLabel("Bold Birch") == "Remove Bold Birch")
-    #expect(SeatWords.kidNote == "Kid match: every computer plays as Kid.")
+    #expect(SeatWords.kidNote == "Kid match: every bot plays as Kid.")
     #expect(SeatWords.computerRow(emptySide: true, anySeat: true) == .empty)
     #expect(SeatWords.computerRow(emptySide: false, anySeat: true) == nil)  // no Kid switch since 2.1
     #expect(SeatWords.computerRow(emptySide: false, anySeat: false) == nil)
@@ -76,10 +76,10 @@ private func quick() -> PitchClient.Timing {
     #expect(SeatWords.withoutKid([["kid", "Kid"], ["beginner", "Beginner"], ["club", "Club"]]).map { $0[0] } == ["beginner", "club"])
     #expect(SeatWords.count(3, of: 6) == "3 of 6")
     // the match
-    #expect(SeatWords.headerTail(cpu: true, level: "pro") == " · computer · pro")
+    #expect(SeatWords.headerTail(cpu: true, level: "pro") == " · bot · pro")
     #expect(SeatWords.headerTail(cpu: nil, level: "pro") == nil)
     #expect(
-      SeatWords.handoffFirst(thrower: "Bold Birch", cpu: true, level: "pro") == "Bold Birch throws first · computer · Pro")
+      SeatWords.handoffFirst(thrower: "Bold Birch", cpu: true, level: "pro") == "Bold Birch throws first · bot · Pro")
     #expect(SeatWords.handoffFirst(thrower: "Bold Birch", cpu: nil, level: nil) == nil)
   }
 
@@ -176,19 +176,19 @@ private func quick() -> PitchClient.Timing {
       TVLobbyWords.startLine(a: a, b: b, refusal: refusal, emptyLevel: level, kid: kid)
     }
     #expect(line(S(), S()) == TVLobbyWords.waiting)
-    #expect(line(S(people: 1), S()) == "The computer plays Team B at Club.")
-    #expect(line(S(), S(people: 1), level: "Pro") == "The computer plays Team A at Pro.")
-    #expect(line(S(people: 1), S(), level: "Kid", kid: true) == "The Kid computer plays Team B.")
-    #expect(line(S(people: 1, seats: 1), S()) == "The computer plays Team B at Club. The TV throws for every computer player.")
-    #expect(line(S(people: 1), S(seats: 2)) == "The TV throws for the computer players. Everyone else throws from their phone.")
+    #expect(line(S(people: 1), S()) == "A bot plays Team B at Club.")
+    #expect(line(S(), S(people: 1), level: "Pro") == "A bot plays Team A at Pro.")
+    #expect(line(S(people: 1), S(), level: "Kid", kid: true) == "A Kid bot plays Team B.")
+    #expect(line(S(people: 1, seats: 1), S()) == "A bot plays Team B at Club. The TV throws for every bot.")
+    #expect(line(S(people: 1), S(seats: 2)) == "The TV throws for the bots. Everyone else throws from their phone.")
     #expect(
       line(S(people: 1), S(seats: 1), kid: true)
-        == "The TV throws for the computer players. Everyone else throws from their phone. Kid match: every computer plays as Kid.")
+        == "The TV throws for the bots. Everyone else throws from their phone. Kid match: every bot plays as Kid.")
     #expect(line(S(people: 1), S(people: 2)) == "Everyone throws from their phone.")
     // an iPad as the pitch display says so
     #expect(
       TVLobbyWords.startLine(a: S(people: 1), b: S(seats: 2), refusal: nil, emptyLevel: "Club", kid: false, screen: "iPad")
-        == "The iPad throws for the computer players. Everyone else throws from their phone.")
+        == "The iPad throws for the bots. Everyone else throws from their phone.")
     #expect(line(S(seats: 2), S(seats: 1), refusal: "A match needs at least one person.")
       == "A match needs at least one person. Join a team on your phone.")
     #expect(TVLobbyWords.levelChoice("club", current: true) == "Play at Club (now)")
@@ -278,7 +278,7 @@ private func quick() -> PitchClient.Timing {
     #expect(online.players("B").map(\.id) == clubs)
     let shown = try #require(online.players("A").last?.seat)
     #expect(shown.name == host.seatName(pro) && shown.name != Names.computer)
-    #expect(SeatWords.line(shown.name, shown.shownLevel) == "\(shown.name) · computer · Pro")
+    #expect(SeatWords.line(shown.name, shown.shownLevel) == "\(shown.name) · bot · Pro")
     #expect(online.players("B").compactMap(\.seat).map(\.level) == ["club", "club"])
     #expect(online.computerRow == nil)
     // the phone takes the third place on B, after the two computers
@@ -303,7 +303,7 @@ private func quick() -> PitchClient.Timing {
         #expect(online.controller.mayAct == false)
         let need = try JSONDecoder().decode(MatchNeed.self, from: Data(online.controller.need.text.utf8))
         let level: String? = th?["level"]?.string
-        let tail = " · computer · " + SeatWords.level(level).lowercased()
+        let tail = " · bot · " + SeatWords.level(level).lowercased()
         let line = HeaderWords.line(turn: 1, n: 1, of: 6, projectile: "baton", watching: false, thrower: need.setup?.thrower)
         #expect(line.hasSuffix(tail))
         sawComputer = true

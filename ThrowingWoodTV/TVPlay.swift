@@ -35,9 +35,9 @@ import SwiftUI
 
 @MainActor enum TVPlayWords {
   static let practice = "PRACTICE"
-  static let playComputer = "PLAY THE COMPUTER"
+  static let playComputer = "PLAY A BOT"
   static let kidMode = "KID MODE"
-  static let computer = "COMPUTER"
+  static let computer = "BOT"
   static let calibrate = "CHECK THE REMOTE"
   static func lagNow(_ s: Double) -> String { "This TV: \(ms(s)) lag." }
   static let lagNever = "Not checked yet. It runs before the first throw."
@@ -681,11 +681,11 @@ enum TVPressSource { case controller, window, command }
     let n = s.need
     switch n?.kind {
     case "over": return n?.how ?? ""
-    case "togo": return s.togoToThrow ? "Your throw to go: at the king" : "The computer's throw to go"
-    case "raise": return n?.cpu == true ? "The computer raises" : "Raising the kubb"
-    case "punish": return n?.cpu == true ? "The computer places a kubb" : "Placing the punishment kubb"
+    case "togo": return s.togoToThrow ? "Your throw to go: at the king" : "The bot's throw to go"
+    case "raise": return n?.cpu == true ? "The bot raises" : "Raising the kubb"
+    case "punish": return n?.cpu == true ? "The bot places a kubb" : "Placing the punishment kubb"
     case "throw":
-      if n?.cpu == true { return "The computer throws" }
+      if n?.cpu == true { return "The bot throws" }
       if n?.setup?.kingShot == true { return "The king shot" }
       return s.need?.setup?.projectile == "kubb" ? "Throw the kubb into their half" : "Your throw"
     default: return ""
