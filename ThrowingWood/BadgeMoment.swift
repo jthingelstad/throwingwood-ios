@@ -67,6 +67,7 @@ extension GameModel {
         mine = try? await BadgeCalls(send: store.api.sendCall).mine()
         // the match with the session, before the moment: the api counts it for the account
         await Self.sendSoloMatch(found, through: store.api)
+        await store.cards.renew()  // the next join carries the new counts
       }
       let shown = names.map { $0.valid(.player, deviceName).ok } == true ? deviceName : (found.name ?? deviceName)
       let seat = MomentSeat(
@@ -176,10 +177,12 @@ extension GameModel {
       guard let n = online.controller.head?.n,
         let answer = try? await claimSeat(code: online.link.code, n: n)
       else { return nil }
+      await account.cards.renew()  // the next join carries the new counts
       return answer.pending ? MomentWords.keptLater : MomentWords.kept
     }
     guard let found = save.finishedMatch() else { return nil }
     await Self.sendSoloMatch(found, through: account.api)
+    await account.cards.renew()
     return MomentWords.keptLater
   }
 
@@ -207,7 +210,10 @@ struct BadgeMomentCard: View {
       VStack(alignment: .leading, spacing: 10) {
         Text(MomentWords.kicker).labelStyle().foregroundStyle(Color.woodMuted)
         VStack(alignment: .leading, spacing: 8) {
-          Text(card.name).cardTitle(34)
+          HStack(spacing: 12) {
+            if let king = card.king { KingPicture(king: king, size: 56) }
+            Text(card.name).cardTitle(34)
+          }
           if let line = Self.lead(card) { Text(line).helperText() }
           ForEach(card.changes) { c in
             Text(Badges.changeWords(c)).font(bodyFont(17, .bold)).modifier(Chip())
@@ -291,6 +297,24 @@ struct BadgeMomentCard: View {
         moment.cards[moment.index].guest = false
         moment.said = words
       }
+    }
+  }
+}
+
+/// Settings' "N badge levels earned" (the web's src/ui/account.js `levels`), from
+/// `account/badges`, while badges are on and signed in.
+struct BadgeLevelsLine: View {
+  let model: GameModel
+  @State private var mine: MyBadges?
+  var body: some View {
+    Group {
+      if model.badgesShown, model.account.account != nil, let mine {
+        Text(MomentWords.levels(mine.levels)).helperText()
+      }
+    }
+    .task(id: model.account.account?.id) {
+      guard model.badgesShown, model.account.account != nil else { return }
+      mine = try? await BadgeCalls(send: model.account.api.sendCall).mine()
     }
   }
 }
