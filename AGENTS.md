@@ -114,9 +114,10 @@ A match on a phone and one in a browser are the same match only if every hash ag
   behaviour you changed.
 - The full suite runs once per build uploaded to TestFlight: `scripts/testflight.sh` runs
   `scripts/local-check.sh <sha>` in a fresh worktree (vendors, every Debug and optimized kit
-  test, both configurations' libm scan, the iPhone app and its scene picker UI tests), keeps the log under
-  `build/testflight/` and posts `release-tests` on the SHA. A failed phase stops the
-  release.
+  test, both configurations' libm scan, the iPhone app and its scene picker UI tests; the
+  Debug tests, the optimized build and tests, and the UI tests run side by side), keeps the
+  log under `build/testflight/` and posts `release-tests` on the SHA. A failed phase stops
+  the release. A build number App Store Connect already has stops it before the suite.
 - Online tests run the real client against `FakePitch`, an in-process pitch server written
   from the web's PROTOCOL.md. Against the web's own `wrangler dev` (port 8797, local only):
   `PITCH_LOCAL_URL=ws://127.0.0.1:8797 swift test --package-path ThrowingWoodKit --filter
