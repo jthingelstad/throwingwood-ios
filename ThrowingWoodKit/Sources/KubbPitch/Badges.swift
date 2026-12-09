@@ -57,6 +57,10 @@ public enum Badges {
   public static let levelNames = ["beginner": "Beginner", "club": "Club", "pro": "Pro"]
   /// The families a match's own facts add up (the engine's `badges.DEVICE_FAMILIES`).
   static let localFamilies: Set<String> = ["throws", "matches"]
+  /// Badges whose count is not a sum, so one match's count cannot be added to the known one:
+  /// Win streak (engine 2.1.2) is the best run of wins, which only the api's whole history
+  /// knows (Codex on #211). The moment leaves them out; they show from the next list load.
+  static let notAdditive: Set<String> = ["winStreak"]
 
   /// Whether an engine version ("2.1.0" or "2.1") has badges: 2.1 and later.
   public static func engineHas(_ version: String?) -> Bool {
@@ -308,7 +312,7 @@ extension Badges {
       var after = p.known
       for b in own["badges"]?.items ?? [] {
         guard let id = b["id"]?.string, let def = defs[id], localFamilies.contains(def.family),
-          let n = b["count"]?.int, n > 0
+          !notAdditive.contains(id), let n = b["count"]?.int, n > 0
         else { continue }
         let had = p.known[id] ?? BadgeCount(0, 0)
         after[id] = BadgeCount(had.count + n, max(had.level, reached(def.levels, had.count + n)))
