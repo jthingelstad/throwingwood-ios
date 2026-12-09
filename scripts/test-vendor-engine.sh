@@ -13,6 +13,15 @@ tag=v$(jq -r .version "$root/$engine/engine.json")
 mkdir -p "$client/scripts" "$client/ThrowingWoodKit" "$KUBB_ENGINE_SOURCE/tests/golden"
 cp "$root/scripts/vendor-engine.sh" "$client/scripts/"
 cp "$root/ThrowingWoodKit/Package.swift" "$client/ThrowingWoodKit/"
+# The client starts on the newest alone, whatever the checkout carries: the older tag
+# below is made here, so the real OLDER (a tag this disposable source lacks) and its
+# resource line are taken out of the copies.
+sed -i.bak -E 's/^OLDER=\(.*\)$/OLDER=()/' "$client/scripts/vendor-engine.sh"
+sed -i.bak 's/, .copy("Engines")//' "$client/ThrowingWoodKit/Package.swift"
+rm "$client/scripts/vendor-engine.sh.bak" "$client/ThrowingWoodKit/Package.swift.bak"
+grep -q '^OLDER=()$' "$client/scripts/vendor-engine.sh"
+! grep -q '.copy("Engines")' "$client/ThrowingWoodKit/Package.swift"
+newest_alone() { grep -q 'supportedOlder: \[String\] = \[\]' "$1"; }
 cp -R "$root/$engine/." "$KUBB_ENGINE_SOURCE/"
 cp "$root/$golden/"{drive.lua,hashes.json} "$KUBB_ENGINE_SOURCE/tests/golden/"
 cd "$KUBB_ENGINE_SOURCE"
@@ -62,7 +71,7 @@ PATH="$temp/bin:$PATH" expect_failure
 "$sync" check
 diff -qr "$root/$engine" "$client/$engine"
 diff -qr "$root/$golden" "$client/$golden"
-cmp "$root/$(dirname "$engine")/Supported.swift" "$supported"
+newest_alone "$supported"
 
 # The previous release's engine beside the newest (docs/ENGINES.md): an older tag made
 # here, the same Lua with only its version changed, one minor below.
@@ -140,4 +149,4 @@ sed -i '' 's/, .copy("Engines")//' "$package"
 "$sync" sync
 "$sync" check
 [[ ! -e $older_engine && ! -e $(dirname "$older_golden") ]]
-cmp "$root/$(dirname "$engine")/Supported.swift" "$supported"
+newest_alone "$supported"
