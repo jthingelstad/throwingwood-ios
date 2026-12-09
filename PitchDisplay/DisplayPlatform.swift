@@ -10,7 +10,7 @@ import SwiftUI
 enum DisplayDevice {
   #if os(tvOS)
     static let isTV = true
-    /// "Start a pitch for this TV", "The TV throws for the computer players."
+    /// "Start a pitch for this TV", "The TV throws for the bots."
     static let word = "TV"
     /// "Update it in the App Store on this Apple TV."
     static let full = "Apple TV"

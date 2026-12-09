@@ -750,11 +750,11 @@ import simd
       b.line = HandoffWords.title(h, own: h.to == "A")
     } else {
       switch n?.kind {
-      case "togo": b.line = s.togoToThrow ? "Your throw to go: at the king" : "Waiting for the computer"
-      case "raise": b.line = n?.cpu == true ? "The computer raises" : "Raise the kubb: pick an end"
-      case "punish": b.line = n?.cpu == true ? "The computer places a kubb" : "Place the punishment kubb"
+      case "togo": b.line = s.togoToThrow ? "Your throw to go: at the king" : "Waiting for the bot"
+      case "raise": b.line = n?.cpu == true ? "The bot raises" : "Raise the kubb: pick an end"
+      case "punish": b.line = n?.cpu == true ? "The bot places a kubb" : "Place the punishment kubb"
       case "throw":
-        if n?.cpu == true { b.line = "The computer throws" }
+        if n?.cpu == true { b.line = "The bot throws" }
         else if n?.setup?.kingShot == true { b.line = "The king shot" }
         else { b.line = throwsKubb ? "Throw the kubb into their half" : "Your throw" }
       default: b.line = ""

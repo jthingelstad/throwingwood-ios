@@ -196,7 +196,7 @@ struct HomePlay: View {
 
   private var computer: some View {
     Button(action: model.solo) {
-      Text("PLAY THE COMPUTER").frame(maxWidth: .infinity)
+      Text("PLAY A BOT").frame(maxWidth: .infinity)
     }
     .buttonStyle(WoodButton(accent: true))
     .accessibilitySortPriority(3)
@@ -222,7 +222,7 @@ struct HomePlay: View {
       Text("KID MODE").frame(maxWidth: .infinity)
     }
     .buttonStyle(WoodButton(side: 10))
-    .accessibilityHint("A match against the Kid computer on this device")
+    .accessibilityHint("A match against the Kid bot on this device")
     .accessibilitySortPriority(0.8)
   }
 }

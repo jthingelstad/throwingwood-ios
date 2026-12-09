@@ -501,7 +501,7 @@ import UIKit
     if kingWarning != pitch.kingWarning { kingWarning = pitch.kingWarning }
     if revision != pitch.revision { revision = pitch.revision }
   }
-  func enter(_ link: PitchLink, create: Bool) {
+  func enter(_ link: PitchLink, create: Bool, counted: Bool = true) {
     // a build too old to play online (versions.json's onlinePlay) joins nothing: PLAY
     // ONLINE's card says why, with UPDATE (UpdateCards.swift)
     guard !update.blocksOnline else {
@@ -523,9 +523,15 @@ import UIKit
       feedback.attach(pitch.board)
       online = pitch
       screen = .pitch
-      count(create ? .pitchCreated : link.observe ? .pitchWatched : .pitchJoined)
+      if counted { count(create ? .pitchCreated : link.observe ? .pitchWatched : .pitchJoined) }
       pitch.changed = { [weak self, weak pitch] in
         guard let self, let pitch, online === pitch else { return }
+        if let next = pitch.houseCopy {
+          // a busy house copy sent this player on (2.1, PROTOCOL.md 4b "Nobody waits"):
+          // the next copy, joined as this one was, with nothing said of the move
+          enter(next, create: false, counted: false)
+          return
+        }
         if pitch.stage == .sealed {
           openSealed(pitch.link)  // a shared match: watched from its replay
           return

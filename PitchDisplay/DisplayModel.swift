@@ -429,7 +429,7 @@ import SwiftUI
   private func seat(_ change: @escaping (OnlinePitch) async throws -> Void) {
     guard let game = online, game.isHost, !game.observing else { return }
     Task {
-      do { try await change(game) } catch { game.note = "Could not change the computer players." }
+      do { try await change(game) } catch { game.note = "Could not change the bots." }
     }
   }
 

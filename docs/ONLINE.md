@@ -912,10 +912,48 @@ would otherwise come back as a host that never acts, and the pitch would stall
 - **An empty pitch**: the observer's join made the room, so it leaves at once and
   shows No game here (`Stage.noGame`) with JOIN THIS PITCH and HOME. The words point
   to the Play online screen, where the app lists open games, not the web's page.
-- **Open games** (`OpenGames`, `OpenGamesSection`): under START A PITCH and JOIN A
-  PITCH, the pitch server's `GET /open` (`PitchAPI.openGames`, 10 s deadline), each row "3 of 12 on the pitch · in play · made 4 min ago"
-  with JOIN and WATCH. A look every 30 s while the screen shows and the app is in
-  front; codes outside the server's pattern are left out. Never a name.
+- **Playing now** (2.1, `PlayingNow`, `PlayingNowSection`; the web's
+  src/ui/playing-now.js and its words): under START A PITCH and JOIN A PITCH, the pitch
+  server's `GET /open` (`PitchAPI.openGames`, 10 s deadline, read by `PlayingNow.read`
+  as the web's `readOpen` reads it). House pitches first, Beginner, Club and Pro, each
+  "Clubhouse Green · Club · 2 on now" (the name the engine's `pitch.houseNames`) with
+  OPEN, which goes to the copy the list names; then Join a game ("Club bots · 8 seats
+  free", JOIN) and Watch a game ("3 to 1 · Pro bots · 2 players", WATCH as an
+  observer). A look every 30 s while the screen shows and the app is in front; rows out
+  of shape are left out. Never a name, a member id or a place. A pitch server that sends
+  none of 2.1's sections gets the older **Open games** list (`OpenGames`), each row
+  "3 of 12 on the pitch · in play · made 4 min ago" with JOIN and WATCH.
+
+## House pitches and pitch names
+
+2.1 (PROTOCOL.md section 4b; the plan's "House pitches" and "Pitch names", Jamie,
+2026-12-08 and 2026-12-09: shared, nobody waits, nobody can be taken off one).
+
+- **A house pitch** is a pitch whose document carries `house: { level }`
+  (`PitchNaming.houseLevel`, `OnlinePitch.houseLevel`). The pitch server makes its lobby
+  and keeps it open at its level, so the lobby offers no door, no Bot level row, no
+  level bar on a seat and no TAKE OFF there (nor on the out-of-step card); ADD BOT adds
+  at the house's level. The lobby shows its fixed name and HOUSE · CLUB.
+- **Nobody waits.** A busy copy answers a revision 3 join with `{ t: "house", go }`
+  instead of `joined`: `PitchClient` closes (`houseGo`), `OnlinePitch.houseCopy` names
+  the next copy, and the app opens it with the same name, counted once and with nothing
+  said (the web's `toHouseCopy`). An observer is never sent on. The frame only comes to
+  a revision 3 join; a revision 2 one joins and waits.
+- **A pitch's own name** (`PitchNaming`, the web's src/net/pitch-names.js part 2): spun
+  by its maker from the scene's words as the lobby is made (`pitch.name`), kept as the
+  document's top-level `pitchName` (every engine's `lobbyOf` keeps it; the 2.0 app never
+  shows it), and shown only when the newest engine's `pitch.checkName` takes it. The
+  host's SPIN AGAIN (SPIN A NAME on a pitch made before) turns both words and says
+  "This pitch is Kelp Cove." once to VoiceOver. A house pitch is never renamed.
+
+## Bots
+
+2.1 says "bot" where the app said "computer" (Jamie, 2026-12-08; the web's
+src/ui/bot-words.js): PLAY A BOT, ADD BOT, "Bold Birch · bot · Pro", "A bot plays this
+side.", the Bot level row (`SeatWords.bot` on the engine's "Computer" label), on the
+iPhone, iPad, Apple TV and Vision Pro alike. Only words change: the engine's names
+(`cpu:1`, `addComputer`, the `computer` option), the counts' names and the name a match
+gives the bot's side ("Computer", the engine's default, which `names.check` takes) stay.
 
 Review modes: `observe`, `observemoved` (the view turned, lower and closer),
 `watchcard`, `noGame` and `opengames` (two open pitches listed by invented hosts).

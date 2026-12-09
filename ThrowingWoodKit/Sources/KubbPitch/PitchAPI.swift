@@ -138,16 +138,17 @@ public struct PitchAPI: Sendable {
     (error as? PitchError)?.code ?? "closed"
   }
 
-  /// The pitch server's open games (`GET <pitch server>/open`), in its order.
+  /// The pitch server's open games (`GET <pitch server>/open`), in its order, with the
+  /// 2.1 sections (house pitches, Join, Watch) when the server sends them (`PlayingNow`).
   public static func openGames(
     server: URL, appVersion: String, fetch: Fetch? = nil
-  ) async throws -> (now: Int, games: [OpenGame]) {
+  ) async throws -> OpenList {
     var request = URLRequest(url: OpenGames.listURL(server))
     request.timeoutInterval = Double(OpenGames.deadline.components.seconds)
     request.setValue("ThrowingWood/\(appVersion) (ios)", forHTTPHeaderField: "User-Agent")
     let reply = try await send(request, fetch: fetch ?? { try await URLSession.shared.data(for: $0) })
     let now = Int(Date().timeIntervalSince1970 * 1000)
-    guard let out = OpenGames.decode(reply, fallback: now) else { throw PitchError("unexpected-reply") }
+    guard let out = PlayingNow.read(reply, fallback: now) else { throw PitchError("unexpected-reply") }
     return out
   }
 }

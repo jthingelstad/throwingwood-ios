@@ -1,0 +1,72 @@
+import Foundation
+import Testing
+
+@testable import KubbPitch
+
+/// Playing now (2.1): `GET /open`'s house, join and watch sections, read as the web's
+/// src/net/finding.js `readOpen` reads them (PROTOCOL.md section 5 "open").
+@Suite struct PlayingNowTests {
+  /// PROTOCOL.md's own example, with rows out of shape mixed in.
+  static let example = #"""
+    {"now":1795280938959,"games":[],
+     "house":[
+       {"pitch":"kubbhaus2cub","level":"club","name":null,"players":2,"watchers":1,"state":"playing"},
+       {"pitch":"kubbhaus2beg","level":"beginner","name":null,"players":0,"watchers":0,"state":"waiting"},
+       {"pitch":"kubbhaus2beg24","level":"beginner","players":5},
+       {"pitch":"NOT A CODE","level":"pro"},
+       {"pitch":"kubbhaus2ace","level":"pro","name":null,"players":0,"watchers":0,"state":"waiting"},
+       {"pitch":"kubbhaus2kid","level":"kid","players":0}
+     ],
+     "join":[
+       {"pitch":"k7mpq2rstwxy","made":1795280000000,"age":938959,"players":3,"watchers":1,"seats":11,"free":8,"level":"club","country":null},
+       {"pitch":"k7mpq2rstwxz","players":2,"seats":2,"free":0,"level":"pro"},
+       {"pitch":"k7mpq2rstwx2","players":1,"seats":4,"level":"wizard","country":"Sweden"},
+       {"pitch":"bad"}
+     ],
+     "watch":[
+       {"pitch":"m3nbv8cxzqrt","players":2,"watchers":0,"seats":2,"free":0,"level":"pro","country":null,"score":{"A":3,"B":1}},
+       {"pitch":"m3nbv8cxzqrs","players":2,"seats":2,"free":0,"level":"mixed","score":{"A":-1,"B":1},"country":"<b>"}
+     ]}
+    """#
+
+  @Test func theHousesComeInTheirOrderEachOnce() throws {
+    let out = try #require(PlayingNow.read(JSONNode.parse(Self.example), fallback: 0))
+    #expect(out.isPlayingNow)
+    #expect(out.house?.map(\.level) == ["beginner", "club", "pro"])
+    #expect(out.house?.map(\.pitch) == ["kubbhaus2beg", "kubbhaus2cub", "kubbhaus2ace"], "the first copy named wins")
+    #expect(out.house?[1].playing == true && out.house?[1].players == 2)
+    #expect(PlayingNow.line(out.house![1], name: "Clubhouse Green") == "Clubhouse Green · Club · 2 on now")
+    #expect(PlayingNow.line(out.house![0], name: nil) == "Beginner · Nobody on now")
+  }
+
+  @Test func joinKeepsOnlyGamesWithASeatFree() throws {
+    let out = try #require(PlayingNow.read(JSONNode.parse(Self.example), fallback: 0))
+    #expect(out.join?.map(\.pitch) == ["k7mpq2rstwxy", "k7mpq2rstwx2"])
+    #expect(PlayingNow.joinLine(out.join![0]) == "Club bots · 8 seats free")
+    // free worked out from seats less players; an unknown level is no level
+    #expect(PlayingNow.joinLine(out.join![1]) == "No bots · 3 seats free · Sweden")
+  }
+
+  @Test func watchShowsTheScoreWhenItIsInShape() throws {
+    let out = try #require(PlayingNow.read(JSONNode.parse(Self.example), fallback: 0))
+    #expect(out.watch?.count == 2)
+    #expect(PlayingNow.watchLine(out.watch![0]) == "3 to 1 · Pro bots · 2 players")
+    #expect(PlayingNow.watchLine(out.watch![1]) == "Score not shown · Mixed bots · 2 players", "a bad score and country are left out")
+  }
+
+  @Test func anOlderServerIsTheOlderList() throws {
+    let older = #"{"now":5,"games":[{"pitch":"k7mpq2rstw","made":1,"players":1,"seats":12,"state":"waiting"}]}"#
+    let out = try #require(PlayingNow.read(JSONNode.parse(older), fallback: 0))
+    #expect(!out.isPlayingNow)
+    #expect(out.house == nil && out.join == nil && out.watch == nil)
+    #expect(out.games.count == 1)
+    #expect(try PlayingNow.read(JSONNode.parse(#"{"error":"x"}"#), fallback: 0) == nil)
+  }
+
+  @Test func theWords() {
+    #expect(PlayingNow.onNow(1) == "1 on now")
+    #expect(PlayingNow.seatsFree(1) == "1 seat free")
+    #expect(PlayingNow.players(1) == "1 player")
+    #expect(PlayingNow.bots(nil) == "No bots")
+  }
+}

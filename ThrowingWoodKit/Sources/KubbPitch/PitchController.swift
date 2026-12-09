@@ -423,7 +423,9 @@ import KubbEngine
   /// (`takenOptions`): a key in its `MATCH_OPTIONS` with one of its values, and `scene`
   /// where it takes a scene. Never a pitch someone else hosts or one that already has a
   /// document. False when it was not this member's to make.
-  @discardableResult public func prepareLobby(options kept: [String: String]) async throws -> Bool {
+  /// `name`: the pitch's own name (2.1, `PitchNaming`), spun by its maker from the
+  /// scene's words, written with the options.
+  @discardableResult public func prepareLobby(options kept: [String: String], name: String? = nil) async throws -> Bool {
     guard !observing else { return false }
     return try await pitch.update { [self] doc in
       guard doc == .null, pitch.isHost else { return nil }
@@ -433,14 +435,32 @@ import KubbEngine
       var kept = kept
       if kept["togo"] == nil { kept["togo"] = "on" }
       let taken = try takenOptions(kept)
-      guard !taken.isEmpty else { return lobby.raw }
-      let set = try Self.pitchCall(
-        lobbyEngine(), "setOptions",
-        [
-          ("doc", .raw(lobby.raw)),
-          ("options", .object(taken.sorted { $0.key < $1.key }.map { ($0.key, JS.string($0.value)) })),
-        ])
-      return set.isNull ? lobby.raw : set.raw
+      var out = lobby.raw
+      if !taken.isEmpty {
+        let set = try Self.pitchCall(
+          lobbyEngine(), "setOptions",
+          [
+            ("doc", .raw(lobby.raw)),
+            ("options", .object(taken.sorted { $0.key < $1.key }.map { ($0.key, JS.string($0.value)) })),
+          ])
+        if !set.isNull { out = set.raw }
+      }
+      if let name, let named = PitchNaming.with(engines.newest, lobby: try JSONNode.parse(out), name: name) {
+        out = named
+      }
+      return out
+    } != nil
+  }
+
+  /// The host's SPIN AGAIN (2.1): the pitch's name written into the lobby's document,
+  /// never a house pitch's or one whose match runs. False when nothing was written.
+  @discardableResult public func setPitchName(_ name: String) async throws -> Bool {
+    if observing { throw PitchError("observer") }
+    guard pitch.isHost else { throw PitchError("not-host") }
+    return try await pitch.update { [self] doc in
+      guard pitch.isHost else { return nil }
+      let lobby = try pitchCall("lobbyOf", [("doc", .raw(doc))])
+      return PitchNaming.with(engines.newest, lobby: lobby, name: name)
     } != nil
   }
 

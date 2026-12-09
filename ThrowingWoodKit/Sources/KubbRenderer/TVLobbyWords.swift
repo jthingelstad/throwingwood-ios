@@ -5,7 +5,7 @@ import Foundation
 /// will do, in plain words, from the lobby as the engine has it. Here, not in the apps, so
 /// the kit's tests hold it.
 public enum TVLobbyWords {
-  public static let waiting = "Waiting for players. Join a team on your phone, or add a computer."
+  public static let waiting = "Waiting for players. Join a team on your phone, or add a bot."
 
   /// One side of the lobby: how many people and how many computer seats it holds.
   public struct Side: Equatable, Sendable {
@@ -29,15 +29,15 @@ public enum TVLobbyWords {
     if a.empty || b.empty {
       let side = a.empty ? "A" : "B"
       if kid {
-        line = "The Kid computer plays Team \(side)."
+        line = "A Kid bot plays Team \(side)."
       } else if let level = emptyLevel, !level.isEmpty {
-        line = "The computer plays Team \(side) at \(level)."
+        line = "A bot plays Team \(side) at \(level)."
       } else {
-        line = "The computer plays Team \(side)."
+        line = "A bot plays Team \(side)."
       }
-      if seats > 0 { line += " The \(screen) throws for every computer player." }
+      if seats > 0 { line += " The \(screen) throws for every bot." }
     } else if seats > 0 {
-      line = "The \(screen) throws for the computer players. Everyone else throws from their phone."
+      line = "The \(screen) throws for the bots. Everyone else throws from their phone."
       if kid { line += " " + SeatWords.kidNote }
     } else {
       line = "Everyone throws from their phone."
