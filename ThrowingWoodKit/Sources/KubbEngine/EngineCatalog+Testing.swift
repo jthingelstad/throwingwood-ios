@@ -34,6 +34,8 @@ extension EngineCatalog {
     manifest["version"] = version
     try fm.removeItem(at: manifestFile)
     try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys]).write(to: manifestFile)
-    return EngineCatalog(newest: from.newestDirectory, older: from.older.merging([mm: dir]) { _, made in made })
+    // the made engine is the previous release's: it stands in for the bundle's own older
+    // engine, so the catalog carries two, as a build does (docs/ENGINES.md)
+    return EngineCatalog(newest: from.newestDirectory, older: [mm: dir])
   }
 }
