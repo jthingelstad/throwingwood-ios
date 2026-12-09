@@ -5,7 +5,9 @@ import Foundation
 /// sidelines, the baselines, the centre line's dashes, then the advantage line's dashes
 /// and a Kid match's dots when there are any. World metres, x across, y from Team A's
 /// baseline. Read from the private engine that serves `wood.sets` (`WoodEngine`), once for
-/// each pair of lines asked for.
+/// each pair of lines asked for. A Kid line is read from the oldest carried engine
+/// (`WoodEngine.oldest`, 1.13): only a 2.0 host's Kid pitch has one, and engine 2.1.1
+/// draws none.
 public struct PitchField: Sendable, Equatable {
   public struct Line: Sendable, Equatable {
     public let x0, y0, x1, y1: Double
@@ -32,7 +34,7 @@ public struct PitchField: Sendable, Equatable {
     var arg: [String: String] = [:]
     if let advantageY { arg["advantageY"] = String(advantageY) }
     if let kidY { arg["kidY"] = String(kidY) }
-    let field = read(arg) ?? fallback
+    let field = read(arg, from: kidY == nil ? .shared : (WoodEngine.oldest ?? .shared)) ?? fallback
     if cache.count > 32 { cache.removeAll() }
     cache[key] = field
     return field
@@ -49,8 +51,8 @@ public struct PitchField: Sendable, Equatable {
     let stakes: [Stake]
   }
 
-  private static func read(_ arg: [String: String]) -> PitchField? {
-    guard let json = try? WoodEngine.shared.call("wood.field", arg),
+  private static func read(_ arg: [String: String], from wood: WoodEngine) -> PitchField? {
+    guard let json = try? wood.call("wood.field", arg),
       let w = try? JSONDecoder().decode(Wire.self, from: Data(json.utf8))
     else { return nil }
     return PitchField(

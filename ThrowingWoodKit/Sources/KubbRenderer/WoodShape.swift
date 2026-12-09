@@ -155,18 +155,31 @@ public struct WoodPiece: Sendable {
 /// on first use and kept, one call at a time.
 final class WoodEngine: @unchecked Sendable {
   static let shared = WoodEngine()
+  /// The oldest carried engine's (1.13 while the app carries it), for what only it still
+  /// draws: a 2.0 host's Kid line (`PitchField`; engine 2.1.1 took Kid out). Nil when the
+  /// app carries one engine.
+  static let oldest: WoodEngine? = {
+    let carried = EngineCatalog.bundled.carried
+    guard carried.count > 1, let mm = carried.last else { return nil }
+    return WoodEngine(minor: mm)
+  }()
   private let lock = NSLock()
   private var engine: Engine?
   private let store: UserDefaults
+  private let minor: String?
 
-  /// `store` keeps the served look (ServedLook), given to the engine as it is made.
-  init(store: UserDefaults = .standard) { self.store = store }
+  /// `store` keeps the served look (ServedLook), given to the engine as it is made;
+  /// `minor` names a carried engine (nil: the newest).
+  init(store: UserDefaults = .standard, minor: String? = nil) {
+    self.store = store
+    self.minor = minor
+  }
 
   func call(_ method: String, _ arg: [String: String]) throws -> String {
     lock.lock()
     defer { lock.unlock() }
     if engine == nil {
-      let e = try Engine(appVersion: "wood")
+      let e = try minor.map { try Engine(minor: $0, appVersion: "wood") } ?? Engine(appVersion: "wood")
       _ = try e.call("new", json: #"{"mode":"practice"}"#)
       // the kept served look, before anything reads a colour: it holds for this launch
       ServedLook.adopt(e, store: store)

@@ -34,6 +34,15 @@ import Testing
     #expect(!app.options.levels.contains("kid"))
   }
 
+  /// The Kid line's dots come from the carried 1.13 engine (`WoodEngine.oldest`): the
+  /// newest, 2.1.1, draws none, and a 2.0 host's Kid pitch still has one (Codex on #207).
+  @Test func theFieldKeepsTheKidLine() throws {
+    let plain = PitchField.field(advantageY: 3, kidY: nil)
+    let kid = PitchField.field(advantageY: 3, kidY: 2)
+    #expect(kid.lines.count > plain.lines.count)
+    #expect(kid.lines.contains { $0.y0 == 2 && $0.y1 == 2 })
+  }
+
   /// A kept Kid match is known by its snapshot, so the app never carries one on
   /// (`PitchSession.isKidMatch`); any other match is not one.
   @Test func aKeptKidMatchIsKnown() throws {
