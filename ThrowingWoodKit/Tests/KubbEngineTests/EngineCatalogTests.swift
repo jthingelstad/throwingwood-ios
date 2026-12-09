@@ -4,8 +4,8 @@ import Testing
 @_spi(Testing) @testable import KubbEngine
 
 /// The engines a build carries (docs/ENGINES.md): this release's and the previous
-/// release's. The app carries one today, so the second is made at test time, the newest's
-/// Lua under the version one minor below (`EngineCatalog.withOlderCopy`).
+/// release's. A second is also made at test time, the newest's Lua under the version one
+/// minor below (`EngineCatalog.withOlderCopy`), standing in for the bundle's older one.
 @Suite struct EngineCatalogTests {
   func temporary() -> URL {
     FileManager.default.temporaryDirectory.appending(path: "engine-catalog-\(UUID().uuidString)")
@@ -49,7 +49,7 @@ import Testing
     #expect(misnamed.carried == [Engine.newest])
     let parts = Engine.newest.split(separator: ".").compactMap { Int($0) }
     let newer = try EngineCatalog.withOlderCopy(in: dir, version: "\(parts[0]).\(parts[1] + 1).0")
-    #expect(newer.carried == [Engine.newest] + Engine.supportedOlder)
+    #expect(newer.carried == [Engine.newest])
     let same = EngineCatalog(newest: made.newestDirectory, older: [Engine.newest: made.newestDirectory])
     #expect(same.carried == [Engine.newest])
   }

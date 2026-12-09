@@ -186,8 +186,10 @@ import Testing
     #expect(try app.engine.hash() == plain.engine.hash())
     #expect(!app.trailComplete)
     // an unrelated trail names nothing: the save plays on the engine its snapshot names
-    // (`PitchSession.engineOf`), not on 0.7
-    #expect(app.engine.minor == PitchSession.engineOf(snapshot) && app.engine.minor == Engine.newest)
+    // (`PitchSession.engineOf`: the fixture's 1.13, carried as the previous release's), not
+    // on 0.7
+    let own = try #require(PitchSession.engineOf(snapshot))
+    #expect(app.engine.minor == own && Engine.carried.contains(own))
     try computerThrows(app)
     try computerThrows(plain)
     #expect(try app.engine.hash() == plain.engine.hash())
@@ -195,7 +197,7 @@ import Testing
     // the trail from here on is kept, lines up on the next resume, and stays incomplete
     let kept = try #require(save.readTrail()?.trail)
     #expect(!kept.complete && kept.start == snapshot && kept.entries.count == 1)
-    #expect(Engine.majorMinor(kept.engine) == Engine.newest)
+    #expect(Engine.majorMinor(kept.engine) == own)
     let again = try PitchSession(appVersion: "test")
     try again.restore(#require(try save.read()), save: save)
     #expect(!again.trailComplete && save.readTrail()?.trail.entries.count == 1)
@@ -301,11 +303,14 @@ import Testing
     save.dropOld(engine: old)
     #expect(try save.read() == nil && save.finishedMatch() == nil)
 
-    // a finished file of the carried engine is not an older match's, and stays
-    let (kept, keptSnapshot, keptDir) = try keptOn(#require(Engine.carriedVersions.first), finished: true)
+    // a finished file of a carried engine (the fixture's own, 1.13) is not an older
+    // match's, and stays
+    let own = try #require(PitchSession.engineOf(snapshot))
+    let version = try #require(Engine.carriedVersions.first { Engine.majorMinor($0) == own })
+    let (kept, keptSnapshot, keptDir) = try keptOn(version, finished: true)
     defer { try? FileManager.default.removeItem(at: keptDir) }
     try app.restore(keptSnapshot, save: kept)
-    #expect(app.engine.minor == Engine.newest)
+    #expect(app.engine.minor == own)
     kept.dropOld(engine: old)
     #expect(kept.finishedMatch() != nil)
   }
@@ -325,10 +330,12 @@ import Testing
     #expect(throws: OldMatch(engine: "1.9")) { try app.restore(snapshot, save: nil, engine: "1.9.1") }
     #expect(throws: OldMatch(engine: "1.4")) { try app.restore(snapshot, save: nil, engine: "1.4.0") }
     #expect(app.need == nil)
-    try app.restore(snapshot, save: nil, engine: Engine.newest + ".0")
-    #expect(app.engine.minor == Engine.newest && app.need != nil)
+    // the fixture is a 1.13 match, carried as the previous release's engine
+    let own = try #require(PitchSession.engineOf(snapshot))
+    try app.restore(snapshot, save: nil, engine: own + ".0")
+    #expect(app.engine.minor == own && app.need != nil)
     try app.restore(snapshot, save: nil, engine: nil)
-    #expect(app.engine.minor == Engine.newest)
+    #expect(app.engine.minor == own)
     // a snapshot that names no engine (every one before 1.5)
     var untagged = try JSONSerialization.jsonObject(with: Data(snapshot.utf8)) as! [String: Any]
     untagged["engine"] = nil
