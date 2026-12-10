@@ -342,6 +342,9 @@ import Foundation
   /// The `join` (PROTOCOL.md section 5): the member, its role and presence, what it holds
   /// to resume from, and (revision 2) `rev` and the member's key when it holds one.
   private func joinFrame() -> JS {
+    // the card first: reading it may set `me`'s name (3.0, a typed card name follows the
+    // token this join carries)
+    let token = speaksCards && !observing ? card?() : nil
     var fields: [(String, JS)] = [
       ("t", .string("join")), ("member", .string(you)),
       ("role", .string(observing ? "observer" : "player")), ("me", .object(me)),
@@ -350,7 +353,7 @@ import Foundation
     if let at = cursor?() { fields += [("n", .int(at.n)), ("seq", .int(at.seq))] }
     if create { fields.append(("create", .bool(true))) }
     fields.append(("rev", .int(speaksCards ? Self.revisionCards : Self.revision)))
-    if speaksCards, !observing, let token = card?(), token.hasPrefix("tw1."), token.count <= 1600 {
+    if let token, token.hasPrefix("tw1."), token.count <= 1600 {
       fields.append(("card", .string(token)))
     }
     if let key { fields.append(("key", .string(key))) }
