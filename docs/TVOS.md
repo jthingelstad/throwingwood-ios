@@ -297,6 +297,24 @@ browser and offers its lobby (join Team A or B), and so can play there and then.
 has no Smart App Banner (`apple-itunes-app`) and no App Store link or line: nothing on it
 tells an iPhone owner the app exists. That is a change for the web repository.
 
+## Signing in
+
+From 3.0, while versions.json's `social.accounts` is on, the TV signs in by a code a phone
+confirms (Jamie, 2026-12-10: "bring accounts to Apple TV which we should do"; the web's
+backend/api/API.md "Signing in a TV"). SETTINGS, SIGN IN THIS TV asks the api for a code
+(`POST account/tv`) and shows it in two fours with a QR code of
+`play.throwingwood.com/tv/#<code>`; a signed-in phone opens that page and confirms. The
+TV polls (`POST account/tv/poll`, every 5 seconds with a secret only it holds) and takes a
+session of its own, kept in the Keychain (`DisplayAccount`, `TVSignInModel`). A code lasts
+ten minutes; SHOW A NEW CODE asks for another. SETTINGS then says whom it is signed in as,
+with SIGN OUT (this TV only).
+
+Signed in, the start menu has YOUR PITCHES: the lasting pitches the account made that have
+not faded. SELECT hosts one here: the TV joins first, so it hosts, with the pitch's fields
+fixed and its PIN carried as the maker's (PROTOCOL.md 4d). The TV still joins as a guest
+(no card: it is a screen, not a player), and it makes only Quick Pitches. An iPad's pitch
+display never shows any of this: the iPad app signs in its own way.
+
 ## Hosting against the protocol as written
 
 Nothing in the protocol or the server changes. The pitch server makes the first **player**

@@ -45,6 +45,11 @@ public enum PitchEndpoints {
   public static func link(_ code: String, game n: Int) -> URL { URL(string: linkPrefix + "\(code)#\(n)")! }
   /// A pitch's link as a screen shows it, without its scheme: `play.throwingwood.com/p/<code>`.
   public static func shownLink(_ code: String) -> String { "\(linkHost)/p/" + code }
+  /// Where a phone signs in this TV (3.0; the web's /tv/ page): the code in the fragment,
+  /// so no server log keeps it.
+  public static func tvSignIn(_ code: String) -> URL { URL(string: "https://\(linkHost)/tv/#" + code)! }
+  /// The same, as the TV prints it for typing.
+  public static let shownTvSignIn = "\(linkHost)/tv"
   /// The app's App Store page (app id 6836326990, public): where UPDATE goes.
   public static let appStore = URL(string: "https://apps.apple.com/app/id6836326990")!
   /// What is current (the web's docs/VERSIONS.md): the site's /versions.json, on this
