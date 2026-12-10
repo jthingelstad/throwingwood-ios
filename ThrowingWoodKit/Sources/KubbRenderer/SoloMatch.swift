@@ -65,7 +65,7 @@ public struct SoloOptions {
   public let takesScene: Bool
   /// Each scene's card, from the engine (`pitch.optionRows`), by scene id.
   public let cards: [String: SceneCard]
-  init(engine: Engine) throws {
+  public init(engine: Engine) throws {
     struct Constants: Decodable {
       let MATCH_OPTIONS: [MatchOption], LEVELS: [String], OPTION_DEFAULTS: [String: String],
         NAME_MAX: Int

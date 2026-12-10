@@ -28,11 +28,11 @@ extension GameModel {
     account.isOn && socialOn(.pitches) && Self.newestFixesPitch
   }
 
-  /// The same for every launch of a build: asked once of a fresh newest engine.
-  private static let newestFixesPitch: Bool = {
-    guard let engine = try? Engine(appVersion: GameModel.version) else { return false }
-    return PitchController.fixesPitch(engine)
-  }()
+  /// The newest engine, booted once for the making card: every new pitch plays it,
+  /// whichever engine the solo session holds. Its name, scene rows and `pitchFixed`.
+  static let newestEngine: Engine? = try? Engine(appVersion: GameModel.version)
+  static let newestOptions: SoloOptions? = newestEngine.flatMap { try? SoloOptions(engine: $0) }
+  private static let newestFixesPitch: Bool = newestEngine.map { PitchController.fixesPitch($0) } ?? false
 
   /// The scene this maker picked last (the lobby's kept options'), Park when none.
   var lastPitchScene: String {
@@ -88,9 +88,10 @@ struct MakePitchCard: View {
 
   private var signedIn: Bool { model.account.signedIn }
   private var quick: Bool { !signedIn }
-  private var engine: Engine? { model.offline?.engine }
+  // the newest engine's, never the solo session's (a kept 1.13 match runs on the older)
+  private var engine: Engine? { GameModel.newestEngine }
   private var sceneRow: MatchOption? {
-    model.offline?.options.cardRows([:]).first { $0.id == "scene" }
+    GameModel.newestOptions?.cardRows([:]).first { $0.id == "scene" }
   }
 
   var body: some View {
