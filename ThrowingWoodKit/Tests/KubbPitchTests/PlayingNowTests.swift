@@ -54,6 +54,21 @@ import Testing
     #expect(PlayingNow.watchLine(out.watch![1]) == "Score not shown · Mixed bots · 2 players", "a bad score and country are left out")
   }
 
+  /// A row's scene (2.1.2, scene first): an id in the engine's shape, else none.
+  @Test func aRowKeepsItsSceneOnlyInShape() throws {
+    let reply = #"""
+      {"now":0,"games":[],"house":[],"watch":[],
+       "join":[
+         {"pitch":"k7mpq2rstwxy","players":1,"seats":4,"scene":"snow"},
+         {"pitch":"k7mpq2rstwxz","players":1,"seats":4,"scene":"<b>"},
+         {"pitch":"k7mpq2rstwx2","players":1,"seats":4,"scene":7},
+         {"pitch":"k7mpq2rstwx3","players":1,"seats":4}
+       ]}
+      """#
+    let out = try #require(PlayingNow.read(JSONNode.parse(reply), fallback: 0))
+    #expect(out.join?.map(\.scene) == ["snow", nil, nil, nil])
+  }
+
   @Test func anOlderServerIsTheOlderList() throws {
     let older = #"{"now":5,"games":[{"pitch":"k7mpq2rstw","made":1,"players":1,"seats":12,"state":"waiting"}]}"#
     let out = try #require(PlayingNow.read(JSONNode.parse(older), fallback: 0))

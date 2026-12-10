@@ -98,7 +98,8 @@ struct PlayingNowSection: View {
       let names = houseNames
       ForEach(house) { h in
         let last = h.id == house.last?.id
-        row(PlayingNow.line(h, name: names[h.level]), last: last) {
+        // house pitches stay on the day (Jamie, 2026-12-09)
+        row(PlayingNow.line(h, name: names[h.level]), last: last, scene: "day") {
           // JOIN, to play (the Words board: OPEN before on house pitch rows)
           Button(PlayingNow.join) { open(h.pitch, observe: false) }.buttonStyle(WoodButton(accent: true))
         }
@@ -113,7 +114,7 @@ struct PlayingNowSection: View {
       if join.isEmpty { Text(PlayingNow.joinNone).font(.subheadline) }
       ForEach(join) { g in
         let last = g.id == join.last?.id
-        row(PlayingNow.joinLine(g), last: last) {
+        row(PlayingNow.joinLine(g), last: last, scene: g.scene) {
           Button(PlayingNow.join) { open(g.pitch, observe: false) }.buttonStyle(WoodButton())
         }
       }
@@ -123,7 +124,7 @@ struct PlayingNowSection: View {
       if watch.isEmpty { Text(PlayingNow.watchNone).font(.subheadline) }
       ForEach(watch) { g in
         let last = g.id == watch.last?.id
-        row(PlayingNow.watchLine(g), last: last) {
+        row(PlayingNow.watchLine(g), last: last, scene: g.scene) {
           QuietButton(PlayingNow.watch) { open(g.pitch, observe: true) }
         }
       }
@@ -218,9 +219,19 @@ struct PlayingNowSection: View {
   /// One row: its words, then its button at the right (one group to VoiceOver).
   /// A row of a list (the web's `.find-row`): a hairline under it but the last
   /// (2.1.2 "Fewer boxes").
-  private func row(_ text: String, last: Bool = false, @ViewBuilder _ act: () -> some View) -> some View {
-    HStack(spacing: 8) {
-      Text(text).font(bodyFont(15)).fixedSize(horizontal: false, vertical: true)
+  /// A pitch whose scene is known shows its picture first and its name before the words
+  /// (2.1.2, scene first; the web's playing-now.js `row`).
+  private func row(
+    _ text: String, last: Bool = false, scene: String? = nil, @ViewBuilder _ act: () -> some View
+  ) -> some View {
+    let known = scene.flatMap { id in SceneID.catalogue.first { $0.id == id && SceneWords.info[id] != nil } }
+    return HStack(spacing: 8) {
+      if let known, let scenery = model.pitch?.scene.scenery {
+        ScenePostcard(scenery: scenery, id: known.id)
+          .frame(width: 64, height: 37)
+          .clipShape(RoundedRectangle(cornerRadius: 4))
+      }
+      Text(known.map { "\($0.name) · \(text)" } ?? text).font(bodyFont(15)).fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 4)
       act()
     }

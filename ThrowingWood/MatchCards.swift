@@ -3,9 +3,9 @@ import KubbPitch
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Play the computer (the 1.0 design, direction A, scene first): the name row, Scene as
-/// seven picture tiles drawn by the app's own renderer, Surface under it only where the
-/// scene leaves one (Black & White), then Computer (Beginner, Club, Pro: Kid mode is gone
+/// Play the computer (scene first, 2.1.2: PLAY A BOT opens the scene picker, "PLAY SNOW",
+/// CANCEL home; then the card shows the scene's plate at the top with CHANGE), the name
+/// row, then Computer (Beginner, Club, Pro: Kid mode is gone
 /// from the apps since 2.1), Opening, Raising and Wind
 /// as segmented bars, the rows the engine's card for the chosen scene
 /// (`SoloOptions.cardRows`, `pitch.optionRows`); no Kubbs row, the scene decides the set.
@@ -18,15 +18,21 @@ struct MatchOptionsCard: View {
     CardScreen(width: 440) {
       VStack(alignment: .leading, spacing: 10) {
         Text("Play a bot").cardTitle()
+        // the scene picked, as a plate at the top; CHANGE opens the picker (2.1.2)
+        if let row = sceneRow, let pitch = model.pitch {
+          let id = binding(row).wrappedValue
+          ScenePlate(
+            scenery: pitch.scene.scenery, id: id, name: row.choices.first { $0.first == id }?.last ?? id,
+            change: { open(row) })
+        }
         // the player's name is the device's (Settings); this card's rows are the
         // game's, its Computer level the match's `computer` option
         PlayerLine(model: model)
         if model.pitch?.options.throwLevels.isEmpty == false { ThrowRow(model: model) }
         Rule()
         ForEach(model.pitch?.options.cardRows(model.selections) ?? []) { row in
-          if row.id == "scene", let pitch = model.pitch {
-            Text(row.label).labelStyle().accessibilityHidden(true)
-            SceneTiles(scenery: pitch.scene.scenery, row: row, value: binding(row))
+          if row.id == "scene" {
+            EmptyView()
           } else {
             FormRow(row.label) { full in
               Segmented(label: row.label, choices: row.choices.map { ($0[0], $0[1]) }, value: binding(row), full: full)
@@ -42,6 +48,46 @@ struct MatchOptionsCard: View {
           .buttonStyle(WoodButton(accent: true))
       }
     }
+    // the card comes after the scene: hidden behind the picker PLAY A BOT opened
+    .opacity(picking?.first == true || model.sceneFirst ? 0 : 1)
+    .onAppear {
+      // PLAY A BOT opens on the scene picker (the web's sceneFirst)
+      if model.sceneFirst, let row = sceneRow { open(row) }
+      model.sceneFirst = false
+    }
+    .fullScreenCover(item: $picking) { p in
+      if let pitch = model.pitch {
+        PickAScene(
+          scenery: pitch.scene.scenery, row: p.row, value: binding(p.row).wrappedValue,
+          go: { p.first ? SceneWords.play($0) : SceneWords.done },
+          // the pitch behind shows each tile pressed; CANCEL puts it back
+          preview: { binding(p.row).wrappedValue = $0 }
+        ) { picked in
+          if let picked {
+            model.selections = p.before
+            binding(p.row).wrappedValue = picked
+          } else {
+            model.selections = p.before
+            // CANCEL on the picker PLAY A BOT opened goes home
+            if p.first { model.home() }
+          }
+          picking = nil
+        }
+      }
+    }
+  }
+  private struct Picking: Identifiable {
+    let row: MatchOption
+    let before: [String: String]
+    let first: Bool
+    var id: Bool { first }
+  }
+  @State private var picking: Picking?
+  private var sceneRow: MatchOption? {
+    model.pitch?.options.cardRows(model.selections).first { $0.id == "scene" }
+  }
+  private func open(_ row: MatchOption) {
+    picking = Picking(row: row, before: model.selections, first: model.sceneFirst)
   }
   private func binding(_ row: MatchOption) -> Binding<String> {
     Binding(
@@ -91,6 +137,9 @@ struct SceneTiles: View {
   let scenery: PitchScene
   let row: MatchOption
   @Binding var value: String
+  /// Tiles a row (the scene picker's labelled rows: three at every width), else by the
+  /// screen's width.
+  var columns: Int? = nil
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.screenGeometry) private var screen
   var body: some View {
@@ -102,7 +151,7 @@ struct SceneTiles: View {
         }
       } else {
         // Nine scenes arrive in the engine's Everyday, Demanding and Unreal rows.
-        CentredRows(columns: SceneCard.columns(count: names.count, width: screen.size.width), spacing: 8) {
+        CentredRows(columns: columns ?? SceneCard.columns(count: names.count, width: screen.size.width), spacing: 8) {
           ForEach(Array(names.enumerated()), id: \.offset) { i, scene in tile(i, scene, count: names.count, wide: false) }
         }
         // room for the chosen tile's hard shadow
@@ -391,8 +440,7 @@ struct MenuGrid: View {
 
 /// The practice pitch's menu (the web's menu on the practice pitch, its words): SETTINGS,
 /// HOW TO THROW and FEEDBACK as the menus' plain buttons, then the practice's own Scene
-/// (the seven picture tiles, as on the solo card and the web's MENU) and Surface only
-/// where the scene leaves one (Black & White's three, a segmented bar),
+/// (its plate, CHANGE opening the scene picker, as the web's MENU since 2.1.2),
 /// BACK TO THE PITCH as go, HOME quiet, the version at the foot. A change of Scene starts
 /// a new practice in it, as on the web.
 struct PracticeMenu: View {
@@ -427,10 +475,10 @@ struct PracticeMenu: View {
           ForEach(rows.filter { $0.id == "scene" }) { row in
             if let pitch = model.offline {
               Text(row.label).labelStyle().accessibilityHidden(true)
-              SceneTiles(
+              SceneChoice(
                 scenery: pitch.scene.scenery, row: row,
-                value: Binding(get: { model.practiceScene }, set: { model.practiceScene = $0 }))
-                .disabled(model.playing)
+                value: Binding(get: { model.practiceScene }, set: { model.practiceScene = $0 }),
+                canChange: !model.playing)
             }
           }
         }

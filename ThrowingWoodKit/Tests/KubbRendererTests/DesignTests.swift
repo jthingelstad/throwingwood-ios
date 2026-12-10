@@ -183,12 +183,14 @@ import Testing
   }
 
   /// The card in the app draws its rows in that order and its buttons as the design
-  /// does: HOME quiet at the left, START go at the right.
+  /// does: the scene's plate first (2.1.2, scene first), HOME quiet at the left, START go
+  /// at the right.
   @Test func theAppsCardFollowsTheOrder() throws {
     let text = try String(contentsOf: Self.app.appending(path: "MatchCards.swift"), encoding: .utf8)
     let start = try #require(text.range(of: "struct MatchOptionsCard: View"))
     let body = String(text[start.upperBound...].prefix(4000))
-    #expect(body.contains("options.cardRows(model.selections)") && body.contains("SceneTiles("))
+    #expect(body.contains("options.cardRows(model.selections)") && body.contains("ScenePlate("))
+    #expect(body.contains("PickAScene("))
     let home = try #require(body.range(of: "QuietButton(\"HOME\""))
     let go = try #require(body.range(of: "\"START\""))
     #expect(home.lowerBound < go.lowerBound)

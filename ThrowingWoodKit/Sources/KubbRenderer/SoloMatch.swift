@@ -17,6 +17,14 @@ public struct MatchOption: Decodable, Identifiable, Sendable {
     label = SeatWords.bot(try row.decode(String.self))
     choices = try row.decode([[String]].self)
   }
+  /// This row with the choices in `group` alone, labelled by the group's word (the scene
+  /// picker's labelled rows: the engine's own `group`, SceneEntry.group), in the row's
+  /// order.
+  public func scenes(in group: String) -> MatchOption {
+    let ids = Set(SceneID.catalogue.filter { $0.group == group }.map(\.id))
+    let word = SceneWords.groups.first { $0.id == group }?.word ?? label
+    return MatchOption(id: id, label: word, choices: choices.filter { ids.contains($0.first ?? "") })
+  }
 }
 
 /// The options card for one scene (the engine's `pitch.optionRows({ scene })`, since
