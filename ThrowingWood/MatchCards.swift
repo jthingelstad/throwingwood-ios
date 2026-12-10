@@ -540,6 +540,8 @@ struct MatchScreen: View {
   /// Where the winner card was going when the alerts ask took its buttons' place.
   @State private var leaving: (() -> Void)?
   @State private var following = false
+  /// Why FOLLOW failed (WatchWords.refusal): the ask stays, to try again or say NOT NOW.
+  @State private var followSaid: String?
   @Environment(\.screenGeometry) private var screen
   var body: some View {
     if let n = pitch.need {
@@ -1282,14 +1284,20 @@ struct MatchScreen: View {
       HStack(spacing: 12) {
         Button {
           leaving = nil
+          followSaid = nil
           go()
         } label: { Text(WatchWords.notNow).frame(maxWidth: .infinity) }
           .buttonStyle(WoodButton())
         Button {
           following = true
+          followSaid = nil
           Task {
-            await model.followAfterMatch()
+            let said = await model.followAfterMatch()
             following = false
+            if let said {
+              followSaid = said
+              return
+            }
             leaving = nil
             go()
           }
@@ -1297,6 +1305,7 @@ struct MatchScreen: View {
           .buttonStyle(WoodButton(accent: true))
       }
       .disabled(following)
+      if let followSaid { Text(followSaid).helperText() }
     }
   }
 

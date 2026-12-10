@@ -58,11 +58,18 @@ extension GameModel {
   /// The ask was shown: never again on this device, whatever the answer.
   func alertsAsked() { UserDefaults.standard.set(true, forKey: Self.alertsAskedKey) }
 
-  /// FOLLOW: follows the pitch (as WATCH THIS PITCH does), then asks iOS for alerts.
-  func followAfterMatch() async {
-    guard let code = online?.link.code else { return }
-    try? await WatchCalls(send: account.api.sendCall).watch(code)
+  /// FOLLOW: follows the pitch (as the lobby's FOLLOW does), then asks iOS for alerts.
+  /// Nil once followed; a refusal's words (`WatchWords.refusal`) when the follow failed,
+  /// and then iOS is not asked.
+  func followAfterMatch() async -> String? {
+    guard let code = online?.link.code else { return WatchWords.offline }
+    do {
+      try await WatchCalls(send: account.api.sendCall).watch(code)
+    } catch {
+      return WatchWords.refusal((error as? PitchError)?.code ?? "closed")
+    }
     await PushAlerts.shared.ask()
+    return nil
   }
 
   /// How long the winner card waits for slow facts (the web's MOMENT_WAIT_MS).
