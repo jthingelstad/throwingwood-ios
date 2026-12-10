@@ -93,7 +93,8 @@ play again"). Since 2.1.2 there is no Games setting (the web's #336, docs/MULTIP
   result is being verified (`winner` nil: "Over", counting for nobody). Names pass
   `teamPasses` first; a side that is not a name is shown as its bot (`shownSide`).
 - **Unlike the web:** the app has no replay player of its own, so REPLAY opens the game's
-  own link (`/p/<code>#<n>`) in Safari (`WebReplaySheet`), and SHARE shares that link. The
+  replay (`/e/<code>#<n>`, as Your games does) in Safari (`WebReplaySheet`), and SHARE shares
+  the game's own link (`/p/<code>#<n>`), which opens the app where it is installed. The
   TV has no browser: it shows tonight's score and no games list.
 - `BestOfTests` plays two games a game at a time across two phones on the fake pitch, and
   a 2.0 host's best of 3; `PitchGamesTests` checks evenings, streaks and the checks.
