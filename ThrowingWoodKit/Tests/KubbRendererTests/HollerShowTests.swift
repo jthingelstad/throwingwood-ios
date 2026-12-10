@@ -190,7 +190,9 @@ private func quick() -> PitchClient.Timing {
     #expect(online.moment == nil, "no moment row while this device aims")
     #expect(!offers.isEmpty, "the host threw first: its throws offered the row")
     // the host's throws landed on the phone's screen offered the row, as the web words it
+    let hostName = try #require(online.controller.nameOf(host.pitch.you)).uppercased()
     for m in offers {
+      #expect(m.kicker.hasPrefix(hostName), "\(m.kicker) names who threw it (Codex on #230)")
       #expect(m.items == Holler.moment(m.kind))
       #expect(m.kicker.hasSuffix(try #require(Holler.momentWords[m.kind])))
     }

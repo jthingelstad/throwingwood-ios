@@ -1183,11 +1183,14 @@ public enum LobbyEntry: Identifiable, Equatable {
     // the match is over (a king's throw lands before the need says so): no row over the
     // winner card
     if board.need?.kind == "over" || board.need?.winner != nil, moment != nil { moment = nil }
+    // a landing first, with the name of who threw it: a SKIP adopts the next need (the
+    // next thrower's) before this frame sees the landing (Codex on #230)
+    if board.landings != landingsSeen {
+      landingsSeen = board.landings
+      landed(board.result, now: now)
+    }
     // who aims the throw in flight: the name the moment row says
     if let need = board.need, need.kind == "throw", !board.playing { aimer = throwerName(need) }
-    guard board.landings != landingsSeen else { return }
-    landingsSeen = board.landings
-    landed(board.result, now: now)
   }
 
   private func throwerName(_ need: MatchNeed) -> String? {
