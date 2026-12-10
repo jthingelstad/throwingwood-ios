@@ -66,16 +66,23 @@ import Testing
   }
 
   /// No name is typed anywhere (the owner, 2026-11-21): the only text fields left are the
-  /// pitch code to join and Send feedback's answers, which go privately to the developer.
+  /// pitch code to join, Send feedback's answers, which go privately to the developer, the
+  /// sign-in's address and code, and the town searches (a city is picked from the api's
+  /// list, never typed in as it is shown). Each field by its first argument, a literal or not.
   @Test func noNameIsTyped() throws {
     let files = try FileManager.default.contentsOfDirectory(atPath: app.path).filter { $0.hasSuffix(".swift") }
     var fields: [String] = []
     for name in files {
       let text = try file(name)
-      for m in text.matches(of: /TextField\("([^"]*)"/) { fields.append(String(m.1)) }
+      for m in text.matches(of: /TextField\(([^,]*),/) { fields.append(String(m.1)) }
       #expect(!text.contains("NameField"), "\(name) keeps a name field")
     }
-    #expect(fields.sorted() == ["", "Pitch link or code"])
+    #expect(
+      fields.sorted()
+        == [
+          #""""#, "AccountText.cityPrompt", "AccountText.code", "AccountText.email", "JoinWords.label",
+          "PlaceWords.townPrompt",
+        ])
     #expect(try file("ThrowReport.swift").contains(#"TextField("", text: $value"#))
   }
 
