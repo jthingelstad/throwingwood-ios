@@ -56,6 +56,9 @@ enum AccountText {
   static let city = "City"
   static let cityPrompt = "Search for your city"
   static let cityNone = "No city by that name. Try another spelling."
+  /// The city is optional (2.1.2, the You board; the web's #353): REMOVE takes it off.
+  static let cityOptional = "Optional."
+  static let cityRemove = "REMOVE"
   static let save = "SAVE"
   static let later = "LATER"
   static let done = "DONE"
@@ -574,7 +577,8 @@ struct SignInCardView: View {
 // MARK: - The player card
 
 /// The card: the name picker (the Names board; generated, never typed), the 28 avatars, a city picked
-/// from the api's search. SAVE is on once an avatar and a city are picked.
+/// from the api's search, if the player likes (REMOVE takes it off). SAVE is on once an
+/// avatar is picked.
 struct PlayerCardEditor: View {
   let model: GameModel
   let first: Bool
@@ -599,6 +603,7 @@ struct PlayerCardEditor: View {
         Text(AccountText.king).labelStyle().accessibilityHidden(true)
         kings
         Text(AccountText.city).labelStyle().accessibilityHidden(true)
+        Text(AccountText.cityOptional).helperText()
         cityPicker
         AccountStatus(text: said)
       }
@@ -610,7 +615,7 @@ struct PlayerCardEditor: View {
       } trailing: {
         Button(action: save) { Text(AccountText.save).frame(minWidth: 96) }
           .buttonStyle(WoodButton(accent: true))
-          .disabled(busy || king == nil || city == nil || row == nil)
+          .disabled(busy || king == nil || row == nil)
           .accessibilityIdentifier("card-save")
       }
     }
@@ -665,7 +670,7 @@ struct PlayerCardEditor: View {
       HStack(spacing: 10) {
         Text(city.text).font(bodyFont(16, .bold, relativeTo: .body)).fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 4)
-        Button("CHANGE") {
+        Button(AccountText.cityRemove) {
           self.city = nil
           search = ""
           found = []
@@ -720,7 +725,7 @@ struct PlayerCardEditor: View {
   }
 
   private func save() {
-    guard !busy, let name = row?.text, let king, let city else { return }
+    guard !busy, let name = row?.text, let king else { return }
     busy = true
     said = "Saving..."
     Task { @MainActor in

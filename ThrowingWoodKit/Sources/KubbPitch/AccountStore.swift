@@ -73,7 +73,7 @@ import Observation
     if cardMoved { Task { await cards.renew() } }
   }
 
-  public func saveCard(name: String, king: String, city: AccountCity) async throws {
+  public func saveCard(name: String, king: String, city: AccountCity?) async throws {
     update(try await api.saveCard(name: name, king: king, city: city))
   }
 

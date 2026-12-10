@@ -354,9 +354,10 @@ public enum AccountCookie {
     }
   }
 
-  /// `PUT account/card { name, king, city }`.
-  public func saveCard(name: String, king: String, city: AccountCity) async throws -> Account {
-    let body = JS.object([("name", .string(name)), ("king", .string(king)), ("city", .raw(city.raw))])
+  /// `PUT account/card { name, king, city }`; no city is `city: null` (API.md "city
+  /// optional").
+  public func saveCard(name: String, king: String, city: AccountCity?) async throws -> Account {
+    let body = JS.object([("name", .string(name)), ("king", .string(king)), ("city", city.map { .raw($0.raw) } ?? .null)])
     return try account(try await call(request("account/card", method: "PUT", body: body)))
   }
 

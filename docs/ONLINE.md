@@ -381,7 +381,9 @@ in its scheme).
   the account calls alone (`AccountAPI`, which never uses URLSession's cookie jar). A
   `signed-out` answer forgets it. Never logged or put in a report.
 - **The card** is generated, picked and searched, never typed (`PlayerCardEditor`): the
-  name picker (as Settings has it), the avatar (any of the 28, below), a city from `places`,
+  name picker (as Settings has it), the avatar (any of the 28, below), and if the player
+  likes a city from `places` ("Optional."; REMOVE takes it off and SAVE sends `city: null`,
+  the web's #353; without one the line reads "Mars king" alone),
   sent back exactly as the search gave it. Saving it makes the card's name the device's
   name (`followCard`), so a 2.0 member on the pitch sees the same name.
 - **On a pitch** (revision 3, while `social.pitches` is on; PROTOCOL.md section 3b and
