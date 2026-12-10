@@ -449,6 +449,11 @@ import UIKit
             screen = .settings
             return
           }
+          if mode == "account" {
+            // the signed-in profile (needs SOCIAL=accounts and REVIEW_ACCOUNT)
+            accountSheet = .account
+            return
+          }
           if mode == "avatars" {
             // the profile's 28 avatars (2.1.2 art; needs SOCIAL=accounts)
             accountSheet = .card(first: false)
@@ -627,7 +632,9 @@ import UIKit
           pitch.reviewGames(
             [(1, 2 * 1440, "B"), (2, 2 * 1440 - 30, "A"), (3, 50, "A"), (4, 30, "A"), (5, 8, "A"), (6, 1, nil)]
               .map { n, ago, w in
-                GameLine(n: n, v: now - ago * min, winner: w, turn: 14 + n * 3, a: them.0, b: n == 2 ? "Computer" : them.1)
+                GameLine(
+                  n: n, v: now - ago * min, winner: w, turn: 14 + n * 3, a: them.0, b: n == 2 ? "Computer" : them.1,
+                  tag: "#G4MEZ7W\(n + 1)")
               })
         }
       #endif

@@ -1213,6 +1213,28 @@ The web's 1.77.0 (`src/ui/playing-now.js`, `src/ui/pitch-card.js`; docs/MULTIPLA
   `REVIEW_ACCOUNT` and `SOCIAL=accounts,pitches` shows the list and the card with invented
   pitches, no api asked.
 
+## Tags (3.0)
+
+The web's docs/CLIENT.md "Tags" and backend/api/API.md "Tags": every player, lasting pitch
+and kept game has a tag, `#` and 8 of `23456789ABCDEFGHJKMNPQRSTVWXYZ` (`#K7QM3RXT`), that
+never changes and is never used again. `Tags` (KubbPitch) is the web's `src/net/tags.js`:
+`Tags.read` takes it with or without `#`, in any case, and anything else is no tag; an
+address carries the 8 characters, `https://play.throwingwood.com/t/<TAG>` (`Tags.link`,
+always production's). Each answer is read for it: `account`'s `tag`, a revision 3 member
+card's `tag` (the signed card's `t`), a pitch's `tag` (`account/pitches`, `pitch/<code>`;
+none on a Quick Pitch), each `games` line's and `share`'s.
+
+- **The tag line** (`TagLine`, the web's `src/ui/tag-line.js`): small under a name, with
+  COPY, which puts it on the pasteboard and says COPIED for 1.6 s. On your profile
+  (Account), a player's sheet and profile, a pitch's card and each line of THIS PITCH'S
+  GAMES. Nothing for a guest, a bot or a Quick Pitch.
+- **Sharing a game** shares its page, `/t/<TAG>`, when it has a tag: SHARE on THIS PITCH'S
+  GAMES, and the reel card of a shared match (its link and COPY); else `/p/<code>#<n>` and
+  the pitch's link as before. A `/t/` link opens the web's page (the site's
+  apple-app-site-association lists `/p/*` only).
+- `TagsTests`; `MATCH_REVIEW=account` (with `SOCIAL=accounts` and `REVIEW_ACCOUNT`) shows
+  the profile, and the review players, pitches and games carry invented tags.
+
 ## The PIN
 
 2.1.2 (the Pin board; PROTOCOL.md section 4c; the web's docs/MULTIPLAYER.md "The PIN" and

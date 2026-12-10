@@ -14,14 +14,17 @@ public struct GameLine: Equatable, Sendable, Identifiable {
   public let turn: Int?
   /// Each side's name, or "Team A" / "Team B" where the line's does not pass.
   public let a, b: String
+  /// The game's tag (3.0, "#K7QM3RXT"), or nil when the line has none.
+  public let tag: String?
   public var id: Int { n }
-  public init(n: Int, v: Int?, winner: String?, turn: Int?, a: String, b: String) {
+  public init(n: Int, v: Int?, winner: String?, turn: Int?, a: String, b: String, tag: String? = nil) {
     self.n = n
     self.v = v
     self.winner = winner
     self.turn = turn
     self.a = a
     self.b = b
+    self.tag = tag
   }
 }
 
@@ -85,7 +88,9 @@ public enum PitchGames {
       let w = g["winner"]?.string
       let t = g["turn"]?.double.flatMap { $0 > 0 && $0.rounded() == $0 && $0 < 100_000 ? Int($0) : nil }
       out.append(
-        GameLine(n: n, v: v, winner: w == "A" || w == "B" ? w : nil, turn: t, a: side("A"), b: side("B")))
+        GameLine(
+          n: n, v: v, winner: w == "A" || w == "B" ? w : nil, turn: t, a: side("A"), b: side("B"),
+          tag: Tags.read(g["tag"]?.string)))
     }
     return out.sorted { $0.n < $1.n }
   }
@@ -95,7 +100,7 @@ public enum PitchGames {
     lines.map {
       GameLine(
         n: $0.n, v: $0.v, winner: $0.winner, turn: $0.turn, a: passes($0.a) ? $0.a : "Team A",
-        b: passes($0.b) ? $0.b : "Team B")
+        b: passes($0.b) ? $0.b : "Team B", tag: $0.tag)
     }
   }
 

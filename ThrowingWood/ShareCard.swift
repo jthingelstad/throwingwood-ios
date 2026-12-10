@@ -65,7 +65,7 @@ extension GameModel {
   func openShare() {
     guard let share else { return }
     if let code = share.state.code {
-      openReel(code: code, linked: true)
+      openReel(code: code, linked: true, tag: share.state.tag)
       return
     }
     share.open()
@@ -84,7 +84,7 @@ extension GameModel {
   /// (nothing is sent off screen, and another pitch's reel card is never replaced).
   func shared(_ code: String) {
     guard screen == .share else { return }
-    makeReel(code: code, linked: true)
+    makeReel(code: code, linked: true, tag: share?.state.tag)
     reelReturn = shareReturn
     screen = .reel
   }

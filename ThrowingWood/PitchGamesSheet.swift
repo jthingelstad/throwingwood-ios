@@ -86,9 +86,10 @@ struct PitchGamesSheet: View {
 
   private func row(_ line: GameLine, streak: Int?, last: Bool) -> some View {
     // REPLAY plays the web's replay in Safari (the embed, as Your games does); SHARE gives
-    // the game's own link, /p/<code>#<n>, which opens the app where it is installed
+    // the game's page, /t/<TAG>, when it has a tag (3.0, the web's CLIENT.md "Tags"), else
+    // its own link, /p/<code>#<n>, which opens the app where it is installed
     let url = PitchLink.replayURL(code: online.link.code, n: line.n)
-    let link = PitchLink.gameURL(code: online.link.code, n: line.n)
+    let link = Tags.link(line.tag) ?? PitchLink.gameURL(code: online.link.code, n: line.n)
     let words = VStack(alignment: .leading, spacing: 2) {
       HStack(spacing: 6) {
         // "**Team A** won"
@@ -107,6 +108,8 @@ struct PitchGamesSheet: View {
       }
       Text(PitchGames.who(line, shown: OnlinePitch.shownSide)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
         .fixedSize(horizontal: false, vertical: true)
+      // the game's tag (3.0), with COPY
+      TagLine(tag: line.tag, id: "pitch-game-tag")
     }
     // REPLAY on the right as the board draws it, the game's own SHARE under it, quiet
     let buttons = VStack(alignment: .trailing, spacing: 0) {
