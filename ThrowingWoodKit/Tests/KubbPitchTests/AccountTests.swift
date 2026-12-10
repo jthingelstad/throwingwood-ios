@@ -140,6 +140,25 @@ let cardedJSON =
     #expect(AccountWords.of(PitchError("closed")) == AccountWords.unreachable)
   }
 
+  @Test func anExpiredCodeOrLinkSaysSoBehindCloudFront() async throws {
+    // through CloudFront a 404's body is the site's HTML /404.html: the status decides
+    let fake = FakeAccountAPI()
+    fake.answers["POST /api/account/verify"] = .init(status: 404, body: "<!doctype html><title>Not found</title>")
+    let api = AccountAPI(base: base, appVersion: "3.0.0", session: MemoryAccountSession(), fetch: fake.fetch)
+    do {
+      _ = try await api.verify(email: "player@example.com", code: "000000")
+      Issue.record("an expired code signs nobody in")
+    } catch {
+      #expect((error as? PitchError)?.code == "expired")
+    }
+    do {
+      _ = try await api.verify(token: String(repeating: "t", count: 43))
+      Issue.record("an expired link signs nobody in")
+    } catch {
+      #expect((error as? PitchError)?.code == "expired")
+    }
+  }
+
   @Test func aCardSendsTheCityBackAsTheSearchGaveIt() async throws {
     let fake = FakeAccountAPI()
     fake.answers["GET /api/places"] = .init(

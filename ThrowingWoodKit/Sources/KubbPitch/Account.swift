@@ -369,13 +369,16 @@ public enum AccountCookie {
       ("email", .string(email.trimmingCharacters(in: .whitespacesAndNewlines))),
       ("code", .string(AccountInput.cleanCode(code))),
     ])
-    let reply = try await call(request("account/verify", method: "POST", body: body))
+    // a code that has run out is 404 expired, through CloudFront an HTML /404.html
+    let reply = try await call(request("account/verify", method: "POST", body: body), notFound: "expired")
     return (try account(reply), reply["made"]?.bool == true)
   }
 
   /// `POST account/verify { token }`: a mailed link's token, opened in the app.
   public func verify(token: String) async throws -> Account {
-    try account(try await call(request("account/verify", method: "POST", body: .object([("token", .string(token))]))))
+    try account(
+      try await call(
+        request("account/verify", method: "POST", body: .object([("token", .string(token))])), notFound: "expired"))
   }
 
   /// `GET account`: the account, or nil when signed out (asks nothing without a session).

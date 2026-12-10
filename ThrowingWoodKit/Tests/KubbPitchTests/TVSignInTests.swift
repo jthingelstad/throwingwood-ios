@@ -43,7 +43,8 @@ import Testing
   @Test func aCodeThatRunsOutAsksForANewOne() async throws {
     let fake = FakeAccountAPI()
     fake.answers["POST /api/account/tv"] = .init(status: 201, body: codeJSON)
-    fake.answers["POST /api/account/tv/poll"] = .init(status: 404, body: #"{"error":"expired","message":"run out"}"#)
+    // through CloudFront a 404's body is the site's HTML, so the status decides
+    fake.answers["POST /api/account/tv/poll"] = .init(status: 404, body: "<!doctype html><title>Not found</title>")
     let api = AccountAPI(base: base, appVersion: "3.0.0", session: MemoryAccountSession(), fetch: fake.fetch)
     let model = TVSignInModel(api: api, now: { 0 }) { _ in }
     model.begin()
