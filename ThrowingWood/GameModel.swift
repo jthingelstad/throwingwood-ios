@@ -192,8 +192,12 @@ import UIKit
   var selections = [String: String]()
   /// The level of the side the game plays, which shows as "Club Bot" (the 2.1.2 Words
   /// board, `SeatWords.botName`): the pitch's `computer` option online, else the solo
-  /// match's.
-  var botLevel: String? { online.map { $0.options["computer"] } ?? selections["computer"] }
+  /// match's. A shared match opened from its link (`sealed`) keeps no level this device
+  /// reads, so its bot is "Bot", never this device's own setting (Codex on #212).
+  var botLevel: String? {
+    if let online { return online.options["computer"] }
+    return sealed == nil ? selections["computer"] : nil
+  }
   /// The practice pitch's scene (its menu's Scene), kept on the device: one of the
   /// engine's catalogue (an id it does not list is Park).
   var practiceScene = "day" {
