@@ -64,7 +64,7 @@ struct YourPitchesSection: View {
             Button { card = PitchCardCode(code: p.code) } label: {
               Text(p.name ?? YourPitchesWords.aPitch).font(bodyFont(17, .bold)).underline()
                 .multilineTextAlignment(.leading)
-                .frame(minHeight: 32, alignment: .leading)
+                .frame(minHeight: TW.touch, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(Color.woodInk)
@@ -292,8 +292,10 @@ struct PitchCardSheet: View {
         .disabled(busy)
         .accessibilityIdentifier("stakes-yes")
       Spacer(minLength: 0)
+      // not while the DELETE is out: it could not keep the pitch any more
       Button { stage = .shown(p, said: nil) } label: { Text(PitchCardWords.keep).frame(minWidth: 120) }
         .buttonStyle(WoodButton(accent: true))
+        .disabled(busy)
         .accessibilityIdentifier("stakes-no")
     }
     .padding(.top, 6)
