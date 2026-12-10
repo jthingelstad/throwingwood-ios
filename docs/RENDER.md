@@ -57,6 +57,47 @@ Jamie: "Please take a moment to consider if now would be an okay time for us to 
 
 `WideLayoutTests` check both review iPads full screen, upright and on their side, both meters and both sides, and sweep window sizes (480 to 1400 pt wide and 380 to 1040 high, three sets of insets) for frames inside the safe area, nothing overlapping and the linear meter's room; `StillBarTests` and `ControlsTests` hold the bar and the raise touch on the iPads.
 
+### Wide windows: the web's desktop layouts (2.1.2)
+
+A window at least 1100 × 600 pt (`WideColumns.on`, from the window's size, never the
+device's: every iPad full screen on its side, the iPad mini too at 1133 × 744) lays out four
+screens as the web's desktop does (the web's `WIDE_QUERY`, its 2.1.2 pull requests 362, 364,
+366 and 367 and their "Against the board" notes). An upright iPad, Split View, Slide Over, a
+smaller window and every phone (`WideColumnsTests.noPhoneSpreads`) keep the one column
+exactly. `ScreenGeometry.columns` is the switch; `ColumnsCard` (Design.swift) is the one
+two-column card: a title across the top, two columns each scrolling on its own with a 2 pt
+hairline between them, and the buttons across the foot. Its widths are the web's grid tracks
+(`WideColumns.Split`): a card up to 1120 pt, home up to 1180.
+
+- **Home** (`HomeCard.spread`): the masthead is a bar across the top, and under it PRACTICE
+  and PLAY A BOT (left, 360 to 440 pt) stand beside the Play online card (`HomeOnline`: the
+  online entry's rows, `OnlineEntryRows`, with Playing now and Pitches near me). The bottom
+  of both is the safe bottom, as home's card is. PLAY ONLINE is gone from the menu: the card
+  is right there. YOUR ONLINE GAMES opens in the same place (`.onlineGames`; BACK returns,
+  where the web has the browser's back), and so does the update card while online is
+  blocked. `GameModel.homeSpread` keeps the background match moving behind the two.
+- **Play a bot** (`MatchOptionsCard.wide`): the nine scene tiles in their three groups and
+  the scene's line at the left, the scene's plate (no CHANGE), your name, Throw and the
+  match's options at the right. No picker opens: a tile shows on the pitch behind at once.
+- **Settings** (`SettingsCard.page`, while accounts are on and Settings was opened from home
+  or the online screens): the device's rows at the left, Account at the right, its rows
+  (`AccountRows`) in place of the ACCOUNT button. From a match's menu Settings stays the one
+  card.
+- **The lobby** (`LobbyCard` with `columnsButtons`, a host's or a player's lobby, never a
+  watcher's or the welcome): the link, your name, Throw and the teams at the left; the scene,
+  the match's options, who can find it, the PIN and About this pitch at the right; the engine
+  line and the waiting words under both.
+
+What the boards draw and the app does not, after the web: no third "you" column, no top-bar
+HOW TO THROW or CHANGELOG, no head-to-head line, no hover preview, no keyboard 1 2 3. The
+cards stand at the top edge (`WideLayout.edge`), as every card in the app, where the web
+centres them; Play online's buttons keep their own widths, as on the phone's online card.
+
+Review hooks for them (simulator only): `MATCH_REVIEW=home|scenes|settings`,
+`ONLINE_REVIEW=share` (the lobby), `ONLINE_REVIEW=games` (YOUR ONLINE GAMES), and
+`REVIEW_ACCOUNT=<an invented name>` with `SOCIAL=accounts` for a signed-in account (Snow
+king, an invented city; no api asked).
+
 ## Scenes
 
 A scene (`PitchScene.look`) is one of the engine's catalogue (core/scenes, engine 0.14; `SceneID.catalogue`, held to the vendored engine's `scenes()` by `SceneTests.theCatalogueIsTheEnginesOwn`): Park (`day`), Beach, Camping (`night`), Tournament, Court, Snow, Black & White (`bw`), Techno (`neon`) and Mars. The engine decides a match's surface and set through it (Beach sand, Snow snow and the Minnesota set, the Tournament the USA set, Court foam, Techno the grid, Mars regolith and the NASA set, Black & White grass alone: from engine 1.10.0 a scene, its surface and its set are one unit); the app draws what the view says. Five fixed snapshots cover Park, the practice surfaces and their camera views. `SceneRenderer.swift` draws Camping and Techno in the order of the web's `drawWorld` (sky, ground, lines, pieces, effects) with the web's numbers and colours, `SceneWorlds.swift` the daylight scenes and Black & White, and `SceneID.shown` turns any id it does not know into the day (`SceneID.drawn` lists the scenes drawn).
