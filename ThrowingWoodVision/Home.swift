@@ -42,7 +42,7 @@ struct HomeView: View {
         scenes
         VStack(spacing: 18) {
           if game.canResume {
-            big("Resume match · \(game.resumeScene)", systemImage: "play.fill", prominent: true, id: "resume") {
+            big("Resume your match on \(game.resumeScene)", systemImage: "play.fill", prominent: true, id: "resume") {
               game.resume()
               enter()
             }
@@ -89,8 +89,12 @@ struct HomeView: View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Scene").font(.title2.weight(.bold))
         .accessibilityAddTraits(.isHeader)
+      // scene first's three labelled rows, easy to hard (the Scenes board; SceneWords)
+      ForEach(sceneRows, id: \.word) { row in
+        Text(row.word).font(.headline).foregroundStyle(.secondary)
+          .accessibilityAddTraits(.isHeader)
       LazyVGrid(columns: Array(repeating: GridItem(.fixed(132), spacing: 12), count: 3), spacing: 12) {
-        ForEach(game.scenes, id: \.id) { s in
+        ForEach(row.scenes, id: \.id) { s in
           let chosen = s.id == game.scene
           Button {
             game.scene = s.id
@@ -111,7 +115,28 @@ struct HomeView: View {
         }
       }
       .frame(width: 3 * 132 + 2 * 12)
+      }
+      // the chosen scene's line: "Snow, Demanding. A pitch that is different at the end
+      // of the match from the start."
+      Text(SceneWords.line(game.scene, SceneID.entry(game.scene).name))
+        .font(.callout).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 3 * 132 + 2 * 12, alignment: .leading)
+        .accessibilityIdentifier("scene-line")
     }
+  }
+
+  /// The engine's scenes in the picker's rows (Everyday, Demanding, Unreal); a scene in
+  /// none of them goes in a last row of its own.
+  private var sceneRows: [(word: String, scenes: [(id: String, name: String)])] {
+    let all = game.scenes
+    var rows = SceneWords.groups.map { g in
+      (word: g.word, scenes: all.filter { s in SceneID.catalogue.first { $0.id == s.id }?.group == g.id })
+    }
+    let placed = Set(rows.flatMap { $0.scenes.map(\.id) })
+    let rest = all.filter { !placed.contains($0.id) }
+    if !rest.isEmpty { rows.append((word: "", scenes: rest)) }
+    return rows.filter { !$0.scenes.isEmpty }
   }
 
   private var versionText: String {
