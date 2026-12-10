@@ -148,6 +148,20 @@ let cardedJSON =
     #expect(account.newsletter)
   }
 
+  @Test func aCardWithNoCitySendsNull() async throws {
+    // the city is optional (the web's #353, API.md "city optional"): REMOVE saves city null
+    let fake = FakeAccountAPI()
+    fake.answers["PUT /api/account/card"] = .init(
+      body: #"{"account":{"id":"AAAAAAAAAAAAAAAA","email":"player@example.com","newsletter":true,"card":{"name":"Mighty Maple","king":"snow","city":null},"created":1}}"#)
+    let session = MemoryAccountSession()
+    session.save(name: "tw_session", value: "AAAAAAAAAAAAAAAA.tokentokentoken")
+    let api = AccountAPI(base: base, appVersion: "2.1.0", session: session, fetch: fake.fetch)
+    let account = try await api.saveCard(name: "Mighty Maple", king: "snow", city: nil)
+    let sent = try fake.body(0)
+    #expect(sent["city"]?.raw == JSONText.null)
+    #expect(account.card == AccountCard(name: "Mighty Maple", king: "snow", city: nil))
+  }
+
   @Test func signOutAndDeleteAnswerNoContent() async throws {
     let fake = FakeAccountAPI()
     fake.answers["POST /api/account/signout"] = .init(status: 204, body: "")
