@@ -332,11 +332,19 @@ public enum AccountCookie {
 
   /// `POST account/verify { email, code }`: signs in, the session kept.
   public func verify(email: String, code: String) async throws -> Account {
+    try await verified(email: email, code: code).account
+  }
+
+  /// The same, with whether this sign-in made the account: the api's `made` (web #354),
+  /// true only at the first verify of an address. The app counts `account_created` on it
+  /// alone (the web's #359; docs/ANALYTICS.md), so signing back in never counts again.
+  public func verified(email: String, code: String) async throws -> (account: Account, made: Bool) {
     let body = JS.object([
       ("email", .string(email.trimmingCharacters(in: .whitespacesAndNewlines))),
       ("code", .string(AccountInput.cleanCode(code))),
     ])
-    return try account(try await call(request("account/verify", method: "POST", body: body)))
+    let reply = try await call(request("account/verify", method: "POST", body: body))
+    return (try account(reply), reply["made"]?.bool == true)
   }
 
   /// `POST account/verify { token }`: a mailed link's token, opened in the app.

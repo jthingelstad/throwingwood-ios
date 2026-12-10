@@ -101,6 +101,8 @@ public enum CountedAction: String, CaseIterable, Sendable {
   case oldDataRefused = "old_data_refused"
   case updateRequiredShown = "update_required_shown"
   case feedbackSent = "feedback_sent"
+  // a sign-in that made the account (the api's `made`; iPhone and iPad, the web's name)
+  case accountCreated = "account_created"
   // Apple TV
   case pitchHosted = "pitch_hosted"
   case playAgain = "play_again"
