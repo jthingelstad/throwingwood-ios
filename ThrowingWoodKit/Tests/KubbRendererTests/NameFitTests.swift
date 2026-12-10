@@ -13,14 +13,14 @@ import Testing
 ///
 /// The widths are the iPhone 16e's (375 pt wide, the smallest review phone), at the
 /// default text size, on the 1.0 design's cards: a card is the screen less 16 a side and
-/// 20 inside, 303 pt, and the name row is the name and SHUFFLE on one line. A name too
+/// 20 inside, 303 pt, and the name row is the name and CHANGE on one line. A name too
 /// wide for its room shrinks (never truncates) down to its view's least scale; at the
-/// largest text sizes SHUFFLE goes under the name and the name wraps between words.
+/// largest text sizes CHANGE goes under the name and the name wraps between words.
 @MainActor struct NameFitTests {
   /// A card's room on a 16e: 375 less 16 a side and 20 inside.
   static let card: CGFloat = 303
-  /// SHUFFLE (Londrina Solid at 20, 14 and 4 in a side, its 3 pt shadow) and the gap to it.
-  static func shuffle(_ t: NameFitTests) -> CGFloat { t.width("SHUFFLE", Self.display, 20) + 2 * 18 + 3 + 10 }
+  /// CHANGE (Londrina Solid at 20, 14 and 4 in a side, its 3 pt shadow) and the gap to it.
+  static func change(_ t: NameFitTests) -> CGFloat { t.width("CHANGE", Self.display, 20) + 2 * 18 + 3 + 10 }
   /// The name row's least scale (NameRowView) and the header's (the rail).
   static let rowScale: CGFloat = 0.6
   static let headerScale: CGFloat = 0.6
@@ -29,10 +29,14 @@ import Testing
   /// (WideLayout.railSize, 300).
   static let headerUpright: CGFloat = 351 - 88 - 66 - 38
   static let headerWide: CGFloat = 300 - 88 - 66 - 38
-  /// A word in Settings' stepper, less its two 44 pt arrows, lines and padding: the two
-  /// steppers side by side where both words fit in half the card, else one under the
-  /// other across the whole card (NameSteppers), so every word fits whole in that.
-  static let word: CGFloat = 303 - 2 * 44 - 4 * 3 - 8
+  /// A word button in the picker (NamePickerView, two side by side, 10 apart), less its
+  /// 10 a side and the chevron with its gap (17); its least scale is 0.6.
+  static let word: CGFloat = (303 - 10) / 2 - 20 - 17
+  static let wordScale: CGFloat = 0.6
+  /// One of the four names to take (two to a row, 8 apart, 10 a side and the 2 pt
+  /// border); its least scale is 0.7.
+  static let suggestion: CGFloat = (303 - 8) / 2 - 20 - 4
+  static let suggestionScale: CGFloat = 0.7
   /// The handoff card's name (Londrina Solid at 44, wrapping between words): the card's
   /// content on a 16e, 375 less 22 padding and 20 inset a side.
   static let handoffWord: CGFloat = 291
@@ -68,7 +72,7 @@ import Testing
     }
     let all = players + teams
     let words = Set(all.flatMap { $0.split(separator: " ").map(String.init) })
-    let row = Self.card - Self.shuffle(self)
+    let row = Self.card - Self.change(self)
     // the name rows: Settings at 30, the solo card at 26, the share card and the lobby's
     // You row at 24 (players), a side's team name at 22
     for (list, size) in [(players, CGFloat(30)), (players, 26), (players, 24), (teams, 22)] {
@@ -76,10 +80,8 @@ import Testing
       print("widest at \(size): \(w), room \(row), scale \(row / w.1)")
       #expect(w.1 * Self.rowScale <= row, "\(w) at \(size)")
     }
-    // Settings' stepper words (Inter bold 15, measured here in the system's bold, about
-    // as wide), whole across the card
     // a side's team name in the lobby's half-width column (the two teams side by side,
-    // 10 apart either side of the 2 pt hairline): SHUFFLE goes under the name there, so
+    // 10 apart either side of the 2 pt hairline): CHANGE goes under the name there, so
     // the name has the column
     let column = (Self.card - 2 * 10 - 2) / 2
     let team = widest(teams, Self.display, 22)
@@ -89,8 +91,14 @@ import Testing
     // and the name wraps between its words, so every word fits whole
     let member = widest(Array(Set(players.flatMap { $0.split(separator: " ").map(String.init) })), system(0.3), 16)
     #expect(member.1 * 0.7 <= column - 10 - 20 - 2 * 6, "\(member) beside a member's dot and king")
+    // the picker's word buttons and the names to take (Inter bold 15, measured here in
+    // the system's bold, about as wide)
     let word = widest(Array(words), bold, 15)
-    #expect(word.1 <= Self.word, "\(word)")
+    print("widest word \(word), room \(Self.word)")
+    #expect(word.1 * Self.wordScale <= Self.word, "\(word)")
+    let taken = widest(players, bold, 15)
+    print("widest name to take \(taken), room \(Self.suggestion)")
+    #expect(taken.1 * Self.suggestionScale <= Self.suggestion, "\(taken)")
     let handoff = widest(Array(words), Self.display, 44)
     #expect(handoff.1 <= Self.handoffWord, "\(handoff)")
     let upright = widest(all, Self.display, 24), wide = widest(all, Self.display, 22)

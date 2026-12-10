@@ -46,20 +46,20 @@ import Testing
       #expect(!text.contains("model.nameRow"), "\(name) makes the device's name row outside Settings.swift")
     }
     let settings = try body("Settings.swift", "SettingsCard")
-    // the name row (the name and SHUFFLE) and, in Settings alone, a stepper per word
-    // and (2.1) the name reels in their place where the engine has them (NameReelsView)
-    for c in controls + ["NameRowView(row: row", "NameSteppers(row: row)", "model.nameRow", "NameReelsView(reels: reels", "model.nameReels"] {
+    // the name picker as it is (2.1.2, the Names board); the set-up screens' rows open
+    // it from CHANGE
+    for c in controls + ["NamePickerView(picker: picker", "model.namePicker"] {
       #expect(settings.contains(c), "Settings has \(c)")
     }
     #expect(try body("Settings.swift", "PlayerLine").contains("NameRowView(row: row"))
     for name in files where name != "Settings.swift" {
-      #expect(!(try file(name)).contains("NameSteppers("), "\(name) steps a name's words outside Settings")
-      // the player card's name spins on the reels too (2.1, Account.swift: the web's card)
+      // the player card's name is picked the same way (Account.swift: the web's card)
       // (read first: #expect's || takes its right side as a closure that cannot throw)
       let source = try file(name)
       #expect(
-        name == "Account.swift" || !source.contains("NameReelsView("),
-        "\(name) spins the name's reels outside Settings")
+        name == "Account.swift" || !source.contains("NamePickerView("),
+        "\(name) shows the whole name picker outside Settings")
+      #expect(!source.contains("model.namePicker"), "\(name) uses the device's picker outside Settings")
     }
     #expect(try body("MatchCards.swift", "MatchOptionsCard").contains("PlayerLine(model: model)"))
     #expect(try body("OnlineCards.swift", "LobbyCard").contains("PlayerLine(model: model)"))

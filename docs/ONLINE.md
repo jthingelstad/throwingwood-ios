@@ -206,22 +206,28 @@ match. A failed fetch, a text that is not a JSON object, or words an engine refu
 change nothing and show nothing: the bundled words (or those taken before) stay.
 Generation (`names.roll`, the pickers) keeps the bundled words.
 
-**Name reels and themed words** (2.1; engine 2.1.0, kubb-engine docs/NAMES.md section 12;
-the web's src/ui/name-reels.js and src/net/pitch-names.js). Settings shows the device's
-name as reels where the engine has them (`NameReelsModel`, `NameReelsView`), in place of
-the word steppers: tap a reel to spin that word, HOLD keeps a word, Words from picks Every
-word or a theme (Wood, Weather, Animals, The pitch, Old kings), SPIN turns every reel not
-held, SURPRISE ME makes a whole new name of any shape and lets go of every hold. Every turn
-is `names.spin` from the device's own seed. The set-up cards' name rows keep SHUFFLE
-(`names.roll`, classic words). The reels can give a themed word (Gusty, Ironwood) that the
+**The name picker and themed words** (2.1.2, the canvas's Names board, option A; engine
+2.1.0, kubb-engine docs/NAMES.md section 12; the web's src/ui/name-row.js and
+src/net/pitch-names.js). Settings and the player card show the picker as it is
+(`NamePickerModel`, `NamePickerView`): the name, a button per word with what it is over it
+(Describing word, Tree, Team word; a team's "The" is text), "Tap a word to choose
+another.", then "Or take one of these", four whole names from the engine's draw
+(`names.spin`), never the one shown, and SHUFFLE THESE under them, which changes only those
+four. A word's button opens a sheet ("Choose a tree", DONE, "Your name: Brave Birch") of
+every word that slot can take with the other as it is (`names.choices` with `whole`),
+Classic first, then each theme (`names.themes`), the current word ink; a pick changes that
+word alone. The set-up cards (the solo card, the lobby's You row and team names, the share
+card) show the name and CHANGE (`NameRowModel`, `NameRowView`), which opens the picker over
+the card with the row's label as its title, CANCEL (keeps the name) and SAVE. SPIN,
+SURPRISE ME, HOLD, Words from, the steppers and the inline SHUFFLE are gone. The picker can give a themed word (Gusty, Ironwood) that the
 App Store's 2.0 (engine 1.13.10) does not have: it refuses a match whose snapshot holds one.
 So on a pitch the device's name goes in classic words (`names.fallback`,
 `PitchController.wireName`) unless the next match's engine has the themes and every other
 member's newest engine does (`themesSafe`), and is sent again when that changes
 (`sayName`, on every presence or document change). A match START on an engine before 2.1
 takes every player's and team's name in classic words, whatever a member sent
-(`classicLineup`, `teamNamed(classic:)`). The web gates its reels on `social.names` as well;
-the app shows them wherever its engine has them (2.1 always does).
+(`classicLineup`, `teamNamed(classic:)`). The web gates its themes on `social.names` as well;
+the app offers them wherever its engine has them (2.1 always does).
 
 ### How the game looks
 
@@ -340,7 +346,7 @@ in its scheme).
   the account calls alone (`AccountAPI`, which never uses URLSession's cookie jar). A
   `signed-out` answer forgets it. Never logged or put in a report.
 - **The card** is generated, picked and searched, never typed (`PlayerCardEditor`): the
-  name row with SHUFFLE, the nine kings (drawn as their app icons), a city from `places`,
+  name picker (as Settings has it), the nine kings (drawn as their app icons), a city from `places`,
   sent back exactly as the search gave it. Saving it makes the card's name the device's
   name (`followCard`), so a 2.0 member on the pitch sees the same name.
 - **On a pitch** (revision 3, while `social.pitches` is on; PROTOCOL.md section 3b and

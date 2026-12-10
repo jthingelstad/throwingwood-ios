@@ -230,8 +230,9 @@ has a throw, Easy, Standard or Hard, which only sets the width of the meter's ba
 
 No name is typed anywhere (typed names others see would be user-generated content). Every
 player and team name comes from the engine's word lists through `names.*` (`Names`,
-`PlayerName`, `NameRowModel`), the web's behaviour and words: the name and SHUFFLE, word
-steppers only in Settings. What comes from someone else is judged by the engine, whole:
+`PlayerName`, `NameRowModel`), the web's behaviour and words: the name and CHANGE, which opens
+the name picker (`NamePickerModel`: a button per word, four names to take, SHUFFLE THESE),
+shown as it is in Settings and the player card. What comes from someone else is judged by the engine, whole:
 snapshots through `restore`'s strict door, replays and shares through `names.check`, the
 lobby through `names.check({ document, members })`. Never read a snapshot's fields to judge
 names, and never show a refusal's text. Every name is measured in the app's fonts
