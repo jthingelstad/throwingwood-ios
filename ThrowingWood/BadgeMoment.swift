@@ -42,14 +42,27 @@ extension GameModel {
   /// `socialOn("accounts")`).
   var badgesShown: Bool { socialOn(.accounts) && socialOn(.badges) }
 
-  /// A signed-in player's finished online match watches the pitch for them (API.md
-  /// "Watching on its own", not a house pitch): alerts are asked for here, never at launch
-  /// (iOS shows its question only the first time; after that this just asks for the token).
-  func askAlertsAfterMatch() {
+  /// The alerts ask (the MatchEnd board's third panel): after a signed-in player's first
+  /// online match that is not on a house pitch, once a device, in place of the winner
+  /// card's buttons when they leave it (NEXT GAME, LOBBY or HOME). iOS's own question comes
+  /// only after FOLLOW, never at launch. The web has none until web push.
+  var alertsAskDue: Bool {
     guard let online, account.account != nil, !online.observing, !online.kidPitch, online.houseLevel == nil,
       pitch?.need?.kind == "over"
-    else { return }
-    Task { await PushAlerts.shared.ask() }
+    else { return false }
+    return !UserDefaults.standard.bool(forKey: Self.alertsAskedKey)
+  }
+
+  static let alertsAskedKey = "pitch.alertsAsked"
+
+  /// The ask was shown: never again on this device, whatever the answer.
+  func alertsAsked() { UserDefaults.standard.set(true, forKey: Self.alertsAskedKey) }
+
+  /// FOLLOW: follows the pitch (as WATCH THIS PITCH does), then asks iOS for alerts.
+  func followAfterMatch() async {
+    guard let code = online?.link.code else { return }
+    try? await WatchCalls(send: account.api.sendCall).watch(code)
+    await PushAlerts.shared.ask()
   }
 
   /// How long the winner card waits for slow facts (the web's MOMENT_WAIT_MS).

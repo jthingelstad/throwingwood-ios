@@ -6,8 +6,8 @@ import UserNotifications
 
 // Watch a pitch's alerts on an iPhone or iPad (Throwing Wood 2.1; KubbPitch Watch.swift,
 // the web's backend/api/API.md "Watch a pitch"). Permission is asked after a signed-in
-// player's first online match that is not on a house pitch (`askAlertsAfterMatch`, the
-// badge moment), or on the first tap of WATCH THIS PITCH, never at launch. Once it is given, the device's APNs token goes to the
+// player's first online match that is not on a house pitch, on FOLLOW in the alerts ask
+// (`alertsAskDue`, MatchCards), or on the first tap of FOLLOW on a pitch, never at launch. Once it is given, the device's APNs token goes to the
 // signed-in account (`PUT account/device`), again at each launch while signed in (a token
 // can change), and is taken off it before signing out (`DELETE account/device`). An alert
 // carries its pitch's code: tapping it opens that pitch, as its link does.

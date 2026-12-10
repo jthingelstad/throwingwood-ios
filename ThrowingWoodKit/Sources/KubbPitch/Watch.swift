@@ -126,6 +126,15 @@ public enum WatchWords {
   public static func watchingNote(device: String) -> String {
     "You follow every pitch you play on, but the house pitches. Your \(device) tells you when one is playing; UNFOLLOW stops it."
   }
+  /// The ask after a player's first online match (the MatchEnd board's third panel; the
+  /// web has none until web push): the pitch's name, or "this pitch" before it has one.
+  public static func askTitle(pitch: String?) -> String {
+    "Want a ping when \(pitch ?? "this pitch") plays?"
+  }
+  public static func askBody(device: String) -> String {
+    "Follow this pitch and your \(device) tells you when a match starts on it. You can stop any time from the pitch or from home."
+  }
+  public static let notNow = "NOT NOW"
   public static let unwatch = "UNFOLLOW"
   public static let open = "OPEN"
   public static let aPitch = "A pitch"
