@@ -53,7 +53,12 @@ struct PlayerNameButton<Label: View>: View {
   let open: () -> Void
   @ViewBuilder let label: () -> Label
   var body: some View {
-    Button(action: open) { label().underline() }
+    // the row's own height is not enough: a full 48 pt target (TW.touch)
+    Button(action: open) {
+      label().underline()
+        .frame(minHeight: TW.touch, alignment: .leading)
+        .contentShape(Rectangle())
+    }
       .buttonStyle(.plain)
       .foregroundStyle(Color.woodInk)
       .accessibilityLabel(PlayerWords.openLabel(name))
@@ -107,7 +112,7 @@ struct PlayerSheet: View {
         foot(more: false)
       case .bot(_, let level, _):
         who(name: SeatWords.botName(level), lines: [(PlayerWords.plays[level] ?? "", true)]) {
-          Text("BOT").font(displayFont(12)).foregroundStyle(Color.woodOnGold)
+          Text("BOT").font(displayFont(14)).foregroundStyle(Color.woodOnGold)
             .frame(width: 40, height: 40)
             .background(Color.woodGold, in: Circle())
             .overlay(Circle().strokeBorder(Color.woodInk, lineWidth: 3))
@@ -215,12 +220,13 @@ struct PlayerSheet: View {
               Text(PlayerWords.levelsOf(board.levels, board.of)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
                 .accessibilityIdentifier("player-levels")
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 5), spacing: 8) {
+            // four to a row: every name at 14 pt, the app's least (the board draws five)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .top), count: 4), spacing: 10) {
               ForEach(board.badges) { b in
                 VStack(spacing: 3) {
-                  BadgeCoin(badge: b.id, level: b.level, size: 46)
-                  Text(b.name).font(bodyFont(12, .bold)).multilineTextAlignment(.center)
-                    .lineLimit(2).minimumScaleFactor(0.8)
+                  BadgeCoin(badge: b.id, level: b.level, size: 52)
+                  Text(b.name).font(bodyFont(14, .bold)).multilineTextAlignment(.center)
+                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
