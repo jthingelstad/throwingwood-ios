@@ -23,25 +23,55 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
 
 ## The screens
 
-- **Start.** Two things, big: START A PITCH FOR THIS TV and WATCH AN OPEN GAME, then, on a
-  TV only, PRACTICE and PLAY THE COMPUTER side by side ("Playing on the TV", below), over a
-  match of the computer against the computer, with the kiosk's two settings under them
-  ("Attract mode", below) and, on a TV, the COMPUTER level (BEGINNER, CLUB, PRO; kept on the
-  TV, CLUB at first; a Kid level kept by an older build reads as CLUB) and CHECK THE REMOTE with the lag it last measured. The remote moves the focus; SELECT presses. After 20 s with no press the menu
-  fades to the screensaver.
-- **Hosting.** The TV takes the screensaver's pitch when it is live and nobody has joined
-  it (it is exactly such a pitch), else makes a fresh pitch (a 12 character code, `PitchLink.fresh`) by
-  joining it as a player with `create`, as the other clients make one. It shows the join
-  link as a QR code, the code in fours, and `play.throwingwood.com/p/<code>`, and the lobby
-  filling in: each team with its players' generated names and its count ("3 of 6"), and
-  who else is on the pitch. Each team has ADD COMPUTER ("Computer players", below). START
-  MATCH takes the focus as soon as a match can start, and the line beside it says what
-  START will do. LEAVE PITCH is under the join card. SCENE is one button with the scene's
-  picture and name; SELECT opens every scene as a picture, three by three, the one in play
-  marked. SELECT on a picture picks it and closes; Menu closes with nothing changed. The
-  picker is drawn over the lobby in the same view (a full-screen cover sent Menu on to the
-  pitch's leave). The nine names used to be one scrolling row, which ran off its column and
-  over the join card. Under it, GAMES and the Computer row when there is one.
+- **Start** (2.1.2, the Devices board). Two plates over a match of the computer against
+  the computer. On the left, Throwing Wood, START A PITCH HERE (the go button), then, on a
+  TV only, PLAY A BOT and PRACTICE ("Playing on the TV", below), and two quiet links: CHECK
+  THE REMOTE (with the lag it last measured) and SETTINGS (the kiosk's two settings, "Attract
+  mode" below, and SOUND). On the right, PLAYING NOW · WATCH ON THE TV: up to four rows,
+  each the scene's picture, a bold name and a muted line ("Mars · 3 · 2", "Park · Club
+  Bots"), and WATCH WITH A CODE under them, which opens the code field and the older open
+  games list. The rows are the api's `/open` (`TVHomeWords.rows`, every 30 s while the
+  menu shows): games being played first, then the house pitches with someone on them.
+  `/open` carries no pitch names, so a game's row is named by its scene ("Snow"); a house
+  pitch by its house name. A game with a PIN is left off the TV's list (the TV never asks
+  for a PIN). Before `social.pitches` is on, the rows are the older open games. The remote
+  moves the focus; SELECT presses. After 20 s with no press the menu fades to the
+  screensaver (and an open scene picker closes with it).
+- **Scene first.** START A PITCH HERE, PLAY A BOT and PRACTICE each open the scene picker
+  before anything else: the nine scenes as pictures in three labelled rows (Everyday,
+  Demanding, Unreal), the last scene picked on this TV focused, the scene's line beside them
+  and the go button with its name ("START ON SNOW", "PLAY SNOW", "PRACTICE ON SNOW"). PLAY A
+  BOT carries WHO YOU PLAY, the bot's level (Beginner, Club, Pro Bot; kept on the TV, Club at
+  first; a Kid level kept by an older build reads as Club). SELECT on a picture goes on with
+  it; Menu goes back to the start. A pitch started here takes the picked scene as soon as
+  its lobby is the TV's (`DisplayModel.pendingScene`).
+- **Hosting** (the lobby, the Devices board). The TV takes the screensaver's pitch when it
+  is live and nobody has joined it (it is exactly such a pitch), else makes a fresh pitch
+  (a 12 character code, `PitchLink.fresh`) by joining it as a player with `create`, as the
+  other clients make one. Over the scene's own picture, the left plate says PITCH ON THIS
+  TV · SNOW, the pitch's name big (a revision 3 pitch's generated name), and TEAM A and
+  TEAM B: each person with their king (a signed-in player's avatar from their card, a
+  guest an outline), each bot as "Club Bot" with the Park king, an empty side's "<Level>
+  Bot" (the bot that will play it; SELECT picks its level) and "Open seat" where a side has
+  no people. The host's links: ADD BOT on each team ("Computer players", below), SCENE:
+  SNOW · CHANGE (the picker again, go DONE) and LEAVE PITCH, with START (the go button)
+  bottom right, which takes the focus as soon as a match can start; the line above it says
+  what START will do. The right plate is the join card: the QR code, the code in fours and
+  "Scan to join with your phone", then the PIN (below).
+- **The PIN** (2.1.2, the Pin board's frame 5). Under the QR code: "FROSTY LANTERN · JOIN
+  ON YOUR PHONE", "PIN 4827" big and "Scan the code, then type the PIN.", with SHOW PIN /
+  HIDE PIN for the host (this TV's alone, never sent; hidden it reads "PIN · · · ·" and
+  "Scan the code, then ask for the PIN."). The TV has no keyboard worth typing on, so ADD A
+  PIN and NEW PIN pick four numbers on the TV (`TVPinState.fresh`: never the last PIN, never
+  all one digit or a run), sent as the host's `pin`; CLEAR PIN takes it off. All three are
+  revision 3 only (`OnlinePitch.setPin` sends nothing on revision 2). The TV never asks for a
+  PIN: a pitch with one that it is asked to watch says "This pitch has a PIN. Watch it from
+  a phone." and goes back.
+- **No sign-in on the TV.** The TV has no account and nothing to sign in with. On a
+  revision 3 pitch (only once `social.pitches` is on, `DisplayModel.socialOn`) it joins as a
+  guest that carries no card (`PitchCards` that never return one), so it can read the
+  pitch's name, the players' cards and the PIN. With the switch off it joins as revision 2,
+  byte for byte as 2.0.0 does.
 - **The match.** The pitch full screen through the engine's own cameras: the thrower's
   view, which follows each throw from the thrower's end to where it lands, and the end and
   raise cameras between throws (Play/Pause on the remote switches to the engine's wide view
@@ -60,14 +90,19 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
   its knocks heard again at the slower pace. A new throw always cuts a replay short. A
   throw seen in the wide view, a throw to go and any throw under Reduce Motion are never
   replayed.
+- **Hollers** (2.1.2, the Hollers board). On the pitch display the TV shows the players'
+  hollers large at the top: the Crowd line (watchers' hollers and how many watch) and each
+  player's pop, their name and the phrase in the title face or the emoji big, on paper
+  plates (`DisplayHollers`, fed by `OnlinePitch`'s `pops` and `crowd`). The TV sends no
+  hollers.
 - **The winner card.** "<Team> wins" with the engine's line, LEAVE PITCH, and, when this
-  TV is the pitch's host, PLAY AGAIN HERE, which starts the next match with the same
+  TV is the pitch's host, NEXT GAME, which starts the next match with the same
   people on the same teams at once (`backToLobby` with `again`, which the TV, the host,
   answers with its START; docs/ONLINE.md "Play again, and a pitch's games"). A phone's PLAY AGAIN
   or NEXT GAME does the same. The lobby shows tonight's score; there is no games list or
   REPLAY on the TV, which has no browser.
-- **Watch an open game.** The pitch server's open games list (`GET /open`, every 30 s while
-  it shows), a WATCH row each, and a field for a code that is not listed. The TV joins as
+- **Watch with a code.** A field for a code, and under it the older open games list
+  ("Playing now", a WATCH row each). The TV joins as
   an observer (`role: "observer"`, a member id of its own), sees the lobby read-only
   between matches and the match as above.
 
@@ -214,11 +249,11 @@ there that you can just come up and start playing a game as you wish."
    taken a side, "The match starts in 20" counts down over the lobby (`KioskCountdown`). It
    starts again from 20 whenever the lineup changes (someone joins, changes side or leaves, a
    computer player is added), waits while someone on a side is away, and is gone while nobody
-   is on a side. START MATCH on the remote starts it at once. At 0 the TV presses START: an
+   is on a side. START on the remote starts it at once. At 0 the TV presses START: an
    empty side plays the computer at the lobby's level (Club unless the host picked another),
    and a second person who took the other side plays it instead. Phones may add computer
    players from their lobby where the app allows it.
-6. **After the match.** The winner card, with PLAY AGAIN HERE from the remote, and PLAY
+6. **After the match.** The winner card, with NEXT GAME from the remote, and PLAY
    AGAIN and LOBBY on every player's phone (engine 1.13.1): PLAY AGAIN starts the next match
    at once, LOBBY goes back to the lobby, where the 30 s rematch countdown runs. With nobody
    pressing anything, a minute after the winner card the TV goes back to the screensaver
@@ -262,7 +297,7 @@ code nobody has used is refused `no-pitch`) nor ever be host (PROTOCOL.md sectio
 and 4). So the TV that starts a pitch joins as a player and never takes a side: a member
 with no team. That makes it the host, which is what the room needs:
 
-- The host starts matches. START MATCH on the TV is the lobby's START, with the lineup and
+- The host starts matches. START on the TV is the lobby's START, with the lineup and
   checks the engine makes (`lineup`, `startCheck`). The host runs no engine check on itself,
   so the match plays on the TV's engine; every phone must carry the same major.minor, as on
   any pitch.
@@ -272,7 +307,7 @@ with no team. That makes it the host, which is what the room needs:
   host's, as for any computer side: the TV makes them, through the kit's controller,
   exactly as an iPhone host does. That and the computer players below are the only acting
   the TV ever does, and they need no input.
-- PLAY AGAIN HERE is `backToLobby` with `again`, which the TV answers with START.
+- NEXT GAME is `backToLobby` with `again`, which the TV answers with START.
   Computer players stay in their seats.
 
 ## Computer players
@@ -285,10 +320,9 @@ players", docs/ONLINE.md), through the same kit calls (`OnlinePitch.addComputer`
 `seatLevel`, `moveSeat`, `removeSeat`) and so the same lobby writes and engine reducers.
 Nothing in the protocol or the server changes, and the TV decides no rule of its own.
 
-- **ADD COMPUTER** at the foot of each team: a computer player last in that team's order, at
-  Club, with a generated name, shown on the card as everyone sees it ("Patient Pine ·
-  computer · Club"). Press it again for another. A team holds six, people and computers
-  together (the engine's `TEAM_MAX`); a full team has no ADD COMPUTER, and its count reads
+- **ADD BOT** beside each team's name: a computer player last in that team's order, at
+  Club, shown on the team as "Club Bot" with the Park king (the Words board's "<Level> Bot"). Press it again for another. A team holds six, people and computers
+  together (the engine's `TEAM_MAX`); a full team has no ADD BOT, and its count reads
   "6 of 6".
 - **A seat's card.** Move the focus onto a computer player and press SELECT: Play at
   Beginner, Club or Pro (the engine's seat levels; the one it plays at says "(now)"), Move to
@@ -303,13 +337,13 @@ Nothing in the protocol or the server changes, and the TV decides no rule of its
   computer players. Everyone else throws from their phone." with computer players on the
   teams; "Everyone throws from their phone." with people only. A match needs at least one
   person (the engine's `startCheck`, "A match needs at least one person."): computers on
-  both sides with only watchers is not a match the engine starts, so START MATCH stays off
+  both sides with only watchers is not a match the engine starts, so START stays off
   and the line says so, with "Join a team on your phone." (`OnlinePitch.lineupRefusal`).
 - Phones that join later take a side as on any pitch, beside the computers, while it has
   room.
 
 The remote: the teams are focus sections, so the focus moves within a team before it leaves
-it, and DOWN from either team's ADD COMPUTER lands on START MATCH (its row is a focus
+it, and DOWN from either team's ADD BOT lands on START (its row is a focus
 section the screen's width). A computer player's row draws its own focus (paper and an ink
 line) instead of the system's halo, which covered the rows round it. So does every other
 button on the TV: none uses `.buttonStyle(.plain)`, whose focus is the system's glass lift,
@@ -376,7 +410,7 @@ every throw of its side with an honest swing, and the TV plays the computer's si
 host. After each action the browser commits, the TV's board must show the very same hash.
 Midway the test sends the app to the background for five seconds (the remote's Home, as
 the Apple TV sleeping) and brings it back: it must rejoin as the same member and show the
-next action at the browser's hash. At the winner card it presses PLAY AGAIN HERE and
+next action at the browser's hash. At the winner card it presses NEXT GAME and
 expects the lobby. Everything is on 127.0.0.1.
 
 ```sh
@@ -393,7 +427,7 @@ TEST_RUNNER_TV_BROWSER_PEER=18553 TEST_RUNNER_TV_SITE_PORT=4422 TEST_RUNNER_TV_A
 remote once the browser is on Team A, so the browser plays against (or beside) computers the
 TV runs, every action still at the browser's hash. `LobbyComputersTests` needs only the
 helper's pitch server: it adds a computer to Team A and six to Team B with the remote,
-checks that the sixth takes ADD COMPUTER away and that START stays off with computers alone,
+checks that the sixth takes ADD BOT away and that START stays off with computers alone,
 opens a seat's card, sets Pro and removes it. The kit's `ComputerSeatLobbyTests` hold the
 same rules without a simulator (a sideless host to six a team, the seventh refused, a
 sideless host running computers on both sides beside one phone, hash for hash, and the
@@ -428,6 +462,23 @@ above (`TEST_RUNNER_TV_BROWSER_PEER`), and restart the helper between runs:
 Regenerate the layered icon and the Top Shelf picture with
 `swift run --package-path ThrowingWoodKit make-app-icons --tvos`.
 
+### Review pictures (simulator only)
+
+A Debug simulator build reads `TV_REVIEW` and makes a screen with invented names, sending
+nothing it would not send anyway: `home` (three Playing now rows), `picker` (PLAY A BOT's
+scene picker), `lobby` (START A PITCH HERE on Snow with two people on Team A, a pitch name
+and PIN 4827; needs a local pitch server through `PITCH_DEV_PORT` and `SOCIAL=pitches`) and
+`hollers` (two pops and the Crowd line over the attract match). For example:
+
+```sh
+SIMCTL_CHILD_TV_REVIEW=lobby SIMCTL_CHILD_SOCIAL=pitches SIMCTL_CHILD_PITCH_DEV_PORT=8897 \
+  xcrun simctl launch <udid> com.throwingwood.app
+xcrun simctl io <udid> screenshot /tmp/tv-lobby.png
+```
+
+The lobby's people, name and PIN are the kit's review hooks (`OnlinePitch.reviewLobby`,
+`reviewPin`), which change only what this TV shows.
+
 ## Distribution
 
 `scripts/testflight.sh --tvos` (DISTRIBUTION.md "The Apple TV build"). Uploads, tester
@@ -451,7 +502,7 @@ are in its asset catalog (`App Icon & Top Shelf Image`), and its Info.plist is
 About fifteen minutes. One Apple TV with the TestFlight build, two iPhones with the iPhone
 app (or one phone and a laptop browser).
 
-1. On the TV, choose **Start a pitch for this TV**. Check from the couch that the QR code,
+1. On the TV, choose **Start a pitch here**, then a scene. Check from the couch that the QR code,
    the code and the address are readable. (The TV's lobby does not list the TV itself; the
    phones' lobbies show it as a member with no team.)
 2. Scan the QR code with the first phone. It opens the pitch in the app; pick Team A. Watch
@@ -459,7 +510,7 @@ app (or one phone and a laptop browser).
    plays Team B. (Or first press **Add computer** on Team B once or twice: the TV runs each
    computer player.) Throw a few batons and watch each throw follow on the TV, and the score bug
    change when a base kubb falls. Is the TV's picture clear across the room?
-3. Leave the match (the phone's menu, Resign) and on the TV choose **Play again here**. Join
+3. Leave the match (the phone's menu, Resign) and on the TV choose **Next game**. Join
    with the second phone on Team B. Start. Hand the phones back and forth between turns:
    does the TV make it clear whose turn it is and who throws?
 4. Try for a double. When two kubbs go down at once, the TV should play the throw again,
