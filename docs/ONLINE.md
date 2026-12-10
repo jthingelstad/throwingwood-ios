@@ -11,6 +11,19 @@ docs/UNIVERSAL-LINKS.md), and the web game in a browser where it is not.
 
 ## From lobby to match
 
+**Fewer boxes** (2.1.2, the web's #332, its docs/SYSTEM.md "Fewer boxes"): outlines are
+for things you press. A group is rows with a hairline between them (`Rule`,
+`hairlineRow`: ink at 20%, 2 pt), or a band, never a card inside a card. The lobby's
+teams are two columns with a hairline between them, each team's label a band of its
+colour with the count, its people and bots under it and JOIN and ADD BOT at its foot;
+with a bot on the pitch they stand one over the other, the hairline across, so a seat's
+row has the card's width. A member's row puts YOU and HOST (`Tag`: a tint, no line)
+beside the name, or under it in a narrow column, and the throw and card's words under
+that. The lobby's option rows, a seat's row, Playing now's rows and the watch card's
+rows have hairlines; the watch card names a team's bots as well as its people.
+`REVIEW_SEATS` (`A`, or `bot` for a Club bot on Team B too) with `ONLINE_REVIEW=share`
+seats them for a picture.
+
 The socket opens when the player starts or joins a pitch. The host initializes
 the lobby document. Presence sends the device's name, a generated one, as it is, and
 the engines this build carries (`pitch.announce`, below). The lobby shows names, sides,

@@ -218,7 +218,7 @@ struct LobbyCard: View {
           Text(name).font(displayFont(22, relativeTo: .title3))
         }
         if let level = online.houseLevel {
-          Text(PlayingNow.houseTag(level)).modifier(Chip())
+          Text(PlayingNow.houseTag(level)).modifier(Tag())
         }
         Spacer(minLength: 4)
         if online.canSpinName {
@@ -245,61 +245,22 @@ struct LobbyCard: View {
     // the person's throw (engine 1.3), where the lobby's engine has one: told to the
     // pitch at once (`me.throw`) and shown beside each player's name
     if online.members.contains(where: { $0.you && $0.throwLevel != nil }) { ThrowRow(model: model) }
-    ForEach(["A", "B"], id: \.self) { side in
-      // the team in throwing order: its people and its computer seats (engine 0.17)
-      let players = online.players(side)
-      let other = side == "A" ? "B" : "A"
-      let full = players.count >= online.teamMax
-      VStack(alignment: .leading, spacing: 3) {
-        HStack {
-          Text("Team \(side)").font(displayFont(25, relativeTo: .title2))
-          Spacer()
-          Text(SeatWords.count(players.count, of: online.teamMax)).font(bodyFont(14, .bold, relativeTo: .subheadline))
-          if !players.contains(where: { $0.member?.you == true }) {
-            Button("JOIN \(side)") {
-              profile()
-              model.runOnline { try await online.team(side) }
-            }
-            .buttonStyle(WoodButton())
-            .disabled(full)
-          }
-        }
-        if players.count > 1 {
-          // a side of several plays under a team name, the host's to pick (a side of one
-          // plays under its player's name)
-          VStack(alignment: .leading, spacing: 2) {
-            Text(NameWords.playsAs).labelStyle()
-            if let row = online.teamRow(side) {
-              NameRowView(row: row, size: 22)
-            } else {
-              Text(online.teamNames[side] ?? "Team \(side)").font(displayFont(22, relativeTo: .title3))
-            }
-          }
-        }
-        if players.isEmpty {
-          Text(SeatWords.emptySide(otherHasPlayers: !online.players(other).isEmpty)).font(bodyFont(15))
-        }
-        ForEach(players) { entry in
-          switch entry {
-          case .member(let m): row(m)
-          case .seat(let seat):
-            SeatRow(
-              model: model, online: online, seat: seat, other: other,
-              otherFull: online.players(other).count >= online.teamMax)
-          }
-        }
-        if online.kidPitch, players.contains(where: { $0.seat != nil }) {
-          Text(SeatWords.kidNote).helperText()
-        }
-        if online.isHost {
-          // the host's: a bot last in this team's order, at Club (a house pitch's at its level)
-          Button(SeatWords.add) { model.runOnline { try await online.addComputer(side, level: online.houseLevel ?? "club") } }
-            .buttonStyle(WoodButton())
-            .disabled(full)
-            .accessibilityLabel(SeatWords.addLabel(side))
-            .padding(.top, 4)
-        }
+    // the two teams (2.1.2 "Fewer boxes", the web's .teams): side by side with a hairline
+    // between them; with a bot on the pitch one over the other, the hairline across, so a
+    // seat's row has the card's width
+    if online.players("A").contains(where: { $0.seat != nil }) || online.players("B").contains(where: { $0.seat != nil }) {
+      VStack(alignment: .leading, spacing: 8) {
+        team("A")
+        Rule()
+        team("B")
       }
+    } else {
+      HStack(alignment: .top, spacing: 10) {
+        team("A").frame(maxWidth: .infinity, alignment: .topLeading)
+        Rectangle().fill(Color.woodHairline).frame(width: TW.hairline).accessibilityHidden(true)
+        team("B").frame(maxWidth: .infinity, alignment: .topLeading)
+      }
+      .fixedSize(horizontal: false, vertical: true)
     }
     let watching = online.members.filter { $0.side == nil }
     HStack {
@@ -323,6 +284,7 @@ struct LobbyCard: View {
         Text(online.isOpen ? "Open" : "Invite only").font(bodyFont(15, .bold))
       }
     }
+    .hairlineRow()
     // a house pitch's bots stay at its level (PROTOCOL.md 4b): no Bot level row there
     ForEach(online.optionRows.filter { $0.id != "computer" || (online.computerRow != nil && online.houseLevel == nil) }) { option in
       // a scene this build does not draw shows as the day it is drawn as, and is
@@ -334,7 +296,7 @@ struct LobbyCard: View {
         Text(option.label).labelStyle().accessibilityHidden(true)
         SceneTiles(scenery: online.board.scene.scenery, row: option, value: pick)
       } else if option.id == "computer", let form = online.computerRow {
-        ComputerRow(model: model, online: online, option: option, form: form)
+        ComputerRow(model: model, online: online, option: option, form: form).hairlineRow()
       } else {
       FormRow(option.label) { full in
         if !online.isHost {
@@ -345,6 +307,7 @@ struct LobbyCard: View {
           ChoiceList(label: option.label, choices: option.choices.map { ($0[0], $0[1]) }, value: pick)
         }
       }
+      .hairlineRow()
       }
     }
     // a best-of series' standing between its games (engine 1.13.1)
@@ -363,30 +326,116 @@ struct LobbyCard: View {
       Text("Waiting for \(online.members.first(where: \.host)?.name ?? "the host") to start.").font(bodyFont(15))
     }
   }
-  private func row(_ m: PitchMember) -> some View {
+  /// A team (the web's lobby.js section.team): its label a band of its colour with the
+  /// count, the side's name, its people and bots in throwing order, JOIN and the host's
+  /// ADD BOT at its foot. No box: the hairline between the teams is the lobby's.
+  private func team(_ side: String) -> some View {
+    // the team in throwing order: its people and its computer seats (engine 0.17)
+    let players = online.players(side)
+    let other = side == "A" ? "B" : "A"
+    let full = players.count >= online.teamMax
+    return VStack(alignment: .leading, spacing: 6) {
+      HStack(alignment: .firstTextBaseline) {
+        Text("Team \(side)").font(displayFont(22, relativeTo: .title3))
+        Spacer(minLength: 4)
+        Text(SeatWords.count(players.count, of: online.teamMax)).font(bodyFont(14, .heavy, relativeTo: .subheadline))
+      }
+      .foregroundStyle(Color(side == "A" ? skin.onTeamA : skin.onTeamB))
+      .padding(.horizontal, 10).padding(.vertical, 4)
+      .background(Color(side == "A" ? skin.teamA : skin.teamB), in: RoundedRectangle(cornerRadius: 4))
+      .accessibilityElement(children: .combine)
+      .accessibilityAddTraits(.isHeader)
+      if players.count > 1 {
+        // a side of several plays under a team name, the host's to pick (a side of one
+        // plays under its player's name)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(NameWords.playsAs).labelStyle()
+          if let row = online.teamRow(side) {
+            NameRowView(row: row, size: 22)
+          } else {
+            Text(online.teamNames[side] ?? "Team \(side)").font(displayFont(22, relativeTo: .title3))
+          }
+        }
+      }
+      ForEach(Array(players.enumerated()), id: \.element.id) { i, entry in
+        switch entry {
+        case .member(let m): row(m)
+        case .seat(let seat):
+          SeatRow(
+            model: model, online: online, seat: seat, other: other,
+            otherFull: online.players(other).count >= online.teamMax, top: i > 0)
+        }
+      }
+      if online.kidPitch, players.contains(where: { $0.seat != nil }) {
+        Text(SeatWords.kidNote).helperText()
+      }
+      if players.isEmpty {
+        Text(SeatWords.emptySide(otherHasPlayers: !online.players(other).isEmpty))
+          .font(bodyFont(14)).foregroundStyle(Color.woodMuted).fixedSize(horizontal: false, vertical: true)
+      }
+      if !players.contains(where: { $0.member?.you == true }) {
+        Button("JOIN \(side)") {
+          profile()
+          model.runOnline { try await online.team(side) }
+        }
+        .buttonStyle(WoodButton())
+        .disabled(full)
+      }
+      if online.isHost {
+        // the host's: a bot last in this team's order, at Club (a house pitch's at its level)
+        Button(SeatWords.add) { model.runOnline { try await online.addComputer(side, level: online.houseLevel ?? "club") } }
+          .buttonStyle(WoodButton())
+          .disabled(full)
+          .accessibilityLabel(SeatWords.addLabel(side))
+      }
+    }
+  }
+  private func memberName(_ m: PitchMember) -> some View {
     HStack(spacing: 6) {
+      Text(m.name).font(bodyFont(16, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+      if m.card != nil { Text("✓").font(bodyFont(14, .bold)).accessibilityLabel(PlayingNow.signedIn) }
+    }
+  }
+  @ViewBuilder private func memberTags(_ m: PitchMember) -> some View {
+    if m.you || m.host {
+      HStack(spacing: 6) {
+        if m.you { Text("YOU").modifier(Tag(you: true)) }
+        if m.host { Text("HOST").modifier(Tag()) }
+      }
+      .fixedSize()
+    }
+  }
+  private func row(_ m: PitchMember) -> some View {
+    // the name and its tags on one line, what else is known under it in the muted
+    // colour (the web's .member wraps the same way), so a row fits a team's column
+    let words = (m.card.map { card in
+      [KingNames.name(card.king).map(AccountText.kingOf), card.country.isEmpty ? nil : card.country].compactMap { $0 }
+    } ?? []) + (m.throwLevel.map { ["\(ThrowChoice.name($0)) throw"] } ?? []) + (m.connected ? [] : ["Away"])
+    return HStack(alignment: .center, spacing: 6) {
       Image(systemName: m.connected ? "circle.fill" : "circle").font(.caption2)
         .accessibilityLabel(m.connected ? "Connected" : "Away")
-      Text(m.name).font(bodyFont(16, .semibold))
-      if let card = m.card {
-        // a signed-in player's card (2.1, revision 3; the web's lobby.js memberRow): the
-        // king and the country beside the name, and a signed-in mark
-        let words = [KingNames.name(card.king).map(AccountText.kingOf), card.country.isEmpty ? nil : card.country]
-          .compactMap { $0 }
-        if !card.king.isEmpty { KingPicture(king: card.king, size: 20).accessibilityHidden(true) }
-        if !words.isEmpty {
-          Text(" · " + words.joined(separator: " · ")).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)
+      if let card = m.card, !card.king.isEmpty {
+        // a signed-in player's card (2.1, revision 3; the web's lobby.js memberRow)
+        KingPicture(king: card.king, size: 20).accessibilityHidden(true)
+      }
+      VStack(alignment: .leading, spacing: 0) {
+        // in a team's narrow column the tags go under the name
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 6) {
+            memberName(m)
+            memberTags(m)
+          }
+          VStack(alignment: .leading, spacing: 2) {
+            memberName(m)
+            memberTags(m)
+          }
         }
-        Text("✓").font(bodyFont(14, .bold)).accessibilityLabel(PlayingNow.signedIn)
+        if !words.isEmpty {
+          // the web's roster words: "Easy throw" (Standard shows nothing), the king, the country
+          Text(words.joined(separator: " · ")).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
-      if let level = m.throwLevel {
-        // the web's roster words: " · Easy throw" (Standard shows nothing)
-        Text(" · \(ThrowChoice.name(level)) throw").font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)
-          .accessibilityLabel("Throw, \(ThrowChoice.name(level))")
-      }
-      if m.you { Text("YOU").modifier(Chip(fill: .woodInk, ink: .woodPaper)) }
-      if m.host { Text("HOST").modifier(Chip()) }
-      if !m.connected { Text("Away").font(bodyFont(14)) }
       // nobody is taken off a house pitch (Jamie, 2026-12-08; PROTOCOL.md 4b)
       if online.isHost, !online.observing, !m.you, online.houseLevel == nil {
         Spacer(minLength: 4)
@@ -396,6 +445,7 @@ struct LobbyCard: View {
           .accessibilityLabel(TrustWords.takeOffLabel(m.name))
       }
     }
+    .frame(minHeight: 28)
     .confirmationDialog(
       TrustWords.takeOffQuestion, isPresented: Binding(get: { takingOff?.id == m.id }, set: { if !$0 { takingOff = nil } }),
       titleVisibility: .visible
@@ -416,7 +466,7 @@ struct LobbyCard: View {
 }
 
 /// A computer seat's row in the lobby (engine 0.17; the web's lobby.js seatRow and
-/// docs/SYSTEM.md "Computer seats"). The host's: under a 2 pt ink rule, the name and
+/// docs/SYSTEM.md "Computer seats"). The host's: under a hairline, the name and
 /// " · computer", the level as a segmented bar (Kid, as a word, on a 1.13 Kid pitch a 2.0
 /// host made), then up
 /// and down in the team's order, across to the other team, and REMOVE quiet at the right.
@@ -424,10 +474,12 @@ struct LobbyCard: View {
 /// VoiceOver, "Bold Birch, computer, Pro, 2 of 3 in Team A".
 struct SeatRow: View {
   let model: GameModel, online: OnlinePitch, seat: LobbySeat, other: String, otherFull: Bool
+  /// A hairline over it, but as its team's first row (the web's `.seat-host`).
+  var top = true
   var body: some View {
     if online.isHost {
       VStack(alignment: .leading, spacing: 6) {
-        Rule()
+        if top { Rule() }
         Text(
           "\(Text(seat.name).font(bodyFont(16, .bold)))\(Text(SeatWords.computerTag).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted))"
         )
@@ -643,13 +695,26 @@ struct WatchCard: View {
         ? "Nobody has picked a side yet."
         : host.map { "Waiting for \($0.name) to start the match." } ?? "Waiting for the host to start the match."
     ).font(.subheadline)
+    // a row a team, then the watchers, hairlines between them (2.1.2 "Fewer boxes");
+    // members by their names and a bot by its own (the web's watching.js, #332)
     ForEach(["A", "B"], id: \.self) { side in
-      let names = online.members.filter { $0.side == side }.map(\.name)
+      let names = online.players(side).map { entry in
+        switch entry {
+        case .member(let m): m.name
+        case .seat(let seat): seat.name
+        }
+      }
       (Text("Team \(side)  ").font(.headline) + Text(names.isEmpty ? "nobody yet" : names.joined(separator: ", ")))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hairlineRow()
     }
     let watching = online.members.filter { $0.side == nil }
     (Text("Watching  ").font(.headline)
       + Text(watching.map { $0.name + ($0.you ? " (you)" : "") }.joined(separator: ", ")))
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .hairlineRow()
     if let series = online.lobbySeries { Text(series).font(.callout.bold()) }
     if let reason = online.engineLine, reason != online.note { Text(reason).font(.callout.bold()) }
     if !online.note.isEmpty { Text(online.note).font(.callout.bold()) }
