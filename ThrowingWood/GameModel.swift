@@ -628,11 +628,15 @@ import UIKit
           // Settings opened from the lobby stays open when another player starts
           // the match; its BACK then goes to the match, not to a lobby that is gone
           if screen == .settings, settingsReturn == .pitch { settingsReturn = .match }
+          // so does HOW TO THROW opened from the welcome: its DONE goes to the match
+          if screen == .howTo, howToReturn == .pitch { howToReturn = .match }
         } else if screen == .settings {
           // and back to the lobby when the match it would return to is over
           if settingsReturn == .match { settingsReturn = .pitch }
-        } else if screen == .howTo, howToReturn == .pitch {
-          // HOW TO THROW from the welcome stays open while the lobby changes
+        } else if screen == .howTo, howToReturn == .pitch || howToReturn == .match {
+          // HOW TO THROW from the welcome stays open while the lobby changes, and goes
+          // back to the lobby once the match it would return to is over
+          howToReturn = .pitch
         } else {
           screen = .pitch
         }
@@ -693,6 +697,13 @@ import UIKit
   @discardableResult func joinCode(_ text: String) -> Bool {
     if PitchLink(text) != nil {
       join(text)
+      return true
+    }
+    // a link inside pasted words ("Join me! https://…/p/<code>?observe=1#3"): the link
+    // whole, so an observer's link watches and one game's opens that game
+    let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+    if let link = words.first(where: { $0.lowercased().contains("/p/") && PitchLink($0) != nil }) {
+      join(link)
       return true
     }
     guard let code = JoinCode.read(text), let link = PitchLink(code) else { return false }
