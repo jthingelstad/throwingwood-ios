@@ -563,15 +563,13 @@ struct SignInCardView: View {
 
 // MARK: - The player card
 
-/// The card: the name row (SHUFFLE; generated, never typed), the nine kings, a city picked
+/// The card: the name picker (the Names board; generated, never typed), the nine kings, a city picked
 /// from the api's search. SAVE is on once a king and a city are picked.
 struct PlayerCardEditor: View {
   let model: GameModel
   let first: Bool
-  @State private var row: NameRowModel?
-  /// The name reels where the engine has them (2.1; the web's card uses its nameBuilder),
-  /// else the name row.
-  @State private var reels: NameReelsModel?
+  /// The name picker, as Settings has it (the web's card uses its nameBuilder).
+  @State private var row: NamePickerModel?
   @State private var king: String?
   @State private var city: AccountCity?
   @State private var search = ""
@@ -587,11 +585,7 @@ struct PlayerCardEditor: View {
         Text(AccountText.cardTitle).cardTitle()
         Text(AccountText.cardLead).helperText()
         Text(AccountText.name).labelStyle().accessibilityHidden(true)
-        if let reels {
-          NameReelsView(reels: reels, size: 26)
-        } else if let row {
-          NameRowView(row: row, size: 26)
-        }
+        if let row { NamePickerView(picker: row, size: 26) }
         Text(AccountText.king).labelStyle().accessibilityHidden(true)
         kings
         Text(AccountText.city).labelStyle().accessibilityHidden(true)
@@ -616,10 +610,7 @@ struct PlayerCardEditor: View {
   private func start() {
     guard row == nil, let names = model.offline?.names else { return }
     let card = model.account.account?.card
-    row = NameRowModel(names: names, kind: .player, text: card?.name ?? model.name, label: "Your profile's name")
-    if NameReelsModel.available(names) {
-      reels = NameReelsModel(names: names, kind: .player, text: card?.name ?? model.name, label: "Your profile's name")
-    }
+    row = NamePickerModel(names: names, kind: .player, text: card?.name ?? model.name, label: "Your name")
     king = card?.king
     city = card?.city
   }
@@ -717,7 +708,7 @@ struct PlayerCardEditor: View {
   }
 
   private func save() {
-    guard !busy, let name = reels?.text ?? row?.text, let king, let city else { return }
+    guard !busy, let name = row?.text, let king, let city else { return }
     busy = true
     said = "Saving..."
     Task { @MainActor in

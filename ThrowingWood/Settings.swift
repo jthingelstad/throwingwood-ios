@@ -1,23 +1,23 @@
 import KubbRenderer
 import SwiftUI
 
-/// The name row (`NameRowModel`; the 1.0 design's "The name row"): the name and
-/// SHUFFLE on one line, on the solo card, the lobby (the You row and a side's team name)
-/// and the share card. No word is held: SHUFFLE rolls a whole new name. Stepping word by word is
-/// in Settings alone (`NameSteppers`). The name fits the widest the engine can make
-/// (`NameFitTests`); where the name does not fit beside SHUFFLE (a half-width lobby
-/// column), and from the largest three text sizes, SHUFFLE goes under the name, so no
-/// word is broken.
+/// The name where it is used (`NameRowModel`; 2.1.2, the canvas's Names board, the web's
+/// `nameRow`): the name and CHANGE, on the solo card, the lobby (the You row and a side's
+/// team name) and the share card. CHANGE opens the picker over the card with the row's
+/// label as its title, CANCEL (quiet) and SAVE (go): CANCEL keeps the name, SAVE takes
+/// the picked one. The name fits the widest the engine can make (`NameFitTests`); where
+/// the name does not fit beside CHANGE (a half-width lobby column), and from the largest
+/// three text sizes, CHANGE goes under the name, so no word is broken.
 struct NameRowView: View {
   @Bindable var row: NameRowModel
-  /// The name's size at the default text size (the design: 30 in Settings, 26 on the
-  /// solo card, 24 in the lobby).
+  /// The name's size at the default text size (24 in the lobby, 26 on the solo card).
   var size: CGFloat = 26
+  @State private var picking: NamePickerModel?
   @Environment(\.dynamicTypeSize) private var type
   var body: some View {
     Group {
       if type >= .accessibility3 {
-        VStack(alignment: .leading, spacing: 8) { name; shuffle }
+        VStack(alignment: .leading, spacing: 8) { name; change }
       } else {
         // on one line where the whole name fits beside the button; else the button goes
         // under it (a team's name in the lobby's half-width column)
@@ -25,9 +25,9 @@ struct NameRowView: View {
           HStack(spacing: 10) {
             name
             Spacer(minLength: 4)
-            shuffle
+            change
           }
-          VStack(alignment: .leading, spacing: 8) { name; shuffle }
+          VStack(alignment: .leading, spacing: 8) { name; change }
         }
       }
     }
@@ -35,6 +35,18 @@ struct NameRowView: View {
     .accessibilityLabel(row.label)
     .onChange(of: row.announcement) { _, said in
       if let said { AccessibilityNotification.Announcement(said).post() }
+    }
+    #if targetEnvironment(simulator)
+      // a review picture of CHANGE's sheet (NAME_REVIEW=change)
+      .onAppear {
+        if ProcessInfo.processInfo.environment["NAME_REVIEW"] == "change" { picking = row.picker() }
+      }
+    #endif
+    .fullScreenCover(item: $picking) { picker in
+      NameChangeSheet(picker: picker, title: row.label) { picked in
+        if let picked { row.save(picked) }
+        picking = nil
+      }
     }
   }
 
@@ -44,183 +56,223 @@ struct NameRowView: View {
       .fixedSize(horizontal: false, vertical: true)
   }
 
-  private var shuffle: some View {
-    Button("SHUFFLE") { row.shuffle() }.buttonStyle(WoodButton())
+  private var change: some View {
+    Button(NamePickerModel.changeWord) { picking = row.picker() }.buttonStyle(WoodButton())
       .lineLimit(1).fixedSize()
-      .accessibilityLabel(row.shuffleLabel)
+      .accessibilityLabel(row.changeLabel)
+      .accessibilityIdentifier("name-change")
   }
 }
 
-/// Settings' word steppers (the design: "Open: only in Settings"): for each word,
-/// previous, the word, next, as one joined bar (the engine's `names.step`, the Playdate's
-/// crank made a control). VoiceOver reads each word as "Your name, first word" with the
-/// word as its value, adjustable, and its buttons "Previous first word", "Next first
-/// word". Two side by side; under each other where they do not fit.
-struct NameSteppers: View {
-  @Bindable var row: NameRowModel
-  @Environment(\.dynamicTypeSize) private var type
+extension NamePickerModel: Identifiable {
+  public nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
+}
+
+/// CHANGE's sheet (the web's `nameRow` open()): the row's label as the title, the picker,
+/// then CANCEL and SAVE.
+struct NameChangeSheet: View {
+  let picker: NamePickerModel
+  let title: String
+  /// The picked name on SAVE, nil on CANCEL.
+  let close: (String?) -> Void
   var body: some View {
-    let slots = Array(row.parts.words.indices)
-    Group {
-      if type >= .accessibility3 || slots.count != 2 {
-        VStack(spacing: 10) { ForEach(slots, id: \.self) { stepper($0) } }
-      } else {
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 10) { ForEach(slots, id: \.self) { stepper($0) } }
-          VStack(spacing: 10) { ForEach(slots, id: \.self) { stepper($0) } }
-        }
+    CardScreen(width: 440) {
+      VStack(alignment: .leading, spacing: 12) {
+        Text(title).cardTitle()
+        NamePickerView(picker: picker, size: 30)
+      }
+    } buttons: {
+      ButtonRow {
+        QuietButton(NamePickerModel.cancelWord) { close(nil) }
+      } trailing: {
+        Button { close(picker.text) } label: { Text(NamePickerModel.saveWord).frame(minWidth: 96) }
+          .buttonStyle(WoodButton(accent: true))
+          .accessibilityIdentifier("name-save")
       }
     }
-  }
-
-  private func stepper(_ slot: Int) -> some View {
-    HStack(spacing: 2) {
-      arrow(slot, -1)
-      Text(row.parts.words[slot]).font(bodyFont(15, .bold, relativeTo: .subheadline))
-        .foregroundStyle(Color.woodPaper).lineLimit(1).minimumScaleFactor(0.6)
-        .padding(.horizontal, 4)
-        .frame(maxWidth: .infinity, minHeight: TW.touch)
-        .background(Color.woodInk)
-        .accessibilityLabel(row.wordLabel(slot))
-        .accessibilityValue(row.parts.words[slot])
-        .accessibilityAdjustableAction { direction in
-          row.step(slot, direction == .increment ? 1 : -1)
-        }
-      arrow(slot, 1)
-    }
-    .padding(.horizontal, TW.line - 1)
-    .background(Color.woodInk)
-    .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
-    .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.line))
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(row.groupLabel(slot))
-  }
-
-  private func arrow(_ slot: Int, _ dir: Int) -> some View {
-    Button {
-      row.step(slot, dir)
-    } label: {
-      Image(systemName: dir < 0 ? "chevron.left" : "chevron.right")
-        .font(.system(size: 17, weight: .bold)).foregroundStyle(Color.woodInk)
-        .frame(width: TW.touch, height: TW.touch)
-        .background(Color.woodField)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(row.stepLabel(slot, dir))
+    .presentationBackground(.clear)
   }
 }
 
-/// Settings' name reels (2.1; `NameReelsModel`, the web's src/ui/name-reels.js), in
-/// place of the steppers where the engine has them: the name, a reel per word (tap to
-/// spin that word, HOLD under it), Words from (Every word or a theme), then SPIN and
-/// SURPRISE ME. Plain on purpose: the look is the design session's.
-struct NameReelsView: View {
-  @Bindable var reels: NameReelsModel
+/// The name picker (`NamePickerModel`; the canvas's Names board, option A; the web's
+/// `namePicker`), in Settings and the profile as it is and over a card from CHANGE: the
+/// name, a button per word with what it is over it (a tap opens that word's sheet), "Tap
+/// a word to choose another.", then "Or take one of these", four names, and SHUFFLE
+/// THESE under them.
+struct NamePickerView: View {
+  @Bindable var picker: NamePickerModel
   var size: CGFloat = 30
+  @State private var slot: SlotSheet?
   @Environment(\.dynamicTypeSize) private var type
-  @Environment(\.accessibilityReduceMotion) private var still
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      Text(reels.text).font(displayFont(size, relativeTo: .title2)).foregroundStyle(Color.woodInk)
+      Text(picker.text).font(displayFont(size, relativeTo: .title2)).foregroundStyle(Color.woodInk)
         .lineLimit(type >= .accessibility3 ? nil : 1).minimumScaleFactor(0.6)
         .fixedSize(horizontal: false, vertical: true)
-        .accessibilityAddTraits(.isHeader)
-      reelRow
-      Text(NameReelsModel.fromWord).labelStyle().accessibilityHidden(true)
-      FlowRow(spacing: 6) {
-        chip(nil, NameReelsModel.everyWord)
-        ForEach(reels.themes, id: \.id) { chip($0.id, $0.name) }
+        .accessibilityLabel(NamePickerModel.yourName(picker.label, picker.text))
+      words
+      Text(NamePickerModel.tapWord).helperText()
+      Text(NamePickerModel.orTake).labelStyle().foregroundStyle(Color.woodInk).padding(.top, 4)
+        .accessibilityHidden(true)
+      suggestions
+      Button {
+        picker.reshuffle()
+      } label: {
+        Label(NamePickerModel.shuffleWord, systemImage: "shuffle").frame(maxWidth: .infinity)
       }
-      .accessibilityElement(children: .contain)
-      .accessibilityLabel(NameReelsModel.fromWord)
-      HStack(spacing: 10) {
-        Button(NameReelsModel.spinWord) { reels.spinAll() }.buttonStyle(WoodButton())
-          .disabled(!reels.canSpinAll)
-          .accessibilityLabel(reels.spinAllLabel)
-        Button(NameReelsModel.surpriseWord) { reels.surprise() }.buttonStyle(WoodButton())
-      }
+      .buttonStyle(WoodButton())
+      .accessibilityLabel(picker.shuffleLabel)
+      .accessibilityIdentifier("name-shuffle")
     }
     .accessibilityElement(children: .contain)
-    .accessibilityLabel(reels.label)
-    .onChange(of: reels.announcement) { _, said in
+    .accessibilityLabel(picker.label)
+    .onChange(of: picker.announcement) { _, said in
       if let said { AccessibilityNotification.Announcement(said).post() }
     }
+    #if targetEnvironment(simulator)
+      // a review picture of a word's sheet (NAME_REVIEW=word: the second word's)
+      .onAppear {
+        if ProcessInfo.processInfo.environment["NAME_REVIEW"] == "word", picker.slots.count > 1 {
+          slot = SlotSheet(slot: 1)
+        }
+      }
+    #endif
+    .sheet(item: $slot) { s in
+      NameWordSheet(picker: picker, slot: s.slot) { slot = nil }
+    }
   }
 
-  @ViewBuilder private var reelRow: some View {
-    let row = ForEach(Array(reels.reels.enumerated()), id: \.offset) { _, r in
-      if let slot = r.slot { reel(slot, r.word) } else {
-        Text(r.word).font(bodyFont(15, .bold, relativeTo: .subheadline)).foregroundStyle(Color.woodInk)
-          .frame(minHeight: TW.touch)
-      }
-    }
+  private struct SlotSheet: Identifiable {
+    let slot: Int
+    var id: Int { slot }
+  }
+
+  @ViewBuilder private var words: some View {
+    let boxes = ForEach(picker.slots) { s in wordBox(s) }
     if type >= .accessibility3 {
-      VStack(alignment: .leading, spacing: 10) { row }
+      VStack(alignment: .leading, spacing: 10) { prefix; boxes }
     } else {
-      HStack(alignment: .top, spacing: 10) { row }
+      HStack(alignment: .bottom, spacing: 10) { prefix; boxes }
     }
   }
 
-  private func reel(_ slot: Int, _ word: String) -> some View {
-    let on = reels.held.contains(slot)
-    let turned = reels.spun.contains(slot)
-    return VStack(spacing: 4) {
+  @ViewBuilder private var prefix: some View {
+    if let p = picker.prefix {
+      Text(p).font(bodyFont(15, .bold, relativeTo: .subheadline)).foregroundStyle(Color.woodInk)
+        .frame(minHeight: TW.touch)
+    }
+  }
+
+  private func wordBox(_ s: NamePickerModel.Slot) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(s.what).font(bodyFont(14, .bold, relativeTo: .subheadline)).foregroundStyle(Color.woodMuted)
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .accessibilityHidden(true)
       Button {
-        reels.spinOne(slot)
+        slot = SlotSheet(slot: s.slot)
       } label: {
-        Text(word).font(bodyFont(15, .bold, relativeTo: .subheadline))
-          .foregroundStyle(Color.woodPaper).lineLimit(1).minimumScaleFactor(0.6)
-          .padding(.horizontal, 8)
-          .frame(maxWidth: .infinity, minHeight: TW.touch)
-          .background(Color.woodInk)
-          .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
-          .contentShape(Rectangle())
-          // a reel that changed shows its turn (none with Reduce Motion)
-          .id(still ? 0 : (turned ? reels.turns : 0))
-          .transition(.push(from: .top))
+        HStack(spacing: 4) {
+          Text(s.word).font(bodyFont(15, .bold, relativeTo: .subheadline))
+            .lineLimit(1).minimumScaleFactor(0.6)
+          Spacer(minLength: 0)
+          Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold))
+        }
+        .foregroundStyle(Color.woodPaper)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: TW.touch)
+        .background(Color.woodInk, in: RoundedRectangle(cornerRadius: TW.controlRadius))
+        .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .animation(still ? nil : .easeOut(duration: 0.36), value: reels.turns)
-      .accessibilityLabel(reels.spinOneLabel(slot, word))
-      Button {
-        reels.toggleHold(slot)
-      } label: {
-        Text(on ? NameReelsModel.heldWord : NameReelsModel.holdWord)
-          .font(bodyFont(15, .bold, relativeTo: .subheadline))
-          .foregroundStyle(on ? Color.woodPaper : Color.woodInk)
-          .frame(maxWidth: .infinity, minHeight: TW.touch)
-          .background(on ? Color.woodInk : Color.woodField)
-          .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
-          .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.chipLine))
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(reels.holdLabel(word))
-      .accessibilityAddTraits(on ? .isSelected : [])
+      .accessibilityLabel(NamePickerModel.chooseWord(s.what, s.word))
+      .accessibilityIdentifier("name-word-\(s.slot)")
     }
     .frame(maxWidth: .infinity)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(reels.reelGroupLabel(slot))
   }
 
-  private func chip(_ id: String?, _ name: String) -> some View {
-    let on = reels.theme == id
-    return Button {
-      reels.pick(theme: id)
+  @ViewBuilder private var suggestions: some View {
+    let columns = type >= .accessibility1 ? 1 : 2
+    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+      ForEach(Array(picker.offered.enumerated()), id: \.element.id) { i, s in
+        let on = s.text == picker.text
+        Button {
+          picker.take(s)
+        } label: {
+          Text(s.text).font(bodyFont(15, .bold, relativeTo: .subheadline))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .foregroundStyle(on ? Color.woodPaper : Color.woodInk)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: TW.touch)
+            .background(on ? Color.woodInk : Color.woodField, in: RoundedRectangle(cornerRadius: TW.controlRadius))
+            .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.chipLine))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(s.text)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("name-suggest-\(i)")
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(NamePickerModel.orTake)
+  }
+}
+
+/// A word's sheet (the web's `openWords`): "Choose a tree" and DONE, "Your name: Brave
+/// Birch", then every word that slot can take, grouped by theme with a hairline between
+/// groups, the current word ink. A pick changes the name and closes the sheet.
+struct NameWordSheet: View {
+  let picker: NamePickerModel
+  let slot: Int
+  let done: () -> Void
+  var body: some View {
+    let current = picker.parts.words.indices.contains(slot) ? picker.parts.words[slot] : nil
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(alignment: .firstTextBaseline) {
+        Text(picker.sheetTitle(slot)).cardTitle(28)
+        Spacer(minLength: 8)
+        QuietButton(NamePickerModel.doneWord, action: done)
+      }
+      Text(NamePickerModel.yourName(picker.label, picker.text))
+        .font(bodyFont(15, relativeTo: .body)).foregroundStyle(Color.woodInk)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          let groups = picker.groups(slot)
+          ForEach(Array(groups.enumerated()), id: \.element.id) { i, g in
+            VStack(alignment: .leading, spacing: 6) {
+              Text(g.name).labelStyle().foregroundStyle(Color.woodMuted).accessibilityAddTraits(.isHeader)
+              FlowRow(spacing: 6) {
+                ForEach(g.words, id: \.self) { w in word(w, on: w == current) }
+              }
+            }
+            .padding(.vertical, 8)
+            .overlay(alignment: .top) { if i > 0 { Rule() } }
+          }
+        }
+      }
+    }
+    .padding(TW.cardPadding)
+    .frame(maxHeight: .infinity, alignment: .top)
+    .presentationDetents([.medium, .large])
+    .presentationBackground(Color.woodPaper)
+  }
+
+  private func word(_ w: String, on: Bool) -> some View {
+    Button {
+      picker.pick(slot, w)
+      done()
     } label: {
-      Text(name).font(bodyFont(15, .bold, relativeTo: .subheadline))
+      Text(w).font(bodyFont(15, .bold, relativeTo: .subheadline))
         .foregroundStyle(on ? Color.woodPaper : Color.woodInk)
         .lineLimit(1)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 10)
         .frame(minHeight: TW.touch)
-        .background(on ? Color.woodInk : Color.woodField)
-        .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
+        .background(on ? Color.woodInk : Color.woodField, in: RoundedRectangle(cornerRadius: TW.controlRadius))
         .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.chipLine))
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(name)
+    .accessibilityLabel(w)
     .accessibilityAddTraits(on ? .isSelected : [])
   }
 }
@@ -241,7 +293,7 @@ struct PlayerLine: View {
 /// sound, haptics; and the app's icon), reached from home, a set-up
 /// screen's line, the match and pitch menus and the practice menu. Nothing about one game is here: those
 /// are the game's options (the solo options, the practice menu, the lobby). The 1.0
-/// design: the name with SHUFFLE and two word steppers, Sound, Haptics, one muted line,
+/// design: the name picker (2.1.2, the Names board), Sound, Haptics, one muted line,
 /// the version at the foot and DONE, go, at the bottom right. The Meter and Meter side
 /// rows went with the timed throw, the one throw (the owner, 2026-12-03).
 /// App icon follows them: the home screen's icon, a tile per scene's king (the owner's
@@ -258,14 +310,10 @@ struct SettingsCard: View {
         Text("Settings").cardTitle()
         // the web's one muted line (its src/ui/settings.js)
         Text("Kept on this device. The match options are on each match's card.").helperText()
-        if let reels = model.nameReels {
-          // the reels (2.1, engine 2.1.0 on), in place of the name row and its steppers
+        if let picker = model.namePicker {
+          // the name picker as it is (2.1.2, the Names board; the web's settings-name-row)
           Text("Your name").labelStyle().accessibilityHidden(true)
-          NameReelsView(reels: reels, size: 30)
-        } else if let row = model.nameRow {
-          Text("Your name").labelStyle().accessibilityHidden(true)
-          NameRowView(row: row, size: 30)
-          NameSteppers(row: row)
+          NamePickerView(picker: picker, size: 30)
         }
         if model.account.isOn {
           Rule().padding(.top, 4)

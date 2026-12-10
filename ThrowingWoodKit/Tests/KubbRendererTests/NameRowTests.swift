@@ -51,22 +51,15 @@ import Testing
 
   // MARK: the row
 
-  /// The words VoiceOver reads: the row, SHUFFLE, and each word's stepper with its two
-  /// buttons (the design's "Previous first word"). There is no KEEP any more.
+  /// The words VoiceOver reads: the row and its CHANGE (2.1.2, the Names board).
   @Test func theRowSpeaksItsWords() throws {
     let row = NameRowModel(names: try names(), kind: .player, text: "Mighty Maple", label: "Your name")
-    #expect(row.text == "Mighty Maple" && row.parts.words == ["Mighty", "Maple"] && row.prefix == nil)
-    #expect(row.shuffleLabel == "Shuffle your name")
-    #expect(row.wordLabel(0) == "Your name, first word" && row.wordLabel(1) == "Your name, second word")
-    #expect(row.stepLabel(0, -1) == "Previous first word" && row.stepLabel(1, 1) == "Next second word")
-    #expect(row.groupLabel(0) == "First word" && row.groupLabel(1) == "Second word")
+    #expect(row.text == "Mighty Maple" && row.changeLabel == "Change your name")
     let reel = NameRowModel(names: try names(), kind: .player, text: "Mighty Maple", label: "Name on the reel")
-    #expect(reel.shuffleLabel == "Shuffle name on the reel")
+    #expect(reel.changeLabel == "Change name on the reel")
     let team = NameRowModel(names: try names(), kind: .team, text: "The Lumberjacks", label: "Team A's name")
-    #expect(team.shuffleLabel == "Shuffle Team A's name")
-    #expect(team.prefix == "The" && team.parts.words == ["Lumberjacks"])
-    #expect(team.wordLabel(0) == "Team A's name, second word")  // "The" is the first
-    #expect(team.stepLabel(0, 1) == "Next second word")
+    #expect(team.changeLabel == "Change Team A's name")
+    #expect(team.picker().prefix == "The" && team.picker().parts.words == ["Lumberjacks"])
   }
 
   /// No KEEP: the model has no locks, and the app's row draws none (the owner,
@@ -82,38 +75,25 @@ import Testing
     for gone in ["KEEP", "KEPT", "Picker(", "Menu {"] { #expect(!app.contains(gone), "Settings.swift keeps \(gone)") }
   }
 
-  /// A word stepped is the engine's next (or previous) word for that slot, the other
-  /// word kept, said and passed on; stepping forward then back comes home.
-  @Test func aStepMovesOneWordAndKeepsTheOther() throws {
+  /// CHANGE's picker starts on the row's name; SAVE takes the picked name, said and
+  /// passed on; CANCEL (the picker dropped) changes nothing.
+  @Test func changeSavesThePickedNameAndCancelKeepsIt() throws {
     let n = try names()
     let row = NameRowModel(names: n, kind: .player, text: "Mighty Maple", label: "Your name")
     var changes: [String] = []
     row.onChange = { changes.append($0) }
-    let next = try #require(try n.step(.player, row.parts, slot: 1, dir: 1))
-    row.step(1, 1)
-    #expect(row.text == next.text && row.parts.words[0] == "Mighty" && row.parts.words[1] != "Maple")
-    #expect(changes == [next.text] && row.announcement == "Your name: \(next.text)")
-    row.step(1, -1)
-    #expect(row.text == "Mighty Maple" && changes.count == 2)
-    row.step(0, -1)
-    #expect(row.parts.words[1] == "Maple" && row.parts.words[0] != "Mighty" && n.valid(.player, row.text).ok)
-    row.step(5, 1)  // no such slot: nothing changes
-    #expect(changes.count == 3)
-  }
-
-  /// SHUFFLE rolls a whole new generated name, each time passed on.
-  @Test func shuffleRollsAWholeName() throws {
-    let n = try names()
-    let row = NameRowModel(names: n, kind: .player, text: "Mighty Maple", label: "Your name")
-    var changes: [String] = []
-    row.onChange = { changes.append($0) }
-    var firsts = Set<String>()
-    for _ in 0..<20 {
-      row.shuffle()
-      #expect(n.valid(.player, row.text).ok)
-      firsts.insert(row.parts.words[0])
-    }
-    #expect(changes.count == 20 && firsts.count > 1)  // no word is held
+    let dropped = row.picker()
+    dropped.pick(1, "Myrtle")
+    #expect(dropped.text == "Mighty Myrtle" && row.text == "Mighty Maple" && changes.isEmpty)
+    let picker = row.picker()
+    #expect(picker.text == "Mighty Maple")
+    let other = try #require(picker.offered.first)
+    picker.take(other)
+    row.save(picker.text)
+    #expect(row.text == other.text && changes == [other.text] && row.announcement == "Your name: \(other.text)")
+    row.save("Ada")  // not a name: ignored
+    row.save(other.text)  // the same name: nothing to tell
+    #expect(row.text == other.text && changes.count == 1)
   }
 
   /// A name set from elsewhere is shown without being passed on.
@@ -122,7 +102,7 @@ import Testing
     var changes = 0
     row.onChange = { _ in changes += 1 }
     row.set("Mighty Myrtle")
-    #expect(row.text == "Mighty Myrtle" && row.parts.words == ["Mighty", "Myrtle"] && changes == 0)
+    #expect(row.text == "Mighty Myrtle" && row.picker().parts.words == ["Mighty", "Myrtle"] && changes == 0)
     row.set("Ada")  // not a name: ignored
     #expect(row.text == "Mighty Myrtle")
   }

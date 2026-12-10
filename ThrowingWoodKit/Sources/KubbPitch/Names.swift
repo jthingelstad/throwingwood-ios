@@ -97,9 +97,11 @@ public enum NameKind: String, Sendable { case player, team }
   }
 
   /// Every word `slot` can take with the other words as they are, in `step`'s order.
-  public func choices(_ kind: NameKind, _ parts: NameParts, slot: Int) throws -> [String] {
-    try call("choices", [("kind", .string(kind.rawValue)), ("parts", parts.js), ("slot", .int(slot))])["words"]?
-      .items.compactMap(\.string) ?? []
+  /// `whole` (engine 2.1.0 on): the themes' words too, as the name picker offers them.
+  public func choices(_ kind: NameKind, _ parts: NameParts, slot: Int, whole: Bool = false) throws -> [String] {
+    var args: [(String, JS)] = [("kind", .string(kind.rawValue)), ("parts", parts.js), ("slot", .int(slot))]
+    if whole { args.append(("whole", .bool(true))) }
+    return try call("choices", args)["words"]?.items.compactMap(\.string) ?? []
   }
 
   /// The text for parts, or nil when they make no name.
@@ -139,27 +141,41 @@ public enum NameKind: String, Sendable { case player, team }
   /// The literal first word of a shape ("The" for a team's `the`), or nil: shown as text,
   /// not a slot.
   public func prefix(_ kind: NameKind, shape: String) -> String? {
-    if prefixes == nil {
-      var out: [String: String?] = [:]
-      if let shapes = try? call("words", [])["shapes"] {
-        for k in [NameKind.player, .team] {
-          for s in shapes[k.rawValue]?.items ?? [] {
-            if let id = s["id"]?.string { out[k.rawValue + "/" + id] = s["prefix"]?.string }
-          }
-        }
-      }
-      prefixes = out
-    }
+    readShapes()
     return prefixes?[kind.rawValue + "/" + shape] ?? nil
   }
 
-  // MARK: - The reels (engine 2.1.0; kubb-engine docs/SESSION.md "Names", docs/NAMES.md
-  // section 12)
+  /// The list each slot of a shape draws from ("adjectives", "woods", "teams"), in
+  /// order: what a word is (the name picker's "Describing word", "Tree").
+  public func slotLists(_ kind: NameKind, shape: String) -> [String] {
+    readShapes()
+    return slotsOf[kind.rawValue + "/" + shape] ?? []
+  }
+  private var slotsOf: [String: [String]] = [:]
+  private func readShapes() {
+    guard prefixes == nil else { return }
+    var out: [String: String?] = [:]
+    if let shapes = try? call("words", [])["shapes"] {
+      for k in [NameKind.player, .team] {
+        for s in shapes[k.rawValue]?.items ?? [] {
+          guard let id = s["id"]?.string else { continue }
+          out[k.rawValue + "/" + id] = s["prefix"]?.string
+          slotsOf[k.rawValue + "/" + id] = (s["slots"]?.items ?? []).compactMap(\.string)
+        }
+      }
+    }
+    prefixes = out
+  }
 
-  /// A theme the reels draw from: its id (`wood`) and the name it is shown by ("Wood").
+  // MARK: - Themes and the whole-name draw (engine 2.1.0; kubb-engine docs/SESSION.md
+  // "Names", docs/NAMES.md sections 12 and 13)
+
+  /// A theme: its id (`wood`), the name it is shown by ("Wood") and its words by list
+  /// (`adjectives`, `woods`, `teams`): the name picker's headings.
   public struct Theme: Equatable, Sendable {
     public let id: String
     public let name: String
+    public var lists: [String: [String]] = [:]
   }
 
   /// A name as the builder's reels: the shape's literal ("The", `slot` nil: shown as
@@ -215,7 +231,11 @@ public enum NameKind: String, Sendable { case player, team }
     if let kept = themesKept { return kept }
     let list = ((try? call("themes", []))?["themes"]?.items ?? []).compactMap { t -> Theme? in
       guard let id = t["id"]?.string, let name = t["name"]?.string else { return nil }
-      return Theme(id: id, name: name)
+      var lists: [String: [String]] = [:]
+      for list in ["adjectives", "woods", "teams"] {
+        lists[list] = (t["lists"]?[list]?.items ?? []).compactMap(\.string)
+      }
+      return Theme(id: id, name: name, lists: lists)
     }
     themesKept = list
     return list

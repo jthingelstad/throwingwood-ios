@@ -237,7 +237,7 @@ import Testing
     // the row starts from a generated name in place of one that does not pass
     let row = share.row
     #expect(share.names.valid(.player, row.text).ok && share.name == row.text && share.problem == nil)
-    row.shuffle()
+    row.save(try #require(row.picker().offered.first).text)
     #expect(share.name == row.text && share.say == nil)
     #expect(wire.sent.isEmpty)
   }
