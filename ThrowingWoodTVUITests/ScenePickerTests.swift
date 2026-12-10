@@ -24,8 +24,9 @@ final class ScenePickerTests: XCTestCase {
     app.launchEnvironment["PITCH_DEV_PORT"] = String(peer.port)
     app.launchEnvironment["API_DEV_PORT"] = String(peer.port)
     app.launch()
-    XCTAssertTrue(app.buttons["Start a pitch for this TV"].firstMatch.waitForExistence(timeout: 30))
+    XCTAssertTrue(app.buttons["display-host"].firstMatch.waitForExistence(timeout: 30))
     XCUIRemote.shared.press(.select)
+    takeTheFocusedScene(app)
     let choose = app.buttons["scene-choose"].firstMatch
     XCTAssertTrue(choose.waitForExistence(timeout: 30))
     shot("lobby-scene")
@@ -33,7 +34,7 @@ final class ScenePickerTests: XCTestCase {
     XCUIRemote.shared.press(.select)
 
     // every scene, as a picture, none of them over another
-    let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'scene-' AND identifier != 'scene-choose'"))
+    let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'scene-' AND identifier != 'scene-choose' AND identifier != 'scene-go'"))
     XCTAssertTrue(eventually { tiles.count >= 9 }, "\(tiles.count) scenes")
     let frames = (0..<tiles.count).map { tiles.element(boundBy: $0).frame }
     for i in frames.indices {

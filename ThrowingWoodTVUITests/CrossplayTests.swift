@@ -41,10 +41,11 @@ final class CrossplayTests: XCTestCase {
     app.launch()
 
     // the start screen: the host button has the focus
-    let host = app.buttons["Start a pitch for this TV"]
+    let host = app.buttons["display-host"]
     XCTAssertTrue(host.waitForExistence(timeout: 30))
     shot("1-start")
     XCUIRemote.shared.press(.select)
+    takeTheFocusedScene(app)
 
     // the lobby: the code goes to the browser, which joins Team A
     let code = app.staticTexts["pitch-code"]
@@ -52,7 +53,7 @@ final class CrossplayTests: XCTestCase {
     var request = URLRequest(url: base.appending(path: "join").appending(queryItems: [.init(name: "code", value: code.label)]))
     request.httpMethod = "POST"
     _ = try await URLSession.shared.data(for: request)
-    let start = app.buttons["START MATCH"]
+    let start = app.buttons["start-match"]
     XCTAssertTrue(start.waitForExistence(timeout: 30))
     // computer players the TV adds with the remote before START (TV_COMPUTERS, "B,B" or
     // "A,B,B"), once the browser is on Team A; the TV runs them as the host
@@ -105,7 +106,7 @@ final class CrossplayTests: XCTestCase {
         sawReplay = true
         shot("4-replay")
       }
-      if app.buttons["PLAY AGAIN HERE"].exists {
+      if app.buttons["NEXT GAME"].exists {
         sawWinner = true
         try await Task.sleep(for: .seconds(1))
         shot("5-winner")
@@ -117,13 +118,13 @@ final class CrossplayTests: XCTestCase {
       try await Task.sleep(for: .milliseconds(400))
     }
     if sawWinner {
-      // PLAY AGAIN HERE (the focus is on it) takes the pitch back to its lobby, the same
+      // NEXT GAME (the focus is on it) takes the pitch back to its lobby, the same
       // people on the same teams
-      let again = app.buttons["PLAY AGAIN HERE"]
+      let again = app.buttons["NEXT GAME"]
       let onIt = expectation(for: NSPredicate(format: "hasFocus == true"), evaluatedWith: again)
       await fulfillment(of: [onIt], timeout: 10)
       XCUIRemote.shared.press(.select)
-      XCTAssertTrue(app.buttons["START MATCH"].waitForExistence(timeout: 30))
+      XCTAssertTrue(app.buttons["start-match"].waitForExistence(timeout: 30))
       XCTAssertTrue(app.staticTexts["pitch-code"].exists)
       // the computer players the TV added are still on their teams
       XCTAssertTrue(eventually { seats(app).count == computers.count }, "the computer players kept")

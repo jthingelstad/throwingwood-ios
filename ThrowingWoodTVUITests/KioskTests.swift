@@ -96,7 +96,7 @@ final class KioskTests: XCTestCase {
     let launched = Date()
 
     // 1. the menu over the attract match, then the screensaver after about 20 s
-    let host = app.buttons["Start a pitch for this TV"]
+    let host = app.buttons["display-host"]
     XCTAssertTrue(host.waitForExistence(timeout: 30))
     try await Task.sleep(for: .seconds(4))
     shot("01-menu")

@@ -42,10 +42,23 @@ struct DisplayAttract: View {
         .accessibilityHidden(model.menuShown)
       DisplayStart(model: model)
         .displayScaled()
-        .opacity(model.menuShown ? 1 : 0)
+        .opacity(model.menuShown && DisplayModel.review != "hollers" ? 1 : 0)
         .disabled(!model.menuShown)
         .accessibilityHidden(!model.menuShown)
       if !model.menuShown { DisplayWakeCover(model: model) }
+      #if targetEnvironment(simulator)
+        if DisplayModel.review == "hollers" {
+          // the hollers at TV size over a pitch (TV_REVIEW=hollers), the menu put away
+          ZStack {
+            Color(SceneSkin.day.field).opacity(0.001)
+            VStack {
+              DisplayHollers(feed: ReviewHollers()).padding(.top, 150)
+              Spacer()
+            }
+          }
+          .displayScaled()
+        }
+      #endif
       if DisplayModel.probing {
         Text(model.attractProbe).font(bigText(14)).opacity(0.01)
           .accessibilityIdentifier("attract-probe").accessibilityLabel(model.attractProbe)
@@ -54,128 +67,6 @@ struct DisplayAttract: View {
     // Reduce Motion: the menu goes and comes back with no fade
     .animation(reduced ? nil : .easeInOut(duration: KioskTune.fade), value: model.menuShown)
     .background(RemoteActivity(model: model))
-  }
-}
-
-/// The start menu over the attract match: two things, big, and the kiosk's two settings.
-struct DisplayStart: View {
-  @Bindable var model: DisplayModel
-  @FocusState private var hostFocused: Bool
-  var body: some View {
-    HStack(alignment: .center, spacing: 70) {
-      DisplayPlate {
-        VStack(alignment: .leading, spacing: 18) {
-          Text("Kubb").font(bigDisplay(56)).foregroundStyle(Color.displayInk)
-          Text("Throwing Wood").font(bigDisplay(104)).foregroundStyle(Color.displayInk)
-            .lineLimit(1).minimumScaleFactor(0.8)
-          Text("Show the match on the \(DisplayDevice.word). Throw with your phone.").font(bigText(30)).foregroundStyle(Color.displayInk)
-          #if os(tvOS)
-            Text(TVPlayWords.startLine).font(bigText(30)).foregroundStyle(Color.displayInk)
-          #endif
-          if !model.notice.isEmpty { Text(model.notice).font(bigText(28, .bold)).foregroundStyle(Color.displayInk) }
-          #if os(tvOS)
-            // versions.json's line, plain text, until this TV closes it
-            if let text = model.announcement {
-              Text(verbatim: text).font(bigText(28)).foregroundStyle(Color.displayInk)
-                .fixedSize(horizontal: false, vertical: true)
-              DisplayButton(title: DisplayWords.closeAnnouncement, small: true) { model.closeAnnouncement() }
-                .accessibilityIdentifier("close-announcement")
-            }
-          #endif
-        }
-        .frame(width: 680, alignment: .leading)
-      }
-      VStack(alignment: .leading, spacing: 36) {
-        DisplayButton(title: DisplayWords.host, line: DisplayWords.hostLine, go: true) { model.host() }
-          .focused($hostFocused)
-          .remoteDefaultFocus(in: namespace)
-        DisplayButton(
-          title: model.isOn(.openGames) ? DisplayWords.watch : DisplayWords.watchCode,
-          line: model.isOn(.openGames) ? DisplayWords.watchLine : DisplayWords.watchCodeLine
-        ) { model.openGames() }
-        #if os(tvOS)
-          // the TV's own pitch, thrown with the remote (docs/TVOS.md "Playing on the TV")
-          HStack(spacing: 28) {
-            DisplayButton(title: TVPlayWords.practice) { model.practice() }
-              .accessibilityIdentifier("tv-practice")
-            DisplayButton(title: TVPlayWords.playComputer) { model.playComputer() }
-              .accessibilityIdentifier("tv-play-computer")
-          }
-          .remoteSection()
-        #endif
-        if !DisplayDevice.isTV {
-          // the iPad's way back to the game (a TV's display is the whole app)
-          DisplayButton(title: DisplayWords.home) { model.home() }
-            .accessibilityIdentifier("display-home")
-        }
-        DisplayPlate {
-          VStack(alignment: .leading, spacing: 14) {
-            setting(KioskWords.stayOn, [("on", KioskWords.on), ("off", KioskWords.off)], model.kioskOn ? "on" : "off") {
-              model.kioskOn = $0 == "on"
-            }
-            Text(KioskWords.stayOnLine).font(bigText(22)).foregroundStyle(Color.displayInk)
-              .fixedSize(horizontal: false, vertical: true)
-            setting(KioskWords.sound, [("quiet", KioskWords.quiet), ("off", KioskWords.off)], model.attractSound ? "quiet" : "off") {
-              model.attractSound = $0 == "quiet"
-            }
-            #if os(tvOS)
-              setting(TVPlayWords.computer, SeatWords.seatLevels.map { ($0, SeatWords.level($0).uppercased()) }, model.playLevel) {
-                model.playLevel = $0
-              }
-              HStack(spacing: 20) {
-                DisplayButton(title: TVPlayWords.calibrate, small: true) { model.calibrate() }
-                  .accessibilityIdentifier("tv-check-remote")
-                Text(TVLatency.stored.map(TVPlayWords.lagNow) ?? TVPlayWords.lagNever).font(bigText(22))
-                  .foregroundStyle(Color.displayInk)
-              }
-              .remoteSection()
-            #endif
-          }
-        }
-      }
-      .frame(width: 820)
-    }
-    .padding(70)
-    .remoteFocusScope(namespace)
-    // back from the screensaver the focus is on START A PITCH, once the menu takes it again
-    // (it is off for the remote until then, and the cover goes in the same change)
-    .onChange(of: model.menuShown, initial: true) { _, shown in
-      guard shown else { return }
-      hostFocused = true
-      Task { @MainActor in
-        try? await Task.sleep(for: .milliseconds(80))
-        if model.menuShown { hostFocused = true }
-      }
-    }
-  }
-  @Namespace private var namespace
-
-  private static func settingID(_ label: String) -> String {
-    switch label {
-    case KioskWords.stayOn: "kiosk"
-    case KioskWords.sound: "sound"
-    default: "level"
-    }
-  }
-
-  private func setting(
-    _ label: String, _ choices: [(String, String)], _ value: String, pick: @escaping (String) -> Void
-  ) -> some View {
-    HStack(spacing: 16) {
-      Text(label).font(bigText(22, .bold)).foregroundStyle(Color.displayInk)
-        .frame(width: 330, alignment: .leading)
-      ForEach(choices, id: \.0) { choice in
-        let on = choice.0 == value
-        Button {
-          model.remote()
-          pick(choice.0)
-        } label: { SceneChip(name: choice.1, picked: on) }
-          .buttonStyle(BareButton())
-          .accessibilityLabel(label.capitalized + ", " + choice.1.lowercased() + (on ? ", selected" : ""))
-          .accessibilityIdentifier("setting-\(Self.settingID(label))-\(choice.0)")
-      }
-    }
-    .remoteSection()
   }
 }
 

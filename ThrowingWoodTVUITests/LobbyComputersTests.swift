@@ -25,10 +25,11 @@ final class LobbyComputersTests: XCTestCase {
     app.launchEnvironment["PITCH_DEV_PORT"] = String(peer.port)
     app.launchEnvironment["API_DEV_PORT"] = String(peer.port)
     app.launch()
-    XCTAssertTrue(app.buttons["Start a pitch for this TV"].firstMatch.waitForExistence(timeout: 30))
+    XCTAssertTrue(app.buttons["display-host"].firstMatch.waitForExistence(timeout: 30))
     XCUIRemote.shared.press(.select)
+    takeTheFocusedScene(app)
     XCTAssertTrue(app.staticTexts["pitch-code"].waitForExistence(timeout: 30))
-    let start = app.buttons["START MATCH"].firstMatch
+    let start = app.buttons["start-match"].firstMatch
     let line = app.staticTexts["start-line"]
     XCTAssertTrue(start.waitForExistence(timeout: 20))
     XCTAssertFalse(start.isEnabled)
