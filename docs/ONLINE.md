@@ -101,7 +101,7 @@ play again"). Since 2.1.2 there is no Games setting (the web's #336, docs/MULTIP
 - **The host starts on `again`.** A host that sees `lobbyOf(doc).again` between matches
   starts the next match as START does, once a match number, and only when START could
   (`canStart`); otherwise the lobby waits for START. The TV answers through its own
-  `startMatch` (`OnlinePitch.startAgain`) and keeps its PLAY AGAIN HERE.
+  `startMatch` (`OnlinePitch.startAgain`) and keeps its NEXT GAME (PLAY AGAIN HERE before 2.1.2).
 - **Tonight's score.** "Tonight: Team A 2 · Team B 1" on the lobby, the watch card and the
   TV's lobby (`PitchGames.tonight`): the games of the evening under way, an evening being
   games with less than an hour between them (`eveningGap`).
