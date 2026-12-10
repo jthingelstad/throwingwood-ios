@@ -25,6 +25,16 @@ extension GameModel {
       case "entry", "opengames": screen = .onlineEntry
       case "games": screen = .onlineGames
       case "join": screen = .join
+      // the making card (3.0): a guest's Quick Pitch, or a lasting pitch's (with
+      // REVIEW_ACCOUNT), the second with Open, nearby and a PIN typed
+      case "make", "makenearby":
+        making = MakingState(scene: "beach")
+        if mode == "makenearby" {
+          making?.mode = .nearby
+          making?.pin = "4071"
+        }
+        makingReturn = .onlineEntry
+        screen = .makePitch
       default:
         let env = ProcessInfo.processInfo.environment
         guard let link = PitchLink(env["PITCH_CODE"] ?? "") else {

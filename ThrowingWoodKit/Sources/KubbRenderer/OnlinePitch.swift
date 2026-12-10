@@ -388,7 +388,8 @@ public enum LobbyEntry: Identifiable, Equatable {
   ) throws {
     self.link = link
     self.made = made
-    self.madePin = made != nil && PinWords.isPin(madePin ?? "") ? madePin : nil
+    let carried = made != nil && PinWords.isPin(madePin ?? "") ? madePin : nil
+    self.madePin = carried
     self.api = api
     self.defaults = defaults
     self.create = create
@@ -427,7 +428,7 @@ public enum LobbyEntry: Identifiable, Equatable {
       }
     }
     // the maker's PIN, carried from the first join (PROTOCOL.md 4d)
-    client.carryPin(self.madePin)
+    client.carryPin(carried)
     controller = try PitchController(pitch: client, engines: engines)
     // (engine 1.7.0) the pitch's engine computes throws a slice a frame, pumped by `tick`
     controller.slicing = true
@@ -588,10 +589,11 @@ public enum LobbyEntry: Identifiable, Equatable {
         }
       case .state:
         aims.reset()
-        if let made, create, firstJoin, pitch.isHost, !observing {
+        if let made, create, firstJoin || pitch.document == .null, pitch.isHost, !observing {
           // made through the api: the pitch server wrote its lobby from the record; the
           // maker writes the game's options and the record's own fields (the web's
-          // `madeWith`), so nothing is refused `fixed`
+          // `madeWith`), so nothing is refused `fixed`. Again on a later join that finds
+          // it empty (a drop before the first write landed): the pitch is not gone.
           Task { [weak self] in
             guard let self else { return }
             do {

@@ -35,6 +35,7 @@
       case "entry": return model.screen == .onlineEntry
       case "games": return model.screen == .onlineGames
       case "join": return model.screen == .join
+      case "make", "makenearby": return model.screen == .makePitch
       case "share": return p?.stage == .lobby && p?.isHost == true
       case "host", "guest":
         return p?.members.filter { $0.side != nil }.count == 2 && p?.stage == .lobby

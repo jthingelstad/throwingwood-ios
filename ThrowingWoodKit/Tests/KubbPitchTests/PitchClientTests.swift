@@ -413,7 +413,7 @@ func fastTiming() -> PitchClient.Timing {
     let t = PitchClient.Timing()
     #expect(t.firstRetry == .milliseconds(300) && t.retry == .seconds(1) && t.retryMax == .seconds(10))
     #expect(t.ping == .seconds(20) && t.pong == .seconds(10) && t.answer == .seconds(10))
-    #expect(PitchClient.final == ["full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message", "bad-key", "update"])
+    #expect(PitchClient.final == ["full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message", "bad-key", "update", "faded"])
   }
 
   /// A refused action takes every later pending one with it: each follows the refused one.
