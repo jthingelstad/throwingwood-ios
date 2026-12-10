@@ -17,9 +17,13 @@ Store's 2.0.0 (engine 1.13) and 2.1 share a pitch while people update.
   shared replay or a watched pitch on it opens on it too, since it is carried.
 - **Anything older** than the two is an old match, as below.
 
-App 2.1 carries 2.1.1 and 1.13.13 (`TAG=v2.1.1`, `OLDER=(v1.13.13)`; 2.1.0 until 2026-12-09). Before it the app
-carried 1.13 alone, and the plumbing is still also tested with a second engine made at test time (`EngineCatalog.withOlderCopy`: the newest's Lua under the
-version one minor below, as the web's tests make theirs; `EngineCatalogTests`,
+App 3.0 carries 3.0.2 and 1.13.13 (`TAG=v3.0.2`, `OLDER=(v1.13.13)`): 2.1.2 went only to
+testers and became 3.0 (2026-12-10), so the previous App Store release is still 2.0 and
+its engine, 1.13, is the older one. Before it app 2.1 carried 2.1.x and 1.13.13, and
+before that 1.13 alone. The plumbing is still also tested with a second engine made at
+test time (`EngineCatalog.withOlderCopy`: the newest's Lua under the version one minor
+below, or the last of the major before for a `.0` (3.0's is 2.99.9; the two-engine tests
+pick 2.0.9, before the themed words), as the web's tests make theirs; `EngineCatalogTests`,
 `TwoEnginesTests`, `TwoEnginesSoloTests`, and scripts/test-vendor-engine.sh's older tag).
 
 From 2026-12-01 to 2026-12-08 the app carried the newest engine only (the owner,

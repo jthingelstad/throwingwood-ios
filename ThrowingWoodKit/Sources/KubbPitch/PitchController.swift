@@ -408,8 +408,17 @@ import KubbEngine
   /// The lobby's engine takes a scene (`scene` in its OPTION_DEFAULTS, since 0.9): the
   /// host may pick one, written to the room's `settings.scene`. On 0.8 or 0.7 none is
   /// offered and the pitch is drawn as the day.
+  /// From engine 3.0 the scene is the pitch's, written once by `setPitch` when it is made
+  /// (`lobbyPitchFixed`), and the host's `setOptions` takes none: false there.
   public func lobbyTakesScene() -> Bool {
-    (try? Self.pitchCall(lobbyEngine(), "constants", [])["OPTION_DEFAULTS"]?["scene"]) != nil
+    guard !lobbyPitchFixed() else { return false }
+    return (try? Self.pitchCall(lobbyEngine(), "constants", [])["OPTION_DEFAULTS"]?["scene"]) != nil
+  }
+  /// Whether the lobby's engine holds the pitch's own fields (scene, who can join, name)
+  /// apart from the game's options (engine 3.0, `pitchFixed`; the web's lobby.js): such a
+  /// pitch is made with `setPitch` and they never change after.
+  public func lobbyPitchFixed() -> Bool {
+    (try? Self.pitchCall(lobbyEngine(), "features", [])["pitchFixed"]?.bool) == true
   }
   /// Whether the lobby's engine gives a person a throw of their own (engine 1.3's
   /// `THROW_LEVELS`): the lobby shows each player's beside the name only then.
@@ -434,7 +443,10 @@ import KubbEngine
       // absent is off, so a new pitch says on unless the host last turned it off
       var kept = kept
       if kept["togo"] == nil { kept["togo"] = "on" }
-      let taken = try takenOptions(kept)
+      var taken = try takenOptions(kept)
+      // engine 3.0: the scene is the pitch's, written below with setPitch, not an option
+      let fixed = lobbyPitchFixed()
+      let scene = fixed ? taken.removeValue(forKey: "scene") : nil
       var out = lobby.raw
       if !taken.isEmpty {
         let set = try Self.pitchCall(
@@ -445,7 +457,18 @@ import KubbEngine
           ])
         if !set.isNull { out = set.raw }
       }
-      if let name, let named = PitchNaming.with(engines.newest, lobby: try JSONNode.parse(out), name: name) {
+      if fixed {
+        // the pitch's own fields on the document's first write (the web's pitch.js
+        // `made`): its scene settles the surface, set and wind; each field only when valid
+        var fields = [(String, JS)]()
+        if let scene { fields.append(("scene", .string(scene))) }
+        if let name { fields.append(("name", .string(name))) }
+        if !fields.isEmpty {
+          let set = try Self.pitchCall(
+            lobbyEngine(), "setPitch", [("doc", .raw(out)), ("pitch", .object(fields))])
+          if !set.isNull { out = set.raw }
+        }
+      } else if let name, let named = PitchNaming.with(engines.newest, lobby: try JSONNode.parse(out), name: name) {
         out = named
       }
       return out
@@ -481,7 +504,9 @@ import KubbEngine
     // the length the host last picked (the web's pitch.js), which an older engine ignores
     if let games = kept["games"], ["3", "5", "7"].contains(games) { taken["games"] = games }
     // Older engines accepted a scene before they listed it in MATCH_OPTIONS.
-    if let scene = kept["scene"], !rows.contains(where: { $0.items.first?.string == "scene" }), lobbyTakesScene() {
+    if let scene = kept["scene"], !rows.contains(where: { $0.items.first?.string == "scene" }),
+      lobbyTakesScene() || lobbyPitchFixed()
+    {
       taken["scene"] = scene
     }
     return taken

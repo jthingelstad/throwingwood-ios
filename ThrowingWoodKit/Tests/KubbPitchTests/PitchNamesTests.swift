@@ -25,7 +25,8 @@ import Testing
     return guest
   }
 
-  /// A typed name (an old build, or anyone sending their own messages) is shown as
+  /// A name the engine refuses (a shape no typed name may have, from an old build or anyone
+  /// sending their own messages; a good typed name shows as it is from 3.0) is shown as
   /// "Player n", n its place on its side (a watcher, its place on the pitch); two members
   /// with one name are told apart in the lobby ("II"), never renamed.
   @Test func aTypedNameIsShownAsPlayerNAndTwoAlikeApart() async throws {
@@ -34,9 +35,9 @@ import Testing
     defer { p.close() }
     try p.setMe(name: "Mighty Maple")
     try await p.joinTeam("A")
-    let typed = try await member(p, fake, "Guest_Typed", me: [("name", .string("Ada"))], side: "A")
+    let typed = try await member(p, fake, "Guest_Typed", me: [("name", .string("Ad"))], side: "A")
     let twin = try await member(p, fake, "Guest_Twin", me: [("name", .string("Mighty Maple"))], side: "B")
-    let watcher = try await member(p, fake, "Guest_Watch", me: [("name", .string("Bad Words"))], side: nil)
+    let watcher = try await member(p, fake, "Guest_Watch", me: [("name", .string("Bot Kim"))], side: nil)
     defer { [typed, twin, watcher].forEach { $0.close() } }
     try await eventually { p.pitch.members.count == 4 }
     let shown = p.shownNames()
@@ -93,7 +94,7 @@ import Testing
     try p.setMe(name: "Mighty Maple")
     try await p.joinTeam("A")
     let guest = try await member(
-      p, fake, "Guest_Typed", me: [("name", .string("Ada")), ("engine", .string(Engine.newest))], side: "A")
+      p, fake, "Guest_Typed", me: [("name", .string("Ad")), ("engine", .string(Engine.newest))], side: "A")
     defer { guest.close() }
     #expect(try await p.setTeamName("A", "Birch Batons"))
     #expect(try await p.start(seed: 1001, at: startAt))
@@ -188,11 +189,11 @@ import Testing
     defer { p.close() }
     try p.setMe(name: "Mighty Maple")
     try await p.joinTeam("A")
-    let guest = try await member(p, fake, "Guest_Typed", me: [("name", .string("Ada"))], side: "B")
+    let guest = try await member(p, fake, "Guest_Typed", me: [("name", .string("Ad"))], side: "B")
     defer { guest.close() }
     // a document written by someone else, with a team name the game did not make
     _ = try await p.pitch.update { doc in
-      PitchController.replacing(try JSONNode.parse(doc.text), [("teamNames", .object([("B", .string("Ada's Team"))]))]).json
+      PitchController.replacing(try JSONNode.parse(doc.text), [("teamNames", .object([("B", .string("Bot's Team"))]))]).json
     }
     try await eventually { p.pitch.members.count == 2 }
     #expect(p.teamNameOf("B") == "Team B" && p.nameOf("Guest_Typed") == "Player 1")
