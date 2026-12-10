@@ -505,17 +505,60 @@ public enum AccountCookie {
 }
 
 /// Another member's card as a revision 3 member view carries it:
-/// `card: { name, king, country, signedIn: true, adorn?, badges? }`. Only the name, king
-/// and country are shown, with a signed-in mark.
+/// `card: { name, king, country, signedIn: true, adorn?, city?, badges? }`. The name, king
+/// and country beside the name, with a signed-in mark; the city (while the pitch server's
+/// `CARD_CITY` is on) and the badges on their sheet (2.1.2, the Player board; the web's
+/// `cardOf`, read as strictly).
 public struct MemberCard: Equatable, Sendable {
   public let name: String
   public let king: String
   public let country: String
+  /// The city on their profile, its name ("Göteborg"); nil when the card has none.
+  public var city: String? = nil
+  /// Their badges, `{ id: count and level 0...3 }`; nil when the card has none.
+  public var badges: [String: BadgeCount]? = nil
+
+  public init(
+    name: String, king: String, country: String, city: String? = nil, badges: [String: BadgeCount]? = nil
+  ) {
+    self.name = name
+    self.king = king
+    self.country = country
+    self.city = city
+    self.badges = badges
+  }
 
   public static func of(_ member: JSONNode?) -> MemberCard? {
     guard let card = member?["card"], card.kind == .object, card["signedIn"]?.bool == true,
       let name = card["name"]?.string
     else { return nil }
-    return MemberCard(name: name, king: card["king"]?.string ?? "", country: card["country"]?.string ?? "")
+    return MemberCard(
+      name: name, king: card["king"]?.string ?? "", country: card["country"]?.string ?? "",
+      city: cityOf(card["city"]), badges: badgesOf(card["badges"]))
+  }
+
+  /// "Göteborg, Sweden": the city and the country; the country alone without a city.
+  public var place: String { [city ?? "", country].filter { !$0.isEmpty }.joined(separator: ", ") }
+
+  /// The web's `cityOf`: a name of 1 to 80 characters.
+  static func cityOf(_ v: JSONNode?) -> String? {
+    guard let v, v.kind == .object, let name = v["name"]?.string, !name.isEmpty, name.count <= 80 else { return nil }
+    return name
+  }
+
+  /// The web's `badgesOf`: at most 40 entries, each `id: [count, level]` with a letters-only
+  /// id of 1 to 32, a count of 0 or more and a level of 0 to 3; nil when none is left.
+  static func badgesOf(_ v: JSONNode?) -> [String: BadgeCount]? {
+    guard let v, v.kind == .object else { return nil }
+    var out: [String: BadgeCount] = [:]
+    for (n, (id, x)) in v.members.enumerated() {
+      if n >= 40 { break }
+      guard (1...32).contains(id.count), id.allSatisfy({ $0.isASCII && $0.isLetter }), x.kind == .array,
+        x.items.count == 2, let count = x.items[0].int, count >= 0, let level = x.items[1].int,
+        (0...3).contains(level)
+      else { continue }
+      out[id] = BadgeCount(count, level)
+    }
+    return out.isEmpty ? nil : out
   }
 }
