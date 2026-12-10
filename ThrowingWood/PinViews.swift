@@ -81,36 +81,57 @@ struct PinGateCard: View {
   /// JUST WATCH: someone joining to play may watch instead (asked for the PIN too).
   var watch: (() -> Void)?
 
+  @Environment(\.screenGeometry) private var screen
+  /// The rows under the picture, measured: the picture takes only the height they leave.
+  @State private var restHeight: CGFloat = 0
+
+  /// The scene picture's height: 16:7 of the card's width where the screen has the room,
+  /// shorter where it has less, and none under 44 pt, so the pad is always whole in view
+  /// (a 16e upright would otherwise scroll its last row away).
+  private var pictureHeight: CGFloat {
+    let width = min(screen.size.width - 2 * TW.cardSide, 400) - 2 * TW.cardPadding
+    let full = max(0, width) * 7 / 16
+    guard screen.size.height > 0, !screen.wide else { return full }
+    // the card's top edge, its padding, the pinned button row and the gaps between rows
+    let room = screen.size.height - screen.safe.top - screen.safe.bottom
+      - TW.cardTop - TW.cardSide - 2 * TW.cardPadding - (TW.touch + 14) - 12
+    let spare = room - restHeight
+    return spare >= 44 ? min(full, spare) : 0
+  }
+
   var body: some View {
     CardScreen(width: 400) {
       VStack(alignment: .leading, spacing: 12) {
-        if let scenery = model.pitch?.scene.scenery {
+        if let scenery = model.pitch?.scene.scenery, pictureHeight > 0 {
           ScenePostcard(scenery: scenery, id: gate.scene)
-            .aspectRatio(16 / 7, contentMode: .fit)
             .frame(maxWidth: .infinity)
+            .frame(height: pictureHeight)
             .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
             .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.line))
         }
-        Text(gate.kicker).labelStyle().foregroundStyle(Color.woodMuted)
-        Text(gate.title).cardTitle()
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-          Image(systemName: "lock.fill").font(.system(size: 16, weight: .bold)).accessibilityHidden(true)
-          Text(gate.has).font(bodyFont(16, .semibold)).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 12) {
+          Text(gate.kicker).labelStyle().foregroundStyle(Color.woodMuted)
+          Text(gate.title).cardTitle()
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "lock.fill").font(.system(size: 16, weight: .bold)).accessibilityHidden(true)
+            Text(gate.has).font(bodyFont(16, .semibold)).fixedSize(horizontal: false, vertical: true)
+          }
+          .accessibilityElement(children: .combine)
+          PinBoxes(digits: gate.digits, spoken: gate.spokenValue)
+          if let said = gate.said {
+            Text(said).font(bodyFont(15, .bold)).fixedSize(horizontal: false, vertical: true)
+              .accessibilityIdentifier("pin-said")
+          }
+          TimelineView(.periodic(from: .now, by: 1)) { context in
+            Button(PinWords.join) { gate.join() }
+              .buttonStyle(WoodButton(accent: true))
+              .frame(maxWidth: .infinity)
+              .disabled(!gate.canJoin(now: context.date))
+              .accessibilityIdentifier("pin-join")
+          }
+          PinPad(press: gate.press)
         }
-        .accessibilityElement(children: .combine)
-        PinBoxes(digits: gate.digits, spoken: gate.spokenValue)
-        if let said = gate.said {
-          Text(said).font(bodyFont(15, .bold)).fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("pin-said")
-        }
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-          Button(PinWords.join) { gate.join() }
-            .buttonStyle(WoodButton(accent: true))
-            .frame(maxWidth: .infinity)
-            .disabled(!gate.canJoin(now: context.date))
-            .accessibilityIdentifier("pin-join")
-        }
-        PinPad(press: gate.press)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { restHeight = $0 }
       }
     } buttons: {
       ButtonRow {
