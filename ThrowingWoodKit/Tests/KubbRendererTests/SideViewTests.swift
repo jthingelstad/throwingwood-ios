@@ -210,9 +210,11 @@ import Testing
       try app.restore(fixture("computer"), save: nil)
       if side { app.sideView(size: CGSize(width: 390, height: 844), safe: ScreenInsets(top: 47, bottom: 34)) }
       #expect(app.sideViewOn == side)
+      // a frame's flight budget is wall-clock milliseconds: give it more than any load can
+      // take, so both runs reach the same first frame (the release check runs three lanes)
       for _ in 0..<2000 where !app.playing {
         app.dismissHandoff()
-        try app.tick(1.0 / 60)
+        try app.tick(1.0 / 60, budgetMs: 60_000)
       }
       try #require(app.playing && app.playbackCpu)
       return Dictionary(app.scene.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
