@@ -240,8 +240,9 @@ struct LobbyCard: View {
         copied = true
       }
     }.buttonStyle(WoodButton())
-    // Watch a pitch (PushAlerts.swift): signed in only, never a house pitch (never watched)
-    if online.houseLevel == nil { WatchPitchButton(model: model, code: online.link.code) }
+    // Follow a pitch (PushAlerts.swift): signed in only, never a house pitch (never
+    // followed); in About this pitch where it shows
+    if online.houseLevel == nil, !aboutShown { WatchPitchButton(model: model, code: online.link.code) }
     // the name is the device's (Settings): the pitch hears a change at once
     PlayerLine(model: model)
     // the person's throw (engine 1.3), where the lobby's engine has one: told to the
@@ -276,6 +277,8 @@ struct LobbyCard: View {
     // the pitch's games, from one (2.1.2: THIS PITCH'S GAMES)
     PitchGamesButton(online: online)
     Rule()
+    // Who can join, until About this pitch shows Who can find it (2.1.2, the web's #340)
+    if !aboutShown {
     FormRow("Who can join") { full in
       if online.isHost, online.houseLevel == nil {
         Segmented(
@@ -289,6 +292,7 @@ struct LobbyCard: View {
       }
     }
     .hairlineRow()
+    }
     // a house pitch's bots stay at its level (PROTOCOL.md 4b): no Bot level row there
     ForEach(online.optionRows.filter { $0.id != "computer" || (online.computerRow != nil && online.houseLevel == nil) }) { option in
       // a scene this build does not draw shows as the day it is drawn as, and is
@@ -317,9 +321,9 @@ struct LobbyCard: View {
       .hairlineRow()
       }
     }
-    // the pitch's place (2.1, signed-in parts while accounts and `social.pitches` are on;
-    // a house pitch has none)
-    if model.account.isOn, model.socialOn(.pitches), online.houseLevel == nil {
+    // About this pitch (2.1, signed-in parts while accounts and `social.pitches` are on;
+    // a house pitch has none), near the end as the Lobby board orders it
+    if aboutShown {
       Rule()
       PitchPlacePanel(model: model, online: online)
     }
@@ -329,6 +333,8 @@ struct LobbyCard: View {
       Text("Waiting for \(online.members.first(where: \.host)?.name ?? "the host") to start.").font(bodyFont(15))
     }
   }
+  /// About this pitch shows (and with it Who can find it and FOLLOW).
+  private var aboutShown: Bool { model.account.isOn && model.socialOn(.pitches) && online.houseLevel == nil }
   /// A team (the web's lobby.js section.team): its label a band of its colour with the
   /// count, the side's name, its people and bots in throwing order, JOIN and the host's
   /// ADD BOT at its foot. No box: the hairline between the teams is the lobby's.

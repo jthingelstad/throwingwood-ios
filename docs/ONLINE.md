@@ -1061,11 +1061,16 @@ pitch's place is a point (Jamie, 2026-12-09), never a town.
   asked only when the player taps USE MY LOCATION (or used at once where iOS already
   allows it), rounded to 0.01 degree (`PitchPoint`) before anything sees it. Without it,
   a town from the api's city search gives its point, and Near me uses the card's city.
-- **The place** (`PitchPlacePanel`, in the lobby, never on a house pitch): its line for
-  everyone, SET ITS PLACE for a signed-in player: a name from the scene's words with
-  SHUFFLE, USE MY LOCATION or a town, listed or not. The api takes it only from the
-  pitch's maker, proved by `PitchClient.makerProof()` (sha256 of the member key's
-  sentence; the key never leaves the device).
+- **About this pitch** (`PitchPlacePanel`, in the lobby for a signed-in player, never on
+  a house pitch; 2.1.2, the web's #340): the place's name, then **Who can find it**, one
+  choice for the host (`PitchVisibility`: Invite only, Open, Open, nearby), its words for
+  everyone else, then FOLLOW. Open is the pitch's `access`; nearby is the place's
+  `listed`, which needs a place and is never left on for a pitch that is not open. Writes
+  run one after another; a failed one says the web's words and the choice shows what is
+  true. With the panel shown the lobby has no Who can join row of its own. SET ITS PLACE:
+  a name from the scene's words with SHUFFLE, USE MY LOCATION or a town. The api takes it
+  only from the pitch's maker, proved by `PitchClient.makerProof()` (sha256 of the member
+  key's sentence; the key never leaves the device).
 - **Pitches near me** (in Playing now): listed pitches nearest the device's point, else
   the card's city ("Kelp Cove · 3 km · 1 regular · 1 game", OPEN); with neither, USE MY
   LOCATION alone.

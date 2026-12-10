@@ -2,13 +2,15 @@ import KubbPitch
 import KubbRenderer
 import SwiftUI
 
-/// A pitch's place, in its lobby (2.1, the web's src/ui/pitch-place.js, its words):
-/// everyone sees the place when it has one (its name, listed or not). A signed-in player
-/// may SET ITS PLACE: a name from the scene's words (SHUFFLE for another), where it is
-/// (USE MY LOCATION, or a town from the city search, whose point it takes), and whether
-/// it is listed for Pitches near me. The api takes it only from the pitch's maker, proved
-/// by the maker's member key (`PitchClient.makerProof`; the key never leaves the device).
-/// A house pitch has no place to set. Shown only while accounts and `social.pitches` are on.
+/// About this pitch, in its lobby (2.1, the web's src/ui/pitch-place.js, its words; 2.1.2
+/// the web's #340 and the canvas's Lobby board): the place's name, Who can find it (the
+/// host's to pick, everyone else's to read), FOLLOW, and for a signed-in player SET ITS
+/// PLACE: a name from the scene's words (SHUFFLE for another) and where it is (USE MY
+/// LOCATION, or a town from the city search, whose point it takes). The api takes a place
+/// only from the pitch's maker, proved by the maker's member key
+/// (`PitchClient.makerProof`; the key never leaves the device). A house pitch has no place
+/// to set and no choice: it is always open. Shown only while accounts and
+/// `social.pitches` are on; then the lobby's own Who can join row gives way to it.
 struct PitchPlacePanel: View {
   let model: GameModel, online: OnlinePitch
   @State private var place: PitchPlace?
@@ -16,7 +18,14 @@ struct PitchPlacePanel: View {
   @State private var name: String?
   @State private var point: PitchPoint?
   @State private var whereSaid = ""
-  @State private var listed = false
+  /// Open, nearby asked for before the pitch had a place: SAVE lists it.
+  @State private var wantNearby = false
+  /// The place was read (none is an answer too): a visibility change waits for it.
+  @State private var placeKnown = false
+  /// Reads and writes of the place, counted: a read overtaken by a newer one is dropped.
+  @State private var placeSeq = 0
+  /// One write at a time, visibility choices and SAVE alike.
+  @State private var writes: Task<Void, Never>?
   @State private var search = ""
   @State private var found: [AccountCity] = []
   @State private var town: AccountCity?
@@ -31,6 +40,9 @@ struct PitchPlacePanel: View {
     VStack(alignment: .leading, spacing: 8) {
       Text(PlaceWords.title).labelStyle()
       Text(PlaceWords.line(place)).font(bodyFont(16, .semibold))
+      visibility
+      // FOLLOW (PushAlerts.swift): signed in only
+      WatchPitchButton(model: model, code: code)
       if editing {
         editor
       } else if signedIn {
@@ -39,6 +51,23 @@ struct PitchPlacePanel: View {
       if !said.isEmpty { Text(said).font(bodyFont(15, .bold)).fixedSize(horizontal: false, vertical: true) }
     }
     .task(id: code) { await refresh() }
+  }
+
+  /// Who can find it: a segmented bar for the host, its words for everyone else, and its
+  /// line under it.
+  @ViewBuilder private var visibility: some View {
+    let value = PitchVisibility.of(open: online.isOpen, place: place)
+    FormRow(PlaceWords.visTitle) { full in
+      if online.isHost {
+        Segmented(
+          label: PlaceWords.visTitle, choices: PitchVisibility.allCases.map { ($0, $0.words) },
+          value: Binding(get: { value }, set: { v in queue { await pick(v) } }), full: full)
+      } else {
+        Text(value.words).font(bodyFont(15, .bold))
+      }
+    }
+    .accessibilityIdentifier("pitch-visibility")
+    Text(value.note).helperText()
   }
 
   @ViewBuilder private var editor: some View {
@@ -82,21 +111,101 @@ struct PitchPlacePanel: View {
       }
     }
     Text(PlaceWords.kept).helperText()
-    FormRow(PlaceWords.listedLabel) { full in
-      Segmented(
-        label: PlaceWords.listedLabel, choices: [(false, PlaceWords.unlisted), (true, PlaceWords.listed)],
-        value: $listed, full: full)
-    }
-    Text(PlaceWords.listedNote).helperText()
     HStack {
-      QuietButton(PlaceWords.cancel) { editing = false }
+      QuietButton(PlaceWords.cancel) {
+        wantNearby = false
+        editing = false
+      }
       Spacer()
       Button(PlaceWords.save) { submit() }.buttonStyle(WoodButton(accent: true)).disabled(busy)
     }
   }
 
+  /// Only the newest look counts: a read a later read or write overtook is dropped, so a
+  /// slow first look never undoes a listing written since.
   private func refresh() async {
-    place = try? await model.account.api.place(code: code)
+    placeSeq += 1
+    let mine = placeSeq
+    do {
+      let got = try await model.account.api.place(code: code)
+      if mine == placeSeq {
+        place = got
+        placeKnown = true
+      }
+    } catch {
+      // not known: the last place read stays, and a visibility change looks again
+      if mine == placeSeq { placeKnown = false }
+    }
+  }
+
+  /// Each write waits for the one before and reads the place it left (never Invite only
+  /// over a late listing).
+  private func queue(_ work: @escaping @MainActor () async -> Void) {
+    let before = writes
+    writes = Task { @MainActor in
+      await before?.value
+      await work()
+    }
+  }
+
+  /// The web's pickVisibility: Open, nearby opens the pitch first and lists its place
+  /// (the place editor first when it has none); Invite only and Open take a listing off
+  /// first, then set the document.
+  private func pick(_ v: PitchVisibility) async {
+    said = ""
+    busy = true
+    defer { busy = false }
+    do {
+      if v == .nearby && !signedIn {
+        said = PlaceWords.visSignIn
+        return
+      }
+      // whether it is listed now, read before anything changes; plain Open hides
+      // nothing, so it goes ahead without the api
+      if !placeKnown && v != .open { await refresh() }
+      if !placeKnown && v != .open {
+        said = PlaceWords.visUnknown
+        return
+      }
+      // a choice made now replaces one waiting on the place editor
+      wantNearby = false
+      if v == .nearby {
+        try await setOpen(true)
+        if place?.point == nil {
+          wantNearby = true
+          edit()
+          return
+        }
+        try await setListed(true)
+      } else {
+        if placeKnown { try await setListed(false) }
+        try await setOpen(v == .open)
+      }
+    } catch let error as PitchError where error.code == "access" {
+      said = PlaceWords.visFailed
+    } catch {
+      said = PlaceWords.of(error)
+    }
+  }
+
+  /// The document open or invite only: done once the pitch reads it back.
+  private func setOpen(_ open: Bool) async throws {
+    if online.isOpen == open { return }
+    try await online.access(open: open)
+    for _ in 0..<20 where online.isOpen != open { try? await Task.sleep(for: .milliseconds(100)) }
+    if online.isOpen != open { throw PitchError("access") }
+  }
+
+  /// The place's listing to match: the maker's own write (proved as SAVE is).
+  private func setListed(_ on: Bool) async throws {
+    guard let current = place, current.listed != on else { return }
+    // where it is is told only to its maker: without it the api would refuse anyway
+    guard let point = current.point else { throw PitchError("not-maker") }
+    let proof = current.mine ? nil : online.pitch.makerProof()
+    place = try await model.account.api.setPlace(
+      code: code, name: current.name, scene: current.scene ?? scene, point: point, listed: on, proof: proof)
+    placeKnown = true
+    placeSeq += 1
   }
 
   private var scene: String { place?.scene ?? online.lobbyScene }
@@ -106,7 +215,6 @@ struct PitchPlacePanel: View {
     name = place?.name ?? online.pitchName ?? spun(before: nil)
     point = place?.point
     whereSaid = point != nil ? PlaceWords.hereSet : ""
-    listed = place?.listed ?? false
     town = nil
     search = ""
     found = []
@@ -169,13 +277,19 @@ struct PitchPlacePanel: View {
       return
     }
     busy = true
-    Task { @MainActor in
+    queue {
       defer { busy = false }
       do {
+        // listed is Who can find it's, read when this write's turn comes: Open, nearby
+        // (or asked for just now and not changed since)
+        let listed = online.isOpen && (wantNearby || place?.listed == true)
         let proof = place?.mine == true ? nil : online.pitch.makerProof()
         place = try await model.account.api.setPlace(
           code: code, name: name, scene: scene, point: point, listed: listed, proof: proof)
+        placeKnown = true
+        placeSeq += 1
         said = PlaceWords.saved
+        wantNearby = false
         editing = false
       } catch {
         said = PlaceWords.of(error)
