@@ -529,15 +529,20 @@ public struct MemberCard: Equatable, Sendable {
   public var city: String? = nil
   /// Their badges, `{ id: count and level 0...3 }`; nil when the card has none.
   public var badges: [String: BadgeCount]? = nil
+  /// The pitches they play on most (3.0, pitch server 25: Open pitches only, names only,
+  /// up to three); empty when the card has none.
+  public var pitches: [String] = []
 
   public init(
-    name: String, king: String, country: String, city: String? = nil, badges: [String: BadgeCount]? = nil
+    name: String, king: String, country: String, city: String? = nil, badges: [String: BadgeCount]? = nil,
+    pitches: [String] = []
   ) {
     self.name = name
     self.king = king
     self.country = country
     self.city = city
     self.badges = badges
+    self.pitches = pitches
   }
 
   public static func of(_ member: JSONNode?) -> MemberCard? {
@@ -546,7 +551,12 @@ public struct MemberCard: Equatable, Sendable {
     else { return nil }
     return MemberCard(
       name: name, king: card["king"]?.string ?? "", country: card["country"]?.string ?? "",
-      city: cityOf(card["city"]), badges: badgesOf(card["badges"]))
+      city: cityOf(card["city"]), badges: badgesOf(card["badges"]), pitches: pitchesOf(card["pitches"]))
+  }
+
+  /// The web's `cardOf` pitches: names of 1 to 80 characters, the first three.
+  static func pitchesOf(_ v: JSONNode?) -> [String] {
+    Array((v?.items ?? []).compactMap { $0.string }.filter { !$0.isEmpty && $0.count <= 80 }.prefix(3))
   }
 
   /// "Göteborg, Sweden": the city and the country; the country alone without a city.

@@ -283,6 +283,19 @@ struct PlayerSheet: View {
           }
           .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 24)
         }
+        // the pitches they play on most (3.0): Open pitches only, from their card
+        if !card.pitches.isEmpty {
+          VStack(alignment: .leading, spacing: 0) {
+            Text(YourPitchesWords.mostTheirs).labelStyle().padding(.bottom, 4)
+            ForEach(Array(card.pitches.enumerated()), id: \.offset) { n, name in
+              Text(name).font(bodyFont(16, .bold)).frame(maxWidth: .infinity, alignment: .leading)
+                .hairlineRow(last: n == card.pitches.count - 1)
+            }
+          }
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier("player-pitches")
+          .padding(.horizontal, 18).padding(.bottom, 24)
+        }
       }
     }
     .accessibilityIdentifier("player-profile")

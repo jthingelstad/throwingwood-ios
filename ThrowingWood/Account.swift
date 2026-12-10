@@ -360,6 +360,7 @@ struct AccountRows: View {
     }
     // the four newest coins and ALL BADGES (the Badges board), while badges are on
     BadgesRow(model: model)
+    PlayedMostRow(model: model)
     Text(AccountText.signedInAs(account.email)).helperText().accessibilityIdentifier("account-email")
     Button(account.card == nil ? AccountText.makeCard : AccountText.editCard) {
       model.accountSheet = .card(first: false)

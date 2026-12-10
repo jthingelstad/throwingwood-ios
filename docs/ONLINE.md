@@ -1187,6 +1187,32 @@ and the PIN row is None or •••• with SHOW / HIDE only on the device that
 name and scene where the engine takes them, `FadedWords` and START A PITCH. The pitch
 display (`PitchDisplay`) still starts its pitch the 2.1 way; it moves with the Apple TV app.
 
+## Your pitches and a pitch's card (3.0)
+
+The web's 1.77.0 (`src/ui/playing-now.js`, `src/ui/pitch-card.js`; docs/MULTIPLAYER.md
+"Your pitches"), word for word (KubbPitch `PitchCard.swift`, the app's `YourPitches.swift`):
+
+- **Your pitches**, signed in, in Playing now after Pitches near me: one list from
+  `GET account/pitches` (`AccountAPI.accountPitches`), the latest game first; faded
+  pitches are not in it. It took the place of 2.1's "Pitches you follow". Each row: the
+  scene's picture, the name (a button that opens the card), YOURS on the ones the player
+  made, the lock on one with a PIN, "Last game <day> · you played <n>" (or "No games yet";
+  the web's `dayWords`), then OPEN, and UNFOLLOW on a followed pitch the player did not
+  make, on a line of their own.
+- **A pitch's card**, a sheet from `GET pitch/<code>` (a 404 is no record, whatever its
+  body): the scene's picture, the name, "<Scene> · <Mode>", "<n> games played here",
+  REGULARS (up to 12; none for a Quick Pitch), OPEN at the sheet's foot. The owner alone
+  (`mine`) sees the PIN's digits ("Only you see it.") and PULL UP STAKES, which asks first
+  ("Pull up stakes on <name>?", KEEP IT the go button), then `DELETE pitch/<code>`: the
+  card says it has faded and the list lets it go at once.
+- **On a profile**: your own (Settings' Account rows) shows PITCHES YOU PLAY ON MOST,
+  your top three by your games there (`plays`, the web's `topPlayed`); another player's
+  whole profile shows PLAYS MOST ON from their card's `pitches` (Open pitches only, names
+  only, up to three, read as the web's `cardOf`). A card without it shows no row.
+- Review hook (simulator only): `PITCH_CARD_REVIEW=list|mine|theirs|stakes` with
+  `REVIEW_ACCOUNT` and `SOCIAL=accounts,pitches` shows the list and the card with invented
+  pitches, no api asked.
+
 ## The PIN
 
 2.1.2 (the Pin board; PROTOCOL.md section 4c; the web's docs/MULTIPLAYER.md "The PIN" and
@@ -1330,7 +1356,7 @@ the words since 2.1.2, Jamie, 2026-12-09: "watch" means watching live; the api's
 and records keep `watch`). Every pitch a signed-in player plays on is followed for them, but the house pitches (Jamie, 2026-12-09;
 the web's API.md "Watching on its own": the api adds the watch from the match's keep or a
 claimed seat, `auto` on the list). FOLLOWING ✓ in the lobby (never on a house pitch) and
-UNFOLLOW in "Pitches you follow" (`WatchingSection`) stop a pitch for good; FOLLOW follows
+UNFOLLOW in Your pitches (3.0, below; 2.1's "Pitches you follow" before it) stop a pitch for good; FOLLOW follows
 it again; signed out, the lobby says "Sign in to follow this pitch." The list is the account's (`account/watch`), at most 50. Alerts are asked
 for after a signed-in player's first finished online match that is not on a house pitch
 (the MatchEnd board's third panel, once a device, `pitch.alertsAsked`): when the player
