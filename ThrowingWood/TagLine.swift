@@ -32,13 +32,13 @@ struct TagLine: View {
           Text(copied ? Tags.copied : Tags.copy).font(bodyFont(14, .bold, relativeTo: .subheadline))
             .underline(true, color: .woodInk).foregroundStyle(Color.woodInk)
             .lineLimit(1).fixedSize()
-            .padding(.horizontal, 4).frame(minWidth: TW.touch, minHeight: 44).contentShape(Rectangle())
+            .padding(.horizontal, 4).frame(minWidth: TW.touch, minHeight: TW.touch).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(copied ? Tags.copied : Tags.copyLabel(shown))
         .accessibilityIdentifier("\(id)-copy")
       }
-      .frame(minHeight: 44)
+      .frame(minHeight: TW.touch)
       .onDisappear { timer?.cancel() }
     }
   }
