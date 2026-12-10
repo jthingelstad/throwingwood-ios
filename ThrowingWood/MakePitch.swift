@@ -21,11 +21,18 @@ extension GameModel {
     }
   }
 
-  /// The record makes pitches here (the web's `recordMaking`).
+  /// The record makes pitches here (the web's `recordMaking`). Asked of the newest
+  /// engine, which every new pitch plays, never the solo session's (a kept 1.13 match
+  /// runs on the older one).
   var recordMaking: Bool {
-    guard account.isOn, socialOn(.pitches), let engine = offline?.engine else { return false }
-    return PitchController.fixesPitch(engine)
+    account.isOn && socialOn(.pitches) && Self.newestFixesPitch
   }
+
+  /// The same for every launch of a build: asked once of a fresh newest engine.
+  private static let newestFixesPitch: Bool = {
+    guard let engine = try? Engine(appVersion: GameModel.version) else { return false }
+    return PitchController.fixesPitch(engine)
+  }()
 
   /// The scene this maker picked last (the lobby's kept options'), Park when none.
   var lastPitchScene: String {
@@ -41,7 +48,11 @@ extension GameModel {
   /// MAKE THE PITCH: the api makes it, then its code is joined as its maker's, carrying
   /// the record's fields and its PIN. Throws the card's own error (MakeWords.said).
   func makePitch(_ making: PitchMaking) async throws {
+    let open = self.making
     let record = try await account.api.makePitch(making)
+    // CANCEL pressed while the api answered: the card is gone, so nothing is joined
+    // (the pitch stays the maker's, in their pitches)
+    guard let open, self.making === open, screen == .makePitch else { return }
     guard let link = PitchLink(record.code) else { throw PitchError("make-failed") }
     // the scene this maker picks first next time
     OnlinePitch.keepScene(making.scene)
