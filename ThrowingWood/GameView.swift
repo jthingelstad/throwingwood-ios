@@ -77,6 +77,7 @@ func displayFont(_ size: CGFloat) -> Font { .custom("LondrinaSolid-Black", size:
 struct GameView: View {
   @State private var model = GameModel()
   @Environment(\.scenePhase) private var phase
+  @Environment(\.dynamicTypeSize) private var typeSize
   var body: some View {
     GeometryReader { geometry in
       ZStack {
@@ -100,9 +101,11 @@ struct GameView: View {
               // the match behind home (Home.swift); under Reduce Motion the still pitch
               if model.homeMoving { HomeBackdrop(match: model.homeMatch).ignoresSafeArea() }
               HomeCard(model: model)
-            case let s where (s == .onlineEntry || s == .onlineGames) && screen(geometry).columns:
+            case let s where (s == .onlineEntry || s == .onlineGames) && screen(geometry).columns
+              && !typeSize.isAccessibilitySize:
               // a window at least 1100 by 600: Play online and your online games stand
-              // beside the menu on the home itself (Home.swift, HomeOnline)
+              // beside the menu on the home itself (Home.swift, HomeOnline); at an
+              // accessibility text size the home is one column, so they keep their cards
               if model.homeMoving { HomeBackdrop(match: model.homeMatch).ignoresSafeArea() }
               HomeCard(model: model)
             case .options: MatchOptionsCard(model: model)
