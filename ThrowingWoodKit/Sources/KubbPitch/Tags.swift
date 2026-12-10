@@ -30,6 +30,14 @@ public enum Tags {
     code(tag).map { URL(string: "https://\(PitchEndpoints.linkHost)/t/\($0)")! }
   }
 
+  /// A tag's page on the game's host as `PitchEndpoints.game` gives it (this machine's on
+  /// a simulator): where WATCH plays a kept game's replay, in the web's page, until the app
+  /// has a replay viewer of its own.
+  public static func page(_ tag: String?, on origin: URL = PitchEndpoints.game) -> URL? {
+    let base = origin.absoluteString.hasSuffix("/") ? String(origin.absoluteString.dropLast()) : origin.absoluteString
+    return code(tag).map { URL(string: "\(base)/t/\($0)")! }
+  }
+
   /// The tag line's words (the web's `TAG_LINE_TEXT`).
   public static let copy = "COPY"
   public static let copied = "COPIED"

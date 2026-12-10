@@ -141,8 +141,12 @@ struct YourPitchesSection: View {
 struct PitchCardSheet: View {
   @Bindable var model: GameModel
   let code: String
+  /// A card already had (a tag's answer, 3.0): shown as it is, nothing asked. Its foot is
+  /// JOIN for `joinCode` (an Open pitch that has not faded), else nothing.
+  var given: PitchRecord? = nil
+  var joinCode: String? = nil
   /// The pitch has faded (pulled up here): the list lets it go.
-  let faded: (String) -> Void
+  var faded: (String) -> Void = { _ in }
   let close: () -> Void
 
   private enum Stage: Equatable {
@@ -244,7 +248,11 @@ struct PitchCardSheet: View {
           ForEach(Array(p.players.enumerated()), id: \.offset) { n, r in
             HStack(spacing: 10) {
               AvatarPicture(king: r.king, size: 32).accessibilityHidden(true)
-              Text(r.name).font(bodyFont(16, .bold))
+              VStack(alignment: .leading, spacing: 0) {
+                Text(r.name).font(bodyFont(16, .bold))
+                // a regular's tag, where the answer carries one (a tag's page)
+                TagLine(tag: r.tag, id: "tag-page-regular-tag")
+              }
               Spacer(minLength: 4)
               Text(PitchCardWords.regularGames(r.games)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
             }
@@ -260,7 +268,22 @@ struct PitchCardSheet: View {
   /// OPEN, and the owner's PULL UP STAKES: kept at the sheet's foot, in reach at half
   /// height however many regulars there are. A faded pitch has neither.
   @ViewBuilder private var foot: some View {
-    if case .shown(let p, _) = stage, p.faded == nil {
+    if given != nil {
+      if let joinCode {
+        HStack(spacing: 12) {
+          Spacer(minLength: 0)
+          Button { open(joinCode) } label: { Text(TagWords.join).frame(minWidth: 120) }
+            .buttonStyle(WoodButton(accent: true))
+            .accessibilityIdentifier("tag-page-join")
+        }
+        .padding(.horizontal, 18).padding(.vertical, 10)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+          Color.woodPaper.ignoresSafeArea(edges: .bottom).overlay(alignment: .top) { Rule() }
+        }
+      }
+    } else if case .shown(let p, _) = stage, p.faded == nil {
       HStack(spacing: 12) {
         if p.mine {
           QuietButton(PitchCardWords.stakes) {
@@ -304,6 +327,10 @@ struct PitchCardSheet: View {
   }
 
   private func load() async {
+    if let given {
+      stage = .shown(given, said: nil)
+      return
+    }
     stage = .loading
     #if targetEnvironment(simulator)
       if let review = PitchCardReview.record(code) {
