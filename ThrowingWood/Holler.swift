@@ -14,6 +14,10 @@ import SwiftUI
 //                               everyone but the next thrower. A tap sends one; the row goes.
 //   HollerPops                  a holler pops at the top with its sender's name; an emoji
 //                               also floats up and fades. No list under the rail.
+//   CrowdLineView               the watchers' hollers (the crowd hollers, frame 5): one line
+//                               at the head of the pops, "👀 CROWD Jolly Pine: HOLY COW! ·
+//                               Witty Elm 🎉 · 2 watching", never a pop over the players'
+//                               names. A watcher on a revision 3 pitch hollers too.
 //
 // The lists are `Holler` (KubbPitch), the web's /hollers.json; nothing else is ever sent or
 // drawn.
@@ -23,13 +27,15 @@ import SwiftUI
 @MainActor protocol HollerSource: AnyObject {
   /// The hollers popped at the top, newest last.
   var pops: [ShownHoller] { get }
+  /// The watchers' hollers, at the head of the pops.
+  var crowd: CrowdLine { get }
+  /// The pops and the Crowd line are drawn (hollers on), on every screen, a watcher's too.
+  var popsShown: Bool { get }
   /// The moment row's offer, or nil.
   var moment: MomentOffer? { get }
   var observing: Bool { get }
-  /// HOLLER may be shown at all (a member with hollers on).
+  /// HOLLER may be shown at all (a player, or a watcher who may holler, with hollers on).
   var hollerShown: Bool { get }
-  /// The hollers heard are popped (a watcher's too).
-  var popsShown: Bool { get }
   /// This device aims: quiet (no HOLLER, no sheet, no moment row).
   var aiming: Bool { get }
   func shout(_ piece: Holler.Piece)
@@ -51,7 +57,8 @@ enum HollerWords {
   static let setting = "Hollers"
 }
 
-/// HOLLER: opens the sheet. An observer has none (the web's docs/OBSERVER.md): it watches.
+/// HOLLER: opens the sheet. A watcher has it only on a revision 3 pitch that takes the
+/// crowd's hollers (the web's docs/OBSERVER.md).
 struct HollerButton: View {
   let model: GameModel
   /// On a wide screen it keeps to SHOUT's old frame (`WideLayout.shoutSize`), which the
@@ -268,9 +275,17 @@ struct HollerPops: View {
   let source: any HollerSource
   /// The review's pictures hold an emoji part way up instead of letting it go.
   var still = false
+  /// The Crowd line at the start of the strip (upright, left of the minimap), else centred.
+  var crowdLeading = false
   var body: some View {
     let pops = source.pops
+    let crowd = source.crowd
     VStack(spacing: 4) {
+      if !crowd.isEmpty {
+        CrowdLineView(crowd: crowd)
+          .frame(maxWidth: .infinity, alignment: crowdLeading ? .leading : .center)
+          .transition(.opacity)
+      }
       ForEach(pops) { s in
         // the name beside the holler, or over it where the room is narrow
         ViewThatFits(in: .horizontal) {
@@ -288,6 +303,7 @@ struct HollerPops: View {
     }
     .frame(maxWidth: 420)
     .animation(.easeOut(duration: 0.18), value: pops.map(\.id))
+    .animation(.easeOut(duration: 0.18), value: crowd.isEmpty)
     .overlay(alignment: .bottom) {
       ZStack {
         ForEach(pops.filter(\.piece.isEmoji)) { s in
@@ -315,6 +331,29 @@ struct HollerPops: View {
       Text(s.piece.text).font(displayFont(20, relativeTo: .headline)).foregroundStyle(Color.woodInk)
         .lineLimit(1).minimumScaleFactor(0.7)
     }
+  }
+}
+
+/// The Crowd line (the web's .crowd-line): 👀, CROWD, then the watchers' newest two hollers
+/// and how many watch, in one line on a paper pill. It wraps (up to three lines where the
+/// strip is narrow, beside HOLLER) rather than cut a name.
+struct CrowdLineView: View {
+  let crowd: CrowdLine
+  var body: some View {
+    (Text("👀 ") + Text(Holler.crowdWord.uppercased()).tracking(14 * 0.06).foregroundStyle(Color.woodMuted)
+      + Text(" " + crowd.text))
+      .font(bodyFont(14, .bold, relativeTo: .footnote))
+      .foregroundStyle(Color.woodInk)
+      .multilineTextAlignment(.center)
+      .lineLimit(3)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.horizontal, 10).padding(.vertical, 3)
+      .background(Color.woodPaper.opacity(0.88), in: RoundedRectangle(cornerRadius: 12))
+      .shadow(color: Color.woodInk.opacity(0.18), radius: 2, x: 0, y: 1)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(crowd.spoken)
+      .accessibilityAddTraits(.updatesFrequently)
+      .accessibilityIdentifier("crowd-line")
   }
 }
 
@@ -348,18 +387,35 @@ private struct HollerFloat: View {
   /// The review pictures' hollers with no pitch server, over a solo match drawn as a
   /// pitch's, only invented names (MATCH_REVIEW "holler" opens the sheet, "hollered" shows
   /// a phrase and an emoji popped, "hollermoment" the moment row after a kubb down,
-  /// "hollerquiet" the aimer's quiet screen with its own holler popped). Sending shows the
-  /// holler as the pitch would.
+  /// "hollerquiet" the aimer's quiet screen with its own holler popped, "crowdaim" the
+  /// Crowd line over the aimer's screen, "crowdwatch" a watcher's screen with the Crowd
+  /// line and the king's moment row). Sending shows the holler as the pitch would.
   @MainActor @Observable final class ReviewHoller: HollerSource {
     private(set) var pops: [ShownHoller] = []
     private(set) var moment: MomentOffer?
-    let observing = false
+    private(set) var crowd = CrowdLine()
+    let observing: Bool
     let hollerShown = true
     let popsShown = true
     let aiming: Bool
     private var serial = 0
     init(mode: String) {
-      aiming = mode == "hollerquiet"
+      aiming = mode == "hollerquiet" || mode == "crowdaim"
+      observing = mode == "crowdwatch"
+      // the Crowd line: two watchers' hollers and how many watch, on a player's screen
+      // while they aim ("crowdaim") and on a watcher's with the king's moment row
+      // ("crowdwatch")
+      if mode == "crowdaim" || mode == "crowdwatch" {
+        let far = Int(Date().timeIntervalSince1970 * 1000) + 3_600_000
+        crowd.add(CrowdLine.Said(name: "Jolly Pine", piece: .phrase("HOLY COW!"), from: "Jolly Pine", at: far))
+        crowd.add(CrowdLine.Said(name: "Witty Elm", piece: .emoji("🎉"), from: "Witty Elm", at: far))
+        crowd.watching = 2
+      }
+      if mode == "crowdwatch" {
+        moment = MomentOffer(
+          kind: .king, kicker: Holler.kicker(.king, thrower: "Stormy Cedar"), items: Holler.moment(.king),
+          until: Int(Date().timeIntervalSince1970 * 1000) + 3_600_000)
+      }
       if mode == "hollered" {
         pop("Brave Birch", .phrase("NICE STICK!"))
         pop("Salty Moss", .emoji("🔥"))
@@ -377,7 +433,13 @@ private struct HollerFloat: View {
       pops.append(ShownHoller(name: name, piece: piece, from: name, id: serial))
       if pops.count > OnlinePitch.popsMost { pops.removeFirst() }
     }
-    func shout(_ piece: Holler.Piece) { pop("Witty Elm", piece) }
+    func shout(_ piece: Holler.Piece) {
+      if observing {
+        crowd.add(CrowdLine.Said(name: "Witty Elm", piece: piece, from: "Witty Elm", at: Int(Date().timeIntervalSince1970 * 1000) + 3_600_000))
+      } else {
+        pop("Witty Elm", piece)
+      }
+    }
     func sendMoment(_ piece: Holler.Piece) {
       moment = nil
       shout(piece)

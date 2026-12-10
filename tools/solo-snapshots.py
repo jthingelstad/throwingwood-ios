@@ -37,6 +37,9 @@ MODES = {
     "report": "aim", "feedback": "aim", "painted": "aim", "holler": "aim", "hollered": "aim",
     # the Hollers board: the moment row, and this device aiming (no HOLLER, pops held)
     "hollermoment": "aim", "hollerquiet": "aim",
+    # the crowd hollers: the Crowd line over the aimer's screen, and a watcher's screen with
+    # it and the king's moment row
+    "crowdaim": "aim", "crowdwatch": "aim",
 }
 # Shots that belong to one scene: taken in that scene's run (--scene), and only there.
 SCENE_OWN = {
@@ -45,7 +48,7 @@ SCENE_OWN = {
 }
 ON_REQUEST = {s for shots in SCENE_OWN.values() for s in shots}
 # one moment of a watched raise, and the verdict over the next aim: asked for by name
-ON_REQUEST |= {"raisetip", "verdictaim", "report", "feedback", "painted", "holler", "hollered", "hollermoment", "hollerquiet"}
+ON_REQUEST |= {"raisetip", "verdictaim", "report", "feedback", "painted", "holler", "hollered", "hollermoment", "hollerquiet", "crowdaim", "crowdwatch"}
 # A run in a scene (--scene, no --only) takes the screens a scene changes, not every
 # fixture: its tile chosen, its skin on the cards and plates, its world in play.
 SCENE_SHOTS = [

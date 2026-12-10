@@ -601,6 +601,9 @@ import UIKit
           case "settings", "matchsettings": model.screen == .settings
           case "practicemenu": model.screen == .practiceMenu
           case "aim", "nudge", "coach", "coachslow": model.screen == .match && pitch.canAim
+          // the Hollers board's pictures over the aim (ReviewHoller)
+          case "holler", "hollered", "hollermoment", "hollerquiet", "crowdaim", "crowdwatch":
+            model.screen == .match && pitch.canAim
           case "drivearc", "drivemeter": reviewReady && pitch.canAim
           case "drivearcopen": reviewReady && pitch.plan
           case "drivecaption": reviewReady && pitch.held == .arc
