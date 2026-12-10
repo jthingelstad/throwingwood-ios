@@ -35,14 +35,24 @@ private func quick() -> PitchClient.Timing {
 }
 
 /// A 2.1 phone: revision 3 (a guest's, no card).
-@MainActor private func phone(_ fake: FakePitch, _ id: String, name: String, create: Bool, observe: Bool = false)
+@MainActor private func phone(
+  _ fake: FakePitch, _ id: String, name: String, create: Bool, observe: Bool = false, madePin: String? = nil
+)
   throws -> OnlinePitch
 {
   try OnlinePitch(
     url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)).observing(observe), create: create,
     name: name, appVersion: "0.0-test", store: PinID(id), observerStore: PinID(id), timing: quick(),
     defaults: UserDefaults(suiteName: "pin-\(UUID().uuidString)")!, factory: fake.factory,
-    cards: PitchCards(current: { nil }, renew: { nil }))
+    cards: PitchCards(current: { nil }, renew: { nil }),
+    made: madePin.map { _ in PitchMade(scene: "day", open: false, name: nil) }, madePin: madePin)
+}
+
+/// 3.0: a pitch made through the api with a PIN (the pitch record): the pitch server holds
+/// it from the start, and its maker carries it.
+@MainActor private func maker(_ fake: FakePitch, _ id: String, name: String, pin: String = "4071") throws -> OnlinePitch {
+  fake.pin = pin
+  return try phone(fake, id, name: name, create: true, madePin: pin)
 }
 
 @MainActor private func type(_ gate: PinGate, _ digits: String) {
@@ -50,20 +60,18 @@ private func quick() -> PitchClient.Timing {
 }
 
 @Suite @MainActor struct PinGateTests {
-  /// The web's finding-client test, on two phones: the host sets 4071, someone new is
-  /// asked naming the host, 1111 is wrong with the digits kept, 4071 joins, the joiner is
-  /// told without the digits, and CLEAR clears it for both.
+  /// The web's finding-client test, on two phones: the pitch is made with 4071, someone
+  /// new is asked naming the host, 1111 is wrong with the digits kept, 4071 joins, the
+  /// joiner is told without the digits, and nobody changes it in the lobby (3.0: the PIN
+  /// is the record's).
   @Test func theHostSetsOneAndSomeoneNewIsAsked() async throws {
     let fake = FakePitch(code: "k7mpq2rstwxy")
-    let host = try phone(fake, "Member_Host1", name: "Mighty Maple", create: true)
+    let host = try maker(fake, "Member_Host1", name: "Mighty Maple")
     defer { host.close() }
     host.connect()
-    try await soon { host.stage == .lobby && host.isHost }
-    // the host's row: empty, the "leave it empty" note
-    #expect(host.pinRowNote == PinWords.rowNoteOff && host.shownPinDigits == nil)
-    #expect(host.setPin("4071"))
-    try await soon { host.pinOn }
-    #expect(host.shownPinDigits == "4071" && host.pinRowNote == PinWords.rowNoteOn)
+    try await soon { host.stage == .lobby && host.isHost && host.pinOn }
+    // the maker's row: its digits, behind SHOW
+    #expect(host.shownPinDigits == "4071" && host.pinRowNote == PinWords.fixedNoteOn)
 
     let guest = try phone(fake, "Member_Guest1", name: "Bold Birch", create: false)
     defer { guest.close() }
@@ -97,11 +105,18 @@ private func quick() -> PitchClient.Timing {
     // the joiner is told, never shown the digits
     #expect(guest.pinRowNote == PinWords.rowHas && guest.shownPinDigits == nil)
     #expect(!guest.setPin("1234"), "not the host's")
+    // nobody clears or changes it here
+    #expect(!host.setPin(nil) && !host.setPin("1234") && fake.pin == "4071")
+  }
 
-    // CLEAR: the pitch has none, for both
-    #expect(host.setPin(nil))
-    try await soon { !host.pinOn && !guest.pinOn }
-    #expect(host.pinRowNote == PinWords.rowNoteOff && guest.pinRowNote == nil)
+  /// The read-only row's notes (3.0, the web's pin.js `update`).
+  @Test func theFixedRowsWords() {
+    #expect(PinWords.fixedRowNote(host: true, on: false, mine: nil) == "Anyone with the link gets in.")
+    #expect(PinWords.fixedRowNote(host: true, on: true, mine: "4071") == "Anyone new needs the link and this PIN.")
+    #expect(
+      PinWords.fixedRowNote(host: true, on: true, mine: nil)
+        == "This pitch has a PIN. Only the device that set it can show it.")
+    #expect(PinWords.fixedRowNote(host: false, on: true, mine: nil) == PinWords.rowHas)
   }
 
   /// A key pressed while the pitch answers never turns JOIN back on (Codex on #229).
@@ -125,12 +140,10 @@ private func quick() -> PitchClient.Timing {
   /// never shown on the gate, which says "the host" instead (Codex on #229).
   @Test func aNameTheEngineDoesNotTakeIsNotShown() async throws {
     let fake = FakePitch(code: "k7mpq2rstwxz")
-    let host = try phone(fake, "Member_Host2", name: "Mighty Maple", create: true)
+    let host = try maker(fake, "Member_Host2", name: "Mighty Maple")
     defer { host.close() }
     host.connect()
-    try await soon { host.stage == .lobby && host.isHost }
-    #expect(host.setPin("4071"))
-    try await soon { host.pinOn }
+    try await soon { host.stage == .lobby && host.isHost && host.pinOn }
     // as a build that sent any name would leave it on the pitch
     let id = host.pitch.you
     let me = (fake.members[id]?.me ?? []).map { $0.0 == "name" ? ("name", JS.string("visit example dot com")) : $0 }
@@ -144,26 +157,22 @@ private func quick() -> PitchClient.Timing {
     #expect(PinWords.wrong(gate.host) == "That's not the PIN. Check with the host.")
   }
 
-  /// The host's digits go when another member sets a new PIN, and after a reconnect (a
-  /// PIN set meanwhile would not be known here); the row then says the pitch has one.
+  /// The maker's digits stay through a reconnect (the record's PIN does not change), and
+  /// go if the pitch ever says someone else set one; the row then says the pitch has one.
   @Test func theHostsDigitsAreForgottenWhenNotKnownToBeThePitchs() async throws {
     let fake = FakePitch(code: "k7mpq2rstwxz")
-    let host = try phone(fake, "Member_Host1", name: "Mighty Maple", create: true)
+    let host = try maker(fake, "Member_Host1", name: "Mighty Maple")
     defer { host.close() }
     host.connect()
-    try await soon { host.stage == .lobby && host.isHost }
-    #expect(host.setPin("4071"))
-    try await soon { host.shownPinDigits == "4071" }
-    // another member (a host after this one) set a new PIN
-    fake.live.first?.push(#"{"t":"pin","pin":true,"by":"Someone_Else1","ts":1}"#)
-    try await soon { host.shownPinDigits == nil }
-    #expect(host.pinOn && host.pinRowNote == PinWords.rowHasHost)
-    // set again here, then back after a drop
-    #expect(host.setPin("5555"))
-    try await soon { host.shownPinDigits == "5555" }
+    try await soon { host.stage == .lobby && host.isHost && host.shownPinDigits == "4071" }
     fake.dropAll()
     try await soon { fake.live.count == 1 && host.stage == .lobby && host.pitch.status == .open }
-    #expect(host.shownPinDigits == nil && host.pinOn && host.pinRowNote == PinWords.rowHasHost)
+    #expect(host.shownPinDigits == "4071" && host.pinRowNote == PinWords.fixedNoteOn)
+    #expect(fake.links.last?.sent("join").first?["pin"]?.string == "4071", "carried again")
+    // the pitch says another member set a new PIN
+    fake.live.first?.push(#"{"t":"pin","pin":true,"by":"Someone_Else1","ts":1}"#)
+    try await soon { host.shownPinDigits == nil }
+    #expect(host.pinOn && host.pinRowNote == PinWords.fixedHasHost)
   }
 
   /// A member already on the pitch is never asked; a watcher is asked as a player is.
@@ -177,7 +186,9 @@ private func quick() -> PitchClient.Timing {
     defer { guest.close() }
     guest.connect()
     try await soon { guest.stage == .lobby }
-    #expect(host.setPin("4071"))
+    // set on the pitch while both are on it (the pitch server's PIN; the lobby has no row
+    // that sets one since 3.0)
+    #expect(host.pitch.setPin("4071"))
     try await soon { guest.pinOn }
     let you = guest.pitch.you
     fake.links(of: you).last?.drop()

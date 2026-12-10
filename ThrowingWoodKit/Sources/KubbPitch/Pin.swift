@@ -83,6 +83,18 @@ public enum PinWords {
   /// The lobby row's note, as the web's `pinRow.update()` picks it; nil when the row is
   /// not shown (not the host, and the pitch has no PIN). `mine`: the digits this device
   /// set, shown only once the pitch says it has a PIN.
+  /// 3.0, a pitch whose PIN is its record's (the web's pin.js read-only row, since the
+  /// PIN is set when the pitch is made): None or ••••, SHOW and HIDE only on the device
+  /// that made it, and these notes.
+  public static let show = "SHOW"
+  public static let hide = "HIDE"
+  public static let hidden = "••••"
+  public static let fixedNoteNone = "Anyone with the link gets in."
+  public static let fixedNoteOn = "Anyone new needs the link and this PIN."
+  public static let fixedHasHost = "This pitch has a PIN. Only the device that set it can show it."
+  public static func fixedRowNote(host: Bool, on: Bool, mine: String?) -> String {
+    !on ? fixedNoteNone : mine != nil ? fixedNoteOn : host ? fixedHasHost : rowHas
+  }
   public static func rowNote(host: Bool, on: Bool, mine: String?) -> String? {
     if !host { return on ? rowHas : nil }
     if mine != nil { return rowNoteOn }

@@ -18,7 +18,9 @@ struct PinRow: View {
   var body: some View {
     if let note = online.pinRowNote {
       VStack(alignment: .leading, spacing: 8) {
-        if online.isHost {
+        if online.pitchFixed {
+          FixedPinValue(online: online)
+        } else if online.isHost {
           (Text(PinWords.rowTitle) + Text(" " + PinWords.optional).foregroundStyle(Color.woodMuted))
             .labelStyle()
             .accessibilityLabel("\(PinWords.rowTitle), optional")
@@ -67,6 +69,28 @@ struct PinRow: View {
     typing = false
     digits = ""
     if online.pinOn { online.setPin(nil) }
+  }
+}
+
+/// 3.0, a pitch whose PIN is its record's (the web's pin.js read-only row): "PIN to get
+/// in", None or ••••, and SHOW / HIDE only on the device that made the pitch.
+private struct FixedPinValue: View {
+  let online: OnlinePitch
+  @State private var shown = false
+  var body: some View {
+    let mine = online.shownPinDigits
+    FormRow(PinWords.rowTitle) { _ in
+      HStack(spacing: 10) {
+        Text(!online.pinOn ? PinWords.none : (mine != nil && shown) ? mine! : PinWords.hidden)
+          .font(bodyFont(15, .bold))
+          .accessibilityIdentifier("pin-value")
+        if mine != nil {
+          QuietButton(shown ? PinWords.hide : PinWords.show) { shown.toggle() }
+            .accessibilityIdentifier("pin-show")
+        }
+      }
+    }
+    .onChange(of: mine) { _, now in if now == nil { shown = false } }
   }
 }
 

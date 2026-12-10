@@ -270,15 +270,17 @@ public enum AccountCookie {
   /// answer read as `call` reads it.
   @discardableResult
   public func send(
-    _ path: String, method: String = "GET", query: [URLQueryItem] = [], body: JS? = nil
+    _ path: String, method: String = "GET", query: [URLQueryItem] = [], body: JS? = nil, notFound: String? = nil
   ) async throws -> JSONNode {
-    try await call(request(path, method: method, query: query, body: body))
+    try await call(request(path, method: method, query: query, body: body), notFound: notFound)
   }
 
   /// One call: the session the answer sets or clears is kept, a refusal throws its code,
   /// and a 2xx answer with no body (204) is an empty object.
   @discardableResult
-  func call(_ request: URLRequest) async throws -> JSONNode {
+  /// `notFound`: a 404 throws this code whatever its body (a code the api has no answer
+  /// for may be answered by CloudFront's HTML: API.md "The pitch record").
+  func call(_ request: URLRequest, notFound: String? = nil) async throws -> JSONNode {
     let data: Data
     let response: URLResponse
     do {
@@ -297,6 +299,7 @@ public enum AccountCookie {
     case .cleared?: session.clear()
     case nil: break
     }
+    if status == 404, let notFound { throw PitchError(notFound) }
     let text = String(decoding: data, as: UTF8.self)
     let node = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : try? JSONNode.parse(text)
     if let code = node?["error"]?.string {

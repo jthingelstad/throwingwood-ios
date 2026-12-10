@@ -1,0 +1,101 @@
+import Foundation
+import Testing
+
+@testable import KubbPitch
+
+/// The pitch record (3.0; the web's backend/api/API.md "The pitch record", src/net/finding.js
+/// and pitch.js `pitchBody` / `makeError`, PROTOCOL.md 4d): the api makes a pitch before
+/// anyone joins it, the maker carries its PIN, and a faded pitch is refused for good.
+@Suite @MainActor struct PitchRecordTests {
+  let base = URL(string: "http://127.0.0.1:8798/api/")!
+  static let record =
+    #"{"code":"abcdefghjkmnpq","name":"Kelp Cove","scene":"beach","mode":"nearby","open":true,"quick":false,"listed":true,"pin":true,"pinCode":"4071","point":{"lat":44.99,"lon":-93.27},"made":1765400000000,"last":null,"games":3,"regulars":2,"faded":null,"mine":true}"#
+
+  @Test func aRecordIsRead() throws {
+    let r = try #require(PitchRecord.read(try JSONNode.parse(Self.record)))
+    #expect(r.code == "abcdefghjkmnpq" && r.name == "Kelp Cove" && r.scene == "beach")
+    #expect(r.mode == .nearby && r.open == true && r.listed && r.pin && r.mine && !r.quick)
+    #expect(r.pinCode == "4071" && r.point == PitchPoint(lat: 44.99, lon: -93.27))
+    #expect(r.made == 1_765_400_000_000 && r.last == nil && r.faded == nil && r.games == 3 && r.regulars == 2)
+    #expect(PitchRecord.read(try JSONNode.parse(#"{"code":"BAD"}"#)) == nil, "not a pitch code")
+    let thin = try #require(PitchRecord.read(try JSONNode.parse(#"{"code":"abcdefghjkmn","pinCode":"40a1","mode":"x"}"#)))
+    #expect(thin.pinCode == nil && thin.mode == nil && thin.open == nil && thin.name == nil)
+  }
+
+  /// The web's `pitchBody`: a Quick Pitch is its name and scene; a lasting one its mode, a
+  /// point only when nearby, a PIN only when given.
+  @Test func theBodyIsTheWebs() throws {
+    let point = try #require(PitchPoint(lat: 44.99, lon: -93.27))
+    #expect(
+      PitchMaking(name: "Kelp Cove", scene: "beach", mode: .nearby, pin: "4071", point: point, quick: true).body.json.text
+        == #"{"name":"Kelp Cove","scene":"beach","quick":true}"#)
+    #expect(
+      PitchMaking(name: "Kelp Cove", scene: "beach", mode: .open, pin: nil, point: point).body.json.text
+        == #"{"name":"Kelp Cove","scene":"beach","mode":"open"}"#)
+    #expect(
+      PitchMaking(name: nil, scene: "night", mode: .nearby, pin: "4071", point: point).body.json.text
+        == #"{"name":null,"scene":"night","mode":"nearby","point":{"lat":44.99,"lon":-93.27},"pin":"4071"}"#)
+  }
+
+  /// The web's `makeError`, and what the card says.
+  @Test func refusalsAreTheCardsWords() {
+    let code = { (c: String) in MakeWords.error(PitchError(c)).code }
+    #expect(code("bad-name") == "bad-name" && code("bad-point") == "bad-point" && code("slow-down") == "slow-down")
+    #expect(code("bad-pin") == "bad-pin" && code("signed-out") == "make-signed-out")
+    #expect(code("bad-scene") == "make-failed" && code("unexpected-reply") == "make-failed")
+    #expect(MakeWords.said(PitchError("make-signed-out")) == "You were signed out. Sign in again to make this pitch.")
+    #expect(MakeWords.said(PitchError("slow-down")) == "Lots of new pitches from here just now. Wait a while and try again.")
+    #expect(MakeWords.said(PitchError("make-failed")) == "Couldn't make the pitch. Try again.")
+    #expect(MakeWords.said(URLError(.notConnectedToInternet)) == MakeWords.failed)
+    #expect(FadedWords.title == "This pitch has faded.")
+  }
+
+  @Test func theApiMakesReadsListsAndPullsUp() async throws {
+    let fake = FakeAccountAPI()
+    fake.answers["POST /api/pitches"] = .init(status: 201, body: #"{"pitch":"# + Self.record + "}")
+    fake.answers["GET /api/pitch/abcdefghjkmnpq"] = .init(
+      body: #"{"pitch":"# + Self.record + #","players":[]}"#)
+    // a code with no record: CloudFront's HTML, read by its status alone
+    fake.answers["GET /api/pitch/zzzzzzzzzzzz"] = .init(status: 404, body: "<html>Not here</html>")
+    fake.answers["GET /api/account/pitches"] = .init(
+      body: #"{"pitches":[{"code":"abcdefghjkmnpq","name":"Kelp Cove","played":true,"followed":false,"mine":true,"plays":4},{"code":"BAD"}]}"#)
+    fake.answers["DELETE /api/pitch/abcdefghjkmnpq"] = .init(status: 204, body: "")
+    let api = AccountAPI(base: base, appVersion: "3.0.0", session: MemoryAccountSession(), fetch: fake.fetch)
+    let made = try await api.makePitch(PitchMaking(name: "Kelp Cove", scene: "beach", mode: .open))
+    #expect(made.code == "abcdefghjkmnpq" && fake.requests[0].httpMethod == "POST")
+    #expect(try fake.body(0)["mode"]?.string == "open")
+    #expect(try await api.pitchRecord(code: "abcdefghjkmnpq")?.name == "Kelp Cove")
+    #expect(try await api.pitchRecord(code: "zzzzzzzzzzzz") == nil)
+    let mine = try await api.accountPitches()
+    #expect(mine.map(\.code) == ["abcdefghjkmnpq"] && mine[0].played && mine[0].plays == 4)
+    try await api.pullUpStakes(code: "abcdefghjkmnpq")
+    #expect(fake.requests.last?.httpMethod == "DELETE")
+  }
+
+  @Test func aMadePitchsPinIsCarriedFromTheFirstJoin() async throws {
+    let fake = FakePitch()
+    fake.pin = "4071"  // the record's PIN, written by the pitch server
+    let maker = try makeClient(fake.factory, store: MemoryID("Member_Maker1"))
+    defer { maker.close() }
+    maker.speaksCards = true
+    maker.carryPin("4071")
+    var asked = false
+    maker.observe { if case .pinAsk = $0 { asked = true } }
+    maker.connect()
+    try await maker.ready()
+    #expect(!asked && maker.pinOn)
+    #expect(fake.links.first?.sent("join").first?["pin"]?.string == "4071")
+  }
+
+  @Test func aFadedPitchIsRefusedForGood() async throws {
+    let fake = FakePitch()
+    fake.faded = ("Kelp Cove", "beach")
+    let c = try makeClient(fake.factory, store: MemoryID("Member_Late1"))
+    defer { c.close() }
+    c.speaksCards = true
+    c.connect()
+    try await eventually { c.status == .closed }
+    #expect(c.faded?.name == "Kelp Cove" && c.faded?.scene == "beach")
+    #expect(fake.links.count == 1, "never tried again")
+  }
+}

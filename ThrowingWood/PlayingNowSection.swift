@@ -108,7 +108,7 @@ struct PlayingNowSection: View {
     if empty {
       // nobody on a pitch to join or watch: the house pitches above still show
       Text(PlayingNow.nobodyOn).font(bodyFont(15)).fixedSize(horizontal: false, vertical: true)
-      Button(PlayingNow.startPitch) { model.enter(.fresh(), create: true) }.buttonStyle(WoodButton(accent: true))
+      Button(PlayingNow.startPitch) { model.startPitch() }.buttonStyle(WoodButton(accent: true))
     } else if let join = list.join {
       Text(PlayingNow.joinTitle).font(displayFont(22, relativeTo: .title3))
       if join.isEmpty { Text(PlayingNow.joinNone).font(.subheadline) }
@@ -147,7 +147,7 @@ struct PlayingNowSection: View {
     if !nearSaid.isEmpty { Text(nearSaid).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
     if nearSaid == PlaceWords.nearNone {
       // the States board's way on: a pitch of your own, then set its place
-      Button(PlayingNow.startPitch) { model.enter(.fresh(), create: true) }.buttonStyle(WoodButton())
+      Button(PlayingNow.startPitch) { model.startPitch() }.buttonStyle(WoodButton())
     }
     if here == nil {
       Button(PlaceWords.nearUse) { useHere() }.buttonStyle(WoodButton()).disabled(locating)
