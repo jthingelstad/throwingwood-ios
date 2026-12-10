@@ -143,6 +143,32 @@ import Testing
     #expect(!sentNames(fake, "Native_Member").contains(Self.themed))
   }
 
+  /// (3.0) A typed card name goes on the pitch as it is while every member takes typed
+  /// names, and as the engine's generated stand-in once a member carries only an older
+  /// engine (PROTOCOL.md 6b; the web's typedSafe and pitchSafeName).
+  @Test func aTypedCardNameGoesOnlyWhereEveryMemberTakesIt() async throws {
+    let fake = FakePitch()
+    let p = try await player(fake, "Native_Member", engines: shelf())
+    defer { p.close() }
+    let typed = "Sunny Sam"
+    #expect(!p.names.passes(.player, typed))
+    try p.setMe(name: "Mighty Maple")
+    try await p.joinTeam("A")
+    p.cardName = typed
+    #expect(p.typedSafe())
+    try await eventually { sentNames(fake, "Native_Member").last == typed }
+    let stand = p.names.classic(.player, typed)
+    #expect(stand != typed && p.names.passes(.player, stand))
+    let old = try await seat(
+      p, fake, "Guest_Old",
+      me: [("name", .string("Lucky Larch")), ("engine", .string(Self.old + "+engines")), ("engines", .array([.string(Self.old)]))],
+      side: "B")
+    defer { old.close() }
+    try p.announce()
+    #expect(!p.typedSafe())
+    try await eventually { sentNames(fake, "Native_Member").last == stand }
+  }
+
   /// A match on the older engine takes every player's and team's name in classic words,
   /// whatever a member last sent (the web's classicLineup).
   @Test func aMatchOnTheOlderEngineTakesClassicNames() async throws {

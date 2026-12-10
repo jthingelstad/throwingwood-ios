@@ -71,6 +71,10 @@ extension GameModel {
   var mode: PitchVisibility = .invite
   var pin = ""
   var point: PitchPoint?
+  /// (3.0, `social.typedNames`) a lasting pitch's typed name, and whether it shows in
+  /// place of the spun one.
+  var typed: TypedNameModel?
+  var typing = false
   init(scene: String) { self.scene = scene }
 }
 
@@ -122,7 +126,10 @@ struct MakePitchCard: View {
         .accessibilityIdentifier("make-pitch-go")
       }
     }
-    .onAppear { if state.name == nil { spin() } }
+    .onAppear {
+      if state.name == nil { spin() }
+      readyTyped()
+    }
   }
 
   // MARK: - The scene and its name
@@ -153,14 +160,30 @@ struct MakePitchCard: View {
     }
     if let name = state.name {
       FormRow(MakeWords.name) { _ in
-        HStack(spacing: 8) {
-          Text(name).font(displayFont(22, relativeTo: .title3)).accessibilityIdentifier("make-pitch-name")
-          Spacer(minLength: 4)
-          Button(MakeWords.shuffle) { spin() }.buttonStyle(WoodButton())
-            .accessibilityIdentifier("make-pitch-shuffle")
+        if typingName, let typed = state.typed {
+          TypedNameField(model: typed, label: MakeWords.name, id: "make-pitch-name-typed")
+        } else {
+          HStack(spacing: 8) {
+            Text(name).font(displayFont(22, relativeTo: .title3)).accessibilityIdentifier("make-pitch-name")
+            Spacer(minLength: 4)
+            Button(MakeWords.shuffle) { spin() }.buttonStyle(WoodButton())
+              .accessibilityIdentifier("make-pitch-shuffle")
+          }
         }
       }
+      // typing the name (3.0): a lasting pitch only
+      if !quick, state.typed != nil {
+        TypedSwap(typing: Bindable(state).typing, id: "make-pitch-name-swap")
+      }
     }
+  }
+
+  /// The typed name shows: a lasting pitch, typed names on, and the maker chose to type.
+  private var typingName: Bool { !quick && state.typed != nil && state.typing }
+
+  private func readyTyped() {
+    guard state.typed == nil, model.socialOn(.typedNames), let names = model.offline?.names else { return }
+    state.typed = TypedNameModel(names: names, kind: .pitch)
   }
 
   private func spin() {
@@ -320,14 +343,25 @@ struct MakePitchCard: View {
     // the api takes only a name from the engine's lists: with none spun the pitch
     // takes one from the scene's words now
     if state.name == nil { spin() }
+    let typing = typingName
+    if typing, let typed = state.typed, !typed.check() { return }
     let making = PitchMaking(
-      name: state.name, scene: state.scene, mode: quick ? .invite : state.mode,
+      name: typing ? state.typed?.clean : state.name, scene: state.scene, mode: quick ? .invite : state.mode,
       pin: pin.isEmpty ? nil : pin, point: state.mode == .nearby ? state.point : nil, quick: quick)
     busy = true
     Task { @MainActor in
       defer { busy = false }
       do {
         try await model.makePitch(making)
+      } catch let refusal as NameRefusal {
+        // a typed name the api refused: said under the field, with its suggestions (or
+        // here, when it sends the maker back to SHUFFLE)
+        if typing, let typed = state.typed, typed.refused(refusal) {
+          state.typing = false
+          said = refusal.words
+        } else if !typing {
+          said = refusal.words
+        }
       } catch {
         said = MakeWords.said(error)
       }

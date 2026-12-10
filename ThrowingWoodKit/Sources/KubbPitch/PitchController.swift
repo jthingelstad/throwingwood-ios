@@ -595,10 +595,32 @@ import KubbEngine
     }
   }
 
+  /// (3.0) May a typed name go on this pitch now: the next match's engine takes typed
+  /// names and so does every other member's newest. The web's typedSafe.
+  public func typedSafe() -> Bool {
+    guard pitch.status == .open, let mm = try? roomEngine()["engine"]?.string,
+      Names.typedEngine(mm)
+    else { return false }
+    return pitch.members.allSatisfy { m in
+      let id = m["id"]?.string
+      return id == pitch.you || Names.typedEngine((try? carried(by: id))?.first)
+    }
+  }
+
   /// A name as this member sends it onto the pitch: in classic words (`names.fallback`)
-  /// unless `themesSafe`, so a 2.0 app on engine 1.13.10 never meets a themed word.
+  /// unless `themesSafe`, so a 2.0 app on engine 1.13.10 never meets a themed word; a
+  /// typed name (3.0, the signed card's) as it is only when `typedSafe`, else the engine's
+  /// generated stand-in for it. The web's pitchSafeName.
   public func wireName(_ text: String, _ kind: NameKind = .player) -> String {
-    themesSafe() ? text : names.classic(kind, text)
+    if !names.passes(kind, text) { return typedSafe() ? text : names.classic(kind, text) }
+    return themesSafe() ? text : names.classic(kind, text)
+  }
+
+  /// (3.0) The signed-in card's name when it is a typed one: this member's name on the
+  /// pitch in place of the device's (PROTOCOL.md 6b; the pitch keeps it only from the
+  /// card). Nil for a guest or a generated card name (that is the device's name too).
+  public var cardName: String? {
+    didSet { if cardName != oldValue { sayName() } }
   }
 
   /// Send the name again when what the pitch may take changed (a member on 1.13 came or
@@ -606,8 +628,8 @@ import KubbEngine
   /// The web's sayName. A watcher's too: its hollers are shown by name in the Crowd line
   /// (the crowd hollers, 2.1.2), as the web's watcher's are.
   private func sayName() {
-    guard let deviceName else { return }
-    let w = wireName(deviceName)
+    guard let own = cardName ?? deviceName else { return }
+    let w = wireName(own)
     guard w != sentName else { return }
     sentName = w
     pitch.setMe([("name", .string(w))])

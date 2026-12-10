@@ -118,6 +118,9 @@ public enum SocialPart: String, Sendable, CaseIterable {
   case badges
   case names
   case bots
+  /// (3.0) A signed-in player types their own name and a lasting pitch's name; the api
+  /// judges each (backend/api/API.md "Typed names"). Ships off.
+  case typedNames
 }
 
 /// The whole of /versions.json as this build reads it (the web's docs/VERSIONS.md "What

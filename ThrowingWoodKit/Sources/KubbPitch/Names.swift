@@ -251,6 +251,24 @@ public enum NameKind: String, Sendable { case player, team }
     (try? call("fallback", [("kind", .string(kind.rawValue)), ("text", .string(text))]))?["text"]?.string ?? text
   }
 
+  /// (3.0.1) A name a person typed, held to the engine's shape (`names.typed`, kubb-engine
+  /// docs/NAMES.md section 13): ok with its clean text, else why. The web's names.typed.
+  public func typed(_ kind: TypedKind, _ text: String) -> TypedCheck {
+    guard let r = try? call("typed", [("kind", .string(kind.rawValue)), ("text", .string(text))]) else {
+      return TypedCheck(ok: false, text: nil, why: "never")
+    }
+    return TypedCheck(ok: r["ok"]?.bool == true, text: r["text"]?.string, why: r["why"]?.string)
+  }
+
+  /// The first engine that takes typed names (3.0).
+  nonisolated public static let typedFrom = (major: 3, minor: 0)
+  nonisolated public static func typedEngine(_ mm: String?) -> Bool {
+    guard let parts = mm?.split(separator: "."), parts.count == 2,
+      let major = Int(parts[0]), let minor = Int(parts[1])
+    else { return false }
+    return (major, minor) >= typedFrom
+  }
+
   /// The first engine with the themed words (and the reels).
   nonisolated public static let themesFrom = (major: 2, minor: 1)
   /// Whether engine major.minor `mm` ("2.1", "1.13") has the themed words.

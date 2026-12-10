@@ -325,6 +325,8 @@ public enum AccountCookie {
     let node = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : try? JSONNode.parse(text)
     if let code = node?["error"]?.string {
       if code == "signed-out" { session.clear() }
+      // a typed name refused (3.0): its why, suggestions and picker
+      if code == "bad-name", let node, let refusal = NameRefusal.read(node) { throw refusal }
       throw PitchError(code, node?["message"]?.string ?? "")
     }
     guard (200..<300).contains(status) else {
