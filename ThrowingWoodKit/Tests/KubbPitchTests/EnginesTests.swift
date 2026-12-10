@@ -49,9 +49,10 @@ import Testing
     #expect(doc["settings"]?["computer"]?.string == "pro" && doc["options"]?["computer"] == nil)
     #expect(try p.roomOptions(p.pitch.document)["computer"] == "pro")
     #expect(try p.roomOptions(p.pitch.document)["scene"] == "day")
-    #expect(p.lobbyTakesScene())
-    _ = try await p.reduce("setOptions", fields: [("options", .object([("scene", .string("night"))]))])
-    #expect(try JSONNode.parse(p.pitch.document)["settings"]?["scene"]?.string == "night")
+    // engine 3.0: the scene is the pitch's, fixed when it is made; setOptions takes none
+    #expect(p.lobbyPitchFixed() && !p.lobbyTakesScene())
+    _ = try? await p.reduce("setOptions", fields: [("options", .object([("scene", .string("night"))]))])
+    #expect(try JSONNode.parse(p.pitch.document)["settings"]?["scene"]?.string != "night")
 
     // a tester on 0.8 takes a seat: no engine is carried by both, so no match is offered
     // on 0.8; the lobby keeps the newest's options and the host's setting
@@ -60,7 +61,7 @@ import Testing
     #expect(try p.roomEngine()["engine"]?.isNull == true)
     #expect(p.lobbyEngine() === p.engines.newest)
     #expect(try ids().contains("computer"))
-    #expect(p.lobbyTakesScene())
+    #expect(!p.lobbyTakesScene())
     #expect(try p.roomOptions(p.pitch.document)["computer"] == "pro")
   }
 
@@ -128,7 +129,7 @@ import Testing
     let me = try #require(fake.links[0].sent.first { $0["t"]?.string == "join" }?["me"])
     #expect(me["engine"]?.string == Engine.newest + "+engines")
     #expect(me["engines"]?.items.compactMap(\.string) == Engine.carried)
-    #expect(Engine.carried == ["2.1", "1.13"])  // app 2.1: its own and 2.0's (docs/ENGINES.md)
+    #expect(Engine.carried == ["3.0", "1.13"])  // app 3.0: its own and 2.0's (docs/ENGINES.md)
     #expect(me["level"] == nil)  // a person has no level to send (engine 0.13)
     #expect(Engine.majorMinor(me["engine"]?.string) == Engine.newest)
   }

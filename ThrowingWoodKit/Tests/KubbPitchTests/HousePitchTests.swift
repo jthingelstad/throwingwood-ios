@@ -59,16 +59,18 @@ import Testing
     #expect(PitchNaming.houseLevel(try JSONNode.parse(#"{"house":{"level":"kid"}}"#)) == nil)
   }
 
-  /// A spun name passes the engine's check; typed text never shows; the name goes into a
+  /// A spun name passes the engine's check, and from 3.0 a typed one of the right shape does
+  /// (the api vouches for its words); anything else never shows; the name goes into a
   /// lobby's document but never a house pitch's or a started one's.
   @Test func aPitchNameIsSpunCheckedAndKept() throws {
     let engine = try Engine(appVersion: "0.0-test")
     let spun = try #require(PitchNaming.spin(engine, scene: "beach", seed: 7))
     #expect(PitchNaming.passes(engine, spun.name))
-    #expect(!PitchNaming.passes(engine, "Mean Words"))
+    #expect(PitchNaming.passes(engine, "Mean Words"))  // typed, engine 3.0.1
+    #expect(!PitchNaming.passes(engine, "Mean@Words"))
     let again = PitchNaming.spinNew(engine, scene: "beach", before: spun.name, seed: { 11 })
     #expect(again != nil && again != spun.name)
-    #expect(PitchNaming.shown(engine, doc: try JSONNode.parse(#"{"pitchName":"Mean Words"}"#)) == nil)
+    #expect(PitchNaming.shown(engine, doc: try JSONNode.parse(#"{"pitchName":"Mean@Words"}"#)) == nil)
     let lobby = try JSONNode.parse(#"{"v":1,"teams":{"A":[],"B":[]},"started":false,"pitchName":"Old"}"#)
     let named = try #require(PitchNaming.with(engine, lobby: lobby, name: spun.name))
     let read = try JSONNode.parse(named)

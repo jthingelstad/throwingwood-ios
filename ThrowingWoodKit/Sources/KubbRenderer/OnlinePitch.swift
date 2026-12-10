@@ -991,6 +991,9 @@ public enum LobbyEntry: Identifiable, Equatable {
     changed?()
   }
   public func option(_ key: String, _ value: String) async throws {
+    // engine 3.0: the scene is the pitch's, fixed when it was made (kubb-engine
+    // docs/CLIENTS.md 3.0.0); the lobby shows it and sends no change
+    if key == "scene", controller.lobbyPitchFixed() { return }
     // the host's options are kept for the next pitch they host, as the web keeps them
     if isHost { Self.keep(key, value, in: defaults) }
     // the scene goes with every write (engine 0.14: the pitch holds the surface and the
@@ -1012,6 +1015,8 @@ public enum LobbyEntry: Identifiable, Equatable {
     }
   }
   public func access(open: Bool) async throws {
+    // engine 3.0: who can join is the pitch's, fixed when it was made; no setAccess
+    guard !controller.lobbyPitchFixed() else { return }
     _ = try await controller.reduce("setAccess", fields: [("open", .bool(open))])
   }
   @discardableResult public func start(seed: Int, at: JSONText) async throws -> Bool {

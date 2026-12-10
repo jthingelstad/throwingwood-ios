@@ -9,7 +9,7 @@ import Testing
 @Suite struct ArtTests {
   @Test func theArtIsThere() {
     #expect(Art.avatars.count == 28)
-    #expect(Art.badgeIds.count == 63)
+    #expect(Art.badgeIds.count == 73)  // the engine's 21 at three levels, and the served ten (3.0)
     #expect(Art.sizes == [64, 128, 256, 512])
   }
 

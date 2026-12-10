@@ -143,24 +143,20 @@ private func quick() -> PitchClient.Timing {
     // the throw to go is on for a new pitch (engine 1.4.0; the engine's absent is off)
     try await soon { online.options["togo"] == "on" }
     #expect(OnlinePitch.hiddenRows == ["set", "games"])
-    #expect(online.options["set"] == "classic")
-    // a set the scene does not allow is held to the scene's
-    try await online.option("set", "usa")
-    try await Task.sleep(for: .milliseconds(50))
-    #expect(online.options["set"] == "classic")
-    // the Tournament brings the USA set; Black & White is grass alone (engine 1.10.0: a
-    // scene is its surface and set, so no Surface row)
-    try await online.option("scene", "tournament")
-    try await soon { online.options["scene"] == "tournament" }
-    #expect(online.options["set"] == "usa" && online.options["surface"] == "grass")
-    try await online.option("scene", "bw")
-    try await soon { online.options["scene"] == "bw" }
-    #expect(online.optionRows.map(\.id) == ["scene", "computer", "opening", "togo", "raising", "wind"])
-    #expect(online.options["surface"] == "grass" && online.options["set"] == "classic")
+    #expect(online.options["scene"] == "day" && online.options["set"] == "classic")
     #expect(!online.optionRows.map(\.id).contains("set"))
+    // engine 3.0: the scene is the pitch's, fixed when it was made; the lobby sends no
+    // change of it, and the game's options still change
+    #expect(online.controller.lobbyPitchFixed())
+    try await online.option("scene", "tournament")
+    try await online.option("wind", "light")
+    try await soon { online.options["wind"] == "light" }
+    #expect(online.options["scene"] == "day" && online.options["set"] == "classic" && online.options["surface"] == "grass")
   }
 
-  /// A 1.7 lobby can have Minnesota selected before its host upgrades. The client must use the engine's reason and its replacements.
+  /// A 1.7 lobby can have Minnesota selected before its host upgrades. The client must use
+  /// the engine's reason and its replacements; since engine 3.0 the scene is the pitch's
+  /// and no host's change mends it, so the pitch never starts.
   @Test func retiredLobbyCarriesItsReasonThroughStartAndReplacement() async throws {
     let fake = FakePitch()
     fake.doc = JSONText(#"{"settings":{"scene":"minnesota"}}"#)
@@ -184,8 +180,8 @@ private func quick() -> PitchClient.Timing {
     #expect(online.note == reason)
     #expect(SceneUnavailable.inSnapshot(#"{"opts":{"scene":"minnesota"}}"#, on: engine)?.message == reason)
     try await online.option("scene", "day")
-    try await soon { online.engineLine == nil && online.canStart }
-    #expect(try await online.start(seed: 42, at: now))
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(online.engineLine == reason && !online.canStart)
   }
 
   /// The person's throw (engine 1.3) goes in the member's presence (`me.throw`) and shows

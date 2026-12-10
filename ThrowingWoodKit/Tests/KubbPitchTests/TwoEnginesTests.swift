@@ -11,7 +11,8 @@ import Testing
 /// newest's Lua under the version one minor below, as the web's tests do.
 @Suite(.serialized) @MainActor struct TwoEnginesTests {
   static let folder = FileManager.default.temporaryDirectory.appending(path: "two-engines-\(UUID().uuidString)")
-  static let catalog = try! EngineCatalog.withOlderCopy(in: folder)
+  // 2.0.9: an older engine before the themed words (2.1), as the 1.13 a 2.0 app plays
+  static let catalog = try! EngineCatalog.withOlderCopy(in: folder, version: "2.0.9")
   static var old: String { catalog.carried[1] }
 
   func shelf() throws -> EngineShelf { try EngineShelf(appVersion: "0.0-test", catalog: Self.catalog) }

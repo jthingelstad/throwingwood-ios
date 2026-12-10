@@ -5,14 +5,15 @@ extension EngineCatalog {
   /// The bundled engines and a second, older one made at test time (as the web's tests
   /// make theirs, tests/engine/engine-fixture.mjs): the newest engine's files copied into
   /// `directory` with only the version changed (version.lua and engine.json, its hash
-  /// made again), by default `<major>.<minor - 1>.9`, so it plays exactly as the newest
+  /// made again), by default `<major>.<minor - 1>.9` (`<major - 1>.99.9` for a `.0`), so it plays exactly as the newest
   /// does but names itself the engine before it. Nothing in the bundle is written. For
   /// tests of the two-engine rule (docs/ENGINES.md) while the app carries one.
   @_spi(Testing) public static func withOlderCopy(in directory: URL, version: String? = nil) throws -> EngineCatalog {
     let from = EngineCatalog.bundled
     let parts = from.newest.split(separator: ".").compactMap { Int($0) }
     guard parts.count == 2 else { throw EngineError.missingSources("no newest engine") }
-    let version = version ?? "\(parts[0]).\(max(parts[1] - 1, 0)).9"
+    // the minor before the newest's, or the last of the major before (3.0's is 2.99.9)
+    let version = version ?? (parts[1] > 0 ? "\(parts[0]).\(parts[1] - 1).9" : "\(parts[0] - 1).99.9")
     guard let mm = Engine.majorMinor(version) else { throw EngineError.missingSources("version \(version)") }
     let dir = directory.appending(path: mm)
     let fm = FileManager.default
