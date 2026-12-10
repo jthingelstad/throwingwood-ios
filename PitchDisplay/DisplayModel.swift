@@ -294,7 +294,6 @@ import SwiftUI
           url: server, link: link, create: create, name: try deviceName(),
           appVersion: Self.version, api: PitchAPI(base: PitchEndpoints.api, appVersion: Self.version),
           identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared)
-        game.bestOf = isOn(.bestOf)
         attachSound(game.board)
         online = game
         if active { game.connect() }
@@ -708,7 +707,6 @@ import SwiftUI
         url: server, link: .fresh(), create: true, name: try deviceName(),
         appVersion: Self.version, api: PitchAPI(base: PitchEndpoints.api, appVersion: Self.version),
         identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared)
-      game.bestOf = isOn(.bestOf)
       kioskPitch = game
       kioskWasLive = false
       kioskSuspended = false

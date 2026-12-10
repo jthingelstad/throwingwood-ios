@@ -60,36 +60,45 @@ An open pitch's host sends `open {seats, state}` when either changes, and a new 
 sends it afresh (`open: null` when the pitch is invite only); the pitch server lists it
 on `GET /open` while the host is there.
 
-### Play again and best of
+### Play again, and a pitch's games
 
-Engine 1.13.1 (kubb-engine docs/PITCH.md "Best of and play again"; the web's 1.35.0,
-docs/MULTIPLAYER.md "The end" and "Best of"):
+Engine 1.13.1 plays the next game on the same pitch (kubb-engine docs/PITCH.md "Best of and
+play again"). Since 2.1.2 there is no Games setting (the web's #336, docs/MULTIPLAYER.md
+"A pitch's games"): every START is one game, and the pitch itself keeps the record.
 
-- **The Games row.** The lobby's card is asked for a shared pitch
-  (`optionRows({ scene, pitch: true })`), so it ends with the host's Games row: One game,
-  Best of 3, 5 or 7, shown first after the Scene (`SoloOptions.cardOrder`; the TV's lobby
-  has a GAMES row of chips under its SCENE). It goes through `setOptions` as every row
-  does, and the host's last length is kept for its next pitch.
-- **The winner card.** Every player, not only the host, has the go: PLAY AGAIN, or NEXT
-  GAME while a series is undecided, and LOBBY plain beside SCORE SHEET and SHARE (back to
-  the lobby without starting, to change teams or options). Both write `backToLobby` with
-  the side this device's engine saw win (`win`, so a series counts the game); the go adds
-  `again: true` (`OnlinePitch.playAgain`). A watcher reads "The players can play again."
-  or "The players start the next game." Under the winner, a series' standing with the game
-  just won (`winnerSeries`, `seriesOf({ doc, win })`): "Game 2 of 3. Mighty Maple leads
-  2–0", "Mighty Maple wins the series 2–1".
+- **No Games row.** The lobby hides the engine's `set` and `games` rows
+  (`OnlinePitch.hiddenRows`) and never puts a kept length on a pitch it makes. A 2.0 host's
+  best of on a 1.13 pitch still plays on: its standing comes from `series(win:)` and is
+  kept on the record of a match (`OnlineGamesKeep`), but no card says it.
+- **The winner card.** Every player, not only the host, has the go: PLAY AGAIN, NEXT GAME
+  online, and LOBBY plain beside SCORE SHEET and SHARE (back to the lobby without
+  starting). Both write `backToLobby` with the side this device's engine saw win; the go
+  adds `again: true` (`OnlinePitch.playAgain`). A watcher reads "The players start the
+  next game."
 - **The host starts on `again`.** A host that sees `lobbyOf(doc).again` between matches
   starts the next match as START does, once a match number, and only when START could
-  (`canStart`, no lineup refusal); otherwise the lobby waits for the host's START. The TV
-  answers through its own `startMatch` (`OnlinePitch.startAgain`), so its count is kept.
-- **The lobby between games** says the standing and who opens (`lobbySeries`): "Best of 3:
-  game 2 is next, Mighty Maple leads 1–0. Mighty Maple throws first." The opening
-  alternates, Team A the odd games and Team B the even ones; with the throw to go on, the
-  opener is left out. A change of team starts the series afresh (the engine's).
-- The host's NEW MATCH after a match went out of step, or a scene this build cannot show,
-  still goes back to the lobby without starting (`rematch`).
-- The Vision Pro has no online play, so nothing changes there. `BestOfTests` plays a best
-  of 3 and a game at a time across two phones on the fake pitch.
+  (`canStart`); otherwise the lobby waits for START. The TV answers through its own
+  `startMatch` (`OnlinePitch.startAgain`) and keeps its PLAY AGAIN HERE.
+- **Tonight's score.** "Tonight: Team A 2 · Team B 1" on the lobby, the watch card and the
+  TV's lobby (`PitchGames.tonight`): the games of the evening under way, an evening being
+  games with less than an hour between them (`eveningGap`).
+- **THIS PITCH'S GAMES** (`PitchGamesButton`, `PitchGamesSheet`, the PitchLife board's
+  first phone): from the lobby and the watch card once a game is over. The head is the
+  scene's picture with "Park · made by … · open until 8 Jan"; the games are grouped by
+  evening, newest first, each titled with its score ("TONIGHT · TEAM A 2 · TEAM B 1",
+  "MONDAY 7 DEC · …"); a row is the number, "**Team A** won" with a marigold STREAK n on
+  the game that ends a run of three or more, who played and the turns, REPLAY and SHARE.
+- **Where the games come from.** The api's replay endpoint's `games` (`PitchAPI.games`),
+  asked as the lobby shows and again every 5 s, at most 12 times, while the newest game's
+  result is being verified (`winner` nil: "Over", counting for nobody). Names pass
+  `teamPasses` first; a side that is not a name is shown as its bot (`shownSide`).
+- **Unlike the web:** the app has no replay player of its own, so REPLAY opens the game's
+  own link (`/p/<code>#<n>`) in Safari (`WebReplaySheet`), and SHARE shares that link. The
+  TV has no browser: it shows tonight's score and no games list.
+- `BestOfTests` plays two games a game at a time across two phones on the fake pitch, and
+  a 2.0 host's best of 3; `PitchGamesTests` checks evenings, streaks and the checks.
+  `GAMES_REVIEW` (any value) seeds the review pictures' games on the simulator, and
+  `GAMES_REVIEW=sheet` opens the sheet.
 
 ### Engines in one room
 
@@ -428,12 +437,11 @@ the Apple apps mirror"), and nothing else:
   there is a reel's); `share`: the computer match's SHARE is not offered; `openGames`: the
   open games list is not shown or asked for (on the TV the start screen's button reads
   "Watch a pitch", "Type a pitch's code and watch it here.", and a code still watches);
-  `bestOf`: a lobby this device hosts has no Games row and starts on one game (a kept best
-  of is not put on it; a series already on a pitch plays on); `holler`: HOLLER is neither
+  `bestOf`: read and kept, with nothing left to hide since 2.1.2 has no Games row; `holler`: HOLLER is neither
   sent nor shown on a pitch joined while it is off (a pitch joined keeps the switch it was
   joined with, so nothing goes mid-match); `errorReports`: no error reports
   (docs/DISTRIBUTION.md, "Data that leaves the device"). Tests:
-  `RemoteSettingsTests`, `BestOfTests.withBestOfOffTheLobbyOffersOneGame`.
+  `RemoteSettingsTests`, `BestOfTests.theLobbyOffersOneGame`.
 - **The announcement**: 1 to 120 characters, not blank, no control character or line
   break; shown as plain text (`Text(verbatim:)`, no Markdown, no link detection) in the
   update line's quiet place, under it when both show: home's play card on the iPhone and

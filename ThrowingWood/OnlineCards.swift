@@ -230,6 +230,8 @@ struct LobbyCard: View {
         }
       }
     }
+    // tonight's running score (2.1.2, No Games setting)
+    TonightLine(online: online)
     Text(online.link.url.absoluteString).font(.system(size: 14, design: .monospaced)).textSelection(.enabled)
     HStack {
       ShareLink(item: online.link.url) { Label("SHARE", systemImage: "square.and.arrow.up") }
@@ -271,6 +273,8 @@ struct LobbyCard: View {
       }
     }
     ForEach(watching) { row($0) }
+    // the pitch's games, from one (2.1.2: THIS PITCH'S GAMES)
+    PitchGamesButton(online: online)
     Rule()
     FormRow("Who can join") { full in
       if online.isHost, online.houseLevel == nil {
@@ -312,10 +316,6 @@ struct LobbyCard: View {
       }
       .hairlineRow()
       }
-    }
-    // a best-of series' standing between its games (engine 1.13.1)
-    if let series = online.lobbySeries {
-      Text(series).font(bodyFont(16, .bold)).fixedSize(horizontal: false, vertical: true)
     }
     // the pitch's place (2.1, signed-in parts while accounts and `social.pitches` are on;
     // a house pitch has none)
@@ -703,8 +703,8 @@ struct OnlineMenu: View {
 
 /// The card an observer sees between matches, in place of the lobby (the web's
 /// src/ui/watching.js, its words): who is on each team, who is watching, and the ways
-/// on. No name, no team buttons, no options, no START: it watches. WATCH THE LAST MATCH
-/// is the web's alone (the app has no replay viewer).
+/// on. No name, no team buttons, no options, no START: it watches. Tonight's score and
+/// THIS PITCH'S GAMES (2.1.2), whose REPLAY is the web's replay in a Safari sheet.
 struct WatchCard: View {
   let model: GameModel, online: OnlinePitch
   var body: some View {
@@ -712,6 +712,7 @@ struct WatchCard: View {
     let host = online.members.first(where: \.host)
     Text("PITCH \(online.link.code)").labelStyle()
     Text("Watching").cardTitle()
+    TonightLine(online: online)
     Text(
       players.isEmpty
         ? "Nobody has picked a side yet."
@@ -737,7 +738,7 @@ struct WatchCard: View {
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
       .hairlineRow()
-    if let series = online.lobbySeries { Text(series).font(.callout.bold()) }
+    PitchGamesButton(online: online)
     if let reason = online.engineLine, reason != online.note { Text(reason).font(.callout.bold()) }
     if !online.note.isEmpty { Text(online.note).font(.callout.bold()) }
     Button("JOIN THIS PITCH") { model.enter(online.link.observing(false), create: false) }

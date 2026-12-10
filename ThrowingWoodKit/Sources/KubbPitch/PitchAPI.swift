@@ -106,6 +106,15 @@ public struct PitchAPI: Sendable {
     let reply = try await call(request("replay", query: [URLQueryItem(name: "pitch", value: pitch)]))
     return try KeptReplay.read(reply, pitch: pitch)
   }
+  /// The pitch's finished games (`games` on the replay answer, API.md "replay"; 2.1.2,
+  /// No Games setting), each line checked (`PitchGames.lines`); none when it keeps none.
+  public func games(pitch: String, passes: (String) -> Bool = { _ in true }) async throws -> [GameLine] {
+    try Self.checkCode(pitch)
+    let reply = try await call(request("replay", query: [URLQueryItem(name: "pitch", value: pitch)]))
+    if let code = reply["error"]?.string { throw PitchError(code, reply["message"]?.string ?? "") }
+    guard reply["pitch"]?.string == pitch else { throw PitchError("unexpected-reply") }
+    return PitchGames.lines(reply, passes: passes)
+  }
   /// The pitch's highlight reel (`POST reel { pitch, v? }`). Asking how a reel stands
   /// is free; the first ask of a kept replay starts it. `v`: the kept replay the asker
   /// means; another is answered `why: "moved"`, starting nothing.

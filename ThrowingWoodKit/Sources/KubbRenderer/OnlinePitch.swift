@@ -181,13 +181,10 @@ public enum LobbyEntry: Identifiable, Equatable {
   public private(set) var optionRows: [MatchOption] = []
   /// Rows the lobby never shows (the web's HIDDEN_ROWS): the set, which the scene
   /// decides (the 1.0 design), as on the solo card; the engine's card has no Kubbs row
-  /// while no scene allows two sets.
-  public static let hiddenRows: Set<String> = ["set"]
-  /// Whether this lobby offers best of (versions.json's `bestOf` switch, the web's
-  /// docs/VERSIONS.md): false hides the Games row and starts a pitch this device hosts on
-  /// one game; a series already on the pitch plays on, and a guest plays what the host set.
-  /// Set once, as the pitch is joined.
-  public var bestOf = true
+  /// while no scene allows two sets; and Games (2.1.2, No Games setting: every START is
+  /// one game, and a best of kept from before is not put on a new pitch). A 2.0 host's best
+  /// of on engine 1.13 plays on underneath (`series`), its games shown one by one.
+  public static let hiddenRows: Set<String> = ["set", "games"]
   /// Whether this lobby names pitches (2.1, versions.json's `social` accounts and names,
   /// the web's `namesOn`): false shows no pitch name, spins none and offers no SPIN AGAIN.
   /// Set once, as the pitch is joined.
@@ -197,11 +194,21 @@ public enum LobbyEntry: Identifiable, Equatable {
   public var lobbyScene: String {
     optionRows.contains { $0.id == "scene" } ? SceneID.shown(options["scene"]) : "day"
   }
-  /// A best-of series' standing between its games, for the lobby (engine 1.13.1, the
-  /// web's `lobbySeries`): "Best of 3: game 2 is next, Plucky Pine leads 1–0. Plucky Pine
-  /// throws first.", or nil on a pitch of one game at a time, before the first game and
-  /// once a side has won.
-  public private(set) var lobbySeries: String?
+  /// The pitch's finished games (2.1.2, No Games setting; the api's `games`, the web's
+  /// `pitchGames`): looked for as the lobby shows, and again every 5 s while a result is
+  /// being verified (at most 12 times a game).
+  public private(set) var games: [GameLine] = []
+  private var gamesLook: Task<Void, Never>?
+  private var gamesLatest = 0
+  private var gamesLooks = 0
+  /// "Tonight: Team A 2 · Team B 1" under the lobby's and the watch card's title, or nil.
+  public func tonight(now: Date = Date()) -> String? {
+    PitchGames.tonight(games, now: Int(now.timeIntervalSince1970 * 1000)).map(PitchGames.tonightWords)
+  }
+  /// The scene's name for THIS PITCH'S GAMES' head.
+  public var lobbySceneName: String { SceneID.catalogue.first { $0.id == lobbyScene }?.name ?? "Park" }
+  /// A side's name in a games line as a screen shows it: the match's "Computer" is "Bot".
+  public static func shownSide(_ name: String) -> String { SeatWords.shown(name, level: nil) }
   /// The host's answer to PLAY AGAIN (the document's `again`, engine 1.13.1): starts the
   /// next match as START does. Nil starts it here; the TV sets its own (it counts it).
   public var startAgain: (() -> Void)?
@@ -408,6 +415,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     ended = true
     timeout?.cancel()
     holding?.cancel()
+    gamesLook?.cancel()
     changed = nil
     controller.close()
     board.onlineAction = nil
@@ -479,7 +487,7 @@ public enum LobbyEntry: Identifiable, Equatable {
             guard let self else { return }
             do {
               var kept = Self.keptOptions(defaults)
-              if !bestOf { kept["games"] = nil }
+              kept["games"] = nil
               // the pitch's own name, spun from its scene's words (2.1); SPIN AGAIN in the
               // lobby turns it again
               let named =
@@ -580,6 +588,7 @@ public enum LobbyEntry: Identifiable, Equatable {
       if controller.state == .failed { throw PitchError("session") }
       return
     }
+    if stage != .lobby { lookForGames() }
     stage = .lobby
     boardRefused = nil
     queue.removeAll()
@@ -635,7 +644,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     let rows = card?["rows"] ?? (try? controller.optionRows())
     optionRows = SoloOptions.ordered(
       ((try? JSONDecoder().decode([MatchOption].self, from: Data((rows?.raw.text ?? "[]").utf8))) ?? []).filter {
-        !Self.hiddenRows.contains($0.id) && (bestOf || $0.id != "games")
+        !Self.hiddenRows.contains($0.id)
       }.map { $0.id == "computer" ? MatchOption(id: $0.id, label: $0.label, choices: SeatWords.withoutKid($0.choices)) : $0 })
     let lineup = try controller.pitchCall(
       "lineup", [("doc", .raw(pitch.document)), ("members", pitch.membersJSON)])
@@ -650,7 +659,6 @@ public enum LobbyEntry: Identifiable, Equatable {
     }
     if let previous, previous != engineLine, note == previous { note = "" }
     canStart = isHost && !observing && !lineup.isNull && engineLine == nil
-    lobbySeries = lobbySeriesLine()
     // the lineup START would refuse (no person plays, a team over six), in the engine's
     // own sentence (`startCheck`'s `text`), before START is pressed
     lineupRefusal = nil
@@ -937,20 +945,6 @@ public enum LobbyEntry: Identifiable, Equatable {
       wins: ["A": sr["wins"]?["A"]?.int ?? 0, "B": sr["wins"]?["B"]?.int ?? 0],
       winner: sr["winner"]?.string, first: sr["first"]?.string)
   }
-  /// The series on the winner card (the web's `seriesLine`), with the game just won:
-  /// "Game 2 of 3. Plucky Pine leads 2–0", "Plucky Pine wins the series 2–1", or nil.
-  public var winnerSeries: (line: String, next: Bool)? {
-    guard let sr = series(win: winSide) else { return nil }
-    func score(_ lead: String) -> String { "\(sr.wins[lead] ?? 0)–\(sr.wins[lead == "A" ? "B" : "A"] ?? 0)" }
-    if let w = sr.winner { return ("\(matchSideName(w)) wins the series \(score(w))", false) }
-    let lead = Self.leader(sr)
-    let standing = lead.map { "\(matchSideName($0)) leads \(score($0))" } ?? "Level at \(score("A"))"
-    return ("Game \(sr.game) of \(sr.of). \(standing)", true)
-  }
-  private static func leader(_ sr: Series) -> String? {
-    let a = sr.wins["A"] ?? 0, b = sr.wins["B"] ?? 0
-    return a > b ? "A" : b > a ? "B" : nil
-  }
   /// A side's name in the match on screen: the winner's as the engine gives it, a side of
   /// one under its player's name, the computer's side by its level ("Club Bot", the
   /// 2.1.2 Words board), else the team name (the web's `sideName`).
@@ -972,22 +966,6 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// engine's names, never the "Club Bot" shown on screen, which history's name check
   /// would refuse.
   public func sideName(_ side: String) -> String { matchSideName(side, shown: false) }
-  /// The lobby's line between a series' games (the web's `lobbySeries`).
-  private func lobbySeriesLine() -> String? {
-    guard let sr = series(), sr.played > 0, sr.winner == nil else { return nil }
-    func name(_ side: String) -> String {
-      let e = roster[side] ?? []
-      if e.count == 1, let m = e[0].member { return m.name }
-      return teamNames[side] ?? Names.teamDefault(side)
-    }
-    let a = sr.wins["A"] ?? 0, b = sr.wins["B"] ?? 0
-    let standing = Self.leader(sr).map { lead in
-      lead == "A" ? "\(name("A")) leads \(a)–\(b)" : "\(name("B")) leads \(b)–\(a)"
-    } ?? "level at \(a)–\(b)"
-    // the throw to go, when on, decides who opens (the engine's matchOptions)
-    let opens = options["togo"] == "on" || sr.first == nil ? "" : " \(name(sr.first!)) throws first."
-    return "Best of \(sr.of): game \(sr.game) is next, \(standing).\(opens)"
-  }
   static func now() -> Int { Int(Date().timeIntervalSince1970 * 1000) }
   private func clock(_ now: Int) {
     do {
@@ -1404,6 +1382,48 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// A link to a pitch with nobody on it that this device did not make: off it at once
   /// (`leave`, so it keeps no member), then the API's replay says whether it is a
   /// shared match against the computer (sealed, shown from its replay) or not there.
+  /// The review pictures' games (the app's GAMES_REVIEW, simulator only), shown as if
+  /// the api had sent them.
+  public func reviewGames(_ lines: [GameLine]) {
+    gamesReviewed = true
+    gamesLook?.cancel()
+    games = lines
+    changed?()
+  }
+
+  /// The pitch's games from the api (the web's `lookForReplay`, `lookAgainForResults`):
+  /// as the lobby shows, then again every 5 s while a game's result is being verified
+  /// (`winner` nil, counting for nobody), at most 12 times for the newest game.
+  /// Review pictures' games stand; the api is not asked (simulator only).
+  private var gamesReviewed = false
+
+  private func lookForGames() {
+    guard let api, !gamesReviewed else { return }
+    gamesLook?.cancel()
+    let code = link.code
+    let names = controller.names
+    gamesLook = Task { [weak self] in
+      guard let raw = try? await api.games(pitch: code) else { return }
+      guard let self, !Task.isCancelled, !self.ended else { return }
+      let lines = PitchGames.checked(raw) { names.teamPasses($0, players: 1) }
+      self.games = lines
+      self.changed?()
+      let latest = lines.map(\.n).max() ?? 0
+      if latest != self.gamesLatest {
+        self.gamesLatest = latest
+        self.gamesLooks = 0
+      }
+      guard lines.contains(where: { $0.winner == nil }), self.gamesLooks < PitchGames.resultLooks else {
+        if !lines.contains(where: { $0.winner == nil }) { self.gamesLooks = 0 }
+        return
+      }
+      self.gamesLooks += 1
+      try? await Task.sleep(for: PitchGames.resultLook)
+      guard !Task.isCancelled, self.stage == .lobby else { return }
+      self.lookForGames()
+    }
+  }
+
   private func gone() {
     ended = true
     timeout?.cancel()

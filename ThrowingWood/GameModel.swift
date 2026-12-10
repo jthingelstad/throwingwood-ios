@@ -552,8 +552,19 @@ import UIKit
         cards: pitchCards)
       if online != nil { leaveOnline() }
       sealed = nil
-      pitch.bestOf = isOn(.bestOf)
       pitch.pitchNames = socialOn(.accounts) && socialOn(.names)
+      #if targetEnvironment(simulator)
+        // the review pictures' games: tonight's three, a streak, and an evening before
+        if ProcessInfo.processInfo.environment["GAMES_REVIEW"] != nil {
+          let now = Int(Date().timeIntervalSince1970 * 1000), min = 60_000
+          let them = ("Brave Birch", "Salty Moss")
+          pitch.reviewGames(
+            [(1, 2 * 1440, "B"), (2, 2 * 1440 - 30, "A"), (3, 50, "A"), (4, 30, "A"), (5, 8, "A"), (6, 1, nil)]
+              .map { n, ago, w in
+                GameLine(n: n, v: now - ago * min, winner: w, turn: 14 + n * 3, a: them.0, b: n == 2 ? "Computer" : them.1)
+              })
+        }
+      #endif
       hollerOn = isOn(.holler)
       pitch.board.handoffCues = true
       feedback.silence()

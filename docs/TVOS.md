@@ -60,12 +60,12 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
   its knocks heard again at the slower pace. A new throw always cuts a replay short. A
   throw seen in the wide view, a throw to go and any throw under Reduce Motion are never
   replayed.
-- **The winner card.** "<Team> wins" with the engine's line, a best-of series' standing
-  under it (engine 1.13.1), LEAVE PITCH, and, when this TV is the pitch's host, PLAY AGAIN
-  HERE (NEXT GAME while a series is undecided), which starts the next match with the same
+- **The winner card.** "<Team> wins" with the engine's line, LEAVE PITCH, and, when this
+  TV is the pitch's host, PLAY AGAIN HERE, which starts the next match with the same
   people on the same teams at once (`backToLobby` with `again`, which the TV, the host,
-  answers with its START; docs/ONLINE.md "Play again and best of"). A phone's PLAY AGAIN
-  or NEXT GAME does the same.
+  answers with its START; docs/ONLINE.md "Play again, and a pitch's games"). A phone's PLAY AGAIN
+  or NEXT GAME does the same. The lobby shows tonight's score; there is no games list or
+  REPLAY on the TV, which has no browser.
 - **Watch an open game.** The pitch server's open games list (`GET /open`, every 30 s while
   it shows), a WATCH row each, and a field for a code that is not listed. The TV joins as
   an observer (`role: "observer"`, a member id of its own), sees the lobby read-only
