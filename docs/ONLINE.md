@@ -192,7 +192,7 @@ carry submitted text).
   n its place on its side (as the engine's lineup numbers a player with no name; a
   watcher, its place on the pitch); a team's is "Team A" / "Team B"; a player of the
   match who has left is the match's own name for them, checked. The lobby, the turn line
-  ("Player 2 throws"), the shouts and the version lines use it. In the lobby two members
+  ("Player 2 throws"), the hollers and the version lines use it. In the lobby two members
   with one name are told apart, by the pitch's order: "Mighty Maple", "Mighty Maple II",
   "III" (`Names.apart`); the name itself is never changed.
 - **A side of several** plays under a team name the host rolls when the side first has
@@ -961,7 +961,7 @@ The web's docs/REEL.md "The share card" is the contract: its words are `ShareWor
   clock) at most 15 a second and only when it changed; the aim just before a release
   goes with `all: true`, which the pitch never thins. A holler is a cast too
   (`{t: "shout", w}` for a phrase, `{t: "shout", e}` for an emoji, with `all: true`),
-  one per 700 ms, and spends an aim slot. Up to four hollers stay visible for 2.6
+  one per 700 ms, and spends an aim slot. Up to four hollers pop at the top for 2.6
   seconds. Neither cast identifies the application (section "HOLLER").
 - Lobby writes are compare-and-set `set {base, doc}`; START is one `start {base, doc,
   n, h, snap, meta}`, the document getting only the match header `{n, players, cpu,
@@ -985,34 +985,74 @@ The web's docs/REEL.md "The share card" is the contract: its words are `ShareWor
 
 ## HOLLER
 
-HOLLER (the web's docs/MULTIPLAYER.md, its src/net/hollers.json and src/ui/holler.js)
-replaces SHOUT's four words. The lists are that file's section "What the iPhone app
-mirrors", word for word and in order, kept once in the app as `Holler` (KubbPitch),
-which the panel, `PitchController.shout` and `OnlinePitch` read and `HollerTests` pins:
-four groups of six phrases (Cheers, Groans, Banter, Calls) and twelve emoji.
+HOLLER (the web's docs/MULTIPLAYER.md, its src/net/hollers.json and src/ui/holler.js,
+the Hollers redesign of web 1.67.0) is the one way players talk. The lists are that
+file's section "What the iPhone app mirrors", word for word and in order, bundled once
+in the app as `HollerList.bundled` (KubbPitch) and held as `Holler.list`, which the
+sheet, the moment row, the lobby, `PitchController.shout` and `OnlinePitch` read and
+`HollerTests` pins: four groups (Cheers, Groans, Calls, Banter; 21 phrases), twelve
+emoji, the lobby's four (READY!, ONE MORE?, GOOD GAME!, HANG ON), the moment row's three
+for each kind of throw, and the retired words (CHERRY PICKED!, KNOCKERHEAD!, SHORT
+PORCH!), shown when an older app sends one and never offered.
 
-- **The wire** is unchanged in name: `{t: "shout", w: "<phrase>"}` or
-  `{t: "shout", e: "<emoji>"}`, cast with `all: true`, at most one per 700 ms, spending
-  an aim slot. A receiver shows a holler only when its `w` is exactly one of the phrases,
-  else its `e` exactly one of the emoji (`Holler.read`); anything else is dropped without
-  a word, so no text a player writes ever reaches another screen.
-- **The panel**: one tap on HOLLER opens it, and one tap on a phrase or an emoji sends it
-  and closes it; a tap on the dim round it, or on HOLLER, closes it. The groups are a
-  segmented bar over their six phrases (two or three a row by the panel's width), with the
-  emoji in a box of their own under them (four or six a row). It never covers the meter,
-  its prompt or the set-up tray (`HollerLayout`, `HollerLayoutTests`): upright HOLLER
-  stands at the left under the header, as on the web, and the panel hangs under it; on a
-  wide screen HOLLER is at the top right and the panel takes the room left between the
-  meter and the tray. Where the room is short the panel scrolls, never cut. It takes the
-  scene's skin; VoiceOver reads the group (Cheers), then each phrase in it ("Nice!",
-  hinted "Cheers. Sends it to everyone."), and each emoji by name ("Fire"); escape closes it.
-- **Received**: the sender's name and the phrase, or the emoji drawn larger (40 pt upright,
-  32 pt on a phone on its side), under HOLLER, newest last, as many of the newest as fit
-  above the meter (`HollerLayout.feedHeight`, `feedCount`). VoiceOver announces
-  "Mighty Maple: NICE!" or "Mighty Maple: Fire".
-- Observers see the hollers and have no HOLLER.
-- Review: the solo review modes `holler` (the panel open) and `hollered` (some received),
-  on the phones upright and on their side and the iPads.
+- **The served list.** The site's `/hollers.json` (the web's docs/VERSIONS.md
+  "/hollers.json", `PitchEndpoints.hollers`) is read as `/look.json` and
+  `/names-words.json` are (`HollerCheck`): a plain GET of at most 64 KB at launch and on
+  coming back to the front once the last answer is 6 hours old (30 minutes after a
+  failure). A text that is exactly the list's shape (`HollerList(json:)`: every group,
+  the emoji, the lobby, all five moments with three each from the list, short one-line
+  words) is held at once and kept on the device for the next launch (`giveKept`);
+  anything else, or a failed fetch, changes nothing and the list held stays (the bundled
+  one until a good one comes). Tests stub every fetch.
+- **The wire** is unchanged: `{t: "shout", w: "<phrase>"}` or `{t: "shout", e:
+  "<emoji>"}`, cast with `all: true`, at most one per 700 ms, spending an aim slot. A
+  receiver shows a holler only when its `w` is exactly one of the held list's phrases
+  (the sheet's, the lobby's or a retired one), else its `e` exactly one of the emoji
+  (`Holler.read`); anything else is dropped without a word, so no text a player writes
+  ever reaches another screen. Nothing sends a retired word (`Holler.offered`).
+- **In a match, at the top.** A holler pops at the top (upright under the header,
+  between HOLLER and the minimap; on a wide screen in the strip between the turn rail
+  and HOLLER), centred: the sender's name over the
+  phrase, or the emoji drawn large while a copy floats up and fades. Each stays 2.6 s,
+  four at most, the newest last (`OnlinePitch.pops`, `popMs`, `popsMost`). VoiceOver
+  announces "Mighty Maple: NICE!" or "Mighty Maple: Fire".
+- **Quiet while this device aims.** While it is this device's throw (`OnlinePitch.aiming`:
+  a throw to aim, the board taking input, nothing in flight) there is no HOLLER, no
+  sheet and no moment row; hollers others send wait and pop once the throw is let go.
+  This device's own holler shows at once.
+- **The sheet.** HOLLER (or MORE on the moment row) opens one bottom sheet: "Holler"
+  and CLOSE, the twelve emoji on top (two rows of six, each 48 pt), then each group's
+  name and its phrases as chips, wrapping, no tabs. One tap sends and closes it; a tap
+  above it or CLOSE closes it. Upright HOLLER stands at the left under the header, as on
+  the web; on a wide screen at the top right, past the minimap. The panel, its
+  segmented bar, the feed under HOLLER and `HollerLayout` are gone.
+- **The moment row.** When a throw lands, for everyone but the next thrower (put away as
+  soon as this device aims) and never for an observer, a row at the bottom offers the
+  three hollers for what the throw did, and MORE, for 4 s under a bar that runs down
+  (`OnlinePitch.moment`, `momentMs`). Its kicker is the thrower's name in capitals and
+  the web's words: KNOCKED ONE DOWN, KNOCKED DOWN MORE THAN ONE, MISSED, HIT THE KING,
+  THREW ONE IN (`Holler.kicker`). The kind is the web's `momentKind`
+  (`Holler.momentKind`): the king fell (a king burst not taken back,
+  `PitchSession.landedKing`), a kubb thrown in (the recording's `marker`, `landedIn`),
+  "N DOWN" (two or more a double), MISS; a helicopter, a ruling, a throw to go and the match's end offer none.
+  A landing is counted by `PitchSession.landings`, never by comparing poses. A tap sends
+  and the row goes.
+- **In the lobby** the four lobby hollers are buttons under the teams (not for an
+  observer, not with Hollers off), and a holler heard there shows on its sender's row
+  for 4 s (`OnlinePitch.lobbyHoller`).
+- **Mute.** MUTE HOLLERS on a person's player sheet (never on this device's own or a
+  bot's) stops that member's pops and lobby hollers on this screen for this visit only;
+  the note says "Muted: their hollers stop on your screen only. They are not told."
+  (`OnlinePitch.mute`, `isMuted`).
+- **Hollers off.** Settings' Hollers row (a device setting, `pitch.hollers`, On by
+  default; the web's) turns it all off on this device: no HOLLER, no moment row, no
+  lobby buttons, nothing shown (`OnlinePitch.hollersOn`). The remote `holler` feature
+  switch does the same for everyone.
+- Observers see the pops and have no HOLLER, no sheet and no moment row.
+- Review: the solo review modes `holler` (the sheet open), `hollered` (pops at the top),
+  `hollermoment` (the moment row) and `hollerquiet` (this device aiming: no HOLLER, only
+  its own holler popped); `REVIEW_LOBBY_HOLLER=<word>` with `ONLINE_REVIEW=share` puts a lobby holler
+  on the host's row.
 
 ## Observers and open games
 

@@ -243,8 +243,34 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// of behind a card. The thrower's own card stays the modal THROW card.
   public private(set) var watchHandoff: HandoffBanner?
   public var note = ""
-  /// The hollers on screen, newest last, each for 2.6 s (at most 4).
-  public private(set) var shouts: [ShownHoller] = []
+  /// The hollers popped at the top, newest last, each for 2.6 s (at most 4; the Hollers
+  /// board: a holler pops with its sender's name, an emoji floats up and fades).
+  public private(set) var pops: [ShownHoller] = []
+  /// The moment row after a throw lands (the Hollers board): three hollers that fit it
+  /// and MORE, for 4 s, for everyone but the next thrower; nil when none is offered.
+  public private(set) var moment: MomentOffer?
+  /// Hollers on this device (Settings' Hollers, and the pitch's `holler` switch): off,
+  /// none is sent or shown, and no HOLLER, no moment row.
+  public var hollersOn = true {
+    didSet {
+      guard !hollersOn else { return }
+      pops = []
+      moment = nil
+      hollerWait = []
+      lobbySaid = [:]
+    }
+  }
+  /// Members whose hollers this device does not show (MUTE HOLLERS on a player's sheet):
+  /// this visit only, kept in memory, and they are not told.
+  public private(set) var muted: Set<String> = []
+  /// Lobby hollers on their senders' rows, each for 4 s (member id: the word, until).
+  private var lobbySaid: [String: (text: String, until: Int)] = [:]
+  /// Hollers heard while this device aims, shown once the throw is let go.
+  @ObservationIgnored private var hollerWait: [(from: String?, piece: Holler.Piece)] = []
+  @ObservationIgnored private var popSerial = 0
+  /// The board's landings counted, and who aimed the throw in flight (the row's kicker).
+  @ObservationIgnored private var landingsSeen = 0
+  @ObservationIgnored private var aimer: String?
   public private(set) var name: String
   /// The person's throw, the device's (`ThrowChoice`), sent as `me.throw`.
   public private(set) var throwLevel: String
@@ -258,7 +284,6 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// The match (its `n`) whose snapshot the board refused through the strict door: shown
   /// as "Cannot show this match" until another match or the lobby.
   private var boardRefused: (match: Int, stage: Stage)?
-  private var shoutTimes: [Int] = []
   /// Actions to show, each with when it may play (this device's ms): a peer's throw waits
   /// for its aim to play out first (`AimBuffer.holdFor`).
   private var queue: [(JSONText, JSONNode, Int)] = []
@@ -1066,23 +1091,116 @@ public enum LobbyEntry: Identifiable, Equatable {
         }
       }
       if let banner = watchHandoff, now >= banner.until { watchHandoff = nil }
-      while let first = shoutTimes.first, now - first >= 2600 {
-        shoutTimes.removeFirst()
-        shouts.removeFirst()
-      }
+      hollerFrame(now: now)
     } catch { fail(error) }
   }
+
+  // MARK: Hollers (2.1.2, the Hollers board; the web's src/net/pitch.js)
+
+  /// It is this device's throw and it may aim now (the web's `aiming`): no HOLLER, no
+  /// sheet and no moment row, and hollers heard wait for the release.
+  public var aiming: Bool {
+    stage == .match && !observing && board.need?.kind == "throw" && board.need?.cpu != true
+      && board.acceptsInput && !board.playing && !board.raiseShowing && !writing
+  }
+  /// HOLLER may be shown: a member, not an observer, in a match, with hollers on.
+  public var hollerShown: Bool { !observing && hollersOn && boardRefused == nil }
+
+  /// Sends a holler of the list (the sheet, the moment row, the lobby) and shows it here
+  /// at once, at most one each 0.7 s.
   public func shout(_ piece: Holler.Piece) {
-    guard !observing else { return }
+    guard !observing, hollersOn else { return }
     if controller.shout(piece) { showShout(piece, from: pitch.you) }
   }
-  private func showShout(_ piece: Holler.Piece, from: String?) {
-    shouts.append(ShownHoller(name: controller.nameOf(from), piece: piece))
-    shoutTimes.append(Int(Date().timeIntervalSince1970 * 1000))
-    if shouts.count > 4 {
-      shouts.removeFirst()
-      shoutTimes.removeFirst()
+  /// A tap on the moment row: the holler is sent and the row goes.
+  public func sendMoment(_ piece: Holler.Piece) {
+    moment = nil
+    shout(piece)
+  }
+  /// The moment row put away (its MORE opens the sheet).
+  public func dismissMoment() { moment = nil }
+  /// MUTE HOLLERS: a person's, never a bot's or this device's own; this visit only.
+  public func mute(_ id: String, _ on: Bool) {
+    guard id != pitch.you, !controller.isSeat(id) else { return }
+    if on { muted.insert(id) } else { muted.remove(id) }
+    pops.removeAll { $0.from == id }
+    hollerWait.removeAll { $0.from == id }
+    lobbySaid[id] = nil
+  }
+  public func isMuted(_ id: String) -> Bool { muted.contains(id) }
+  /// The lobby holler on a member's row, for 4 s after it is heard.
+  public func lobbyHoller(_ id: String, now: Int = Int(Date().timeIntervalSince1970 * 1000)) -> String? {
+    guard let said = lobbySaid[id], said.until > now else { return nil }
+    return said.text
+  }
+
+  /// A holler heard (or sent): in the lobby on its sender's row; in a match popped at the
+  /// top with the sender's name, held while this device aims; never from a muted member,
+  /// nor with hollers off.
+  func showShout(_ piece: Holler.Piece, from: String?, now: Int = OnlinePitch.now()) {
+    guard hollersOn, !(from.map(muted.contains) ?? false) else { return }
+    if stage != .match {
+      if let from { lobbySaid[from] = (piece.text, now + Self.lobbyHollerMs) }
+      return
     }
+    if from != pitch.you && aiming {
+      hollerWait.append((from, piece))
+      return
+    }
+    popSerial += 1
+    pops.append(ShownHoller(name: controller.nameOf(from), piece: piece, from: from, id: popSerial, at: now))
+    if pops.count > Self.popsMost { pops.removeFirst(pops.count - Self.popsMost) }
+  }
+
+  /// A holler's time at the top, the most at once, the moment row's and a lobby holler's
+  /// time (the web's hollerTune).
+  public static let popMs = 2600, popsMost = 4, momentMs = 4000, lobbyHollerMs = 4000
+
+  /// Each frame and each clock tick: quiet while this device aims, what was held shown
+  /// once the throw is let go, the old pops and the row gone at their time, and a throw
+  /// that came to rest offered its moment row.
+  func hollerFrame(now: Int = OnlinePitch.now()) {
+    // (each changed only when something goes: a view reads them)
+    if pops.contains(where: { now - $0.at >= Self.popMs }) { pops.removeAll { now - $0.at >= Self.popMs } }
+    if lobbySaid.values.contains(where: { $0.until <= now }) { lobbySaid = lobbySaid.filter { $0.value.until > now } }
+    if let m = moment, now >= m.until { moment = nil }
+    let aiming = aiming
+    if aiming {
+      if moment != nil { moment = nil }
+    } else if !hollerWait.isEmpty {
+      let held = hollerWait
+      hollerWait = []
+      for h in held { showShout(h.piece, from: h.from, now: now) }
+    }
+    guard stage == .match else {
+      if moment != nil { moment = nil }
+      landingsSeen = board.landings
+      return
+    }
+    // the match is over (a king's throw lands before the need says so): no row over the
+    // winner card
+    if board.need?.kind == "over" || board.need?.winner != nil, moment != nil { moment = nil }
+    // who aims the throw in flight: the name the moment row says
+    if let need = board.need, need.kind == "throw", !board.playing { aimer = throwerName(need) }
+    guard board.landings != landingsSeen else { return }
+    landingsSeen = board.landings
+    landed(board.result, now: now)
+  }
+
+  private func throwerName(_ need: MatchNeed) -> String? {
+    guard let th = need.setup?.thrower else { return nil }
+    if let key = th.key { return controller.isSeat(key) ? controller.seatName(key) : controller.nameOf(key) }
+    if th.cpu == true { return th.name.isEmpty ? SeatWords.botName(th.level) : SeatWords.shown(th.name, level: th.level) }
+    return th.name
+  }
+
+  /// A throw came to rest: three hollers that fit it, for everyone but the next thrower.
+  private func landed(_ r: ThrowResult?, now: Int) {
+    guard let r, hollerShown, r.togo != true, board.need?.kind != "over", board.need?.winner == nil, !aiming,
+      let kind = Holler.momentKind(flag: r.flag, king: board.landedKing, inkast: board.landedIn)
+    else { return }
+    moment = MomentOffer(
+      kind: kind, kicker: Holler.kicker(kind, thrower: aimer), items: Holler.moment(kind), until: now + Self.momentMs)
   }
 
   /// (internal for the tests, which hand it actions as the controller would)
@@ -1396,6 +1514,8 @@ public enum LobbyEntry: Identifiable, Equatable {
     }
     wasBusy = boardBusy
     let now = Self.now()
+    // a throw that came to rest offers its moment row; a release lets held hollers through
+    hollerFrame(now: now)
     if let aim {
       if released {
         // the release's aim goes at once and unthinned (`all`), before the act (the web's
@@ -1569,15 +1689,38 @@ struct Seat: Equatable {
 }
 
 /// A holler as it is drawn: the sender's name and the phrase, or the emoji drawn large.
-public struct ShownHoller: Equatable, Sendable {
+public struct ShownHoller: Equatable, Sendable, Identifiable {
   public let name: String
   public let piece: Holler.Piece
-  public init(name: String, piece: Holler.Piece) {
+  /// The sender's member id (nil for the review's stand-in), this pop's own number and
+  /// when it was heard (ms).
+  public let from: String?
+  public let id: Int
+  public let at: Int
+  public init(name: String, piece: Holler.Piece, from: String? = nil, id: Int = 0, at: Int = 0) {
     self.name = name
     self.piece = piece
+    self.from = from
+    self.id = id
+    self.at = at
   }
   /// What VoiceOver reads: "Mighty Maple: NICE!", "Mighty Maple: Fire".
   public var spoken: String {
     "\(name): " + (piece.isEmoji ? Holler.emojiNames[piece.text] ?? piece.text : piece.text)
+  }
+}
+
+/// The moment row's offer: its kind, the kicker ("BRAVE BIRCH KNOCKED ONE DOWN"), the three
+/// hollers, and when it goes (ms).
+public struct MomentOffer: Equatable, Sendable {
+  public let kind: Holler.Moment
+  public let kicker: String
+  public let items: [Holler.Piece]
+  public let until: Int
+  public init(kind: Holler.Moment, kicker: String, items: [Holler.Piece], until: Int) {
+    self.kind = kind
+    self.kicker = kicker
+    self.items = items
+    self.until = until
   }
 }

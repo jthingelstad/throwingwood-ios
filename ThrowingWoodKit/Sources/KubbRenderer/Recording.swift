@@ -118,6 +118,9 @@ struct Recording: Decodable {
   }
   let frameDt, duration, poseScale: Double
   let items: [Piece], bodies: [Body], timeline: Timeline, result: ThrowResult
+  /// The drilled kubb's circle, on a kubb thrown in only (the engine's throw.lua `marker`).
+  struct Marker: Decodable { let x, y: Double }
+  var marker: Marker? = nil
 }
 
 /// Pre-index moving tracks once. The other pieces keep their release pose.

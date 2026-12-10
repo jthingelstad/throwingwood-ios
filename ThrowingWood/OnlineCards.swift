@@ -291,6 +291,12 @@ struct LobbyCard: View {
       }
       .fixedSize(horizontal: false, vertical: true)
     }
+    // hollers between games (the Hollers board): READY!, ONE MORE?, GOOD GAME!, HANG ON,
+    // each shown on its sender's row for four seconds; never an observer's, nor with
+    // Hollers off
+    if !online.observing, online.hollersOn, model.holler != nil {
+      LobbyHollers(online: online)
+    }
     let watching = online.members.filter { $0.side == nil }
     HStack {
       Text("Watching").labelStyle()
@@ -483,6 +489,11 @@ struct LobbyCard: View {
           Text(words.joined(separator: " · ")).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)
             .fixedSize(horizontal: false, vertical: true)
         }
+      }
+      // a lobby holler on its sender's row, for four seconds (the Hollers board)
+      if let said = online.lobbyHoller(m.id) {
+        Spacer(minLength: 4)
+        LobbyHollerTag(text: said, name: m.name)
       }
     }
     // nobody is taken off a house pitch (Jamie, 2026-12-08; PROTOCOL.md 4b)
@@ -804,5 +815,39 @@ struct WatchCard: View {
     if !online.note.isEmpty { Text(online.note).font(.callout.bold()) }
     Button("JOIN THIS PITCH") { model.enter(online.link.observing(false), create: false) }
       .buttonStyle(WoodButton(accent: true))
+  }
+}
+
+/// The lobby's four hollers between games (the Hollers board's frame 6; the web's
+/// lobby.js .lobby-hollers): one tap sends it, and it shows on this player's row.
+struct LobbyHollers: View {
+  let online: OnlinePitch
+  var body: some View {
+    // the four in one row, as the board draws them (two lines each where narrow)
+    HStack(spacing: 8) {
+      ForEach(Holler.lobby, id: \.self) { w in
+        HollerItemButton(piece: .phrase(w), fill: true) { online.shout(.phrase(w)) }
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .padding(.vertical, 4)
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(HollerWords.buttonLabel)
+    .accessibilityIdentifier("lobby-hollers")
+  }
+}
+
+/// A lobby holler on its sender's row: display capitals on marigold, an ink line.
+struct LobbyHollerTag: View {
+  let text: String, name: String
+  var body: some View {
+    Text(text).font(displayFont(15, relativeTo: .subheadline)).foregroundStyle(Color.woodOnGold)
+      .lineLimit(1).fixedSize()
+      .padding(.horizontal, 6).padding(.vertical, 1)
+      .background(Color.woodGold, in: RoundedRectangle(cornerRadius: 4))
+      .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.woodInk, lineWidth: TW.chipLine))
+      .transition(.scale(scale: 0.6).combined(with: .opacity))
+      .accessibilityLabel("\(name): \(text.capitalized)")
+      .accessibilityIdentifier("lobby-holler")
   }
 }
