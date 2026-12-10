@@ -567,9 +567,10 @@ struct MatchScreen: View {
         if pitch.freeOn && pitch.handoff == nil && n.winner == nil {
           FreeViewControls(model: model, pitch: pitch, revision: revision)
         }
-        // the hollers (the Hollers board): popped at the top, the moment row after a
-        // throw lands, and the sheet; none while this device aims but the pops
-        // a watcher's pops too (it has no HOLLER, sheet or moment row: Codex on #230)
+        // the hollers (the Hollers board): popped at the top with the Crowd line at their
+        // head, a watcher's screen too (Codex on #230); the moment row after a throw lands,
+        // and the sheet, for a player or a watcher who may holler; none while this device
+        // aims but the pops
         if let holler = model.holler, holler.popsShown, pitch.handoff == nil, n.winner == nil {
           hollerPops(holler)
         }
@@ -876,8 +877,9 @@ struct MatchScreen: View {
     }
   }
 
-  /// An observer has no HOLLER (the web's docs/OBSERVER.md): it watches. Nor is there one
-  /// while this device aims (the Hollers board: quiet while you throw).
+  /// A watcher has HOLLER only where the pitch takes the crowd's hollers (revision 3, not
+  /// refused). There is none while this device aims (the Hollers board: quiet while you
+  /// throw).
   @ViewBuilder private func hollerButton(_ holler: any HollerSource, wide: Bool = false) -> some View {
     if holler.hollerShown && !holler.aiming {
       HollerButton(model: model, wide: wide)
@@ -888,10 +890,10 @@ struct MatchScreen: View {
     }
   }
 
-  /// The hollers popped at the top (the web's .holler-pops), and an emoji's float over the
-  /// pitch: upright under the header, between HOLLER (at the left) and the minimap (under
-  /// the header's right end); on a wide screen in the strip between the turn rail and
-  /// HOLLER, or under the rail where that strip is narrow.
+  /// The hollers popped at the top (the web's .holler-pops), the Crowd line at their head,
+  /// and an emoji's float over the pitch: upright under the header, between HOLLER (at the
+  /// left) and the minimap (under the header's right end); on a wide screen in the strip
+  /// between the turn rail and HOLLER, or under the rail where that strip is narrow.
   private func hollerPops(_ holler: any HollerSource) -> some View {
     let size = screen.size, safe = screen.safe
     #if targetEnvironment(simulator)
@@ -917,7 +919,8 @@ struct MatchScreen: View {
       trail = size.width - map.minX + 8
       top = (model.headerBottom ?? (safe.top + 66)) + 8
     }
-    return HollerPops(source: holler, still: still)
+    // the Crowd line, upright, starts at the strip's left (it keeps left of the minimap)
+    return HollerPops(source: holler, still: still, crowdLeading: !screen.wide)
       .padding(.leading, lead)
       .padding(.trailing, trail)
       .padding(.top, top)

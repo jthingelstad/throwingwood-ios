@@ -49,7 +49,7 @@ import UIKit
   @ObservationIgnored var momentFor: String?
   #if targetEnvironment(simulator)
     /// The review pictures' hollers over a solo match (MATCH_REVIEW holler, hollered,
-    /// hollermoment, hollerquiet).
+    /// hollermoment, hollerquiet, crowdaim, crowdwatch).
     var reviewHoller: ReviewHoller?
   #endif
   /// One game's replay, the web's, in a Safari sheet (OnlineGamesKeep.swift).
@@ -479,7 +479,7 @@ import UIKit
                   ])
               ], key: "review")
           }
-          if ["holler", "hollered", "hollermoment", "hollerquiet"].contains(mode) {
+          if ["holler", "hollered", "hollermoment", "hollerquiet", "crowdaim", "crowdwatch"].contains(mode) {
             reviewHoller = ReviewHoller(mode: mode)
             hollerOpen = mode == "holler"
           }
