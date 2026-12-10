@@ -8,21 +8,19 @@ import SwiftUI
 // and marigold at television sizes, every control a big focus target for the remote.
 
 @MainActor enum DisplayWords {
-  static let host = "Start a pitch for this \(DisplayDevice.word)"
-  static let hostLine = "Everyone joins on their phone and throws from there. The \(DisplayDevice.word) shows the match."
-  static let watch = "Watch an open game"
-  static let watchLine = "Pick a game that is on now and watch it here."
-  /// The same way in while versions.json's `openGames` switch is off: no list, a code.
-  static let watchCode = "Watch a pitch"
+  /// The way in to watch a pitch by its code (the start screen's WATCH WITH A CODE), and
+  /// the list there from a server without Playing now.
+  static let watchCode = "Watch with a code"
   /// The announcement's close on the TV's start screen.
   static let closeAnnouncement = "CLOSE"
   static let watchCodeLine = "Type a pitch's code and watch it here."
+  static let watchThis = "WATCH"
   /// The open games list's line on a TV, which watches and never joins (OpenGames.intro is
   /// the phone's: "Join one and pick a side, or watch a match.").
   static let gamesIntro = "These pitches are open to anyone. Pick one to watch it here."
   static let scan = "Scan to join"
-  static let startMatch = "START MATCH"
-  static let playAgain = "PLAY AGAIN HERE"
+  /// The winner card's next match on a pitch (the Words board: NEXT GAME on a pitch).
+  static let playAgain = "NEXT GAME"
   static let back = "BACK"
   static let leave = "LEAVE PITCH"
   static let watching = "Watching"
@@ -147,14 +145,16 @@ struct DisplayButton: View {
   var paint = DisplayPaint.day
   /// A button inside a card (ADD COMPUTER on a team): smaller words, the same focus.
   var small = false
+  /// The menu's buttons: the column's whole width.
+  var wide = false
   let action: () -> Void
   var body: some View {
-    Button(action: action) { Label(title: title, line: line, go: go, paint: paint, small: small) }
+    Button(action: action) { Label(title: title, line: line, go: go, paint: paint, small: small, wide: wide) }
       .buttonStyle(BareButton())
       .accessibilityLabel(title)
   }
   private struct Label: View {
-    let title: String, line: String?, go: Bool, paint: DisplayPaint, small: Bool
+    let title: String, line: String?, go: Bool, paint: DisplayPaint, small: Bool, wide: Bool
     @Environment(\.isFocused) private var focused
     @Environment(\.isEnabled) private var enabled
     var body: some View {
@@ -162,7 +162,7 @@ struct DisplayButton: View {
         Text(title).font(bigDisplay(small ? 30 : line == nil ? 40 : 52)).foregroundStyle(go ? paint.onGo : paint.ink)
         if let line { Text(line).font(bigText(26)).foregroundStyle(paint.ink.opacity(0.8)) }
       }
-      .frame(maxWidth: line == nil ? nil : .infinity, alignment: .leading)
+      .frame(maxWidth: line == nil && !wide ? nil : .infinity, alignment: .leading)
       .padding(.horizontal, small ? 24 : 36).padding(.vertical, small ? 10 : line == nil ? 18 : 30)
       .background(RoundedRectangle(cornerRadius: 10).fill(go ? paint.go : paint.paper))
       .overlay(RoundedRectangle(cornerRadius: 10).stroke(paint.ink, lineWidth: focused ? 8 : 4))
@@ -209,7 +209,7 @@ struct DisplayGames: View {
         Text(DisplayWords.watchCodeLine).font(bigText(30)).foregroundStyle(Color.displayInk)
         Spacer(minLength: 0)
       } else {
-      Text(OpenGames.title).font(bigDisplay(80)).foregroundStyle(Color.displayInk)
+      Text(PlayingNow.title).font(bigDisplay(80)).foregroundStyle(Color.displayInk)
       Text(DisplayWords.gamesIntro).font(bigText(30)).foregroundStyle(Color.displayInk)
       ScrollView {
         VStack(alignment: .leading, spacing: 24) {
@@ -220,7 +220,7 @@ struct DisplayGames: View {
             if model.games.isEmpty { Text(OpenGames.empty).font(bigText(30)) }
           }
           ForEach(model.games) { g in
-            DisplayButton(title: "WATCH · " + DisplayWords.spaced(g.pitch), line: OpenGames.line(g, now: model.gamesNow)) {
+            DisplayButton(title: PlayingNow.watch + " · " + DisplayWords.spaced(g.pitch), line: OpenGames.line(g, now: model.gamesNow)) {
               model.watch(g.pitch)
             }
             .focused($spot, equals: .game(g.id))
@@ -234,7 +234,7 @@ struct DisplayGames: View {
           .textInputAutocapitalization(.never).autocorrectionDisabled()
           .focused($spot, equals: .code)
           .onSubmit { model.watch(code) }
-        DisplayButton(title: "WATCH THIS CODE") { model.watch(code) }.disabled(code.isEmpty)
+        DisplayButton(title: DisplayWords.watchThis) { model.watch(code) }.disabled(code.isEmpty)
         Spacer()
         DisplayButton(title: DisplayWords.back) { model.backToStart() }
       }
@@ -290,6 +290,10 @@ struct DisplayPitch: View {
   @ViewBuilder private var shown: some View {
     ZStack {
       if let game = model.online {
+        if game.pinGate != nil {
+          // a pitch with a PIN: the TV never asks for one (the Pin board's frame 5)
+          DisplayStatus(model: model, text: TVPinWords.watchRefused, ends: true).displayScaled()
+        } else {
         switch game.stage {
         case .lobby: DisplayLobby(model: model, game: game).displayScaled()
         case .match:
@@ -313,6 +317,7 @@ struct DisplayPitch: View {
           }
         case .outOfStep: DisplayOutOfStep(model: model, game: game).displayScaled()
         default: DisplayStatus(model: model, text: DisplayWords.status(game), ends: ends(game)).displayScaled()
+        }
         }
       } else {
         DisplayStatus(model: model, text: model.notice.isEmpty ? "Connecting to the pitch…" : model.notice, ends: !model.notice.isEmpty)
@@ -449,102 +454,103 @@ struct DisplayOutOfStep: View {
 
 // MARK: - The lobby
 
+/// The lobby (the Devices board's "Apple TV · the lobby, players join from phones"): the
+/// pitch's scene behind it; on the left "PITCH ON THIS TV · SNOW", the pitch's name, the two
+/// teams with each player's king and name ("<Level> Bot" for the bot that plays a side
+/// nobody has taken, "Open seat" where a side has no person) and START; on the right the
+/// QR code, the code and "Scan to join with your phone", with the PIN under it when the
+/// pitch has one (the Pin board's frame 5).
 struct DisplayLobby: View {
   @Bindable var model: DisplayModel
   let game: OnlinePitch
   @FocusState private var startFocused: Bool
   /// The computer seat the host pressed SELECT on: its card (level, across, remove).
   @State private var picked: LobbySeat?
-  /// The scene picker is open (SCENE's button: every scene as a picture).
+  /// The bot on an empty side, pressed: its level.
+  @State private var levelOpen = false
+  /// The scene picker is open (SCENE's CHANGE: every scene as a picture).
   @State private var choosingScene = false
-  /// SCENE's button, to have the focus back when the picker closes.
+  /// SCENE's CHANGE, to have the focus back when the picker closes.
   @FocusState private var sceneFocused: Bool
   private var hosting: Bool { game.isHost && !game.observing }
-  /// START MATCH may be pressed: the kit's `canStart`, and a lineup the engine would take
-  /// (not computers alone).
+  /// START may be pressed: the kit's `canStart`, and a lineup the engine would take (not
+  /// computers alone).
   private var startable: Bool { game.canStart && game.lineupRefusal == nil }
+  private var scene: String { SceneID.shown(game.options["scene"] ?? game.lobbyScene) }
+  private var sceneName: String {
+    game.optionRows.first { $0.id == "scene" }?.choices.first { $0[0] == scene }?.last ?? SceneID.entry(scene).name
+  }
   var body: some View {
     // the picker over the lobby, in the same view tree: its Menu is the picker's, never the
     // pitch's leave (a full-screen cover sent Menu on to the pitch)
     ZStack {
+      ScenePicture(id: scene, scenery: game.board.scene.scenery).equatable().ignoresSafeArea()
       lobby.disabled(choosingScene).opacity(choosingScene ? 0 : 1)
       if choosingScene, let row = game.optionRows.first(where: { $0.id == "scene" }) {
-        let value = SceneID.shown(game.options["scene"] ?? row.choices.first?[0] ?? "day")
-        ScenePicker(scenery: game.board.scene.scenery, row: row, value: value) { id in
+        ScenePicker(scenery: game.board.scene.scenery, row: row, value: scene, go: { _ in SceneWords.done }) { id in
           choosingScene = false
           sceneFocused = true
-          if let id, id != value { model.pick("scene", id) }
+          if let id, id != scene { model.pick("scene", id) }
         }
       }
     }
+    .onAppear { model.lobbySeen(game) }
+    .onChange(of: lobbyKey) { model.lobbySeen(game) }
   }
+  /// What the lobby needs to see to take a picked scene: hosted, and its option rows.
+  private var lobbyKey: String { "\(game.isHost) \(game.stage) " + game.optionRows.map(\.id).joined(separator: ",") }
   private var lobby: some View {
-    HStack(alignment: .top, spacing: 60) {
-      VStack(alignment: .leading, spacing: 40) {
-        DisplayPlate {
-          VStack(alignment: .leading, spacing: 22) {
-            Text(DisplayWords.scan).font(bigDisplay(48)).foregroundStyle(Color.displayInk)
-            QRCode(text: game.link.url.absoluteString).frame(width: 440, height: 440)
-              .accessibilityLabel("Join code for pitch \(game.link.code)")
-            Text(DisplayWords.spaced(game.link.code)).font(.system(size: 54, weight: .heavy, design: .monospaced))
-              .foregroundStyle(Color.displayInk).accessibilityIdentifier("pitch-code").accessibilityLabel(game.link.code)
-            // one line in the join plate's room (about 546 pt): the play. address is wider
-            Text(PitchEndpoints.shownLink(game.link.code)).font(bigText(28, .semibold)).foregroundStyle(Color.displayInk)
-              .lineLimit(1).minimumScaleFactor(0.8)
+    HStack(alignment: .top, spacing: 40) {
+      DisplayPlate {
+        VStack(alignment: .leading, spacing: 18) {
+          Text(TVLobbyBoardWords.kicker(scene: sceneName, screen: DisplayDevice.word, watching: game.observing))
+            .font(bigText(26, .bold)).tracking(1.5).foregroundStyle(Color.displayMuted)
+          Text(game.pitchName ?? (game.observing ? DisplayWords.watching : "The pitch"))
+            .font(bigDisplay(76)).foregroundStyle(Color.displayInk).lineLimit(1).minimumScaleFactor(0.6)
+            .accessibilityIdentifier("pitch-name")
+          if model.kiosk { kioskLine }
+          HStack(alignment: .top, spacing: 40) {
+            team("A")
+            team("B")
           }
-        }
-        // under the join card, out of the column the teams need
-        DisplayButton(title: DisplayWords.leave) { model.leave() }
-      }
-      VStack(alignment: .leading, spacing: 24) {
-        Text(game.observing ? DisplayWords.watching : "The pitch").font(bigDisplay(60)).foregroundStyle(Color.displayInk)
-        if model.kiosk { kioskLine }
-        HStack(alignment: .top, spacing: 30) {
-          team("A")
-          team("B")
-        }
-        // the teams take the height their players need (six a side with a long name each),
-        // never drawn past their boxes onto the lines under them
-        .fixedSize(horizontal: false, vertical: true)
-        let others = game.members.filter { $0.side == nil && !$0.you }
-        if !others.isEmpty {
-          Text("Also here: " + others.map(\.name).joined(separator: ", ")).font(bigText(28)).foregroundStyle(Color.displayInk)
-            .lineLimit(2)
-        }
-        if hosting {
-          // room for START's focus halo before the line beside it
-          HStack(spacing: 48) {
-            DisplayButton(title: DisplayWords.startMatch, go: true) { model.startMatch() }
-              .disabled(!startable)
-              .focused($startFocused)
-            Text(startLine).font(bigText(28)).foregroundStyle(Color.displayInk).fixedSize(horizontal: false, vertical: true)
-              .accessibilityIdentifier("start-line")
+          .fixedSize(horizontal: false, vertical: true)
+          let others = game.members.filter { $0.side == nil && !$0.you }
+          if !others.isEmpty {
+            Text("Also here: " + others.map(\.name).joined(separator: ", ")).font(bigText(26)).foregroundStyle(Color.displayInk)
+              .lineLimit(2)
           }
-          // the whole row's width, so DOWN from either team's ADD COMPUTER lands on START
-          .frame(maxWidth: .infinity, alignment: .leading)
+          Spacer(minLength: 0)
+          lines
+          HStack(alignment: .bottom, spacing: 30) {
+            if hosting, game.optionRows.contains(where: { $0.id == "scene" }) {
+              DisplayLink(title: "\(TVLobbyBoardWords.scene): \(sceneName.uppercased()) · \(TVLobbyBoardWords.change)", size: 28) {
+                choosingScene = true
+              }
+              .focused($sceneFocused)
+              .accessibilityLabel("Scene, " + sceneName)
+              .accessibilityHint("Choose the scene")
+              .accessibilityIdentifier("scene-choose")
+            }
+            DisplayLink(title: TVLobbyBoardWords.leave, size: 28) { model.leave() }
+              .accessibilityIdentifier("lobby-leave")
+            Spacer(minLength: 0)
+            if hosting {
+              DisplayButton(title: TVLobbyBoardWords.start, go: true) { model.startMatch() }
+                .disabled(!startable)
+                .focused($startFocused)
+                .accessibilityIdentifier("start-match")
+            }
+          }
           .remoteSection()
-          if let scene = game.optionRows.first(where: { $0.id == "scene" }) {
-            sceneRow(scene)
-          }
-          if let row = game.computerRow, let option = game.optionRows.first(where: { $0.id == "computer" }) {
-            computerRow(row, option)
-          }
-        } else {
-          Text(DisplayWords.hostWaits).font(bigText(30)).foregroundStyle(Color.displayInk)
         }
-        // tonight's running score (2.1.2, No Games setting: every START is one game); the
-        // TV has no browser, so no THIS PITCH'S GAMES and no REPLAY
-        if let tonight = game.tonight() {
-          Text(tonight).font(bigText(28, .bold)).foregroundStyle(Color.displayInk)
-            .accessibilityIdentifier("lobby-tonight")
-        }
-        if let line = game.engineLine { Text(line).font(bigText(28, .bold)).foregroundStyle(Color.displayInk) }
-        if !game.note.isEmpty { Text(game.note).font(bigText(28, .bold)).foregroundStyle(Color.displayInk) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
+      joinCard
+        .frame(width: 520)
     }
-    .padding(.horizontal, 70).padding(.vertical, 56)
+    .padding(.horizontal, 20).padding(.vertical, 10)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    // the remote's focus goes to START MATCH as soon as there is a match to start
+    // the remote's focus goes to START as soon as there is a match to start
     .onChange(of: startable, initial: true) { _, can in if can { startFocused = true } }
     .confirmationDialog(
       picked.map { SeatWords.line($0.name, $0.shownLevel) } ?? "",
@@ -552,6 +558,94 @@ struct DisplayLobby: View {
       titleVisibility: .visible, presenting: picked
     ) { seat in
       seatChoices(seat)
+    }
+    .confirmationDialog(emptyBot ?? "", isPresented: $levelOpen, titleVisibility: .visible) {
+      ForEach(SeatWords.seatLevels, id: \.self) { level in
+        Button(TVLobbyWords.levelChoice(level, current: level == game.options["computer"])) { model.pick("computer", level) }
+      }
+      Button(TVLobbyWords.cancel, role: .cancel) {}
+    }
+  }
+
+  /// What START will do, tonight's score, and anything the pitch says.
+  @ViewBuilder private var lines: some View {
+    if hosting {
+      Text(startLine).font(bigText(26)).foregroundStyle(Color.displayInk).fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("start-line")
+    } else {
+      Text(DisplayWords.hostWaits).font(bigText(26)).foregroundStyle(Color.displayInk)
+    }
+    // tonight's running score (2.1.2, No Games setting: every START is one game); the
+    // TV has no browser, so no THIS PITCH'S GAMES and no REPLAY
+    if let tonight = game.tonight() {
+      Text(tonight).font(bigText(26, .bold)).foregroundStyle(Color.displayInk)
+        .accessibilityIdentifier("lobby-tonight")
+    }
+    if let line = game.engineLine { Text(line).font(bigText(26, .bold)).foregroundStyle(Color.displayInk) }
+    if !game.note.isEmpty { Text(game.note).font(bigText(26, .bold)).foregroundStyle(Color.displayInk) }
+  }
+
+  /// The join card: the QR code, the code, how to join, and the PIN.
+  private var joinCard: some View {
+    DisplayPlate {
+      VStack(alignment: .center, spacing: 14) {
+        QRCode(text: game.link.url.absoluteString).frame(width: 380, height: 380)
+          .accessibilityLabel("Join code for pitch \(game.link.code)")
+        Text(DisplayWords.spaced(game.link.code)).font(.system(size: 46, weight: .heavy, design: .monospaced))
+          .foregroundStyle(Color.displayInk).lineLimit(1).minimumScaleFactor(0.7)
+          .accessibilityIdentifier("pitch-code").accessibilityLabel(game.link.code)
+        Text(TVLobbyBoardWords.scan).font(bigText(28)).foregroundStyle(Color.displayInk)
+          .multilineTextAlignment(.center)
+        pinBlock
+        Spacer(minLength: 0)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+  }
+
+  /// The Pin board's frame 5: "FROSTY LANTERN · JOIN ON YOUR PHONE", "PIN 4827", "Scan the
+  /// code, then type the PIN."; the host's SHOW PIN / HIDE PIN, NEW PIN and CLEAR PIN, or
+  /// ADD A PIN on a pitch that may have one (revision 3, never a house pitch).
+  @ViewBuilder private var pinBlock: some View {
+    let digits = game.shownPinDigits
+    switch model.pinState.block(on: game.pinOn, digits: digits) {
+    case .none:
+      if hosting, game.pinRowNote != nil {
+        DisplayLink(title: TVPinWords.add, size: 26) { model.newPin() }
+          .accessibilityIdentifier("pin-add")
+          .padding(.top, 6)
+      }
+    case .pin(let big, let line):
+      VStack(spacing: 8) {
+        Rectangle().fill(Color.displayInk.opacity(0.2)).frame(height: 3).padding(.vertical, 6)
+        Text(TVPinWords.kicker(game.pitchName)).font(bigText(20, .bold)).tracking(1.2).foregroundStyle(Color.displayMuted)
+          .multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.7)
+        Text(big).font(bigDisplay(72)).foregroundStyle(Color.displayInk)
+          .accessibilityIdentifier("pin-digits")
+        Text(line).font(bigText(24)).foregroundStyle(Color.displayInk).multilineTextAlignment(.center)
+        if hosting {
+          HStack(spacing: 14) {
+            if let toggle = model.pinState.toggleTitle(on: game.pinOn, digits: digits) {
+              DisplayLink(title: toggle, size: 24) { model.pinState.toggle() }
+                .accessibilityIdentifier("pin-toggle")
+            }
+            DisplayLink(title: TVPinWords.fresh, size: 24) { model.newPin() }
+            DisplayLink(title: TVPinWords.clear, size: 24) { model.clearPin() }
+          }
+          .remoteSection()
+        }
+      }
+    case .unknown(let text):
+      VStack(spacing: 8) {
+        Text(text).font(bigText(24, .bold)).foregroundStyle(Color.displayInk).multilineTextAlignment(.center)
+        if hosting {
+          HStack(spacing: 14) {
+            DisplayLink(title: TVPinWords.fresh, size: 24) { model.newPin() }
+            DisplayLink(title: TVPinWords.clear, size: 24) { model.clearPin() }
+          }
+          .remoteSection()
+        }
+      }
     }
   }
 
@@ -561,7 +655,7 @@ struct DisplayLobby: View {
     Group {
       if let n = model.countdownLeft {
         HStack(alignment: .firstTextBaseline, spacing: 24) {
-          Text(n > 0 ? KioskWords.startsIn(n) : KioskWords.starting).font(bigDisplay(52)).foregroundStyle(Color.displayOnGo)
+          Text(n > 0 ? KioskWords.startsIn(n) : KioskWords.starting).font(bigDisplay(48)).foregroundStyle(Color.displayOnGo)
             .padding(.horizontal, 24).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.displayGo))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.displayInk, lineWidth: 4))
@@ -571,11 +665,11 @@ struct DisplayLobby: View {
         .accessibilityIdentifier("kiosk-countdown")
         .accessibilityLabel(n > 0 ? KioskWords.startsIn(n) : KioskWords.starting)
       } else if let n = model.backIn {
-        Text(KioskWords.backIn(n)).font(bigText(30, .bold)).foregroundStyle(Color.displayInk)
+        Text(KioskWords.backIn(n)).font(bigText(28, .bold)).foregroundStyle(Color.displayInk)
           .accessibilityIdentifier("kiosk-back")
       } else {
         let away = ["A", "B"].contains { game.players($0).contains { $0.member?.connected == false } }
-        Text(away ? KioskWords.waitAway : KioskWords.pickTeam).font(bigText(30, .bold)).foregroundStyle(Color.displayInk)
+        Text(away ? KioskWords.waitAway : KioskWords.pickTeam).font(bigText(28, .bold)).foregroundStyle(Color.displayInk)
       }
     }
   }
@@ -585,67 +679,90 @@ struct DisplayLobby: View {
       let list = game.players(s)
       return .init(people: list.filter { $0.member != nil }.count, seats: list.filter { $0.seat != nil }.count)
     }
-    let computer = game.optionRows.first { $0.id == "computer" }
-    let level = computer?.choices.first { $0[0] == game.options["computer"] }?.last
     return TVLobbyWords.startLine(
-      a: side("A"), b: side("B"), refusal: game.lineupRefusal, emptyLevel: level, kid: game.kidPitch,
-      screen: DisplayDevice.word)
+      a: side("A"), b: side("B"), refusal: game.lineupRefusal, emptyLevel: emptyLevel.map { SeatWords.level($0) },
+      kid: game.kidPitch, screen: DisplayDevice.word)
   }
 
-  /// A side of five or six takes a smaller line, so both teams and everything under them
-  /// fit the screen.
+  /// The level of the bot that plays an empty side (the pitch's `computer` option).
+  private var emptyLevel: String? {
+    let level = game.options["computer"]
+    return SeatWords.seatLevels.contains(level ?? "") ? level : nil
+  }
+  /// "Club Bot", the bot an empty side would get while the other has players; nil else.
+  private var emptyBot: String? { TVLobbyBoardWords.emptySideBot(emptyLevel) }
+
+  /// A side of five or six takes a smaller line, so both teams fit.
   private var crowded: Bool { max(game.players("A").count, game.players("B").count) > 4 }
 
   private func team(_ side: String) -> some View {
     let players = game.players(side)
+    let other = game.players(side == "A" ? "B" : "A")
     let full = players.count >= game.teamMax
-    return VStack(alignment: .leading, spacing: crowded ? 4 : 10) {
-      HStack(alignment: .firstTextBaseline) {
-        Text(game.teamNames[side] ?? "Team \(side)").font(bigDisplay(44)).lineLimit(1).minimumScaleFactor(0.7)
-        Spacer(minLength: 12)
-        Text(SeatWords.count(players.count, of: game.teamMax)).font(bigText(24, .bold))
+    let size: CGFloat = crowded ? 28 : 32
+    return VStack(alignment: .leading, spacing: crowded ? 6 : 12) {
+      HStack(alignment: .firstTextBaseline, spacing: 18) {
+        Text((game.teamNames[side] ?? SeatWords.team(side)).uppercased()).font(bigText(26, .bold)).tracking(1.5)
+          .foregroundStyle(Color.displayMuted).lineLimit(1).minimumScaleFactor(0.7)
+        if hosting, !full {
+          // a bot last in this team's order, at Club, as many times as the side has room
+          DisplayLink(title: SeatWords.add, size: 22) { model.addComputer(side) }
+            .accessibilityLabel(SeatWords.addLabel(side))
+            .accessibilityIdentifier("add-computer-\(side)")
+        }
       }
       ForEach(players) { entry in
         if let m = entry.member {
-          Text(m.name + (m.host ? " · host" : "") + (m.connected ? "" : " · away"))
-            .font(bigText(crowded ? 26 : 30, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-            .padding(.horizontal, 12)
+          HStack(spacing: 16) {
+            PlayerKing(kind: m.card.map { .card($0.king) } ?? .guest, size: size + 8)
+            Text(m.name).font(bigText(size, .semibold)).foregroundStyle(Color.displayInk).lineLimit(1)
+              .minimumScaleFactor(0.7)
+            let tags = [m.host ? TVLobbyBoardWords.host : nil, m.connected ? nil : TVLobbyBoardWords.away].compactMap { $0 }
+            if !tags.isEmpty {
+              Text(tags.joined(separator: " · ")).font(bigText(22)).foregroundStyle(Color.displayMuted)
+            }
+            if let said = game.lobbyHoller(m.id) {
+              Text(said).font(bigDisplay(26)).foregroundStyle(Color.displayInk)
+                .padding(.horizontal, 12).padding(.vertical, 2)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.displayPaper))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.displayInk, lineWidth: 3))
+            }
+          }
+          .accessibilityElement(children: .combine)
         } else if let s = entry.seat {
           if hosting {
             // the remote's way to a seat: focus it, SELECT, and its card says what may change
-            Button { picked = s } label: { SeatLine(seat: s, side: side, size: crowded ? 26 : 30) }
-              // its own focus (paper and ink), not the plain style's halo, which covered the
-              // rows round it
+            Button { picked = s } label: { SeatLine(seat: s, size: size) }
               .buttonStyle(BareButton())
               .accessibilityLabel(s.spoken)
               .accessibilityIdentifier("seat-\(s.id)")
           } else {
-            Text(SeatWords.line(s.name, s.shownLevel))
-              .font(bigText(crowded ? 26 : 30, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-              .padding(.horizontal, 12)
-              .accessibilityLabel(s.spoken)
+            HStack(spacing: 16) {
+              PlayerKing(kind: .bot, size: size + 8)
+              Text(SeatWords.line(s.name, s.shownLevel)).font(bigText(size, .semibold)).foregroundStyle(Color.displayInk)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .accessibilityLabel(s.spoken)
           }
         }
       }
-      if players.isEmpty {
-        Text(SeatWords.emptySide(otherHasPlayers: !game.players(side == "A" ? "B" : "A").isEmpty))
-          .font(bigText(30)).opacity(0.85).padding(.horizontal, 12)
+      if players.isEmpty, !other.isEmpty, !game.kidPitch, let bot = emptyBot {
+        // the bot that plays this side if nobody takes it (the engine's empty-side computer)
+        if hosting {
+          Button { levelOpen = true } label: { BotLine(name: bot, size: size) }
+            .buttonStyle(BareButton())
+            .accessibilityLabel(bot + ", plays this side if nobody joins it")
+            .accessibilityIdentifier("empty-bot-\(side)")
+        } else {
+          BotLine(name: bot, size: size)
+        }
       }
-      if hosting, !full {
-        // a computer player last in this team's order, at Club, as many times as the side
-        // has room (the engine's six a team, people and computers together)
-        DisplayButton(title: SeatWords.add, small: true) { model.addComputer(side) }
-          .accessibilityLabel(SeatWords.addLabel(side))
-          .accessibilityIdentifier("add-computer-\(side)")
-          .padding(.top, 6)
+      if !players.contains(where: { $0.member != nil }) {
+        Text(TVLobbyBoardWords.openSeat).font(bigText(size - 2)).foregroundStyle(Color.displayMuted)
+          .padding(.leading, players.isEmpty && other.isEmpty ? 0 : 4)
       }
     }
-    .foregroundStyle(Color.onTeam(side))
-    .frame(width: 500, alignment: .topLeading)
-    .frame(minHeight: 230, alignment: .topLeading)
-    .padding(.horizontal, 20).padding(.vertical, 22)
-    .background(RoundedRectangle(cornerRadius: 12).fill(Color.team(side)))
-    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.displayInk, lineWidth: 4))
+    .frame(width: 520, alignment: .topLeading)
     // the remote moves within a team before it leaves it
     .remoteSection()
   }
@@ -665,104 +782,23 @@ struct DisplayLobby: View {
     Button(TVLobbyWords.remove, role: .destructive) { model.removeSeat(seat) }
     Button(TVLobbyWords.cancel, role: .cancel) {}
   }
-
-  /// SCENE: the scene now as its picture and name, a button that opens every scene as a
-  /// picture to pick from (the owner, 2026-12-04: the row of nine names scrolled off the
-  /// column and over the join card).
-  private func sceneRow(_ row: MatchOption) -> some View {
-    let value = SceneID.shown(game.options["scene"] ?? row.choices.first?[0] ?? "day")
-    let name = row.choices.first { $0[0] == value }?.last ?? SceneID.entry(value).name
-    return HStack(spacing: 18) {
-      Text("SCENE").font(bigText(24, .bold)).foregroundStyle(Color.displayInk).padding(.trailing, 16)
-      Button { choosingScene = true } label: {
-        ScenePostcardButton(scenery: game.board.scene.scenery, id: value, name: name, wide: true)
-      }
-      .buttonStyle(BareButton())
-      .focused($sceneFocused)
-      .accessibilityLabel("Scene, " + name)
-      .accessibilityHint("Choose the scene")
-      .accessibilityIdentifier("scene-choose")
-    }
-    .padding(12)
-    .remoteSection()
-  }
-
-  /// The Computer row beside the seats (the iPhone's ComputerRow, SeatWords.computerRow):
-  /// the level of the computer on an empty side. Never Kid: Kid mode is gone from the apps
-  /// since 2.1 and a pitch has no Kid match switch (a 1.13 Kid pitch a 2.0 host
-  /// made still shows read only: the seats' Kid lines, the start line's Kid words).
-  private func computerRow(_ form: SeatWords.ComputerRow, _ option: MatchOption) -> some View {
-    chips(
-      SeatWords.label(form).uppercased(),
-      SeatWords.withoutKid(option.choices).map { ($0[0], $0.last ?? $0[0]) },
-      game.options["computer"] ?? ""
-    ) {
-      model.pick("computer", $0)
-    }
-  }
-
-  private func chips(_ label: String, _ choices: [(String, String)], _ value: String, pick: @escaping (String) -> Void)
-    -> some View
-  {
-    ScrollView(.horizontal) {
-      HStack(spacing: 18) {
-        Text(label).font(bigText(24, .bold)).foregroundStyle(Color.displayInk).padding(.trailing, 16)
-        ForEach(choices, id: \.0) { choice in
-          let on = choice.0 == value
-          Button { pick(choice.0) } label: { SceneChip(name: choice.1, picked: on) }
-            .buttonStyle(BareButton())
-            .accessibilityLabel(choice.1 + (on ? ", selected" : ""))
-        }
-      }
-      .padding(12)
-    }
-    .scrollClipDisabled()
-    .remoteSection()
-  }
 }
 
-/// Every scene as a picture to pick from, three by three, the one in play marked (the
-/// lobby's SCENE). SELECT picks and closes; Menu closes with nothing changed.
-struct ScenePicker: View {
-  let scenery: PitchScene
-  let row: MatchOption
-  let value: String
-  let done: (String?) -> Void
-  @FocusState private var focused: String?
+/// A bot's row: its king and its name ("Club Bot"), a focus target for the host.
+private struct BotLine: View {
+  let name: String
+  let size: CGFloat
+  @Environment(\.isFocused) private var focused
   var body: some View {
-    ZStack {
-      Color.displayPaper.ignoresSafeArea()
-      // three rows of three inside the TV's 1080 points, with room for the focus's lift
-      VStack(spacing: 24) {
-        Text("Choose the scene").font(bigDisplay(56)).foregroundStyle(Color.displayInk)
-        Grid(horizontalSpacing: 40, verticalSpacing: 26) {
-          ForEach(Array(stride(from: 0, to: row.choices.count, by: 3)), id: \.self) { start in
-            GridRow {
-              ForEach(row.choices[start..<min(start + 3, row.choices.count)], id: \.self) { choice in
-                let id = choice[0], name = choice.last ?? id
-                Button { done(id) } label: {
-                  ScenePostcardButton(scenery: scenery, id: id, name: name, picked: SceneID.shown(id) == value)
-                }
-                .buttonStyle(BareButton())
-                .focused($focused, equals: id)
-                .accessibilityLabel(name + (SceneID.shown(id) == value ? ", selected" : ""))
-                .accessibilityIdentifier("scene-\(id)")
-              }
-            }
-          }
-        }
-        .remoteSection()
-        if !DisplayDevice.isTV {
-          // an iPad has no Menu button
-          DisplayButton(title: DisplayWords.back) { done(nil) }
-        }
-      }
-      .padding(.horizontal, 70).padding(.vertical, 36)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .displayScaled()
+    HStack(spacing: 16) {
+      PlayerKing(kind: .bot, size: size + 8)
+      Text(name).font(bigText(size, .semibold)).foregroundStyle(Color.displayInk).lineLimit(1)
     }
-    .onAppear { focused = row.choices.first { SceneID.shown($0[0]) == value }?[0] ?? row.choices.first?[0] }
-    .onRemoteExit { done(nil) }
+    .padding(.horizontal, focused ? 10 : 0).padding(.vertical, 2)
+    .background(RoundedRectangle(cornerRadius: 8).fill(focused ? Color.displayGo.opacity(0.4) : Color.clear))
+    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.displayInk, lineWidth: focused ? 5 : 0))
+    .scaleEffect(focused ? 1.03 : 1)
+    .animation(.easeOut(duration: 0.15), value: focused)
   }
 }
 
@@ -776,6 +812,9 @@ struct ScenePostcardButton: View {
   var picked = false
   /// The lobby's one-line form: a smaller picture, the name and CHOOSE beside it.
   var wide = false
+  /// The tile's width (the picture is 0.6 of it high): 340 in a grid of three, smaller in
+  /// the scene picker's labelled rows.
+  var width: CGFloat = 340
   @Environment(\.isFocused) private var focused
   var body: some View {
     let picture = Canvas { ctx, size in
@@ -784,7 +823,7 @@ struct ScenePostcardButton: View {
           in: cg, size: size, camera: PitchScene.postcard, scene: scenery.dressed(id), look: id, scenery: true)
       }
     }
-    let label = Text(name.uppercased()).font(bigDisplay(30))
+    let label = Text(name.uppercased()).font(bigDisplay(width < 340 ? 26 : 30)).lineLimit(1).minimumScaleFactor(0.7)
       .foregroundStyle(picked ? Color.displayOnGo : Color.displayInk)
     Group {
       if wide {
@@ -802,12 +841,12 @@ struct ScenePostcardButton: View {
         .frame(height: 96)
       } else {
         VStack(spacing: 0) {
-          picture.frame(width: 340, height: 204)
+          picture.frame(width: width, height: width * 0.6)
           Rectangle().fill(Color.displayInk).frame(height: 4)
           label.padding(.vertical, 8).frame(maxWidth: .infinity)
             .background(picked ? Color.displayGo : Color.displayPaper)
         }
-        .frame(width: 340)
+        .frame(width: width)
       }
     }
     .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -828,23 +867,25 @@ struct BareButton: ButtonStyle {
   }
 }
 
-/// A computer seat on its team's card, for the host: "Bold Birch · computer · Club", a
-/// focus target that lifts onto paper under the remote's focus.
+/// A computer seat on its team, for the host: its king and "Bold Birch · bot · Club", a
+/// focus target that lifts under the remote's focus.
 private struct SeatLine: View {
   let seat: LobbySeat
-  let side: String
   let size: CGFloat
   @Environment(\.isFocused) private var focused
   var body: some View {
-    Text(SeatWords.line(seat.name, seat.shownLevel))
-      .font(bigText(size, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-      .foregroundStyle(focused ? Color.displayInk : Color.onTeam(side))
-      .padding(.horizontal, 12).padding(.vertical, 2)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(RoundedRectangle(cornerRadius: 8).fill(focused ? Color.displayPaper : Color.clear))
-      .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.displayInk, lineWidth: focused ? 5 : 0))
-      .scaleEffect(focused ? 1.03 : 1)
-      .animation(.easeOut(duration: 0.15), value: focused)
+    HStack(spacing: 16) {
+      PlayerKing(kind: .bot, size: size + 8)
+      Text(SeatWords.line(seat.name, seat.shownLevel))
+        .font(bigText(size, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        .foregroundStyle(Color.displayInk)
+    }
+    .padding(.horizontal, focused ? 10 : 0).padding(.vertical, 2)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(RoundedRectangle(cornerRadius: 8).fill(focused ? Color.displayGo.opacity(0.4) : Color.clear))
+    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.displayInk, lineWidth: focused ? 5 : 0))
+    .scaleEffect(focused ? 1.03 : 1)
+    .animation(.easeOut(duration: 0.15), value: focused)
   }
 }
 
@@ -943,6 +984,15 @@ struct DisplayBroadcast: View {
         }
       }
       .padding(.horizontal, 80).padding(.vertical, 54)
+      // the hollers at TV size, at the top under the score (the Hollers board), never over
+      // the winner card
+      if s.winner == nil {
+        VStack {
+          DisplayHollers(feed: game, paint: paint).padding(.top, 150)
+          Spacer()
+        }
+        .frame(maxWidth: .infinity)
+      }
       if let w = s.winner { winnerCard(s, w) }
     }
   }

@@ -14,6 +14,7 @@ final class TVPlayTests: XCTestCase {
     XCTAssertTrue(play.waitForExistence(timeout: 30))
     XCTAssertTrue(focus(app, on: play))
     XCUIRemote.shared.press(.select)
+    takeTheFocusedScene(app)
 
     let meter = app.otherElements["tv-meter"].firstMatch
     XCTAssertTrue(meter.waitForExistence(timeout: 20), "the throw's meter waits for the swipe")

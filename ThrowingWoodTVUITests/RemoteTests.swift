@@ -33,7 +33,7 @@ final class RemoteTests: XCTestCase {
     app.launch()
 
     // from the screensaver: a press wakes the menu, a second starts the pitch by hand
-    let host = app.buttons["Start a pitch for this TV"]
+    let host = app.buttons["display-host"]
     XCTAssertTrue(host.waitForExistence(timeout: 30))
     let cover = app.buttons["screensaver"]
     XCTAssertTrue(cover.waitForExistence(timeout: 40))
@@ -43,12 +43,13 @@ final class RemoteTests: XCTestCase {
     XCUIRemote.shared.press(.select)
     XCTAssertTrue(eventually(5) { host.hasFocus })
     XCUIRemote.shared.press(.select)
+    takeTheFocusedScene(app)
     let code = app.staticTexts["pitch-code"]
     XCTAssertTrue(code.waitForExistence(timeout: 30))
     XCTAssertEqual(code.label, screensaverCode, "the screensaver's pitch, hosted by hand")
     // a phone joins: the remote starts the match, not a countdown
     _ = try await post("join", ["code": code.label, "side": "A", "slot": "1"])
-    let start = app.buttons["START MATCH"]
+    let start = app.buttons["start-match"]
     XCTAssertTrue(eventually(60) { start.isEnabled })
     try await Task.sleep(for: .seconds(25))
     XCTAssertFalse(app.descendants(matching: .any)["kiosk-countdown"].exists, "no countdown on a pitch hosted by hand")
@@ -89,7 +90,7 @@ final class RemoteTests: XCTestCase {
     XCTAssertTrue(host.waitForExistence(timeout: 20), "LEAVE PITCH: the start menu")
 
     // the open games list, and a pitch watched by its code
-    let watch = app.buttons["Watch an open game"]
+    let watch = app.buttons["display-watch-code"]
     XCTAssertTrue(focus(app, on: watch))
     XCUIRemote.shared.press(.select)
     let field = app.textFields.firstMatch
