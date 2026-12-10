@@ -509,6 +509,12 @@ struct DisplayLobby: View {
           Text(game.pitchName ?? (game.observing ? DisplayWords.watching : "The pitch"))
             .font(bigDisplay(76)).foregroundStyle(Color.displayInk).lineLimit(1).minimumScaleFactor(0.6)
             .accessibilityIdentifier("pitch-name")
+          // a lasting pitch's tag under its name (3.0; none on a Quick Pitch): read, not
+          // copied, on a TV
+          if let tag = game.pitchTag {
+            Text(tag).font(.system(size: 26, weight: .medium, design: .monospaced))
+              .foregroundStyle(Color.displayMuted).accessibilityIdentifier("pitch-tag")
+          }
           if model.kiosk { kioskLine }
           HStack(alignment: .top, spacing: 40) {
             team("A")
