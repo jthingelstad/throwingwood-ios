@@ -224,8 +224,16 @@ import simd
   /// The last match's scene and opponent, for Play again.
   private(set) var lastStart: (scene: String, level: String)?
 
+  /// The bot's level of the match in play ("Club Bot", the Words board), kept with the
+  /// match so a resumed one still names it.
+  var botLevel: String? {
+    get { lastStart?.level ?? UserDefaults.standard.string(forKey: Self.botLevelKey) }
+  }
+  private static let botLevelKey = "vision.botLevel"
+
   func startMatch(scene: String, level: String) {
     lastStart = (scene, level)
+    UserDefaults.standard.set(level, forKey: Self.botLevelKey)
     perform { s in
       // the engine's own rules (the opening throw to the king, raising by hand, its wind):
       // the headset asks only where and whom, so nothing kept from another card applies
@@ -703,7 +711,9 @@ import simd
     let n = s.need
     let teams = n?.teams ?? [:]
     b.teamA = teams["A"] ?? "You"
-    b.teamB = teams["B"] ?? "Computer"
+    // the match's "Computer" is its level's bot: "Club Bot" (the Words board)
+    b.teamA = SeatWords.shown(b.teamA, level: botLevel)
+    b.teamB = SeatWords.shown(teams["B"] ?? "Computer", level: botLevel)
     b.baseA = n?.standing?["A"]
     b.baseB = n?.standing?["B"]
     if let r = replay {
@@ -712,7 +722,7 @@ import simd
       return b
     }
     if let w = n?.winner {
-      b.title = "\(w.winnerName) wins"
+      b.title = "\(SeatWords.shown(w.winnerName, level: botLevel)) wins"
       b.line = "Turn \(w.turns)"
       b.over = true
       return b

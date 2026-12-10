@@ -10,10 +10,11 @@ touch throw the iPhone's timed throw sends. Nothing in the app decides a rule or
 
 **Home** is one window: the **Scene** choice, always in view, beside a few large choices that act on it.
 
-- **Scene**: the nine scenes as swatches with their names, three rows of three, the chosen one marked. A scene is a
+- **Scene**: the scenes as swatches with their names, in the web's labelled rows (Everyday, Demanding, Unreal;
+  `SceneWords.groups`), the chosen one marked and its one line under the grid. A scene is a
   unit: its ground, its set and its sounds; there is no other picker. The choice is kept on the device
   (`vision.scene`).
-- **Resume match · Camping**, when a kept match is not over, naming its scene. A kept Kid
+- **Resume your match on Camping**, when a kept match is not over, naming its scene. A kept Kid
   match (from before Kid mode left the apps) is not offered.
 - **Play the computer**: on the chosen scene; the one further step is the opponent (the engine's Beginner, Club,
   Pro).
@@ -121,7 +122,9 @@ the king shot and the winner are all the engine's. The headset adds:
 - **The table** is a volume with the system's window bar and close button; closing it, or Home on its board, comes
   back to the home window. Home is the app's default scene and opens at launch; the table and set volumes are never
   restored on their own, so the app is never left with no window.
-- The match is kept after every action and **Resume match** carries it on after a relaunch.
+- The match is kept after every action and **Resume your match on <scene>** carries it on after a relaunch.
+- The computer is named by its level, as on the web: **Club Bot** (`SeatWords.shown`), on the board and in the
+  winner's line.
 
 **Changing ends without walking**: at each of the person's own throws the pitch comes to them. If the thrower's spot
 moved (the advantage line, a punishment stance) or the person walked off to look at the far end, the pitch fades
