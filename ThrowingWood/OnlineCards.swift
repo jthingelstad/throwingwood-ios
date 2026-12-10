@@ -392,7 +392,9 @@ struct LobbyCard: View {
   }
   private func memberName(_ m: PitchMember) -> some View {
     HStack(spacing: 6) {
-      Text(m.name).font(bodyFont(16, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+      // a name wraps between its words rather than being cut
+      Text(m.name).font(bodyFont(16, .semibold)).lineLimit(2).minimumScaleFactor(0.7)
+        .fixedSize(horizontal: false, vertical: true)
       if m.card != nil { Text("✓").font(bodyFont(14, .bold)).accessibilityLabel(PlayingNow.signedIn) }
     }
   }
@@ -411,7 +413,7 @@ struct LobbyCard: View {
     let words = (m.card.map { card in
       [KingNames.name(card.king).map(AccountText.kingOf), card.country.isEmpty ? nil : card.country].compactMap { $0 }
     } ?? []) + (m.throwLevel.map { ["\(ThrowChoice.name($0)) throw"] } ?? []) + (m.connected ? [] : ["Away"])
-    return HStack(alignment: .center, spacing: 6) {
+    let who = HStack(alignment: .center, spacing: 6) {
       Image(systemName: m.connected ? "circle.fill" : "circle").font(.caption2)
         .accessibilityLabel(m.connected ? "Connected" : "Away")
       if let card = m.card, !card.king.isEmpty {
@@ -436,13 +438,30 @@ struct LobbyCard: View {
             .fixedSize(horizontal: false, vertical: true)
         }
       }
-      // nobody is taken off a house pitch (Jamie, 2026-12-08; PROTOCOL.md 4b)
-      if online.isHost, !online.observing, !m.you, online.houseLevel == nil {
-        Spacer(minLength: 4)
-        // the host's: take a member off this pitch (the pitch protocol's revision 2, `kick`),
-        // asked first (the web's lobby)
-        QuietButton(TrustWords.takeOffButton) { takingOff = m }
-          .accessibilityLabel(TrustWords.takeOffLabel(m.name))
+    }
+    // nobody is taken off a house pitch (Jamie, 2026-12-08; PROTOCOL.md 4b)
+    let takesOff = online.isHost && !online.observing && !m.you && online.houseLevel == nil
+    // the host's: take a member off this pitch (the pitch protocol's revision 2, `kick`),
+    // asked first (the web's lobby)
+    let takeOff = QuietButton(TrustWords.takeOffButton) { takingOff = m }
+      .accessibilityLabel(TrustWords.takeOffLabel(m.name))
+    return Group {
+      if takesOff {
+        // beside the name where the whole name fits, else under it (a team's narrow
+        // column: Codex on #213), so a name is never cut
+        ViewThatFits(in: .horizontal) {
+          HStack(alignment: .center, spacing: 6) {
+            who
+            Spacer(minLength: 4)
+            takeOff
+          }
+          VStack(alignment: .leading, spacing: 2) {
+            who
+            takeOff
+          }
+        }
+      } else {
+        who
       }
     }
     .frame(minHeight: 28)
