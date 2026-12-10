@@ -133,6 +133,10 @@ public struct KioskPitchKeeper: Equatable, Sendable {
     }
   }
 
+  /// The api would not make the pitch (3.0's Quick Pitch): the next waits as after one
+  /// that died.
+  public mutating func makeFailed(now: Double) { _ = fail(now) }
+
   private mutating func fail(_ now: Double) -> Action {
     troubleSince = nil
     liveSince = nil
