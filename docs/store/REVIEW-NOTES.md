@@ -93,11 +93,12 @@ and visionOS records hold the same. **Attachment**: none.
 > 3. On the phone, join Team A. Press Start match on the TV; a bot plays Team B.
 > 4. Throw from the phone. Each throw plays on the TV.
 >
-> Signing the TV in: in Settings choose SIGN IN THIS TV. The TV shows a code. On a phone
-> signed in to Kubb: Throwing Wood (the iPhone app, or play.throwingwood.com/tv in a
-> browser), confirm that code. The TV then shows YOUR PITCHES and hosts them. To make an
-> account, sign in on the phone with any email address you can read; a code arrives in
-> seconds. SIGN OUT in Settings signs the TV out.
+> Signing the TV in: in Settings choose SIGN IN THIS TV. The TV shows a QR code, the
+> address play.throwingwood.com/tv and a code. Scan the QR code with a phone, or open that
+> address in any browser, sign in there (any email address you can read; a six-digit code
+> arrives in seconds), then confirm the TV's code on that page. The TV then shows YOUR
+> PITCHES and hosts them. The code is confirmed on that web page, not in the iPhone app.
+> SIGN OUT in Settings signs the TV out.
 >
 > Left alone, the TV plays a bot against a bot with a small QR code to join; any press
 > brings the menu back.

@@ -162,7 +162,7 @@ gone). Promotional text and keywords stay.
 | Badges from the server; Win streak | `BadgeBoard` (PR 239); engine 2.1.2 |
 | Playing now, pitches near me, Follow a pitch | `PlayingNowSection`, `BoardView`, `PushAlerts` |
 | New home, Play a bot scene first, iPad two columns | PRs 232, 233 |
-| TV: signs in by a code a phone confirms | `TVSignIn` (PR 244); the web's /tv/ (web PR 389) |
+| TV: signs in by a code confirmed on play.throwingwood.com/tv in a phone's browser | `TVSignIn` (PR 244); the web's /tv/ (web PR 389) |
 | TV: practice and solo with the Siri Remote or a controller | docs/TVOS.md "Playing on the TV" (`CouchThrow`) |
 | TV: attract match with a code to join | `KioskTune`, docs/TVOS.md "Attract mode" |
 | TV: replay of a throw that fells two kubbs or the king | `ShotReplay.notable`, docs/TVOS.md |
