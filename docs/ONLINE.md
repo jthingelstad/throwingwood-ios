@@ -45,7 +45,9 @@ the document's `settings.scene` through the same `option` call the web makes; ev
 seat sees the lobby and the match in it, and the match's start carries it. It is
 offered only while the next match's engine takes a scene, like Computer: on 0.8 or
 0.7 the row goes and the match is drawn as the day, and a scene a client set stays in
-`settings` untouched. An id this build does not draw is the day.
+`settings` untouched. An id this build does not draw is the day. Every member sees the
+Scene as its plate (2.1.2, scene first; `SceneChoice`, the web's lobby): its picture, name,
+group and feeling; the host's CHANGE opens the scene picker (DONE), never on a house pitch.
 
 As on the web (`prefs.pitchOptions`), every lobby option the host picks is kept on the
 device (`pitch.hostOptions`, one value per key; 0.4's lone `pitch.hostScene` is read
@@ -996,7 +998,9 @@ would otherwise come back as a host that never acts, and the pitch would stall
   "Clubhouse Green · Club · 2 on now" (the name the engine's `pitch.houseNames`) with
   JOIN, which goes to the copy the list names; then Join a pitch ("Club bots · 8 seats
   free", JOIN) and Watch a pitch ("3 to 1 · Pro bots · 2 players", WATCH as an
-  observer). A look every 30 s while the screen shows and the app is in front; rows out
+  observer). A row whose pitch the server lists with a `scene` the app knows shows its
+  picture first and its name before the words ("Snow · Club bots · 8 seats free"); house
+  rows are the day (2.1.2, scene first). A look every 30 s while the screen shows and the app is in front; rows out
   of shape are left out. The States board's lines (2.1.2, the web's, `PlayingNow.listState`):
   three grey rows until the first answer; "Nobody is on a pitch right now. The house
   pitches always have bots." with START A PITCH when nobody is on a pitch to join or

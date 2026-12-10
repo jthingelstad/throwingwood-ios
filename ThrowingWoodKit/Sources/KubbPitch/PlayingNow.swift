@@ -58,10 +58,15 @@ public struct ListedGame: Equatable, Sendable, Identifiable {
   public let country: String?
   /// The score so far (Watch), as the host last sent it.
   public let score: (a: Int, b: Int)?
+  /// The pitch's scene, when the server lists it (an id like the engine's, else nil):
+  /// Playing now's picture (2.1.2, scene first; the web's finding.js `SCENE_ID`).
+  public let scene: String?
   public var id: String { pitch }
   public init(
-    pitch: String, players: Int, seats: Int, free: Int, level: String?, country: String?, score: (a: Int, b: Int)?
+    pitch: String, players: Int, seats: Int, free: Int, level: String?, country: String?, score: (a: Int, b: Int)?,
+    scene: String? = nil
   ) {
+    self.scene = scene
     self.pitch = pitch
     self.players = players
     self.seats = seats
@@ -72,7 +77,7 @@ public struct ListedGame: Equatable, Sendable, Identifiable {
   }
   public static func == (x: Self, y: Self) -> Bool {
     x.pitch == y.pitch && x.players == y.players && x.seats == y.seats && x.free == y.free && x.level == y.level
-      && x.country == y.country && x.score?.a == y.score?.a && x.score?.b == y.score?.b
+      && x.country == y.country && x.scene == y.scene && x.score?.a == y.score?.a && x.score?.b == y.score?.b
   }
 }
 
@@ -178,7 +183,8 @@ public enum PlayingNow {
     }
     return ListedGame(
       pitch: code, players: players, seats: seats, free: whole(r["free"], max: 64) ?? max(0, seats - players),
-      level: level, country: country(r["country"]), score: score)
+      level: level, country: country(r["country"]), score: score,
+      scene: r["scene"]?.string.flatMap { $0.range(of: "^[a-z]{2,16}$", options: .regularExpression) != nil ? $0 : nil })
   }
 
   /// The whole `/open` answer, checked row by row; nil when it is not an answer at all

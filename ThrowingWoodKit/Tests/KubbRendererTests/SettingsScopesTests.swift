@@ -107,13 +107,14 @@ import Testing
   }
 
   /// The practice menu's own option, Scene, is the game's, from the engine's card: its
-  /// picture tiles (the web's MENU), never a native pop-up (the 1.0 system's controls). A
-  /// scene is its surface and set (engine 1.10.0): no Surface row.
+  /// plate with CHANGE opening the scene picker (2.1.2, the web's MENU), never a native
+  /// pop-up (the 1.0 system's controls). A scene is its surface and set (engine 1.10.0):
+  /// no Surface row.
   @Test func thePracticeMenusRowsAreSegmentedBars() throws {
     let menu = try body("MatchCards.swift", "PracticeMenu")
     let view = try file("GameView.swift")
     #expect(menu.contains("options.card(model.practiceScene)"))
-    #expect(menu.contains("SceneTiles(") && !menu.contains("setPracticeSurface"))
+    #expect(menu.contains("SceneChoice(") && !menu.contains("setPracticeSurface"))
     #expect(!menu.contains("Picker("))
     #expect(!view.contains("Picker("))
   }

@@ -141,6 +141,7 @@ struct SceneTests {
     #expect(list.count == SceneID.catalogue.count)
     for (e, mine) in zip(list, SceneID.catalogue) {
       #expect(e["id"]?.string == mine.id && e["name"]?.string == mine.name)
+      #expect(e["group"]?.string == mine.group, "\(mine.id)")
       #expect(e["surfaces"]?.items.compactMap(\.string) == mine.surfaces.map(\.rawValue), "\(mine.id)")
       #expect(e["sets"]?.items.compactMap(\.string) == mine.sets, "\(mine.id)")
       #expect(e["dark"]?.bool == mine.dark && e["ring"]?.bool == mine.ring && e["mono"]?.bool == mine.mono, "\(mine.id)")

@@ -291,10 +291,13 @@ struct LobbyCard: View {
       // kept in the room until the host picks another
       let value = option.id == "scene" ? SceneID.shown(online.options["scene"]) : online.options[option.id] ?? ""
       let pick = Binding(get: { value }, set: { v in model.runOnline { try await online.option(option.id, v) } })
-      if option.id == "scene", online.isHost {
-        // the host's Scene: the seven picture tiles, as on the solo card (the web's lobby)
+      if option.id == "scene" {
+        // the Scene's plate for every player; the host's CHANGE opens the picker, never
+        // on a house pitch (2.1.2, the web's lobby)
         Text(option.label).labelStyle().accessibilityHidden(true)
-        SceneTiles(scenery: online.board.scene.scenery, row: option, value: pick)
+        SceneChoice(
+          scenery: online.board.scene.scenery, row: option, value: pick,
+          canChange: online.isHost && online.houseLevel == nil)
       } else if option.id == "computer", let form = online.computerRow {
         ComputerRow(model: model, online: online, option: option, form: form).hairlineRow()
       } else {

@@ -190,6 +190,10 @@ import UIKit
   var revision = 0
   var sheet: ScoreSheet?
   var selections = [String: String]()
+  /// PLAY A BOT opens the options on the scene picker (2.1.2, scene first; the web's
+  /// `sceneFirst`): set by `solo()`, cleared once the picker closes. A review's options
+  /// and PLAY AGAIN go straight to the card.
+  var sceneFirst = false
   /// The level of the side the game plays, which shows as "Club Bot" (the 2.1.2 Words
   /// board, `SeatWords.botName`): the pitch's `computer` option online, else the solo
   /// match's. A shared match opened from its link (`sealed`) keeps no level this device
@@ -397,7 +401,9 @@ import UIKit
           }
           name = "Brave Birch"  // a generated name for the pictures (the fixtures' own say "You")
           if mode == "home" { return }
-          if mode == "options" {
+          if mode == "options" || mode == "scenes" {
+            // `scenes`: the options as PLAY A BOT opens them, on the scene picker
+            sceneFirst = mode == "scenes"
             screen = .options
             return
           }
@@ -690,6 +696,7 @@ import UIKit
       if let pitch, let text = try save.read(), !PitchSession.isKidMatch(text), try resumeKept(text, on: pitch) {
         screen = .match
       } else {
+        sceneFirst = true
         screen = .options
       }
     }
