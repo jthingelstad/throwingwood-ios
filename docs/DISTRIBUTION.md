@@ -17,13 +17,23 @@
 - **An App Store build needs `--external` on every platform.** Apple TV and Vision Pro 564
   were uploaded without it, came back `INTERNAL_ONLY` and could not be put on a version,
   hence 565.
+- **TestFlight 2.1.2 build 675 (2026-12-10)**: iPhone and iPad, Apple TV and Vision Pro,
+  from `8fffed3`, each uploaded with `scripts/testflight.sh --external` (`--tvos`,
+  `--visionos`) at the owner's word ("Approved: once the iPhone, iPad, Apple TV and Vision
+  Pro apps have the 2.1.2 redesign, upload 2.1.2 to external TestFlight for the Beta group
+  and submit it to Beta App Review"); the full suite passed for each. The 2.1.2 redesign
+  on all four apps, engine 2.1.2 with 1.13.13 beside it. What to Test set, added to the Beta
+  group and submitted to Beta App Review with `scripts/asc.swift` at 5:46 AM (iPhone and
+  iPad), 5:48 AM (Apple TV) and 5:58 AM (Vision Pro) Central. The first try, from
+  `5613c3b`, stopped in the local check on two scene picker UI tests that scene first had
+  outdated (PR 234) and uploaded nothing.
 - **TestFlight 2.1.0 build 620 (2026-12-09)**: iPhone and iPad, from `fa7a4ae`, uploaded
   with `scripts/testflight.sh --external` and processed VALID at 10:57 AM Central; the full
   suite passed (515 s, the three lanes of PR 209). The first build with all of 2.1:
   accounts, the player card, house pitches, Playing now, pitches near me, Watch a pitch
   with STOP on home, badges and the badge moment; no Kid mode; engine 2.1.1 with 1.13.13
   beside it. Build 616 (`35228a6`, the same without the watching list) went to internal
-  testers only. Not yet in the Beta group or at Beta App Review (Jamie's step).
+  testers only. Superseded by 675; never in the Beta group.
 - **TestFlight 2.1.0 (2026-12-08)**: iPhone and iPad 2.1.0 build 589, from `85a6577`, uploaded
   with `scripts/testflight.sh --external` at the owner's word ("Put test flight builds of
   2.1 out for iPhone and iPad") and processed VALID at 10:28 PM Central; every local check
