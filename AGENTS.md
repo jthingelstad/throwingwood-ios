@@ -54,8 +54,7 @@ Built in one place,
 at the foot of the menus and in a feedback report's `build.label`, never on the pitch wire,
 a kept match or a shared replay. All Apple apps share one version: bump `VERSION` and
 `MARKETING_VERSION` together; the build number is the TestFlight script's. The next App
-Store release is 2.0 (Jamie, 2026-12-05); docs/DISTRIBUTION.md "Where it stands" says what
-must change before it is submitted.
+Store release is 3.0 (Jamie, 2026-12-10); docs/store/ holds its listing and review notes.
 
 ## The engine must match the web's, bit for bit
 
@@ -231,7 +230,7 @@ has a throw, Easy, Standard or Hard, which only sets the width of the meter's ba
 ## Names are generated, or typed and judged (3.0)
 
 A name is generated, with one exception from 3.0: while `/versions.json`'s
-`social.typedNames` is on (it ships off), a signed-in player may type their own name (the
+`social.typedNames` is on (on since web 1.80.0), a signed-in player may type their own name (the
 player card) and a lasting pitch's name (making it), the web's src/ui/typed-name.js
 (`TypedNameField`, `TypedNameModel`). The engine judges the shape as they type
 (`Names.typed`), and the api judges the name before keeping it: a word list, then Claude
