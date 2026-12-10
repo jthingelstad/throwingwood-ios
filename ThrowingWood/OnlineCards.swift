@@ -349,6 +349,8 @@ struct LobbyCard: View {
           .accessibilityLabel(PitchNaming.spinLabel)
         }
       }
+      // a lasting pitch's tag under its name, with COPY (3.0; none on a Quick Pitch)
+      TagLine(tag: online.pitchTag, id: "lobby-pitch-tag")
     }
     // tonight's running score (2.1.2, No Games setting)
     TonightLine(online: online)

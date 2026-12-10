@@ -63,6 +63,29 @@ private func quick() -> PitchClient.Timing {
     #expect(online.isOpen && online.options["scene"] == "beach")
   }
 
+  /// (3.0) A lasting pitch's tag, which the pitch server writes into the document from
+  /// the record, shows under its name in the lobby; a pitch with no tag (a Quick Pitch)
+  /// and one with no name show none (the web's lobby.js `pitchTagRow`).
+  @Test func theLobbyShowsALastingPitchsTag() async throws {
+    func lobby(_ doc: String) async throws -> OnlinePitch {
+      let fake = FakePitch()
+      fake.doc = JSONText(doc)
+      let online = try maker(fake, made: nil)
+      online.connect()
+      try await soon { online.stage == .lobby }
+      return online
+    }
+    let tagged = try await lobby(##"{"settings":{"scene":"beach"},"pitchName":"Kelp Cove","pitchTag":"#K7QM3RXT"}"##)
+    #expect(tagged.pitchName == "Kelp Cove" && tagged.pitchTag == "#K7QM3RXT")
+    tagged.close()
+    let quick = try await lobby(#"{"settings":{"scene":"beach"},"pitchName":"Kelp Cove"}"#)
+    #expect(quick.pitchName == "Kelp Cove" && quick.pitchTag == nil)
+    quick.close()
+    let bad = try await lobby(##"{"settings":{"scene":"beach"},"pitchName":"Kelp Cove","pitchTag":"#K7QM3RX0"}"##)
+    #expect(bad.pitchTag == nil, "a tag of the wrong shape is no tag")
+    bad.close()
+  }
+
   /// (3.0) A typed card name follows the card each join carries, a card saved or renewed
   /// while the pitch is open included (Codex on PR #242).
   @Test func aTypedCardNameFollowsTheCardEachJoinCarries() async throws {

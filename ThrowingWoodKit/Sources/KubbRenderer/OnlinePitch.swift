@@ -182,6 +182,10 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// The pitch's own name as shown (2.1, `PitchNaming.shown`): a house pitch's fixed
   /// name, else the document's when the engine takes it.
   public private(set) var pitchName: String?
+  /// A lasting pitch's tag (3.0; the document's `pitchTag`, which the pitch server writes
+  /// from the record), shown under its name with COPY; nil with no name or no tag (a Quick
+  /// Pitch has none). The web's lobby.js `pitchTagRow`.
+  public private(set) var pitchTag: String?
   /// The host may spin the pitch's name (SPIN AGAIN): in the lobby, never on a house pitch.
   public private(set) var canSpinName = false
   /// Each side's team name as shown (the document's `teamNames` when it passes, else
@@ -786,6 +790,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     isOpen = l["open"]?.bool == true
     pitchName = reviewedName ?? (pitchNames ? PitchNaming.shown(controller.engines.newest, doc: doc) : nil)
     canSpinName = pitchNames && isHost && !observing && houseLevel == nil && !pitchFixed
+    pitchTag = pitchName == nil ? nil : Tags.read(l["pitchTag"]?.string)
     // every option, the engine's own (computer, scene) too, on the engine the next
     // match would run on (PitchController.roomOptions)
     options = try controller.roomOptions(pitch.document)
