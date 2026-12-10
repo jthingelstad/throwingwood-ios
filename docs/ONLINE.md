@@ -1,13 +1,36 @@
 # A pitch is a link
 
 Home → Play online → Start a pitch makes a random code. The lobby displays the
-canonical HTTPS link, Copy and the system share sheet. Join a pitch accepts
+canonical HTTPS link, Copy and the system share sheet. JOIN WITH A CODE accepts
 the same link or its code. Both paths pass a PitchLink to the same entry point.
 A pitch link (`https://play.throwingwood.com/p/<code>`, the game's host since the owner's
 choice of 2026-12-04; `https://play.throwingwood.com/p/<code>`, which earlier builds gave, is
 still read and redirects in a browser) opens the app where it is installed
 (`applinks:play.throwingwood.com` and `applinks:throwingwood.com`, `onOpenURL`;
 docs/UNIVERSAL-LINKS.md), and the web game in a browser where it is not.
+
+### Arriving (2.1.2, the Arriving board; the web's #342)
+
+- **Join with a code** (`JoinCodeRows`, `JoinCode`, `JoinWords`): Play online's JOIN WITH A
+  CODE, under START A PITCH, opens one screen that takes the whole code as the host read it
+  out ("k7q2 xbm4 9hft": spaces, dashes and capitals left out) or a pasted link (the code
+  after `/p/`, whatever text comes with it). It shows "Pitch K7Q2XBM49HFT" as soon as it
+  reads as one, and JOIN opens that pitch. A pitch link with more (`?observe=1`, one game's
+  `#n`) is taken as it is. Anything else says "No pitch with that code. Check the letters,
+  or paste the whole link." under the field, once the field is left or JOIN pressed, and
+  keeps the letters. CANCEL goes back to where it was opened. A pitch's not-found card
+  offers it as JOIN ANOTHER.
+- **The welcome** (`WelcomeCard`, `WelcomeWords`): a device that has never thrown (no
+  `pitch.throwsMade`, the web's `firstVisit`), arriving to play on someone else's pitch,
+  sees the pitch first in the lobby's place: its scene's picture, "YOU'RE INVITED · PARK",
+  the pitch's name as its title (on a pitch with no name, "<host> invited you to a game of
+  kubb"), "<host> asked you to throw wood on their pitch.", who is already on a side
+  ("Brave Birch · Team A", bots by name), the landing page's two sentences on kubb, "You'll
+  play as" over the name row with CHANGE, JOIN THE GAME (the lobby), and the quiet JUST
+  WATCH (the same pitch as an observer) and HOW TO THROW (the how-to, then the welcome
+  again). The host who made the pitch, an observer and a device that has thrown go
+  straight to the lobby; arriving mid-match, the match takes the screen. A simulator review
+  shows it with `FIRST_VISIT=1`.
 
 ## From lobby to match
 
@@ -1018,7 +1041,7 @@ would otherwise come back as a host that never acts, and the pitch would stall
   shows No game here (`Stage.noGame`) with JOIN THIS PITCH and HOME. The words point
   to the Play online screen, where the app lists open games, not the web's page.
 - **Playing now** (2.1, `PlayingNow`, `PlayingNowSection`; the web's
-  src/ui/playing-now.js and its words): under START A PITCH and JOIN A PITCH, the pitch
+  src/ui/playing-now.js and its words): under START A PITCH and JOIN WITH A CODE, the pitch
   server's `GET /open` (`PitchAPI.openGames`, 10 s deadline, read by `PlayingNow.read`
   as the web's `readOpen` reads it). House pitches first, Beginner, Club and Pro, each
   "Clubhouse Green · Club · 2 on now" (the name the engine's `pitch.houseNames`) with
@@ -1250,7 +1273,7 @@ copy: the TV app's screens and model are in `PitchDisplay/` at the top of the re
 a folder built into both the TV app and the iPhone and iPad app (`DisplayModel`, the views,
 the attract match's board), and `DisplayPlatform.swift` holds what differs.
 
-- **Where it is.** Play online, on an iPad only, has PITCH DISPLAY under JOIN A PITCH, with
+- **Where it is.** Play online, on an iPad only, has PITCH DISPLAY under JOIN WITH A CODE, with
   one line on what it does (`DisplayWords.offer`). It leaves any pitch the iPad is on and
   covers the game with the display (`GameModel.openDisplay`, `DisplayHost` over
   `GameView`). HOME on the display's start screen closes it (`DisplayModel.close`: every

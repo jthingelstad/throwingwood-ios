@@ -293,7 +293,7 @@ import UIKit
   }
   /// How to throw, from a menu's grid; DONE goes back to the menu it came from.
   func openHowTo() {
-    howToReturn = screen == .practiceMenu ? .practiceMenu : .menu
+    howToReturn = screen == .practiceMenu ? .practiceMenu : screen == .pitch ? .pitch : .menu
     screen = .howTo
   }
   var howToReturn = Screen.menu
@@ -599,6 +599,9 @@ import UIKit
       feedback.attach(pitch.board)
       online = pitch
       screen = .pitch
+      // the welcome (2.1.2, the Arriving board): a device that has never thrown, arriving
+      // on someone else's pitch to play, sees the pitch first (WelcomeCard)
+      welcomeCode = !create && !link.observe && Self.firstVisit ? link.code : nil
       if counted { count(create ? .pitchCreated : link.observe ? .pitchWatched : .pitchJoined) }
       pitch.changed = { [weak self, weak pitch] in
         guard let self, let pitch, online === pitch else { return }
@@ -628,6 +631,8 @@ import UIKit
         } else if screen == .settings {
           // and back to the lobby when the match it would return to is over
           if settingsReturn == .match { settingsReturn = .pitch }
+        } else if screen == .howTo, howToReturn == .pitch {
+          // HOW TO THROW from the welcome stays open while the lobby changes
         } else {
           screen = .pitch
         }
@@ -663,6 +668,36 @@ import UIKit
       }
     }
     enter(link, create: false)
+  }
+  /// Join with a code over where it was opened (Play online, a pitch not found); CANCEL
+  /// goes back there.
+  func openJoinCode() {
+    joinInput = ""
+    joinReturn = screen == .join ? joinReturn : screen
+    screen = .join
+  }
+  var joinReturn = Screen.onlineEntry
+  /// The pitch the welcome is shown for, until JOIN THE GAME (WelcomeCard).
+  var welcomeCode: String?
+  /// A device that has never thrown (the web's `firstVisit`: no throw of its own kept).
+  static var firstVisit: Bool {
+    #if targetEnvironment(simulator)
+      // the welcome's review picture (FIRST_VISIT=1)
+      if ProcessInfo.processInfo.environment["FIRST_VISIT"] == "1" { return true }
+    #endif
+    return UserDefaults.standard.integer(forKey: "pitch.throwsMade") == 0
+  }
+  /// Join with a code (2.1.2, the Arriving board): the whole code or a pasted link
+  /// (`JoinCode`), a pitch link as it is (an observer's, one game's); false when it reads
+  /// as no pitch, so the screen says so and keeps the letters.
+  @discardableResult func joinCode(_ text: String) -> Bool {
+    if PitchLink(text) != nil {
+      join(text)
+      return true
+    }
+    guard let code = JoinCode.read(text), let link = PitchLink(code) else { return false }
+    join(link)
+    return true
   }
   func leaveOnline() {
     guard let online else { return }
