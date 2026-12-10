@@ -173,6 +173,13 @@ public struct BadgeChange: Sendable, Equatable, Identifiable {
   public let name: String
   public let from: String?
   public let to: String
+  public init(id: String, family: String, name: String, from: String?, to: String) {
+    self.id = id
+    self.family = family
+    self.name = name
+    self.from = from
+    self.to = to
+  }
 }
 
 /// A person on the match, as the badge moment needs them: their seat (nil: the one person
@@ -182,19 +189,17 @@ public struct MomentSeat: Sendable, Equatable {
   public var seat: Int?
   public var name: String
   public var king: String?
-  public var adorn: Int
   public var me: Bool
   public var guest: Bool
   public var known: [String: BadgeCount]
   public init(
-    side: String? = nil, seat: Int? = nil, name: String, king: String? = nil, adorn: Int = 0,
+    side: String? = nil, seat: Int? = nil, name: String, king: String? = nil,
     me: Bool, guest: Bool, known: [String: BadgeCount] = [:]
   ) {
     self.side = side
     self.seat = seat
     self.name = name
     self.king = king
-    self.adorn = adorn
     self.me = me
     self.guest = guest
     self.known = known
@@ -207,18 +212,25 @@ public struct MomentCard: Sendable, Equatable, Identifiable {
   public let seat: Int?
   public let name: String
   public let king: String?
-  public let adorn: Int
   public let me: Bool
   public var guest: Bool
   public let changes: [BadgeChange]
-  public let adornment: (from: Int, to: Int)
   public var id: String { "\(side ?? "-")\(seat ?? 0)" }
   /// Whether the card has something new to show (a player with nothing new sits out).
-  public var hasNews: Bool { !changes.isEmpty || adornment.to > adornment.from }
+  /// No adornment is shown (Jamie, 2026-12-09: "Approved: drop the king adornment (crown,
+  /// cape, gold crown) from avatars in 2.1.2"; the web's #349).
+  public var hasNews: Bool { !changes.isEmpty }
 
-  public static func == (a: MomentCard, b: MomentCard) -> Bool {
-    a.id == b.id && a.name == b.name && a.guest == b.guest && a.changes == b.changes
-      && a.adornment == b.adornment && a.me == b.me
+  public init(
+    side: String?, seat: Int?, name: String, king: String?, me: Bool, guest: Bool, changes: [BadgeChange]
+  ) {
+    self.side = side
+    self.seat = seat
+    self.name = name
+    self.king = king
+    self.me = me
+    self.guest = guest
+    self.changes = changes
   }
 }
 
@@ -325,9 +337,8 @@ extension Badges {
       }
       out.append(
         MomentCard(
-          side: side ?? p.side, seat: seat ?? p.seat, name: p.name, king: p.king, adorn: p.adorn, me: p.me,
-          guest: p.guest, changes: changes,
-          adornment: (diff["adornment"]?["from"]?.int ?? 0, diff["adornment"]?["to"]?.int ?? 0)))
+          side: side ?? p.side, seat: seat ?? p.seat, name: p.name, king: p.king, me: p.me,
+          guest: p.guest, changes: changes))
     }
     // yours first, then the rest in their seats' order (a stable sort)
     return out.enumerated().sorted { a, b in
@@ -346,7 +357,6 @@ public enum MomentWords {
   public static let skip = "SKIP"
   public static let done = "DONE"
   public static let more = "NEXT CARD"
-  public static let adornment = [nil, "A band on the crown", "A cape", "A golden crown"]
   public static let kept = "Kept. These are yours."
   public static let keptLater = "Kept. Your badges are counted in a moment."
   /// Settings' account rows (the web's src/ui/account.js `levels`).

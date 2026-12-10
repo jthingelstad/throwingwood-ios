@@ -52,14 +52,13 @@ enum AccountText {
   static let cardLead =
     "Everyone on a pitch with you sees your profile. Players who are not regulars on your pitches see only your country."
   static let name = "Name"
-  static let king = "King"
+  static let king = "Avatar"
   static let city = "City"
   static let cityPrompt = "Search for your city"
   static let cityNone = "No city by that name. Try another spelling."
   static let save = "SAVE"
   static let later = "LATER"
   static let done = "DONE"
-  static func kingOf(_ name: String) -> String { "\(name) king" }
   static let checking = "Checking..."
 }
 
@@ -140,7 +139,7 @@ struct HomeAccountChip: View {
       Button(action: model.openAccount) {
         HStack(spacing: 6) {
           if let card = store.account?.card {
-            KingPicture(king: card.king, size: 26)
+            AvatarPicture(king: card.king, size: 32)
             Text(card.name).lineLimit(1).minimumScaleFactor(0.7)
           } else if store.signedIn {
             Image(systemName: "person.crop.circle.badge.checkmark").font(.system(size: 18, weight: .semibold))
@@ -171,29 +170,40 @@ struct HomeAccountChip: View {
   }
 }
 
-/// A scene's king, as its app icon draws it (`AppIconArt`), masked round.
-struct KingPicture: View {
-  let king: String
+/// A card's avatar (2.1.2): the engine's own piece in its scene, round with its ring
+/// built in (`Art`, the web's avatarImg). No adornment is drawn over it (Jamie,
+/// 2026-12-09: "Approved: drop the king adornment (crown, cape, gold crown) from avatars
+/// in 2.1.2").
+struct AvatarPicture: View {
+  let king: String?
   var size: CGFloat = 44
+  @Environment(\.displayScale) private var scale
   var body: some View {
     Group {
-      if let icon = AppIconArt.icons.first(where: { $0.scene == king }),
-        let picture = AppIconChoice.pictures[icon.asset]
-      {
-        Image(uiImage: picture).resizable().interpolation(.high)
+      if let image = Art.avatar(king, points: size, scale: scale) {
+        Image(decorative: image, scale: 1).resizable().interpolation(.high)
       } else {
-        Color.woodField
+        Circle().fill(Color.woodField)
       }
     }
     .frame(width: size, height: size)
-    .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
     .accessibilityHidden(true)
   }
 }
 
-enum KingNames {
-  static func name(_ king: String) -> String? {
-    AppIconArt.icons.first(where: { $0.scene == king }).map(AppIconArt.name)
+/// A badge's icon at a level (2.1.2, the web's badgeImg), or nothing for a badge the art
+/// does not have.
+struct BadgeIcon: View {
+  let badge: String
+  let level: String
+  var size: CGFloat = 52
+  @Environment(\.displayScale) private var scale
+  var body: some View {
+    if let image = Art.badge(badge, level: level, points: size, scale: scale) {
+      Image(decorative: image, scale: 1).resizable().interpolation(.high)
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
   }
 }
 
@@ -304,11 +314,11 @@ struct AccountCardView: View {
   @ViewBuilder private func signedIn(_ account: Account) -> some View {
     if let card = account.card {
       HStack(spacing: 12) {
-        KingPicture(king: card.king, size: 56)
+        AvatarPicture(king: card.king, size: 64)
         VStack(alignment: .leading, spacing: 2) {
           Text(card.name).font(displayFont(26, relativeTo: .title2)).lineLimit(1).minimumScaleFactor(0.6)
           Text(
-            [KingNames.name(card.king).map(AccountText.kingOf), card.city?.text].compactMap { $0 }
+            [Art.avatarName(card.king), card.city?.text].compactMap { $0 }
               .joined(separator: " · ")
           )
           .helperText()
@@ -563,8 +573,8 @@ struct SignInCardView: View {
 
 // MARK: - The player card
 
-/// The card: the name picker (the Names board; generated, never typed), the nine kings, a city picked
-/// from the api's search. SAVE is on once a king and a city are picked.
+/// The card: the name picker (the Names board; generated, never typed), the 28 avatars, a city picked
+/// from the api's search. SAVE is on once an avatar and a city are picked.
 struct PlayerCardEditor: View {
   let model: GameModel
   let first: Bool
@@ -611,37 +621,39 @@ struct PlayerCardEditor: View {
     guard row == nil, let names = model.offline?.names else { return }
     let card = model.account.account?.card
     row = NamePickerModel(names: names, kind: .player, text: card?.name ?? model.name, label: "Your name")
-    king = card?.king
+    king = card.map { Art.avatarId($0.king) }
     city = card?.city
   }
 
+  /// Any of the 28 avatars (Jamie, 2026-12-09), three to a row: a scene's king, kubb and
+  /// baton, Techno's B kubb last (the web's king-picker.js, `Art.avatarChoices`).
   private var kings: some View {
-    let all = Array(AccountKings.ids.enumerated())
+    let all = Array(Art.avatarChoices.enumerated())
     return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-      ForEach(all, id: \.offset) { i, id in
-        let on = king == id
+      ForEach(all, id: \.offset) { i, choice in
+        let on = king == choice.id
         Button {
-          king = id
+          king = choice.id
         } label: {
           VStack(spacing: 4) {
-            KingPicture(king: id, size: 44).padding(.top, 6)
-            Text(KingNames.name(id) ?? id).font(bodyFont(14, .bold, relativeTo: .subheadline))
-              .lineLimit(1).minimumScaleFactor(0.7)
+            AvatarPicture(king: choice.id, size: 72).padding(.top, 8)
+            Text(choice.name).font(bodyFont(14, .bold, relativeTo: .subheadline))
+              .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
               .foregroundStyle(on ? Color.woodPaper : Color.woodInk)
-              .frame(maxWidth: .infinity).padding(.vertical, 4)
+              .frame(maxWidth: .infinity, minHeight: 40).padding(.horizontal, 2)
               .background(on ? Color.woodInk : Color.clear)
           }
           .frame(maxWidth: .infinity)
-          .background(Color.woodField, in: RoundedRectangle(cornerRadius: TW.controlRadius))
+          .background(Color.woodPaper, in: RoundedRectangle(cornerRadius: TW.controlRadius))
           .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
           .overlay(
             RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: on ? TW.line : TW.chipLine))
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(AccountText.kingOf(KingNames.name(id) ?? id))
+        .accessibilityLabel(choice.name)
         .accessibilityValue(SegmentWords.value(index: i, count: all.count, selected: on))
-        .accessibilityIdentifier("card-king-\(id)")
+        .accessibilityIdentifier("card-king-\(choice.id)")
       }
     }
     .accessibilityElement(children: .contain)

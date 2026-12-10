@@ -1,0 +1,107 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+/// The avatars and badge icons (Throwing Wood 2.1.2; Jamie, 2026-12-09: renders of the
+/// engine's own pieces and scenes, nothing drawn by hand). The web's public/art/, copied
+/// byte for byte by `scripts/vendor-art.sh` into `Art/`: 28 avatars and 63 badge icons
+/// (21 badges at Beginner, Club and Pro), each round with its ring built in, at 64, 128,
+/// 256 and 512 px. The web's src/ui/art.js, function for function.
+public enum Art {
+  public struct Avatar: Sendable, Equatable {
+    public let id, scene, piece: String
+    /// Techno's two kubbs, "A" and "B"; nil for every other avatar.
+    public let team: String?
+  }
+
+  struct Manifest: Decodable {
+    struct Item: Decodable {
+      let id: String
+      let scene: String
+      let piece: String?
+      let team: String?
+    }
+    let engine: String
+    let sizes: [Int]
+    let avatars: [Item]
+    let badges: [Item]
+  }
+
+  static let manifest: Manifest? = {
+    guard let url = Bundle.module.url(forResource: "manifest", withExtension: "json", subdirectory: "Art"),
+      let data = try? Data(contentsOf: url)
+    else { return nil }
+    return try? JSONDecoder().decode(Manifest.self, from: data)
+  }()
+
+  /// The engine the art was rendered from.
+  public static var engine: String? { manifest?.engine }
+  public static var sizes: [Int] { manifest?.sizes ?? [] }
+  /// Every avatar, in the manifest's order (a scene's king, kubb and baton).
+  public static let avatars: [Avatar] =
+    (manifest?.avatars ?? []).map { Avatar(id: $0.id, scene: $0.scene, piece: $0.piece ?? "king", team: $0.team) }
+  static let avatarIds = Set(avatars.map(\.id))
+  static let avatarScenes = Set(avatars.map(\.scene))
+  /// "double-club": every badge icon there is.
+  public static let badgeIds = Set((manifest?.badges ?? []).map(\.id))
+
+  /// The avatar a card's `king` shows: an avatar's id, or a scene's (a card made before
+  /// the 28) as that scene's king; anything else the Park king.
+  public static func avatarId(_ king: String?) -> String {
+    guard let king else { return "day-king" }
+    if avatarIds.contains(king) { return king }
+    if avatarScenes.contains(king), avatarIds.contains("\(king)-king") { return "\(king)-king" }
+    return "day-king"
+  }
+
+  /// "Park king", "Techno kubb B", in the engine's scene names; nil for a `king` that is
+  /// neither an avatar nor a scene.
+  public static func avatarName(_ king: String?) -> String? {
+    guard let king, avatarIds.contains(king) || avatarScenes.contains(king) else { return nil }
+    let id = avatarId(king)
+    guard let a = avatars.first(where: { $0.id == id }) else { return nil }
+    let scene = SceneID.catalogue.first { $0.id == a.scene }?.name ?? a.scene
+    return "\(scene) \(a.piece)" + (a.team.map { " \($0)" } ?? "")
+  }
+
+  /// What the profile's picker offers, as (id, name): every avatar (Jamie, 2026-12-09:
+  /// any avatar can be picked), a scene's king, kubb and baton to a row of three, and
+  /// Techno's B kubb, the one fourth, last so the rows stay whole.
+  public static var avatarChoices: [(id: String, name: String)] {
+    let order = avatars.filter { $0.team == nil || $0.team == "A" } + avatars.filter { $0.team != nil && $0.team != "A" }
+    return order.map { ($0.id, avatarName($0.id) ?? $0.id) }
+  }
+
+  /// The file's size for a picture `px` device pixels across: the smallest that covers it.
+  public static func size(for px: CGFloat) -> Int {
+    sizes.first { CGFloat($0) >= px } ?? sizes.last ?? 512
+  }
+
+  /// A card's avatar, `points` across at `scale`.
+  public static func avatar(_ king: String?, points: CGFloat, scale: CGFloat) -> CGImage? {
+    picture("avatars", avatarId(king), px: points * scale)
+  }
+
+  /// A badge's icon at a level (beginner, club, pro), or nil for one the art does not
+  /// have (a newer engine's badge).
+  public static func badge(_ badge: String, level: String, points: CGFloat, scale: CGFloat) -> CGImage? {
+    let id = "\(badge)-\(level)"
+    return badgeIds.contains(id) ? picture("badges", id, px: points * scale) : nil
+  }
+
+  nonisolated(unsafe) private static var cache: [String: CGImage] = [:]
+  private static let lock = NSLock()
+
+  static func picture(_ group: String, _ id: String, px: CGFloat) -> CGImage? {
+    let name = "\(id)-\(size(for: px))"
+    lock.lock()
+    defer { lock.unlock() }
+    if let hit = cache["\(group)/\(name)"] { return hit }
+    guard let url = Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Art/\(group)"),
+      let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+    else { return nil }
+    cache["\(group)/\(name)"] = image
+    return image
+  }
+}

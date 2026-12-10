@@ -411,6 +411,11 @@ import UIKit
             screen = .settings
             return
           }
+          if mode == "avatars" {
+            // the profile's 28 avatars (2.1.2 art; needs SOCIAL=accounts)
+            accountSheet = .card(first: false)
+            return
+          }
           if mode == "spin" {
             // the practice pitch in the review's scene, drilling a kubb at SPIN's most
             practiceScene = ProcessInfo.processInfo.environment["REVIEW_SCENE"] ?? "day"
@@ -434,6 +439,18 @@ import UIKit
           raiseAutomatically = mode == "raiseauto" || mode == "raisetip"
           if mode == "raiserest" { pitch.raiseRest() }
           if mode == "menu" { screen = .menu }
+          if mode == "moment" {
+            // the badge moment over the winner card, with its pictures (2.1.2 art)
+            badgeMoment = BadgeMomentState(
+              cards: [
+                MomentCard(
+                  side: "A", seat: nil, name: name, king: "mars-kubb", me: true, guest: false,
+                  changes: [
+                    BadgeChange(id: "double", family: "throws", name: "Double", from: "beginner", to: "club"),
+                    BadgeChange(id: "played", family: "matches", name: "Played", from: nil, to: "beginner"),
+                  ])
+              ], key: "review")
+          }
           if mode == "holler" || mode == "hollered" {
             reviewHoller = ReviewHoller(arrived: mode == "hollered")
             hollerOpen = mode == "holler"
