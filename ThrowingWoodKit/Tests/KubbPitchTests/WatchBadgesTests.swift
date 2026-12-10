@@ -70,10 +70,15 @@ import Testing
   }
 
   @Test func watchWordsAreTheWebs() {
-    #expect(WatchWords.watchPitch == "WATCH THIS PITCH")
+    // Follow a pitch (2.1.2's Words board): the web's FIND_WORDS
+    #expect(WatchWords.watchPitch == "FOLLOW")
+    #expect(WatchWords.watchingPitch == "FOLLOWING")
+    #expect(WatchWords.unwatch == "UNFOLLOW")
+    #expect(WatchWords.watchingTitle == "Pitches you follow")
+    #expect(WatchWords.followSignedOut == "Sign in to follow this pitch.")
     #expect(
       WatchWords.note(device: "iPhone")
-        == "Pitches you play on are watched for you. Your iPhone tells you when someone joins; tap WATCHING to stop.")
+        == "Pitches you play on are followed for you. Your iPhone tells you when this one is playing; tap FOLLOWING to unfollow.")
     #expect(WatchWords.refusal("too-many").contains("50"))
     #expect(WatchWords.refusal("anything") == WatchWords.offline)
   }

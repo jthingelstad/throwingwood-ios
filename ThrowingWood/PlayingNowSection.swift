@@ -13,6 +13,10 @@ struct PlayingNowSection: View {
   @Environment(\.scenePhase) private var phase
   @State private var list: OpenList?
   @State private var failed = false
+  /// The last load found no connection (the States board's offline line).
+  @State private var offline = false
+  /// When the list shown was loaded: a failed reload keeps it, dimmed, with this time.
+  @State private var loadedAt: Date?
   /// Pitches near me (2.1): the device's point once the player gave it, the list, and
   /// what the box says.
   @State private var here: PitchPoint?
@@ -25,8 +29,9 @@ struct PlayingNowSection: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       Divider().padding(.vertical, 4)
-      // 2.1's sections only while versions.json's `social.pitches` is on
-      if let list, list.isPlayingNow, model.socialOn(.pitches) {
+      // 2.1's sections only while versions.json's `social.pitches` is on; before the
+      // first answer, the States board's grey rows (never the old "Looking for games")
+      if model.socialOn(.pitches), list == nil || list?.isPlayingNow == true {
         playingNow(list)
       } else {
         older(list)
@@ -49,19 +54,60 @@ struct PlayingNowSection: View {
     }
   }
 
-  @ViewBuilder private func playingNow(_ list: OpenList) -> some View {
+  @ViewBuilder private func playingNow(_ list: OpenList?) -> some View {
+    let state = PlayingNow.listState(list, failed: failed, online: !offline)
     Text(PlayingNow.title).font(displayFont(28))
+    switch state {
+    case .loading: ghostRows
+    case .offline: stateLine(PlayingNow.offlineNow, again: true)
+    case .failed: stateLine(PlayingNow.offline, again: true)
+    case .stale: stateLine(loadedAt.map(PlayingNow.staleSince) ?? PlayingNow.offline, again: true)
+    case .empty, .list: EmptyView()
+    }
+    if let list {
+      sections(list, empty: state == .empty).opacity(state == .stale ? 0.5 : 1)
+    }
+  }
+
+  /// Three grey rows the shape of real ones while the first answer is out.
+  private var ghostRows: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      ForEach(0..<3, id: \.self) { _ in
+        RoundedRectangle(cornerRadius: TW.controlRadius).fill(Color.woodMuted.opacity(0.18))
+          .frame(height: TW.touch)
+      }
+    }
+    .accessibilityElement()
+    .accessibilityLabel(PlayingNow.looking)
+    .accessibilityAddTraits(.updatesFrequently)
+  }
+
+  /// One line, one way on (the States board): what happened, then TRY AGAIN.
+  private func stateLine(_ text: String, again: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(text).font(bodyFont(15)).fixedSize(horizontal: false, vertical: true)
+      if again { Button(PlayingNow.tryAgain) { Task { await look() } }.buttonStyle(WoodButton()) }
+    }
+    .accessibilityElement(children: .contain)
+  }
+
+  @ViewBuilder private func sections(_ list: OpenList, empty: Bool) -> some View {
     if let house = list.house, !house.isEmpty {
       Text(PlayingNow.houseTitle).font(displayFont(22, relativeTo: .title3))
       Text(PlayingNow.houseLead).font(.subheadline).fixedSize(horizontal: false, vertical: true)
       let names = houseNames
       ForEach(house) { h in
         row(PlayingNow.line(h, name: names[h.level])) {
-          Button(PlayingNow.open) { open(h.pitch, observe: false) }.buttonStyle(WoodButton(accent: true))
+          // JOIN, to play (the Words board: OPEN before on house pitch rows)
+          Button(PlayingNow.join) { open(h.pitch, observe: false) }.buttonStyle(WoodButton(accent: true))
         }
       }
     }
-    if let join = list.join {
+    if empty {
+      // nobody on a pitch to join or watch: the house pitches above still show
+      Text(PlayingNow.nobodyOn).font(bodyFont(15)).fixedSize(horizontal: false, vertical: true)
+      Button(PlayingNow.startPitch) { model.enter(.fresh(), create: true) }.buttonStyle(WoodButton(accent: true))
+    } else if let join = list.join {
       Text(PlayingNow.joinTitle).font(displayFont(22, relativeTo: .title3))
       if join.isEmpty { Text(PlayingNow.joinNone).font(.subheadline) }
       ForEach(join) { g in
@@ -70,7 +116,7 @@ struct PlayingNowSection: View {
         }
       }
     }
-    if let watch = list.watch {
+    if !empty, let watch = list.watch {
       Text(PlayingNow.watchTitle).font(displayFont(22, relativeTo: .title3))
       if watch.isEmpty { Text(PlayingNow.watchNone).font(.subheadline) }
       ForEach(watch) { g in
@@ -94,6 +140,10 @@ struct PlayingNowSection: View {
       }
     }
     if !nearSaid.isEmpty { Text(nearSaid).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+    if nearSaid == PlaceWords.nearNone {
+      // the States board's way on: a pitch of your own, then set its place
+      Button(PlayingNow.startPitch) { model.enter(.fresh(), create: true) }.buttonStyle(WoodButton())
+    }
     if here == nil {
       Button(PlaceWords.nearUse) { useHere() }.buttonStyle(WoodButton()).disabled(locating)
     }
@@ -183,9 +233,13 @@ struct PlayingNowSection: View {
       list = try await PitchAPI.openGames(
         server: PitchConfiguration.server(from: model.settings), appVersion: GameModel.version)
       failed = false
+      offline = false
+      loadedAt = Date()
     } catch {
-      // a list already shown stays; before one, the screen says it could not be loaded
+      // a list already shown stays, dimmed with its time; before one, the screen says
+      // it could not be loaded, or that the device is offline
       failed = true
+      offline = (error as? PitchError)?.code == "offline"
       if list?.isPlayingNow != true || !model.socialOn(.pitches) { list = nil }
     }
   }

@@ -146,7 +146,13 @@ public struct PitchAPI: Sendable {
     var request = URLRequest(url: OpenGames.listURL(server))
     request.timeoutInterval = Double(OpenGames.deadline.components.seconds)
     request.setValue("ThrowingWood/\(appVersion) (ios)", forHTTPHeaderField: "User-Agent")
-    let reply = try await send(request, fetch: fetch ?? { try await URLSession.shared.data(for: $0) })
+    let get = fetch ?? { try await URLSession.shared.data(for: $0) }
+    // no connection at all is `offline`, so Playing now can say so (the States board)
+    let reply = try await send(request) { r in
+      do { return try await get(r) } catch let e as URLError where PlayingNow.offlineCodes.contains(e.code) {
+        throw PitchError("offline")
+      }
+    }
     let now = Int(Date().timeIntervalSince1970 * 1000)
     guard let out = PlayingNow.read(reply, fallback: now) else { throw PitchError("unexpected-reply") }
     return out

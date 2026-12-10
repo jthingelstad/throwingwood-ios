@@ -671,7 +671,9 @@ struct MatchScreen: View {
   /// The header's name line, split out of `header` so the type checker has one
   /// expression at a time.
   private func headerName(_ n: MatchNeed, online: Bool) -> String {
-    let fallback: String = n.setup?.thrower?.name ?? n.team ?? "Match"
+    let thrower = n.setup?.thrower
+    // the side the game plays whole, "Computer": "Club Bot" by its level (2.1.2 Words)
+    let fallback = SeatWords.shown(thrower?.name ?? n.team ?? "Match", level: thrower?.level ?? model.botLevel)
     if n.kind == "togo" {
       // the throw to go: who throws this baton, or whose is still to come (nothing
       // of this device's own baton shows while it waits)
@@ -681,7 +683,9 @@ struct MatchScreen: View {
     if online, !playing, !pitch.raiseShowing, let label = model.online?.turnLabel, !label.isEmpty {
       return label
     }
-    if let r = pitch.engineRaising, let side = r.side, let team = n.teams?[side] { return team }
+    if let r = pitch.engineRaising, let side = r.side, let team = n.teams?[side] {
+      return SeatWords.shown(team, level: model.botLevel)
+    }
     // a raise or punishment kubb by hand: the raising side's name as the score shows it
     if let name = HeaderWords.handRaise(n)?.name { return name }
     return fallback
@@ -1167,14 +1171,14 @@ struct MatchScreen: View {
     .accessibilityElement(children: .combine)
   }
 
-  /// The winner card (the 1.0 design): REMATCH as go; SCORE SHEET plain (the app has
+  /// The winner card (the 1.0 design): PLAY AGAIN as go; SCORE SHEET plain (the app has
   /// no replay viewer, so no WATCH REPLAY); one SHARE button, which opens the share card
   /// and then the reel; HOME quiet.
   private func winner(_ n: MatchNeed, _ w: MatchNeed.Winner) -> some View {
     CardScreen(width: 400) {
       VStack(alignment: .leading, spacing: 10) {
         Text(n.short ?? "GAME").labelStyle().foregroundStyle(Color.woodMuted)
-        Text("\(w.winnerName) wins").cardTitle(40)
+        Text("\(SeatWords.shown(w.winnerName, level: model.botLevel)) wins").cardTitle(40)
         // a best-of series' standing with the game just won (engine 1.13.1)
         if let series = model.online?.winnerSeries {
           Text(series.line).font(bodyFont(17, .bold)).fixedSize(horizontal: false, vertical: true)
@@ -1239,12 +1243,12 @@ struct MatchScreen: View {
       )
     }
     guard model.sealed == nil else { return nil }
-    return ("REMATCH", { model.screen = .options })
+    return ("PLAY AGAIN", { model.screen = .options })
   }
 
   /// The winner card's go: online, PLAY AGAIN, or NEXT GAME while a best-of series is
   /// undecided, every player's since engine 1.13.1 (the host's device starts the match);
-  /// against the computer REMATCH, back to the options; none for a watcher or a sealed
+  /// against a bot PLAY AGAIN (REMATCH before the 2.1.2 Words board), back to the options; none for a watcher or a sealed
   /// pitch opened by its code.
   @ViewBuilder private var rematchButton: some View {
     if let online = model.online {
@@ -1254,7 +1258,7 @@ struct MatchScreen: View {
         }.buttonStyle(WoodButton(accent: true))
       }
     } else if model.sealed == nil {
-      Button { model.screen = .options } label: { Text("REMATCH").frame(maxWidth: .infinity) }
+      Button { model.screen = .options } label: { Text("PLAY AGAIN").frame(maxWidth: .infinity) }
         .buttonStyle(WoodButton(accent: true))
     }
   }

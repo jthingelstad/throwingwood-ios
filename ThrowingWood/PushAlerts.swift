@@ -165,9 +165,10 @@ extension GameModel {
   }
 }
 
-/// WATCH THIS PITCH, and WATCHING ✓ once watched (the web's src/ui/pitch-place.js), with
-/// the note under it. Signed in only. The first tap asks for alerts; a player who says no
-/// still watches, and is told alerts are off.
+/// FOLLOW, and FOLLOWING ✓ once followed (the web's src/ui/pitch-place.js; "follow" for
+/// alerts since 2.1.2, Jamie, 2026-12-09: "watch" means watching live), with the note
+/// under it. Signed in; signed out, "Sign in to follow this pitch." The first tap asks for
+/// alerts; a player who says no still follows, and is told alerts are off.
 struct WatchPitchButton: View {
   @Bindable var model: GameModel
   let code: String
@@ -183,9 +184,12 @@ struct WatchPitchButton: View {
         }
         .buttonStyle(WoodButton()).disabled(busy)
         .accessibilityAddTraits(watching ? .isSelected : [])
+        .accessibilityLabel(watching ? WatchWords.unfollowPitch : WatchWords.watchPitch)
         Text(said ?? WatchWords.note(device: Self.device)).helperText()
       }
       .task(id: code) { await load() }
+    } else if model.account.isOn {
+      Text(WatchWords.followSignedOut).helperText()
     }
   }
 
@@ -218,8 +222,8 @@ struct WatchPitchButton: View {
   }
 }
 
-/// "Pitches you watch" (the web's src/ui/playing-now.js): each watched pitch with OPEN and
-/// Stop. Signed in only.
+/// "Pitches you follow" (the web's src/ui/playing-now.js): each followed pitch with OPEN
+/// and UNFOLLOW. Signed in only.
 struct WatchingSection: View {
   @Bindable var model: GameModel
   @State private var list: [WatchedPitch]?

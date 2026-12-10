@@ -190,6 +190,10 @@ import UIKit
   var revision = 0
   var sheet: ScoreSheet?
   var selections = [String: String]()
+  /// The level of the side the game plays, which shows as "Club Bot" (the 2.1.2 Words
+  /// board, `SeatWords.botName`): the pitch's `computer` option online, else the solo
+  /// match's.
+  var botLevel: String? { online.map { $0.options["computer"] } ?? selections["computer"] }
   /// The practice pitch's scene (its menu's Scene), kept on the device: one of the
   /// engine's catalogue (an id it does not list is Park).
   var practiceScene = "day" {

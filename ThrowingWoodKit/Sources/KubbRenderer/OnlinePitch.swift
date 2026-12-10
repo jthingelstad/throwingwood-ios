@@ -952,16 +952,16 @@ public enum LobbyEntry: Identifiable, Equatable {
     return a > b ? "A" : b > a ? "B" : nil
   }
   /// A side's name in the match on screen: the winner's as the engine gives it, a side of
-  /// one under its player's name, the computer's side as "Computer", else the team name
-  /// (the web's `sideName`).
+  /// one under its player's name, the computer's side by its level ("Club Bot", the
+  /// 2.1.2 Words board), else the team name (the web's `sideName`).
   private func matchSideName(_ side: String) -> String {
-    if let w = board.need?.winner, w.winner == side { return w.winnerName }
+    if let w = board.need?.winner, w.winner == side { return SeatWords.shown(w.winnerName, level: options["computer"]) }
     let m = controller.match
     let ps = m?["players"]?[side]?.items ?? []
     if ps.count == 1, let id = ps[0]["id"]?.string {
       return controller.isSeat(id) ? controller.seatName(id) : controller.nameOf(id)
     }
-    if m?["cpu"]?.string == side { return "Computer" }
+    if m?["cpu"]?.string == side { return SeatWords.botName(options["computer"]) }
     return controller.teamNameOf(side)
   }
   /// A side's name as the match shows it, for Your online games (`OnlineGames`).

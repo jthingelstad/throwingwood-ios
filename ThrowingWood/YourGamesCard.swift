@@ -17,7 +17,7 @@ struct YourGamesSection: View {
           Text(OnlineGameWords.teams(g, passes: passes)).font(bodyFont(17, .bold))
           Text("\(g.at.dayAndTime) · \(OnlineGameWords.result(g))").font(.subheadline)
           HStack {
-            Button("WATCH") { model.openGame(code: g.code, n: g.n) }
+            Button("REPLAY") { model.openGame(code: g.code, n: g.n) }
             ShareLink(item: g.url) { Label("SHARE", systemImage: "square.and.arrow.up") }
           }.buttonStyle(WoodButton())
         }

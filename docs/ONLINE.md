@@ -304,7 +304,7 @@ at its own level. The web is the reference for every number and word (its docs/S
   `ComputerSeatLobbyTests` (the phone host's lobby, and a phone joining a pitch that
   already holds seats, through to a computer player's throw).
 
-## Accounts and the player card (2.1)
+## Accounts and your profile (2.1; "profile", never "card", in the words since 2.1.2)
 
 The web's accounts, mirrored (its backend/api/API.md "Accounts", docs/CLIENT.md "Accounts",
 words from its src/ui/account.js). Optional, for players 13 and older: one unticked box,
@@ -975,10 +975,25 @@ would otherwise come back as a host that never acts, and the pitch would stall
   server's `GET /open` (`PitchAPI.openGames`, 10 s deadline, read by `PlayingNow.read`
   as the web's `readOpen` reads it). House pitches first, Beginner, Club and Pro, each
   "Clubhouse Green · Club · 2 on now" (the name the engine's `pitch.houseNames`) with
-  OPEN, which goes to the copy the list names; then Join a game ("Club bots · 8 seats
-  free", JOIN) and Watch a game ("3 to 1 · Pro bots · 2 players", WATCH as an
+  JOIN, which goes to the copy the list names; then Join a pitch ("Club bots · 8 seats
+  free", JOIN) and Watch a pitch ("3 to 1 · Pro bots · 2 players", WATCH as an
   observer). A look every 30 s while the screen shows and the app is in front; rows out
-  of shape are left out. Never a name, a member id or a place. A pitch server that sends
+  of shape are left out. The States board's lines (2.1.2, the web's, `PlayingNow.listState`):
+  three grey rows until the first answer; "Nobody is on a pitch right now. The house
+  pitches always have bots." with START A PITCH when nobody is on a pitch to join or
+  watch; "You're offline. Practice and bots still work." with TRY AGAIN when the device
+  has no connection (`PitchAPI.openGames` throws `offline`); "Couldn't load pitches."
+  with TRY AGAIN when a load fails, the last good list kept, dimmed, with its time;
+  "No pitches set near you yet. Start one and set its place." with START A PITCH under
+  Pitches near me. A join refused says the board's words too: "No such pitch" with
+  START A PITCH, full with WATCH as the go, "Taken off this pitch" with HOME alone,
+  "Update needed" ("This pitch plays on a newer Throwing Wood.") with UPDATE.
+- **"<Level> Bot"** (2.1.2, the web's `botName`): the side the game plays is named by its
+  level, "Club Bot wins", on the winner card, the header and a pitch's side
+  (`SeatWords.botName`, `SeatWords.shown`, `GameModel.botLevel`). The match still names
+  that side "Computer" (`Names.computer`), so nothing on the wire, in a record or in a
+  replay changes. Against a bot the winner card's go is PLAY AGAIN; Your online games'
+  finished game opens with REPLAY. Never a name, a member id or a place. A pitch server that sends
   none of 2.1's sections gets the older **Open games** list (`OpenGames`), each row
   "3 of 12 on the pitch · in play · made 4 min ago" with JOIN and WATCH.
 
@@ -1078,12 +1093,13 @@ docs/CLIENT.md "Badges"); the plan is "Throwing Wood: Accounts, Pitches and Badg
 and go through its one door, `AccountAPI.send`. Neither is offered in Kid mode, on a
 sealed pitch or to a watcher.
 
-**Watch a pitch** (KubbPitch `Watch.swift`, the app's `PushAlerts.swift`). Every pitch a
-signed-in player plays on is watched for them, but the house pitches (Jamie, 2026-12-09;
+**Follow a pitch** (KubbPitch `Watch.swift`, the app's `PushAlerts.swift`; "follow" in
+the words since 2.1.2, Jamie, 2026-12-09: "watch" means watching live; the api's routes
+and records keep `watch`). Every pitch a signed-in player plays on is followed for them, but the house pitches (Jamie, 2026-12-09;
 the web's API.md "Watching on its own": the api adds the watch from the match's keep or a
-claimed seat, `auto` on the list). WATCHING ✓ in the lobby (never on a house pitch) and
-STOP in "Pitches you watch" (`WatchingSection`) silence a pitch for good; WATCH THIS PITCH
-watches it again. The list is the account's (`account/watch`), at most 50. Alerts are asked
+claimed seat, `auto` on the list). FOLLOWING ✓ in the lobby (never on a house pitch) and
+UNFOLLOW in "Pitches you follow" (`WatchingSection`) stop a pitch for good; FOLLOW follows
+it again; signed out, the lobby says "Sign in to follow this pitch." The list is the account's (`account/watch`), at most 50. Alerts are asked
 for at the winner card of a signed-in player's first finished online match (and on a tap of
 WATCH), never at launch; a player who says no still watches and is told alerts are off. With alerts
 allowed and signed in, the device's APNs token goes to the account (`PUT account/device {
@@ -1103,7 +1119,7 @@ engine of its own release off the main thread (`badges.facts`), counted on top o
 person is known to have (yours from `account/badges`, the others' from their cards), and
 `badges.diff` says what is new. Each card with something new turns over in turn, yours
 first, in the engine's words ("Triple, Club"); bots sit out; a match with nothing new shows
-nothing. SKIP closes it, the winner card's go (REMATCH, PLAY AGAIN, NEXT GAME) is on it,
+nothing. SKIP closes it, the winner card's go (PLAY AGAIN, NEXT GAME) is on it,
 and it moves to the next card by itself after 2.6 seconds (not past your own sign-in, not
 while VoiceOver runs). A guest's card is faded; on your own, "Sign in to keep these" opens
 the sign-in sheet, then keeps the match: a pitch's by `POST account/claim { pitch, n, proof

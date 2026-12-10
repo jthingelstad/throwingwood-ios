@@ -116,11 +116,18 @@ struct OnlineCards: View {
   @ViewBuilder private func connection(_ stage: OnlinePitch.Stage) -> some View {
     switch stage {
     case .notFound:
-      Text("Pitch not found").cardTitle()
-      Text("Check the link or code and try again.")
+      // the States board: what happened, and the way on
+      Text(TrustWords.noPitchTitle).cardTitle()
+      Text(TrustWords.noPitch).fixedSize(horizontal: false, vertical: true)
+      Button("START A PITCH") { model.enter(.fresh(), create: true) }.buttonStyle(WoodButton(accent: true))
     case .full:
-      Text("This pitch is full").cardTitle()
-      Text("This pitch has as many people on it as it takes, every one of them connected. Try again when someone leaves.")
+      Text(TrustWords.fullTitle).cardTitle()
+      Text(TrustWords.full).fixedSize(horizontal: false, vertical: true)
+      // WATCH as the go: a watcher takes a seat when one opens
+      if let online = model.online, !online.observing {
+        Button("WATCH") { model.enter(online.link.observing(true), create: false) }
+          .buttonStyle(WoodButton(accent: true))
+      }
     case .unreachable:
       Text("Cannot reach the server").cardTitle()
       Text("Check your connection. The pitch will rejoin when it can.")
@@ -133,8 +140,8 @@ struct OnlineCards: View {
     case .update:
       // the pitch takes a newer protocol than this build (PROTOCOL.md section 12 item 12):
       // the way to the App Store, and nothing that joins again
-      Text(UpdateWords.onlineTitle).cardTitle()
-      Text(VersionWords.needsNewest).fixedSize(horizontal: false, vertical: true)
+      Text(TrustWords.updateTitle).cardTitle()
+      Text(TrustWords.update).fixedSize(horizontal: false, vertical: true)
         .onAppear { AppCounter.shared.count(.action(.updateRequiredShown)) }
       UpdateButton(model: model, accent: true)
     case .noGame:

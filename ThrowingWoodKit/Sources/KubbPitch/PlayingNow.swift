@@ -77,6 +77,20 @@ public struct ListedGame: Equatable, Sendable, Identifiable {
 }
 
 public enum PlayingNow {
+  /// What Playing now shows (the 2.1.2 States board; the web's `listState`): grey rows
+  /// shaped like real ones while the first answer is out; the list; `empty` when nobody
+  /// is on a pitch to join or watch (the house pitches still show); `offline` when the
+  /// device is, with nothing kept; `failed` when a load failed; `stale` when one failed
+  /// with the last good list kept (shown dimmed, with its time).
+  public enum ListState: Equatable, Sendable { case loading, list, empty, offline, failed, stale }
+  public static func listState(_ open: OpenList?, failed: Bool, online: Bool = true) -> ListState {
+    if failed { return open != nil ? .stale : online ? .failed : .offline }
+    guard let open else { return .loading }
+    if let join = open.join, let watch = open.watch, join.isEmpty, watch.isEmpty { return .empty }
+    return .list
+  }
+  /// The URL errors that mean the device has no connection at all.
+  static let offlineCodes: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed]
   /// The house levels, in the order the list shows them.
   public static let houseLevels = ["beginner", "club", "pro"]
   static let levelWord = ["beginner": "Beginner", "club": "Club", "pro": "Pro", "mixed": "Mixed"]
@@ -87,15 +101,23 @@ public enum PlayingNow {
   public static let houseTitle = "House pitches"
   public static let houseLead =
     "Always open, with bots ready at each level. Open one and play at once; people play together and bots fill the empty seats."
-  public static let joinTitle = "Join a game"
+  public static let joinTitle = "Join a pitch"
   public static let joinNone = "No open games want players right now."
-  public static let watchTitle = "Watch a game"
+  public static let watchTitle = "Watch a pitch"
   public static let watchNone = "No open games are under way right now."
   public static let open = "OPEN"
   public static let join = "JOIN"
   public static let watch = "WATCH"
-  public static let offline = "The games playing now could not be loaded just now."
-  public static let looking = "Looking for games..."
+  public static let offline = "Couldn't load pitches."
+  public static let offlineNow = "You're offline. Practice and bots still work."
+  /// A failed load with the last good list kept, dimmed: its time.
+  public static func staleSince(_ at: Date) -> String {
+    "Couldn't load pitches. This list is from \(at.formatted(date: .omitted, time: .shortened))."
+  }
+  public static let tryAgain = "TRY AGAIN"
+  public static let nobodyOn = "Nobody is on a pitch right now. The house pitches always have bots."
+  public static let startPitch = "START A PITCH"
+  public static let looking = "Loading pitches"
   public static let aPitch = "A pitch"
   /// The bot mark beside a bot seat's name, and what VoiceOver says for it.
   public static let bot = "BOT"

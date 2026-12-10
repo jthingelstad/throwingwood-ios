@@ -69,4 +69,36 @@ import Testing
     #expect(PlayingNow.players(1) == "1 player")
     #expect(PlayingNow.bots(nil) == "No bots")
   }
+
+  /// The States board's states (2.1.2), the web's `listState`.
+  @Test func listStatesAreTheWebs() {
+    let none = OpenList(now: 0, games: [], house: [], join: [], watch: [])
+    let some = OpenList(
+      now: 0, games: [], house: [], join: [], watch: PlayingNow.read(try! JSONNode.parse(Self.example), fallback: 0)?.watch)
+    #expect(PlayingNow.listState(nil, failed: false) == .loading)
+    #expect(PlayingNow.listState(none, failed: false) == .empty)
+    #expect(PlayingNow.listState(some, failed: false) == (some.watch?.isEmpty == false ? .list : .empty))
+    #expect(PlayingNow.listState(OpenList(now: 0, games: []), failed: false) == .list)
+    #expect(PlayingNow.listState(nil, failed: true) == .failed)
+    #expect(PlayingNow.listState(nil, failed: true, online: false) == .offline)
+    #expect(PlayingNow.listState(none, failed: true) == .stale)
+    #expect(PlayingNow.offline == "Couldn't load pitches.")
+    #expect(PlayingNow.offlineNow == "You're offline. Practice and bots still work.")
+    #expect(PlayingNow.nobodyOn == "Nobody is on a pitch right now. The house pitches always have bots.")
+    #expect(PlayingNow.joinTitle == "Join a pitch")
+    #expect(PlayingNow.watchTitle == "Watch a pitch")
+  }
+
+  /// No connection at all is `offline`, so the screen can say so; anything else as before.
+  @Test func noConnectionIsOffline() async {
+    for (code, said) in [(URLError.Code.notConnectedToInternet, "offline"), (.timedOut, "timeout"), (.cannotFindHost, "closed")] {
+      do {
+        _ = try await PitchAPI.openGames(
+          server: URL(string: "http://127.0.0.1:1")!, appVersion: "2.1.2", fetch: { _ in throw URLError(code) })
+        Issue.record("no error")
+      } catch {
+        #expect((error as? PitchError)?.code == said)
+      }
+    }
+  }
 }
