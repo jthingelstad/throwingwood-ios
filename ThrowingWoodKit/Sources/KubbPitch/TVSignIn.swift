@@ -41,7 +41,8 @@ extension AccountAPI {
   /// account, its session kept. `expired` once the code has run out or was used.
   public func pollTV(_ code: TVCode) async throws -> Account? {
     let body = JS.object([("code", .string(code.code)), ("poll", .string(code.poll))])
-    let reply = try await call(request("account/tv/poll", method: "POST", body: body))
+    // run out or used: 404 expired, through CloudFront an HTML /404.html
+    let reply = try await call(request("account/tv/poll", method: "POST", body: body), notFound: "expired")
     if reply["waiting"]?.bool == true { return nil }
     guard let account = Account.read(reply["account"]) else { throw PitchError("unexpected-reply") }
     return account
