@@ -411,20 +411,25 @@ struct PlayerKing: View {
     Group {
       switch kind {
       case .card(let king):
-        if let image = Art.avatar(king, points: size, scale: scale) {
-          Image(decorative: image, scale: scale).resizable().scaledToFit()
-        } else {
-          KingShape().fill(Color.team("A")).overlay(KingShape().stroke(Color.displayInk, lineWidth: 3))
-        }
+        rendered(king)
       case .bot:
-        KingShape().fill(Color(red: 0.42, green: 0.31, blue: 0.2))
-          .overlay(KingShape().stroke(Color.displayInk, lineWidth: 3))
+        // The engine's own Park king, as the iPhone draws a bot (never a Swift copy of
+        // the piece's paint or crown).
+        rendered("day-king")
       case .guest:
         KingShape().stroke(Color.displayInk, style: StrokeStyle(lineWidth: 3, dash: [5, 4]))
       }
     }
     .frame(width: size * 0.75, height: size)
     .accessibilityHidden(true)
+  }
+
+  @ViewBuilder private func rendered(_ king: String) -> some View {
+    if let image = Art.avatar(king, points: size, scale: scale) {
+      Image(decorative: image, scale: scale).resizable().scaledToFit()
+    } else {
+      KingShape().stroke(Color.displayInk, lineWidth: 3)
+    }
   }
 }
 
