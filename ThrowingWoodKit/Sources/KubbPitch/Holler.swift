@@ -149,6 +149,11 @@ public enum Holler {
     "👑": "Crown", "🪵": "Wood",
   ]
 
+  /// The Crowd line's label (shown in capitals, after 👀) and its count of watchers (the
+  /// web's HOLLER_TEXT `crowd` and `watching`).
+  public static let crowdWord = "Crowd"
+  public static func watching(_ n: Int) -> String { "\(n) watching" }
+
   /// The moment row's kicker after the thrower's name: "BRAVE BIRCH KNOCKED ONE DOWN".
   public static let momentWords: [Moment: String] = [
     .kubb: "KNOCKED ONE DOWN",
@@ -244,5 +249,67 @@ public enum Holler {
       get { lock.withLock { list } }
       set { lock.withLock { list = newValue } }
     }
+  }
+}
+
+/// The Crowd line (2.1.2, the crowd hollers; the web's `CrowdLine`, src/ui/holler.js): the
+/// watchers' newest two hollers, each for 6 s, and how many watch, in one line at the head
+/// of the pops: "👀 CROWD Jolly Pine: HOLY COW! · Witty Elm 🎉 · 2 watching". A watcher's
+/// holler is never a pop over the players' names. Shown while one is fresh.
+public struct CrowdLine: Equatable, Sendable {
+  /// One watcher's holler: their name, what they said, their member id and when (ms).
+  public struct Said: Equatable, Sendable {
+    public let name: String
+    public let piece: Holler.Piece
+    public let from: String?
+    public let at: Int
+    public init(name: String, piece: Holler.Piece, from: String?, at: Int) {
+      self.name = name
+      self.piece = piece
+      self.from = from
+      self.at = at
+    }
+    /// "Jolly Pine: HOLY COW!", or "Witty Elm 🎉".
+    public var text: String { piece.isEmoji ? "\(name) \(piece.text)" : "\(name): \(piece.text)" }
+    /// What VoiceOver reads: "Witty Elm: Party".
+    public var spoken: String {
+      "\(name): " + (piece.isEmoji ? Holler.emojiNames[piece.text] ?? piece.text : piece.text)
+    }
+  }
+  /// A holler's time in the line, and the most shown (the web's hollerTune `crowdMs`,
+  /// `crowdShown`).
+  public static let shownMs = 6000, most = 2
+
+  public private(set) var said: [Said] = []
+  /// How many watch (connected observers), said after the hollers.
+  public var watching = 0
+  public init(said: [Said] = [], watching: Int = 0) {
+    self.said = said
+    self.watching = watching
+  }
+
+  public var isEmpty: Bool { said.isEmpty }
+  public mutating func add(_ s: Said) {
+    said.append(s)
+    if said.count > Self.most { said.removeFirst(said.count - Self.most) }
+  }
+  /// The hollers older than 6 s gone; whether any went.
+  @discardableResult public mutating func prune(now: Int) -> Bool {
+    let n = said.count
+    said.removeAll { now - $0.at >= Self.shownMs }
+    return said.count != n
+  }
+  /// A muted member's go at once.
+  public mutating func drop(from id: String) { said.removeAll { $0.from == id } }
+  public mutating func clear() { said = [] }
+
+  /// After the label: "Jolly Pine: HOLY COW! · Witty Elm 🎉 · 2 watching".
+  public var text: String {
+    (said.map(\.text) + (watching > 0 ? [Holler.watching(watching)] : [])).joined(separator: " · ")
+  }
+  /// The whole line as read aloud: "Crowd. Jolly Pine: HOLY COW!. Witty Elm: Party. 2 watching".
+  public var spoken: String {
+    ([Holler.crowdWord] + said.map(\.spoken) + (watching > 0 ? [Holler.watching(watching)] : []))
+      .joined(separator: ". ")
   }
 }

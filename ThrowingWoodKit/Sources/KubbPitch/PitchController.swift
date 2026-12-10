@@ -567,9 +567,10 @@ import KubbEngine
 
   /// Send the name again when what the pitch may take changed (a member on 1.13 came or
   /// went, the next match's engine moved): only when it differs from what was last sent.
-  /// The web's sayName.
+  /// The web's sayName. A watcher's too: its hollers are shown by name in the Crowd line
+  /// (the crowd hollers, 2.1.2), as the web's watcher's are.
   private func sayName() {
-    guard !observing, let deviceName else { return }
+    guard let deviceName else { return }
     let w = wireName(deviceName)
     guard w != sentName else { return }
     sentName = w
@@ -2144,12 +2145,24 @@ import KubbEngine
     }
   }
   /// HOLLER: one of `Holler`'s phrases, lobby words or emoji (the list held; nothing
-  /// else is sent, never a retired word), at most one each 0.7 s.
+  /// else is sent, never a retired word), at most one each 0.7 s. A watcher hollers too
+  /// on a revision 3 pitch (the crowd hollers, PROTOCOL.md section 5 "cast"), at most one
+  /// each 2 s (`crowdGapMs`, the pitch's `crowdShoutMs`).
+  /// A player's hollers at most this often, and a watcher's (the web's `shoutGapMs` and
+  /// `crowdGapMs`).
+  public static let shoutGapMs = 700, crowdGapMs = 2000
+  /// A watcher may holler: it joined a pitch that answered revision 3 (the 2.1 apps while
+  /// /versions.json's `social.pitches` is on). The pitch may still refuse it `observer`
+  /// (its `CROWD_HOLLERS` off), which the screen takes as "no hollers here".
+  public var mayCrowdHoller: Bool {
+    observing && pitch.speaksCards && pitch.joinedRevision >= PitchClient.revisionCards
+  }
   @discardableResult public func shout(
     _ piece: Holler.Piece, now: Int = Int(Date().timeIntervalSince1970 * 1000)
   ) -> Bool {
-    guard !observing, Holler.offered(piece),
-      lastShoutAt == nil || now - lastShoutAt! >= 700
+    let gap = observing ? Self.crowdGapMs : Self.shoutGapMs
+    guard !observing || mayCrowdHoller, Holler.offered(piece),
+      lastShoutAt == nil || now - lastShoutAt! >= gap
     else { return false }
     if pitch.cast(piece.payload.json, all: true) {
       lastShoutAt = now

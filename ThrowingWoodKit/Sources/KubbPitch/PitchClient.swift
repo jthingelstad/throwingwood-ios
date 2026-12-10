@@ -128,7 +128,7 @@ import Foundation
   public private(set) var logWaiting = false
   private var logPages: (n: Int, of: Int, pages: [JSONNode])?
   private var logTimer: Task<Void, Never>?
-  /// Joined as an observer: never writes, acts, casts or hosts.
+  /// Joined as an observer: never writes, acts or hosts, and casts only a crowd shout (revision 3).
   public let observing: Bool
   public private(set) var status: Status = .closed
   public private(set) var host: String?
@@ -870,10 +870,17 @@ import Foundation
     return true
   }
   /// A cast (`d` opaque, at most 2 KB). `all` reaches observers past the thinning: a
-  /// shout, the last aim before a release.
+  /// shout, the last aim before a release. An observer casts only a shout, and only on a
+  /// pitch that answered revision 3 (the crowd hollers, PROTOCOL.md section 5 "cast"; a
+  /// pitch whose `CROWD_HOLLERS` is off refuses it `observer`): a revision 2 watcher, the
+  /// App Store 2.0 app's, casts nothing, as before.
   @discardableResult public func cast(_ value: JSONText, all: Bool = false) -> Bool {
-    guard !observing else { return false }
+    guard !observing || mayCrowdShout(value) else { return false }
     return send("cast", fields: [("d", .raw(value))] + (all ? [("all", .bool(true))] : []))
+  }
+  /// An observer's cast that may go: a shout, on a revision 3 pitch.
+  private func mayCrowdShout(_ value: JSONText) -> Bool {
+    joined && speaksCards && joinedRevision >= Self.revisionCards && (try? JSONNode.parse(value))?["t"]?.string == "shout"
   }
   /// The open listing (host only): `{ seats, state }`, or null to take it off.
   @discardableResult public func list(_ open: JSONText) -> Bool {
