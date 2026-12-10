@@ -85,7 +85,10 @@ struct PitchGamesSheet: View {
   }
 
   private func row(_ line: GameLine, streak: Int?, last: Bool) -> some View {
+    // REPLAY plays the web's replay in Safari (the embed, as Your games does); SHARE gives
+    // the game's own link, /p/<code>#<n>, which opens the app where it is installed
     let url = PitchLink.replayURL(code: online.link.code, n: line.n)
+    let link = PitchLink.gameURL(code: online.link.code, n: line.n)
     let words = VStack(alignment: .leading, spacing: 2) {
       HStack(spacing: 6) {
         // "**Team A** won"
@@ -109,7 +112,7 @@ struct PitchGamesSheet: View {
     let buttons = VStack(alignment: .trailing, spacing: 0) {
       Button(PitchGames.replay) { replay = WebReplay(url: url) }.buttonStyle(WoodButton())
         .accessibilityLabel("\(PitchGames.replay), game \(line.n)")
-      ShareLink(item: url) {
+      ShareLink(item: link) {
         Text(PitchGames.share).font(displayFont(18, relativeTo: .headline)).underline(true, color: .woodInk)
           .foregroundStyle(Color.woodInk).padding(.horizontal, 4).frame(minWidth: TW.touch, minHeight: 44)
           .contentShape(Rectangle())
