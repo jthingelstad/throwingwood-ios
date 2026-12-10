@@ -97,7 +97,8 @@ struct PlayingNowSection: View {
       Text(PlayingNow.houseLead).font(.subheadline).fixedSize(horizontal: false, vertical: true)
       let names = houseNames
       ForEach(house) { h in
-        row(PlayingNow.line(h, name: names[h.level])) {
+        let last = h.id == house.last?.id
+        row(PlayingNow.line(h, name: names[h.level]), last: last) {
           // JOIN, to play (the Words board: OPEN before on house pitch rows)
           Button(PlayingNow.join) { open(h.pitch, observe: false) }.buttonStyle(WoodButton(accent: true))
         }
@@ -111,7 +112,8 @@ struct PlayingNowSection: View {
       Text(PlayingNow.joinTitle).font(displayFont(22, relativeTo: .title3))
       if join.isEmpty { Text(PlayingNow.joinNone).font(.subheadline) }
       ForEach(join) { g in
-        row(PlayingNow.joinLine(g)) {
+        let last = g.id == join.last?.id
+        row(PlayingNow.joinLine(g), last: last) {
           Button(PlayingNow.join) { open(g.pitch, observe: false) }.buttonStyle(WoodButton())
         }
       }
@@ -120,7 +122,8 @@ struct PlayingNowSection: View {
       Text(PlayingNow.watchTitle).font(displayFont(22, relativeTo: .title3))
       if watch.isEmpty { Text(PlayingNow.watchNone).font(.subheadline) }
       ForEach(watch) { g in
-        row(PlayingNow.watchLine(g)) {
+        let last = g.id == watch.last?.id
+        row(PlayingNow.watchLine(g), last: last) {
           QuietButton(PlayingNow.watch) { open(g.pitch, observe: true) }
         }
       }
@@ -135,7 +138,8 @@ struct PlayingNowSection: View {
     Text(PlaceWords.nearLead).font(.subheadline).fixedSize(horizontal: false, vertical: true)
     if !nearHow.isEmpty { Text(nearHow).font(.subheadline) }
     ForEach(near) { p in
-      row([p.name ?? PlayingNow.aPitch, PlaceWords.nearLine(p)].joined(separator: " · ")) {
+      let last = p.id == near.last?.id
+      row([p.name ?? PlayingNow.aPitch, PlaceWords.nearLine(p)].joined(separator: " · "), last: last) {
         Button(PlayingNow.open) { open(p.code, observe: false) }.buttonStyle(WoodButton())
       }
     }
@@ -212,14 +216,16 @@ struct PlayingNowSection: View {
   }
 
   /// One row: its words, then its button at the right (one group to VoiceOver).
-  private func row(_ text: String, @ViewBuilder _ act: () -> some View) -> some View {
+  /// A row of a list (the web's `.find-row`): a hairline under it but the last
+  /// (2.1.2 "Fewer boxes").
+  private func row(_ text: String, last: Bool = false, @ViewBuilder _ act: () -> some View) -> some View {
     HStack(spacing: 8) {
       Text(text).font(bodyFont(15)).fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 4)
       act()
     }
     .accessibilityElement(children: .contain)
-    .padding(.vertical, 2)
+    .hairlineRow(last: last)
   }
 
   /// The house pitches' names, the newest engine's (`pitch.houseNames`).

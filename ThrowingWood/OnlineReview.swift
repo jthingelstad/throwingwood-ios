@@ -69,6 +69,18 @@
           }
           try? await Task.sleep(for: .milliseconds(300))
         }
+        // the host's lobby with players (`share`; REVIEW_SEATS "A": the host on Team A; "bot": and a
+        // Club bot on Team B, so the teams stand one over the other)
+        if mode == "share", let seats = ProcessInfo.processInfo.environment["REVIEW_SEATS"],
+          let online = model.online
+        {
+          model.perform { try online.profile(name: model.name) }
+          do { try await online.team("A") } catch { print("review seats: \(error)") }
+          if seats == "bot" {
+            do { try await online.addComputer("B", level: "club") } catch { print("review bot: \(error)") }
+          }
+          try? await Task.sleep(for: .milliseconds(600))
+        }
         if mode == "menu" { model.screen = .menu }
         if mode == "observemoved", let board = model.online?.board {
           // a watcher who turned round to the side, lower and closer: RESET VIEW shows

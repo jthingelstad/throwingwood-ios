@@ -13,6 +13,8 @@ enum TW {
   /// The ink outline of every card and control; a chip's.
   static let line: CGFloat = 3
   static let chipLine: CGFloat = 2
+  /// The hairline between a group's rows (ink at 20%, `Color.woodHairline`).
+  static let hairline: CGFloat = 2
   /// Round corners (the owner, 2026-11-21): 6 on controls, 8 on cards.
   static let controlRadius: CGFloat = 6
   static let cardRadius: CGFloat = 8
@@ -38,6 +40,9 @@ enum TW {
   /// A segmented bar's parts not chosen.
   static var woodField: Color { Color(skin.field) }
   static var woodMuted: Color { Color(skin.muted) }
+  /// The line between rows of a group (2.1.2 "Fewer boxes", the web's `--hairline`): ink
+  /// at 20%. Outlines are for what you press; a group is rows with hairlines between them.
+  static var woodHairline: Color { woodInk.opacity(0.2) }
 }
 
 // MARK: - Type
@@ -191,9 +196,18 @@ struct FormRow<Control: View>: View {
   }
 }
 
-/// A thin ink rule between a card's groups of rows.
+/// The hairline between a card's groups of rows (2.1.2 "Fewer boxes": ink at 20%).
 struct Rule: View {
-  var body: some View { Rectangle().fill(Color.woodInk).frame(height: 2).accessibilityHidden(true) }
+  var body: some View { Rectangle().fill(Color.woodHairline).frame(height: TW.hairline).accessibilityHidden(true) }
+}
+
+extension View {
+  /// A row of a group (2.1.2 "Fewer boxes", the web's `.opt`, `.find-row`, `.watch-row`):
+  /// 6 pt above and below, a hairline under it unless it is the group's last.
+  func hairlineRow(last: Bool = false) -> some View {
+    padding(.vertical, 6)
+      .overlay(alignment: .bottom) { if !last { Rule() } }
+  }
 }
 
 // MARK: - The card
@@ -390,6 +404,20 @@ struct ButtonRow<Leading: View, Trailing: View>: View {
         }
       }
     }
+  }
+}
+
+// MARK: - A tag
+
+/// A tag (HOST, a house pitch's level; the web's `.tag`): a tint and no line, since it
+/// cannot be pressed (2.1.2 "Fewer boxes"). `you` is ink with paper type (`.tag.you`).
+struct Tag: ViewModifier {
+  var you = false
+  func body(content: Content) -> some View {
+    content.font(bodyFont(14, .heavy, relativeTo: .subheadline)).tracking(14 * 0.05)
+      .foregroundStyle(you ? Color.woodPaper : Color.woodInk)
+      .padding(.horizontal, 5)
+      .background(you ? Color.woodInk : Color.woodHairline, in: RoundedRectangle(cornerRadius: 3))
   }
 }
 
