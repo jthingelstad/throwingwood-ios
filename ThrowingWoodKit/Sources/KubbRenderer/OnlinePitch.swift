@@ -216,6 +216,27 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// engine refuses is said once and left to the host's START (the web's `againFor`).
   private var againFor: Int?
   public private(set) var versionCard: VersionCard?
+  /// The PIN (2.1.2, PROTOCOL.md 4c): the pitch has one (revision 3 only).
+  public private(set) var pinOn = false
+  /// The PIN this device set as host, in memory only (never stored): forgotten when the
+  /// pitch has none, another member sets one, or after a reconnect (a PIN set meanwhile
+  /// would not be known here).
+  private var pinDigits: String?
+  /// The host's own digits as the lobby shows them: only once the pitch says it has a
+  /// PIN (a set it refused shows none).
+  public var shownPinDigits: String? { pinOn ? pinDigits : nil }
+  /// The arriving card at a pitch with a PIN, while it stands (`PinGate`): from the
+  /// pitch's first `pin` refusal until a join is taken; nil once a later refusal (full,
+  /// no pitch) or anything else ends the pitch.
+  public private(set) var pinGate: PinGate?
+  /// The lobby's PIN row's note (`PinWords.rowNote`), nil when the row is not shown:
+  /// revision 3 only, never on a house pitch or for a watcher.
+  public var pinRowNote: String? {
+    guard pitch.speaksCards, houseLevel == nil, !observing else { return nil }
+    return PinWords.rowNote(host: isHost, on: pinOn, mine: shownPinDigits)
+  }
+  /// This member was ever joined on this pitch (a later `open` is a reconnect).
+  private var everOpen = false
   public private(set) var turnLabel = ""
   /// Someone else's turn starting, while this device watches: the handoff card's words
   /// as a banner for `HandoffBanner.seconds`, so the remote dial shows under it instead
@@ -437,11 +458,35 @@ public enum LobbyEntry: Identifiable, Equatable {
     guard !suspended, !ended else { return }
     do {
       switch event {
+      case .pin(let on, let by):
+        pinOn = on
+        // the digits this device set go once the pitch has none, or another member (a
+        // host after this one) set a new PIN
+        if !on || (by != nil && by != pitch.you) { pinDigits = nil }
+      case .pinAsk(let ask):
+        // the pitch wants its PIN before it makes this member: the gate (no timeout to
+        // "Cannot reach the server" while it stands; the socket is open)
+        timeout?.cancel()
+        if let gate = pinGate {
+          gate.ask(ask)
+        } else {
+          let gate = PinGate(ask)
+          gate.onJoin = { [weak self] digits in self?.pitch.joinWithPin(digits) }
+          pinGate = gate
+        }
       case .status(let status):
         timeout?.cancel()
         openKey = nil
+        if status != .open && status != .reconnecting && status != .connecting { closePinGate() }
         switch status {
-        case .open: return
+        case .open:
+          // joined: the gate goes; back after a drop, the digits this device set are not
+          // shown as the pitch's any more
+          closePinGate()
+          if everOpen { pinDigits = nil }
+          everOpen = true
+          changed?()
+          return
         case .replaced: finish(pitch.kicked ? .kicked : .replaced)
         case .closed:
           if let go = pitch.houseGo, let next = PitchLink(go) {
@@ -508,6 +553,10 @@ public enum LobbyEntry: Identifiable, Equatable {
       case .message(let m):
         switch m["t"]?.string {
         case "error" where m["re"]?.string == "join":
+          // a join refused for good after the PIN: its card, not the gate
+          if ["full", "no-pitch", "bad-member", "bad-role", "already-joined", "update"].contains(m["code"]?.string ?? "") {
+            closePinGate()
+          }
           switch m["code"]?.string {
           case "full": finish(.full)
           case "no-pitch":
@@ -737,6 +786,22 @@ public enum LobbyEntry: Identifiable, Equatable {
       "compareEngines", [("a", theirs.map(JS.string) ?? .null), ("b", .string(controller.engines.newest.minor))])
     return newer?.int == 1 ? .newer : .older
   }
+  // MARK: - The PIN (PROTOCOL.md 4c; the web's src/ui/pin.js)
+
+  /// The host sets the pitch's PIN (four digits) or clears it (nil): sent to the pitch,
+  /// the digits kept in memory to show here. Never on a house pitch or revision 2.
+  @discardableResult public func setPin(_ digits: String?) -> Bool {
+    guard isHost, !observing, houseLevel == nil else { return false }
+    guard pitch.setPin(digits) else { return false }
+    pinDigits = digits
+    changed?()
+    return true
+  }
+  private func closePinGate() {
+    pinGate?.close()
+    pinGate = nil
+  }
+
   /// The out-of-step card's line (TrustWords, the web's): the host's or a player's.
   public var outOfStepLine: String { TrustWords.line(host: isHost && !observing) }
   /// WAIT on the out-of-step card: the match shown on its last good state, under
@@ -1362,6 +1427,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   // Only a fresh entry from Home can make another attempt with this identity.
   private func finish(_ reason: Stage) {
     ended = true
+    closePinGate()
     timeout?.cancel()
     stage = reason
     board.acceptsInput = false
@@ -1372,6 +1438,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// `no-pitch` and kept nothing).
   private func noGame() {
     ended = true
+    closePinGate()
     timeout?.cancel()
     stage = .noGame
     board.acceptsInput = false
@@ -1426,6 +1493,7 @@ public enum LobbyEntry: Identifiable, Equatable {
 
   private func gone() {
     ended = true
+    closePinGate()
     timeout?.cancel()
     stage = .connecting
     board.acceptsInput = false
