@@ -121,6 +121,9 @@ extension AccountAPI {
     let reply: JSONNode
     do {
       reply = try await send("pitches", method: "POST", body: making.body)
+    } catch let refusal as NameRefusal {
+      // a typed name refused (3.0): the card says it under the field
+      throw refusal
     } catch {
       throw MakeWords.error(error)
     }

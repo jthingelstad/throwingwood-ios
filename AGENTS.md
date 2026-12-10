@@ -228,9 +228,18 @@ web's (`SeatWords`). A level (Beginner, Club, Pro; Kid only on a 2.0 host's 1.13
 has a throw, Easy, Standard or Hard, which only sets the width of the meter's bars
 (`ThrowChoice`, the device's `pitch.throw`, Standard sent as nothing).
 
-## Names are generated
+## Names are generated, or typed and judged (3.0)
 
-No name is typed anywhere (typed names others see would be user-generated content). Every
+A name is generated, with one exception from 3.0: while `/versions.json`'s
+`social.typedNames` is on (it ships off), a signed-in player may type their own name (the
+player card) and a lasting pitch's name (making it), the web's src/ui/typed-name.js
+(`TypedNameField`, `TypedNameModel`). The engine judges the shape as they type
+(`Names.typed`), and the api judges the name before keeping it: a word list, then Claude
+Haiku (backend/api/API.md "Typed names"). A refusal (`NameRefusal`) is said under the
+field with the api's suggestions. The device's own name stays generated. A typed card name
+goes on a pitch only from the signed card, and only while every member takes typed names
+(`PitchController.cardName`, `typedSafe`); else the engine's generated stand-in goes
+(docs/ONLINE.md "Names"). Guests, team names and Quick Pitches stay generated. Every other
 player and team name comes from the engine's word lists through `names.*` (`Names`,
 `PlayerName`, `NameRowModel`), the web's behaviour and words: the name and CHANGE, which opens
 the name picker (`NamePickerModel`: a button per word, four names to take, SHUFFLE THESE),

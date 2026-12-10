@@ -627,6 +627,9 @@ struct PlayerCardEditor: View {
   let first: Bool
   /// The name picker, as Settings has it (the web's card uses its nameBuilder).
   @State private var row: NamePickerModel?
+  /// (3.0, `social.typedNames`) the typed name, and whether it shows in place of the picker.
+  @State private var typed: TypedNameModel?
+  @State private var typing = false
   @State private var king: String?
   @State private var city: AccountCity?
   @State private var search = ""
@@ -642,7 +645,12 @@ struct PlayerCardEditor: View {
         Text(AccountText.cardTitle).cardTitle()
         Text(AccountText.cardLead).helperText()
         Text(AccountText.name).labelStyle().accessibilityHidden(true)
-        if let row { NamePickerView(picker: row, size: 26) }
+        if typing, let typed {
+          TypedNameField(model: typed, label: "Your name", id: "card-name-typed")
+        } else if let row {
+          NamePickerView(picker: row, size: 26)
+        }
+        if typed != nil { TypedSwap(typing: $typing, id: "card-name-swap") }
         Text(AccountText.king).labelStyle().accessibilityHidden(true)
         kings
         Text(AccountText.city).labelStyle().accessibilityHidden(true)
@@ -668,7 +676,24 @@ struct PlayerCardEditor: View {
   private func start() {
     guard row == nil, let names = model.offline?.names else { return }
     let card = model.account.account?.card
-    row = NamePickerModel(names: names, kind: .player, text: card?.name ?? model.name, label: "Your name")
+    // a typed card name (3.0) opens on the field; a generated one on the picker
+    let cardTyped = card.map { !names.passes(.player, $0.name) } ?? false
+    row = NamePickerModel(
+      names: names, kind: .player, text: cardTyped ? model.name : (card?.name ?? model.name), label: "Your name")
+    if model.socialOn(.typedNames) {
+      typed = TypedNameModel(names: names, kind: .player, text: cardTyped ? card?.name ?? "" : "")
+      typing = cardTyped
+    }
+    #if targetEnvironment(simulator)
+      // the review pictures (TYPED_REVIEW typed or refused; invented names, no api asked)
+      if let mode = ProcessInfo.processInfo.environment["TYPED_REVIEW"], let typed {
+        typing = true
+        typed.text = mode == "refused" ? "Grumpy Gus" : "Sunny Sam"
+        if mode == "refused" {
+          _ = typed.refused(NameRefusal(why: "judged", suggestions: ["Sunny Gus", "Happy Gus", "Gus the Great"]))
+        }
+      }
+    #endif
     king = card.map { Art.avatarId($0.king) }
     city = card?.city
   }
@@ -768,7 +793,9 @@ struct PlayerCardEditor: View {
   }
 
   private func save() {
-    guard !busy, let name = row?.text, let king else { return }
+    guard !busy, let king else { return }
+    if typing, let typed, !typed.check() { return }
+    guard let name = typing ? typed?.clean : row?.text else { return }
     busy = true
     said = "Saving..."
     Task { @MainActor in
@@ -777,6 +804,17 @@ struct PlayerCardEditor: View {
         try await model.account.saveCard(name: name, king: king, city: city)
         said = ""
         if first { model.closeAccountSheet() } else { model.accountSheet = .account }
+      } catch let refusal as NameRefusal {
+        // a typed name the api refused: said under the field, with its suggestions; when
+        // it sends the player back to the picker, said here
+        if let typed, typing, typed.refused(refusal) {
+          typing = false
+          said = refusal.words
+        } else if !typing {
+          said = refusal.words
+        } else {
+          said = ""
+        }
       } catch {
         said = AccountWords.of(error)
       }

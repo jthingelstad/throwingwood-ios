@@ -177,7 +177,24 @@ again.
 
 ### Names
 
-Every name on a pitch is a generated one (AGENTS.md "Names are generated"; the web's
+**Typed names (3.0, `social.typedNames`, off until Jamie turns it on).** A signed-in
+player may type their own name on the player card and a lasting pitch's name on the making
+card: TYPE A NAME beside the picker (or SHUFFLE), PICK WITH WORDS back. The field says the
+engine's verdict on the shape as they type (`Names.typed`, the web's `TYPED_WORDS`), and
+SAVE or MAKE THE PITCH sends it to the api, which judges it (backend/api/API.md "Typed
+names"). A `400 bad-name` is a `NameRefusal`: its words under the field, up to three
+suggestions to take, and `picker` closes the field and says why beside the button. The
+device's own name stays generated (`followCard` takes a card name only when the engine
+made it). On a pitch a typed card name (read from the signed card token, `CardToken.name`)
+is this member's `me.name` (`PitchController.cardName`), sent as it is only while
+`typedSafe` (the next match's engine and every other member's newest are 3.0 or later),
+else the engine's generated stand-in (`names.fallback`): PROTOCOL.md section 6b. Others'
+typed names are judged by the engine's `names.check` with the members' cards, as every
+name is. `TypedNamesTests`, `aTypedCardNameGoesOnlyWhereEveryMemberTakesIt`;
+`MATCH_REVIEW=avatars` with `SOCIAL=accounts,typedNames` shows the card editor's TYPE A
+NAME.
+
+Every other name on a pitch is a generated one (AGENTS.md "Names are generated"; the web's
 docs/MULTIPLAYER.md "Names", PROTOCOL.md section 6a). A client is not proof, and a
 check that reads only some of a snapshot's fields can always be got round (a forged
 start can keep generated names in `opts.teams` and put typed text in `save.game.teams`,

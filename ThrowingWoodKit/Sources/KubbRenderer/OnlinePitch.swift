@@ -58,7 +58,11 @@ public struct PitchCards {
   }
 }
 
-@MainActor final class CardRenewal { var at: Date? }
+@MainActor final class CardRenewal {
+  var at: Date?
+  /// The pitch the renewed card's name goes to (3.0), set once it is made.
+  weak var pitch: OnlinePitch?
+}
 
 public struct PitchMember: Identifiable, Equatable {
   public let id, name: String
@@ -377,6 +381,15 @@ public enum LobbyEntry: Identifiable, Equatable {
     defaults.removeObject(forKey: hostSceneKey)
   }
 
+  private var renewal: CardRenewal?
+  /// (3.0) The signed card's name, when it is a typed one, goes on the pitch in place of
+  /// the device's (`PitchController.cardName`); a generated card name is the device's.
+  func followCardName(_ token: String?) {
+    guard !controller.pitch.observing else { return }
+    let name = CardToken.name(token)
+    controller.cardName = name.flatMap { controller.names.passes(.player, $0) ? nil : $0 }
+  }
+
   public init(
     url: URL, link: PitchLink, create: Bool, name: String, throw level: String = ThrowChoice.standard,
     appVersion: String, store: any MemberIDStore = DeviceMemberIDStore(),
@@ -414,6 +427,7 @@ public enum LobbyEntry: Identifiable, Equatable {
       client.speaksCards = true
       client.card = cards.current
       let last = CardRenewal()
+      renewal = last
       client.onCard = { [weak client] taken, why in
         guard let client else { return }
         // an expired card: a new one, and the pitch joined again with it, at most once a
@@ -423,6 +437,7 @@ public enum LobbyEntry: Identifiable, Equatable {
         last.at = Date()
         Task { @MainActor [weak client] in
           guard let token = await cards.renew(), token.hasPrefix("tw1."), let client else { return }
+          last.pitch?.followCardName(token)
           if client.cardStatus?.why == "expired" { client.rejoin() }
         }
       }
@@ -434,6 +449,9 @@ public enum LobbyEntry: Identifiable, Equatable {
     controller.slicing = true
     controller.revealStore = reveals
     try controller.setMe(name: self.name, throw: level)
+    // (3.0) a typed card name is this member's name on the pitch (PROTOCOL.md 6b)
+    if let cards, !link.observe { followCardName(cards.current()) }
+    renewal?.pitch = self
     board.playerSide = { [weak controller] in controller?.playingSide }
     board.acceptsInput = false
     board.runsComputer = false
