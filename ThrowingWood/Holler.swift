@@ -28,6 +28,8 @@ import SwiftUI
   var observing: Bool { get }
   /// HOLLER may be shown at all (a member with hollers on).
   var hollerShown: Bool { get }
+  /// The hollers heard are popped (a watcher's too).
+  var popsShown: Bool { get }
   /// This device aims: quiet (no HOLLER, no sheet, no moment row).
   var aiming: Bool { get }
   func shout(_ piece: Holler.Piece)
@@ -353,6 +355,7 @@ private struct HollerFloat: View {
     private(set) var moment: MomentOffer?
     let observing = false
     let hollerShown = true
+    let popsShown = true
     let aiming: Bool
     private var serial = 0
     init(mode: String) {

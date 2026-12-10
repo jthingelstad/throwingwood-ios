@@ -1105,6 +1105,9 @@ public enum LobbyEntry: Identifiable, Equatable {
   }
   /// HOLLER may be shown: a member, not an observer, in a match, with hollers on.
   public var hollerShown: Bool { !observing && hollersOn && boardRefused == nil }
+  /// The hollers heard are popped: for a watcher too (it only has no HOLLER, sheet or
+  /// moment row), with hollers on.
+  public var popsShown: Bool { hollersOn && boardRefused == nil }
 
   /// Sends a holler of the list (the sheet, the moment row, the lobby) and shows it here
   /// at once, at most one each 0.7 s.

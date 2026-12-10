@@ -569,8 +569,11 @@ struct MatchScreen: View {
         }
         // the hollers (the Hollers board): popped at the top, the moment row after a
         // throw lands, and the sheet; none while this device aims but the pops
-        if let holler = model.holler, holler.hollerShown, pitch.handoff == nil, n.winner == nil {
+        // a watcher's pops too (it has no HOLLER, sheet or moment row: Codex on #230)
+        if let holler = model.holler, holler.popsShown, pitch.handoff == nil, n.winner == nil {
           hollerPops(holler)
+        }
+        if let holler = model.holler, holler.hollerShown, pitch.handoff == nil, n.winner == nil {
           if let offer = holler.moment, !holler.aiming, !model.hollerOpen {
             MomentRowView(model: model, source: holler, offer: offer)
               .padding(.horizontal, 12)
