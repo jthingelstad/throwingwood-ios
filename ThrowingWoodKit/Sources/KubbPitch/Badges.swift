@@ -32,16 +32,27 @@ public struct MyBadges: Sendable, Equatable {
   public let known: [String: BadgeCount]
   public let levels: Int
   public let adornment: Int
-  public init(known: [String: BadgeCount], levels: Int, adornment: Int) {
+  /// When each level came, the api's seconds by level name (`earned`), for the Badges
+  /// board's "Reached 21 Nov" and its newest coins.
+  public let earned: [String: [String: Double]]
+  public init(known: [String: BadgeCount], levels: Int, adornment: Int, earned: [String: [String: Double]] = [:]) {
     self.known = known
     self.levels = levels
     self.adornment = adornment
+    self.earned = earned
   }
 
   static func read(_ node: JSONNode) -> MyBadges {
-    MyBadges(
+    var earned: [String: [String: Double]] = [:]
+    for b in node["badges"]?.items ?? [] {
+      guard let id = b["id"]?.string, let e = b["earned"], e.kind == .object else { continue }
+      var days: [String: Double] = [:]
+      for (level, t) in e.members { if let n = t.double, n.isFinite { days[level] = n } }
+      if !days.isEmpty { earned[id] = days }
+    }
+    return MyBadges(
       known: Badges.known(node), levels: max(0, node["levels"]?.int ?? 0),
-      adornment: min(3, max(0, node["adornment"]?.int ?? 0)))
+      adornment: min(3, max(0, node["adornment"]?.int ?? 0)), earned: earned)
   }
 }
 
@@ -215,6 +226,9 @@ public struct MomentCard: Sendable, Equatable, Identifiable {
   public let me: Bool
   public var guest: Bool
   public let changes: [BadgeChange]
+  /// What the player has with this match counted (the known counts plus this match's own),
+  /// for the moment's way to the next level and ALSO CLOSER.
+  public let after: [String: BadgeCount]
   public var id: String { "\(side ?? "-")\(seat ?? 0)" }
   /// Whether the card has something new to show (a player with nothing new sits out).
   /// No adornment is shown (Jamie, 2026-12-09: "Approved: drop the king adornment (crown,
@@ -222,7 +236,8 @@ public struct MomentCard: Sendable, Equatable, Identifiable {
   public var hasNews: Bool { !changes.isEmpty }
 
   public init(
-    side: String?, seat: Int?, name: String, king: String?, me: Bool, guest: Bool, changes: [BadgeChange]
+    side: String?, seat: Int?, name: String, king: String?, me: Bool, guest: Bool, changes: [BadgeChange],
+    after: [String: BadgeCount] = [:]
   ) {
     self.side = side
     self.seat = seat
@@ -231,6 +246,7 @@ public struct MomentCard: Sendable, Equatable, Identifiable {
     self.me = me
     self.guest = guest
     self.changes = changes
+    self.after = after
   }
 }
 
@@ -338,7 +354,7 @@ extension Badges {
       out.append(
         MomentCard(
           side: side ?? p.side, seat: seat ?? p.seat, name: p.name, king: p.king, me: p.me,
-          guest: p.guest, changes: changes))
+          guest: p.guest, changes: changes, after: after))
     }
     // yours first, then the rest in their seats' order (a stable sort)
     return out.enumerated().sorted { a, b in
@@ -349,16 +365,33 @@ extension Badges {
 
 /// The badge moment's words, the web's (src/ui/badge-moment.js `MOMENT_TEXT`).
 public enum MomentWords {
+  /// A guest's card; your own and another's say NEW LEVEL or NEW LEVELS.
   public static let kicker = "BADGES"
-  public static let yours = "Your badges"
+  public static let newLevel = "NEW LEVEL"
+  public static let newLevels = "NEW LEVELS"
+  public static let closer = "ALSO CLOSER"
+  public static let all = "ALL BADGES"
   public static let wouldHave = "This match would have given you"
   public static let theyWouldHave = "A guest: this match would have given"
-  public static let signIn = "Sign in to keep these"
+  public static let allThree = "All three levels."
+  public static let signIn = "SIGN IN TO KEEP THESE"
   public static let skip = "SKIP"
-  public static let done = "DONE"
-  public static let more = "NEXT CARD"
+  public static let next = "NEXT"
   public static let kept = "Kept. These are yours."
   public static let keptLater = "Kept. Your badges are counted in a moment."
-  /// Settings' account rows (the web's src/ui/account.js `levels`).
-  public static func levels(_ n: Int) -> String { "\(n) badge \(n == 1 ? "level" : "levels") earned" }
+  /// The card's kicker: BADGES for a guest, else NEW LEVEL or NEW LEVELS.
+  public static func kicker(_ card: MomentCard) -> String {
+    card.guest ? kicker : card.changes.count > 1 ? newLevels : newLevel
+  }
+  /// The lead's line: on your own card "Your 20th double. The bar starts again toward
+  /// Pro." (no count for a run, "All three levels." at Pro), else the badge's words.
+  public static func said(_ card: MomentCard, lead: BoardBadge) -> String {
+    guard card.me, !card.guest else { return lead.words ?? "" }
+    let way = BadgeBoard.progress(lead)
+    let unit = BadgeWords.units[lead.id]?.0
+    return [
+      unit.flatMap { $0 == "in a row" ? nil : BadgeWords.nth(lead.count, $0) },
+      way.next.map(BadgeWords.again) ?? allThree,
+    ].compactMap { $0 }.joined(separator: " ")
+  }
 }

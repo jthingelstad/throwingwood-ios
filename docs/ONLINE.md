@@ -1079,8 +1079,8 @@ pitch's place is a point (Jamie, 2026-12-09), never a town.
   `REF`. `Art` is the web's src/ui/art.js: a card's `king` is an avatar's id (`mars-kubb`),
   or a scene's from before (`night`, the Camping king); anything else is the Park king.
   `AvatarPicture` takes the smallest file that covers its size at the screen's scale:
-  the home chip at 32 pt, Settings' account row at 64, the picker's tiles at 72 and the
-  badge moment at 96; `BadgeIcon` is 52 on the moment. The profile's picker offers all 28,
+  the home chip at 32 pt, the badge moment's who row at 32, Settings' account row at 64 and
+  the picker's tiles at 72; `BadgeIcon` is 52 on the moment and the Badges board. The profile's picker offers all 28,
   three to a row, labelled "Avatar", and a card saved as a scene opens with its king
   picked. No adornment is drawn or said (Jamie, 2026-12-09: "Approved: drop the king
   adornment (crown, cape, gold crown) from avatars in 2.1.2"); the api's `adornment` is
@@ -1167,15 +1167,39 @@ match on an engine with badges (2.1 and later): the match's facts are worked out
 engine of its own release off the main thread (`badges.facts`), counted on top of what each
 person is known to have (yours from `account/badges`, the others' from their cards), and
 `badges.diff` says what is new. Each card with something new turns over in turn, yours
-first, in the engine's words ("Triple, Club"); bots sit out; a match with nothing new shows
-nothing. SKIP closes it, the winner card's go (PLAY AGAIN, NEXT GAME) is on it,
-and it moves to the next card by itself after 2.6 seconds (not past your own sign-in, not
-while VoiceOver runs). A guest's card is faded; on your own, "Sign in to keep these" opens
+first; bots sit out; a match with nothing new shows nothing. A card is the web's (#347,
+src/ui/badge-moment.js): NEW LEVEL or NEW LEVELS (BADGES for a guest), who (avatar at 32
+and name), the lead (the change to the highest level) as its coin at 120, "Double · Club",
+on your own card "Your 20th double. The bar starts again toward Pro." (no count for a run,
+"All three levels." at Pro; another's card says the badge's words) and the way to the next
+level from the counts with this match in (`MomentCard.after`), then the other changes with
+their icons ("Played, Beginner"), and on your own card ALSO CLOSER: the two badges this
+match did not change that are nearest their next level. The foot is ALL BADGES (yours,
+signed in: the Badges sheet open on the lead), SKIP, and NEXT, or the winner card's go
+(PLAY AGAIN, NEXT GAME) on the last card. It moves to the next card by itself after 2.6
+seconds (not past your own sign-in, not while VoiceOver runs, not while the sheet is
+open). Another guest's card is faded; on your own, SIGN IN TO KEEP THESE (a plain button) opens
 the sign-in sheet, then keeps the match: a pitch's by `POST account/claim { pitch, n, proof
 }` (the proof is sha256 of "throwing-wood seat <code> <n> <member key>"; the key, from the
 Keychain, never leaves the device; `not-yet` is asked again four times), a solo match by
 sending it with the session. A signed-in player on a pitch whose join carried no card is
 claimed quietly at the match's end.
+
+**The Badges board** (KubbPitch `BadgeBoard.swift`, the app's `BadgesBoard.swift`; the
+web's src/ui/badges-board.js and the design's Badges board). Signed in, while badges are on,
+the profile shows BADGES with "N of 63 levels", the four badges whose newest level came
+last (coin at 62, name, level; each opens its badge) and ALL BADGES. The Badges sheet is
+"Badges" with DONE, "8 of 63 levels · 7 of 21 badges started", then each family (the
+engine's order and names, `badges.list`) as rows: the coin at 52, the name, three pips, the
+bar from this level's threshold to the next, and "12 of 20 to Club" (at Pro "75 doubles ·
+all three levels"). A badge opens on its own with BADGES back: the coin at 148, its name
+and words, pips, its level, the big bar with "25 doubles" and "50 more to Pro", and each
+level with what it takes and "Reached 21 Nov" (the api's `earned`) or "Not yet". A coin not
+yet earned is the Beginner's picture in grey in a dashed ring. A level once shown never
+goes: the higher of the api's level and the count's. The words for what a badge counts
+("doubles") are the web's `BADGE_UNITS` until the engine carries them. `BadgeBoardTests`
+are the web's tests/ui/badges-board.test.mjs; `BADGES_REVIEW=sheet` or `detail` with
+`MATCH_REVIEW=moment` and `SOCIAL=accounts` are the review pictures on the simulator.
 
 **A signed-in player's solo matches are sent** (the plan's "How a badge is kept": games on
 a device earn Throws and Matches, Jamie, 2026-12-08): at the winner card of a finished,
