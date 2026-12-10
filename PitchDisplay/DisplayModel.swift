@@ -395,6 +395,10 @@ import SwiftUI
         online = game
         if active { game.connect() }
       } catch {
+        // LEAVE (or another flow) cancelled this one: its unwinding error is no failure,
+        // and the screen is the newer flow's now (the api's client reports a cancelled
+        // request as "closed")
+        guard !Task.isCancelled else { return }
         reportError(error)
         notice = quickScene == nil ? error.localizedDescription : MakeWords.said(error)
         screen = .start
@@ -938,6 +942,8 @@ import SwiftUI
           guard let self, !Task.isCancelled, self.kioskPitch == nil, self.socialOn(.pitches) else { return }
           self.joinKioskPitch(made.0, made: made.1, scene: scene)
         } catch {
+          // dropped while making (dropKioskPitch): no failure to back off from
+          guard !Task.isCancelled else { return }
           self?.kioskMaking = nil
           self?.keeper.makeFailed(now: Self.now())
         }
