@@ -2143,13 +2143,12 @@ import KubbEngine
       lastAimAt = now
     }
   }
-  /// HOLLER: one of `Holler`'s phrases or emoji (the one list; nothing else is sent), at
-  /// most one each 0.7 s.
+  /// HOLLER: one of `Holler`'s phrases, lobby words or emoji (the list held; nothing
+  /// else is sent, never a retired word), at most one each 0.7 s.
   @discardableResult public func shout(
     _ piece: Holler.Piece, now: Int = Int(Date().timeIntervalSince1970 * 1000)
   ) -> Bool {
-    let listed = piece.isEmoji ? Holler.listedEmoji(piece.text) : Holler.listedPhrase(piece.text)
-    guard !observing, listed != nil,
+    guard !observing, Holler.offered(piece),
       lastShoutAt == nil || now - lastShoutAt! >= 700
     else { return false }
     if pitch.cast(piece.payload.json, all: true) {

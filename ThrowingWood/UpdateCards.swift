@@ -34,6 +34,8 @@ extension GameModel {
     Task { await NamesWordsCheck.shared.ask() }
     // and the served look, kept for the next launch (LookCheck)
     Task { await LookCheck.shared.ask() }
+    // and the served holler list (HollerCheck)
+    Task { await HollerCheck.shared.ask() }
     Task { [weak self] in
       guard let self else { return }
       await updates.ask()
