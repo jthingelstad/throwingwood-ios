@@ -132,6 +132,17 @@ the aim changed, as `{t: "aim", s, k, c}`, `k` counting this member's samples an
 clock in ms. The aim just before a release goes at once with `all: true`, which the pitch
 never thins. A holler (the cast `shout`) spends a slot, so the two stay under the cast limit.
 
+An observer casts nothing but a shout, and only after a `joined` that answered revision 3
+(`speaksCards`, `joinedRevision`): the crowd hollers (2.1.2, PROTOCOL.md section 5 "cast").
+`PitchClient.cast` refuses anything else from an observer, and `PitchController.shout`
+spaces a watcher's at 2 s (`crowdGapMs`, the pitch's `crowdShoutMs`; past it the pitch
+drops one with `error rate`). The pitch relays it, `m` the observer's id, to every other
+revision 3 connection and to no revision 2 one, so the 2.0 app's frames are unchanged. While
+the pitch's `CROWD_HOLLERS` is off it refuses the cast `error observer` (`re: "cast"`), which
+the screen takes as "no hollers here" (`OnlinePitch.crowdRefused`). A revision 2 observer
+casts nothing, as before. `FakePitch.crowdShout` is the switch in the tests
+(`CrowdShoutTests`, `CrowdHollerTests`).
+
 Drawing (`AimBuffer`, the web's AimBuffer): the clock offset is the smallest
 `arrival − ts` over the last 40 casts; the render time is `now − offset − 100 ms`. Between
 the two casts around it `x, y, tx, ty, release, tilt, spin, back, mix` go in a straight

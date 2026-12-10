@@ -1027,7 +1027,7 @@ PORCH!), shown when an older app sends one and never offered.
   the web; on a wide screen at the top right, past the minimap. The panel, its
   segmented bar, the feed under HOLLER and `HollerLayout` are gone.
 - **The moment row.** When a throw lands, for everyone but the next thrower (put away as
-  soon as this device aims) and never for an observer, a row at the bottom offers the
+  soon as this device aims), a watcher only where it may holler (the crowd, below), a row at the bottom offers the
   three hollers for what the throw did, and MORE, for 4 s under a bar that runs down
   (`OnlinePitch.moment`, `momentMs`). Its kicker is the thrower's name in capitals and
   the web's words: KNOCKED ONE DOWN, KNOCKED DOWN MORE THAN ONE, MISSED, HIT THE KING,
@@ -1049,10 +1049,33 @@ PORCH!), shown when an older app sends one and never offered.
   default; the web's) turns it all off on this device: no HOLLER, no moment row, no
   lobby buttons, nothing shown (`OnlinePitch.hollersOn`). The remote `holler` feature
   switch does the same for everyone.
-- Observers see the pops and have no HOLLER, no sheet and no moment row.
+- **The crowd** (web 1.68.0, PROTOCOL.md section 5 "cast", item 18; the Hollers board's
+  frame 5). A watcher on a pitch that answered revision 3 (the 2.1 app while
+  /versions.json's `social.pitches` is on) has HOLLER, the sheet and the moment row too,
+  at most one holler each 2 s (`PitchController.crowdGapMs`, the pitch's `crowdShoutMs`);
+  `PitchClient.cast` lets an observer send a shout and nothing else
+  (`OnlinePitch.mayHoller`). Every screen, players' and watchers', shows a watcher's
+  holler in the Crowd line at the head of the pops: "👀 CROWD Jolly Pine: HOLY COW! ·
+  Witty Elm 🎉 · 2 watching", the newest two for 6 s and how many watch (connected
+  observers), never a pop over the players' names and never held while this device aims
+  (`OnlinePitch.crowd`, `CrowdLine`, `CrowdLineView`). Upright it starts at the strip's
+  left, keeping left of the minimap; on a wide screen it is centred over the pops.
+  VoiceOver reads "Crowd. Jolly Pine: HOLY COW!. Witty Elm: Party. 2 watching". Mute
+  and Hollers Off apply as to any holler. A watcher sends its name like a player
+  (`wireName`), so its holler is shown by name.
+- **When the pitch takes none.** A pitch whose `CROWD_HOLLERS` is off refuses the cast
+  `error observer` (`re: "cast"`), taken as "no hollers here": that watcher's HOLLER and
+  moment row go for the visit (`OnlinePitch.crowdRefused`). The pitch gives no up-front
+  signal, so HOLLER shows until the first refusal. A revision 2 watcher (the App Store
+  2.0 app's join, or the 2.1 app with `social.pitches` off) has no HOLLER, no sheet and
+  no moment row, as before; every watcher sees the pops and the Crowd line
+  (`OnlinePitch.popsShown`).
+- **Held while aiming**, as the web: the newest four, and none older than 10 s when the
+  throw is let go (`hollerWaitMost`, `hollerWaitMs`).
 - Review: the solo review modes `holler` (the sheet open), `hollered` (pops at the top),
-  `hollermoment` (the moment row) and `hollerquiet` (this device aiming: no HOLLER, only
-  its own holler popped); `REVIEW_LOBBY_HOLLER=<word>` with `ONLINE_REVIEW=share` puts a lobby holler
+  `hollermoment` (the moment row), `hollerquiet` (this device aiming: no HOLLER, only
+  its own holler popped), `crowdaim` (the Crowd line over the aimer's screen) and
+  `crowdwatch` (a watcher's screen: the Crowd line, HOLLER and the king's moment row); `REVIEW_LOBBY_HOLLER=<word>` with `ONLINE_REVIEW=share` puts a lobby holler
   on the host's row, and `PLAYER_REVIEW` with `REVIEW_MUTED` a person's sheet muted.
 
 ## Observers and open games
@@ -1073,7 +1096,9 @@ would otherwise come back as a host that never acts, and the pitch would stall
 (the web's review finding, 2026-11-20).
 
 - **In a match** the board watches (`PitchSession.watching`) in the wide view and
-  the free camera (docs/RENDER.md "The watcher's wide view"). No HOLLER: an observer cannot send one, and sees those sent. The hand-off
+  the free camera (docs/RENDER.md "The watcher's wide view"). HOLLER only on a revision
+  3 pitch that takes the crowd's hollers (section "HOLLER", the crowd); it sees those
+  sent, and the Crowd line. The hand-off
   card names both teams with their base kubbs (`HandoffWords`, "NORTH BASE 5") and
   says "They throw 6 batons."; WATCH, and it closes by itself after 2.5 s.
 - **Between matches** the observer's own card (`WatchCard`): PITCH code, Watching,
