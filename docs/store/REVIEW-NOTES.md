@@ -36,7 +36,7 @@ open either version.
 >
 > Player content: players type nothing that others see. Every player and team name is
 > picked from names the game makes from its own word lists, and the only messages between
-> players are HOLLER, a fixed list of 24 preset phrases (such as NICE!, OOH!, TOK!,
+> players are HOLLER, a fixed list of 25 preset phrases (such as NICE!, OOH!, TOK!,
 > UNLUCKY) and 12 emoji; a device shows only exact members of that list. Send feedback
 > goes privately to the developer, with a picture of the pitch the player may paint on.
 >

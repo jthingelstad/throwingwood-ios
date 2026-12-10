@@ -290,7 +290,7 @@ struct PlayerLine: View {
 }
 
 /// Settings: the device's own choices in one place (the owner's scopes: name,
-/// sound, haptics; and the app's icon), reached from home, a set-up
+/// sound, haptics, hollers; and the app's icon), reached from home, a set-up
 /// screen's line, the match and pitch menus and the practice menu. Nothing about one game is here: those
 /// are the game's options (the solo options, the practice menu, the lobby). The 1.0
 /// design: the name picker (2.1.2, the Names board), Sound, Haptics, one muted line,
@@ -321,6 +321,11 @@ struct SettingsCard: View {
         }
         Rule().padding(.top, 4)
         FeedbackSettings(feedback: model.feedback)
+        // Hollers on a shared pitch (the Hollers board; the web's settings.js): off, none
+        // sent or shown on this device
+        FormRow(HollerWords.setting) { full in
+          Segmented(onOff: HollerWords.setting, value: $model.hollers, full: full)
+        }
         if icon.available {
           Rule()
           AppIconSettings(choice: icon)
@@ -349,7 +354,7 @@ struct SettingsButton: View {
     Button(action: model.openSettings) {
       Text("SETTINGS").frame(maxWidth: .infinity)
     }
-    .accessibilityHint("Your name, sound, haptics and app icon")
+    .accessibilityHint("Your name, sound, haptics, hollers and app icon")
   }
 }
 

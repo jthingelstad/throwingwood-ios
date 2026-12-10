@@ -201,7 +201,9 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
 - Addresses are `PitchConfiguration` (pitch server, api, site), with Debug overrides and
   127.0.0.1 on the simulator. The pace between actions is `Pacing`, the web's
   `pacing.js`.
-- HOLLER phrases are one list, `Holler`, the web's; a receiver shows only exact members.
+- HOLLER phrases are one list, `Holler`, the web's, bundled and replaced only by the
+  site's `/hollers.json` (`HollerCheck`, read as `/look.json` is); a receiver shows only
+  exact members, and nothing sends a retired word (docs/ONLINE.md "HOLLER").
 - The highlight reel and the share card keep the web's docs/REEL.md words; the share `g`
   matches the web byte for byte but for `client: "ios"`. Nothing is sent before SHARE AND
   MAKE THE REEL.
@@ -240,7 +242,7 @@ names, and never show a refusal's text. Every name is measured in the app's font
 
 ## Where a setting lives
 
-Device settings (name, sound, haptics, app icon) are on one Settings card,
+Device settings (name, sound, haptics, Hollers, app icon) are on one Settings card,
 reached from home and every match menu. Game settings are the match options (the solo card,
 the practice menu, the lobby), scene first from the engine's `pitch.optionRows`; a scene
 decides its surface, kubb set and sounds, and no screen offers those separately.

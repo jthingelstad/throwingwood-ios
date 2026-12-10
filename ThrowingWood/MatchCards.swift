@@ -535,8 +535,6 @@ struct HowToCard: View {
 
 struct MatchScreen: View {
   let model: GameModel, pitch: PitchSession, revision: Int, playing: Bool
-  /// HOLLER's foot upright (screen points): the panel hangs under it.
-  @State private var hollerBottom: CGFloat?
   /// Where the winner card was going when the alerts ask took its buttons' place.
   @State private var leaving: (() -> Void)?
   @State private var following = false
@@ -569,8 +567,22 @@ struct MatchScreen: View {
         if pitch.freeOn && pitch.handoff == nil && n.winner == nil {
           FreeViewControls(model: model, pitch: pitch, revision: revision)
         }
-        if let holler = model.holler, model.hollerOpen, !holler.observing, pitch.handoff == nil, n.winner == nil {
-          hollerLayer(holler).accessibilitySortPriority(30)
+        // the hollers (the Hollers board): popped at the top, the moment row after a
+        // throw lands, and the sheet; none while this device aims but the pops
+        if let holler = model.holler, holler.hollerShown, pitch.handoff == nil, n.winner == nil {
+          hollerPops(holler)
+          if let offer = holler.moment, !holler.aiming, !model.hollerOpen {
+            MomentRowView(model: model, source: holler, offer: offer)
+              .padding(.horizontal, 12)
+              .padding(.bottom, screen.safe.bottom + 16)
+              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+              .ignoresSafeArea()
+              .transition(.move(edge: .bottom).combined(with: .opacity))
+              .accessibilitySortPriority(25)
+          }
+          if model.hollerOpen, !holler.aiming {
+            HollerSheet(model: model, source: holler).accessibilitySortPriority(30)
+          }
         }
         if let w = n.winner {
           // the badge moment first, then the winner card (the MatchEnd board): the winner
@@ -611,20 +623,11 @@ struct MatchScreen: View {
         .frame(maxWidth: .infinity, maxHeight: band.height, alignment: .top)
         .clipShape(Rectangle().inset(by: -4))
         .padding(.trailing, WideLayout.uprightMinimap(size: screen.size, safe: screen.safe).width + 8)
-        // HOLLER stands at the left under the header (the web's place), the hollers
-        // under it, over the sky and the far ground, never the meter or the tray
-        .padding(.leading, model.holler.map { $0.observing ? 0 : 118 } ?? 0)
+        // HOLLER stands at the left under the header (the web's place); the hollers pop
+        // at the top (hollerPops)
+        .padding(.leading, model.holler.map { $0.hollerShown ? 118 : 0 } ?? 0)
         .overlay(alignment: .topLeading) {
-          if let holler = model.holler {
-            VStack(alignment: .leading, spacing: 6) {
-              hollerButton(holler)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { hollerBottom = $0 }
-              // over the sky: the newest that fit above the far baseline (41% of the height)
-              HollerFeed(
-                source: holler, alignment: .leading,
-                height: screen.size.height * 0.41 - (hollerBottom ?? screen.size.height * 0.2) - 12)
-            }
-          }
+          if let holler = model.holler { hollerButton(holler) }
         }
       Spacer()
       bottom(n)
@@ -666,17 +669,10 @@ struct MatchScreen: View {
         .clipShape(Rectangle().inset(by: -4))  // the plates' shadows, inside captionGap
         .offset(x: captionBox.minX, y: captionBox.minY)
       if let holler = model.holler {
-        // HOLLER top right, the hollers under it
-        VStack(alignment: .trailing, spacing: 6) {
-          hollerButton(holler, wide: true)
-          HollerFeed(
-            source: holler,
-            height: HollerLayout.feedHeight(
-              size: size, safe: safe, button: shoutBox, meter: meter, side: model.meter.side, width: 240),
-            emojiSize: 32)
-        }
-        .frame(width: 240, alignment: .trailing)
-        .offset(x: shoutBox.maxX - 240, y: shoutBox.minY)
+        // HOLLER top right, past the minimap (which hangs under it: WideLayout.minimap)
+        hollerButton(holler, wide: true)
+          .frame(width: shoutBox.width, alignment: .trailing)
+          .offset(x: shoutBox.minX, y: shoutBox.minY)
       }
       if (n.kind == "raise" || n.kind == "punish") && pitch.acceptsInput && WideLayout.isShort(size) {
         // a bar along the bottom (WideLayout.bar); its measured height keeps the
@@ -877,47 +873,54 @@ struct MatchScreen: View {
     }
   }
 
-  /// An observer has no HOLLER (the web's docs/OBSERVER.md): it watches.
+  /// An observer has no HOLLER (the web's docs/OBSERVER.md): it watches. Nor is there one
+  /// while this device aims (the Hollers board: quiet while you throw).
   @ViewBuilder private func hollerButton(_ holler: any HollerSource, wide: Bool = false) -> some View {
-    if !holler.observing {
+    if holler.hollerShown && !holler.aiming {
       HollerButton(model: model, wide: wide)
         .simultaneousGesture(TapGesture().onEnded {
-          // an open plate closes, so the panel's room is the tray's closed column's
+          // an open plate closes first, so the sheet is the one thing open
           if pitch.openPlate != nil { model.perform { try pitch.tapPlate(nil) } }
         })
     }
   }
 
-  /// The open panel, in screen points: under HOLLER, clear of the meter and the tray
-  /// (HollerLayout). A press
-  /// outside it closes it: the meter and the tray show, and the first press there only
-  /// closes the panel.
-  private func hollerLayer(_ holler: any HollerSource) -> some View {
+  /// The hollers popped at the top (the web's .holler-pops), and an emoji's float over the
+  /// pitch: upright under the header, between HOLLER (at the left) and the minimap (under
+  /// the header's right end); on a wide screen in the strip between the turn rail and
+  /// HOLLER, or under the rail where that strip is narrow.
+  private func hollerPops(_ holler: any HollerSource) -> some View {
     let size = screen.size, safe = screen.safe
-    let meter = model.meter.layout(
-      bounds: CGRect(origin: .zero, size: size),
-      safe: UIEdgeInsets(top: safe.top, left: safe.left, bottom: safe.bottom, right: safe.right))
-    let free =
-      screen.wide
-      ? HollerLayout.wide(
-        size: size, safe: safe, button: WideLayout.shout(size: size, safe: safe, meter: meter), meter: meter,
-        side: model.meter.side, trayWidth: WideLayout.trayWidth)
-      : HollerLayout.upright(
-        size: size, safe: safe, buttonBottom: hollerBottom ?? ((model.headerBottom ?? (safe.top + 66)) + 58),
-        meter: meter, side: model.meter.side)
-    let box = HollerLayout.panel(in: free, height: free.height)
-    return ZStack(alignment: .topLeading) {
-      Color.clear.contentShape(Rectangle())
-        .onTapGesture { model.hollerOpen = false }
-        .accessibilityHidden(true)
-      if !free.isNull {
-        HollerPanel(model: model, source: holler, room: box.size)
-          .frame(width: box.width, alignment: .top)
-          .offset(x: box.minX, y: box.minY)
+    #if targetEnvironment(simulator)
+      let still = model.reviewHoller != nil
+    #else
+      let still = false
+    #endif
+    var lead: CGFloat, trail: CGFloat, top: CGFloat
+    if screen.wide {
+      let meter = model.meter.layout(
+        bounds: CGRect(origin: .zero, size: size),
+        safe: UIEdgeInsets(top: safe.top, left: safe.left, bottom: safe.bottom, right: safe.right))
+      let rail = WideLayout.rail(size: size, safe: safe, meter: meter)
+      let shout = WideLayout.shout(size: size, safe: safe, meter: meter)
+      if shout.minX - rail.maxX >= 160 {
+        (lead, trail, top) = (rail.maxX + 12, size.width - shout.minX + 12, rail.minY)
+      } else {
+        (lead, trail, top) = (safe.left + 12, safe.right + 12, rail.maxY + 8)
       }
+    } else {
+      let map = WideLayout.uprightMinimap(size: size, safe: safe, headerBottom: model.headerBottom)
+      lead = safe.left + (holler.hollerShown && !holler.aiming ? 118 : 12)
+      trail = size.width - map.minX + 8
+      top = (model.headerBottom ?? (safe.top + 66)) + 8
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .ignoresSafeArea()
+    return HollerPops(source: holler, still: still)
+      .padding(.leading, lead)
+      .padding(.trailing, trail)
+      .padding(.top, top)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      .ignoresSafeArea()
+      .accessibilitySortPriority(26)
   }
 
   @ViewBuilder private func bottom(_ n: MatchNeed) -> some View {

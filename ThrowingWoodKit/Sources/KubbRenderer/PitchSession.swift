@@ -183,6 +183,14 @@ public final class PitchSession {
   public private(set) var lastFlight: FlightFigures?
   public internal(set) var scene: PitchScene, camera: Camera, dial: DialState
   public private(set) var result: ThrowResult?, bursts: [HitBurst] = []
+  /// Throws that came to rest on this board, each counted once as it landed (or was
+  /// skipped to its end): the hollers' moment row follows it (OnlinePitch).
+  public private(set) var landings = 0
+  /// What the last throw to land did beyond its verdict, for the moment row
+  /// (Holler.momentKind; the web's game.js result `king` and `inkast`): the king fell (a
+  /// burst of the engine's own not taken back), a kubb thrown in (the recording's
+  /// marker). Neither on a throw to go.
+  public private(set) var landedKing = false, landedIn = false
   private var resultAge = 0.0
   /// The coach line's slow flick (Coach.swift): this player's own last throw was SLOW.
   public internal(set) var coachSlow = false
@@ -1282,9 +1290,8 @@ public final class PitchSession {
     try finishFlight()
     guard let p = playback else { return }
     cancelFeedback?()
-    result = shownResult(p.recording.result)
-    resultAge = 0
-    noteOwnResult()
+    // a throw already at rest was counted as it landed
+    if !p.finished || result == nil { land(p.recording) }
     bursts = []
     playback = nil
     playedOut()
@@ -1305,6 +1312,17 @@ public final class PitchSession {
     if effects?.look == shown && effects?.reduced == reduced { return }
     if effects == nil && shown == "day" { return }
     effects = SceneEffects(look: shown, reduced: reduced)
+  }
+
+  /// A throw come to rest: its verdict shown, and counted once (`landings`).
+  private func land(_ recording: Recording) {
+    result = shownResult(recording.result)
+    resultAge = 0
+    noteOwnResult()
+    let togo = result?.togo == true
+    landedKing = !togo && recording.timeline.bursts.contains { $0.kind == "king" && $0.takenBack != true }
+    landedIn = !togo && recording.marker != nil
+    landings += 1
   }
 
   /// A recording's verdict as this board shows it: a throw to go's carries the teams'
@@ -1357,9 +1375,7 @@ public final class PitchSession {
       }
       if shown.done {
         p.finished = true
-        result = shownResult(p.recording.result)
-        resultAge = 0
-        noteOwnResult()
+        land(p.recording)
       }
       p.nextTime = min(p.recording.duration, t + dt * shown.speed)
     } else {

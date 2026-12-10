@@ -33,11 +33,12 @@ import Testing
     return String(rest[..<end])
   }
 
-  /// The device's controls are made in one file only, and Settings has them all. The
-  /// name is the device's too, picked in its name row in Settings and in the You row of a
-  /// set-up screen (the solo card, the lobby), as on the web; nothing types it.
+  /// The device's controls (feedback, the app icon, Hollers) are made in one file only,
+  /// and Settings has them all. The name is the device's too, picked in its name row in
+  /// Settings and in the You row of a set-up screen (the solo card, the lobby), as on the
+  /// web; nothing types it.
   @Test func theDevicesSettingsAreTogetherInSettings() throws {
-    let controls = ["FeedbackSettings(", "AppIconSettings("]
+    let controls = ["FeedbackSettings(", "AppIconSettings(", "$model.hollers"]
     let files = try FileManager.default.contentsOfDirectory(atPath: app.path).filter { $0.hasSuffix(".swift") }
     for name in files where name != "Settings.swift" {
       let text = try file(name)

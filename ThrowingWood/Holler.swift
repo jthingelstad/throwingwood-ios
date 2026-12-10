@@ -2,213 +2,383 @@ import KubbPitch
 import KubbRenderer
 import SwiftUI
 
-// HOLLER on a shared pitch: the button, its panel of preset phrases and emoji, and the
-// hollers that arrive. The lists are `Holler` (KubbPitch), the web's docs/MULTIPLAYER.md
-// "What the iPhone app mirrors"; nothing else is ever sent or drawn.
+// HOLLER on a shared pitch (2.1.2, the design's Hollers board; the web's src/ui/holler.js).
+// Three parts, none of them ever over the throw:
+//
+//   HollerButton + HollerSheet  HOLLER opens one sheet from the bottom with every holler:
+//                               the emoji on top, then each group's phrases in rows, no
+//                               tabs. Never while this device aims, so it never has to
+//                               keep clear of the meter.
+//   MomentRowView               after a throw lands, three hollers that fit what it did and
+//                               MORE, for four seconds under a bar that runs down, for
+//                               everyone but the next thrower. A tap sends one; the row goes.
+//   HollerPops                  a holler pops at the top with its sender's name; an emoji
+//                               also floats up and fades. No list under the rail.
+//
+// The lists are `Holler` (KubbPitch), the web's /hollers.json; nothing else is ever sent or
+// drawn.
 
-/// Where the hollers come from and go: the pitch (OnlinePitch), or the simulator
-/// review's stand-in.
+/// Where the hollers come from and go: the pitch (OnlinePitch), or the simulator review's
+/// stand-in.
 @MainActor protocol HollerSource: AnyObject {
-  var shouts: [ShownHoller] { get }
+  /// The hollers popped at the top, newest last.
+  var pops: [ShownHoller] { get }
+  /// The moment row's offer, or nil.
+  var moment: MomentOffer? { get }
   var observing: Bool { get }
+  /// HOLLER may be shown at all (a member with hollers on).
+  var hollerShown: Bool { get }
+  /// This device aims: quiet (no HOLLER, no sheet, no moment row).
+  var aiming: Bool { get }
   func shout(_ piece: Holler.Piece)
+  func sendMoment(_ piece: Holler.Piece)
+  func dismissMoment()
 }
 
 extension OnlinePitch: HollerSource {}
-
-/// HOLLER: one tap opens the panel, a second closes it. An observer has none (the web's
-/// docs/OBSERVER.md): it watches.
-struct HollerButton: View {
-  let model: GameModel
-  /// On a wide screen it keeps to SHOUT's old frame (`WideLayout.shoutSize`), which the
-  /// captions are laid out round: the longer word takes less room each side, and
-  /// shrinks a little where that is not enough.
-  var wide = false
-  var body: some View {
-    Button(HollerWords.button) {
-      model.hollerOpen.toggle()
-    }
-    .buttonStyle(WoodButton(accent: false, side: wide ? 9 : 14))
-    .frame(maxWidth: wide ? WideLayout.shoutSize.width : nil, alignment: .trailing)
-    .accessibilityLabel(HollerWords.buttonLabel)
-    .accessibilityHint(model.hollerOpen ? "" : HollerWords.buttonHint)
-    .accessibilityAddTraits(model.hollerOpen ? .isSelected : [])
-    .accessibilityIdentifier("holler")
-  }
-}
 
 enum HollerWords {
   static let button = "HOLLER"
   static let buttonLabel = "Holler"
   static let buttonHint = "Opens phrases and emoji to send to everyone on the pitch."
+  static let title = "Holler"
+  static let close = "CLOSE"
+  static let more = "MORE"
   static let emoji = "Emoji"
+  /// Settings' row (device scope, the web's settings.js).
+  static let setting = "Hollers"
 }
 
-/// The panel: the four groups on a segmented bar, the chosen group's six phrases, and
-/// the twelve emoji under a rule on the baton colour, so the two kinds are told apart at
-/// a glance. One tap on any of them sends it and closes the panel. It is laid out for
-/// the room it is given (`HollerLayout`), clear of the meter and the tray, and scrolls
-/// inside itself where that room is short.
-struct HollerPanel: View {
+/// HOLLER: opens the sheet. An observer has none (the web's docs/OBSERVER.md): it watches.
+struct HollerButton: View {
+  let model: GameModel
+  /// On a wide screen it keeps to SHOUT's old frame (`WideLayout.shoutSize`), which the
+  /// captions are laid out round.
+  var wide = false
+  var body: some View {
+    Button(HollerWords.button) {
+      model.hollerOpen = true
+    }
+    .buttonStyle(WoodButton(accent: false, side: wide ? 9 : 14))
+    .frame(maxWidth: wide ? WideLayout.shoutSize.width : nil, alignment: .trailing)
+    .accessibilityLabel(HollerWords.buttonLabel)
+    .accessibilityHint(HollerWords.buttonHint)
+    .accessibilityIdentifier("holler")
+  }
+}
+
+/// One holler's button: a phrase in display capitals on a plain chip, or an emoji drawn
+/// large. `fill`: it shares a row's width (the moment row).
+struct HollerItemButton: View {
+  let piece: Holler.Piece
+  var fill = false
+  var hint = "Sends it to everyone."
+  let action: () -> Void
+  var body: some View {
+    Button(action: action) {
+      Group {
+        if piece.isEmoji {
+          Text(piece.text).font(.system(size: 26)).dynamicTypeSize(.large)
+        } else {
+          Text(piece.text).font(displayFont(17, relativeTo: .headline)).foregroundStyle(Color.woodInk)
+            .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+        }
+      }
+      .padding(.horizontal, piece.isEmoji ? 4 : 10)
+      .frame(minWidth: TW.touch, maxWidth: fill ? .infinity : nil, minHeight: TW.touch)
+      .background(Color.woodPaper, in: RoundedRectangle(cornerRadius: TW.controlRadius))
+      .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.chipLine))
+      .background(
+        RoundedRectangle(cornerRadius: TW.controlRadius).fill(Color.woodDrop).offset(x: 2, y: 2))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(HollerPress())
+    .accessibilityLabel(piece.isEmoji ? Holler.emojiNames[piece.text] ?? piece.text : piece.text.capitalized)
+    .accessibilityHint(hint)
+  }
+  private struct HollerPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+      configuration.label.offset(x: configuration.isPressed ? 2 : 0, y: configuration.isPressed ? 2 : 0)
+    }
+  }
+}
+
+/// The sheet (the board's frame 4): from the bottom, "Holler" and CLOSE, the twelve emoji,
+/// then each group's name and its phrases in rows, no tabs. One tap sends and closes; a
+/// press above it or CLOSE closes it. Scrolls inside where it is short (a phone on its side).
+struct HollerSheet: View {
   let model: GameModel
   let source: any HollerSource
-  let room: CGSize
-  @State private var group = Holler.groups[0].id
-
+  @Environment(\.screenGeometry) private var screen
   var body: some View {
-    let cols = HollerLayout.columns(width: room.width)
-    VStack(spacing: 10) {
-      Segmented(
-        label: "Holler group", choices: Holler.groups.map { ($0.id, $0.name) }, value: $group, full: true)
-      let phrases = Holler.groups.first { $0.id == group }?.phrases ?? []
-      LazyVGrid(
-        columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: cols.phrases), spacing: 8
-      ) {
-        ForEach(phrases, id: \.self) { w in
-          Button {
-            send(.phrase(w))
-          } label: {
-            Text(w).font(displayFont(18, relativeTo: .headline)).foregroundStyle(Color.woodInk)
-              .lineLimit(1).minimumScaleFactor(0.6)
-              .frame(maxWidth: .infinity, minHeight: TW.touch)
-              .background(Color.woodPaper, in: RoundedRectangle(cornerRadius: TW.controlRadius))
-              .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: 2))
-              .contentShape(Rectangle())
+    let size = screen.size, safe = screen.safe
+    let width = min(520, size.width)
+    ZStack(alignment: .bottom) {
+      Color.clear.contentShape(Rectangle())
+        .onTapGesture { model.hollerOpen = false }
+        .accessibilityHidden(true)
+      VStack(spacing: 0) {
+        // the sheet's grip
+        Capsule().fill(Color.woodHairline).frame(width: 44, height: 5).padding(.top, 8)
+          .accessibilityHidden(true)
+        HStack(alignment: .center) {
+          Text(HollerWords.title).font(displayFont(30, relativeTo: .title)).foregroundStyle(Color.woodInk)
+            .accessibilityAddTraits(.isHeader)
+          Spacer(minLength: 8)
+          QuietButton(HollerWords.close) { model.hollerOpen = false }
+            .accessibilityIdentifier("holler-close")
+        }
+        .padding(.horizontal, 18)
+        FitHeight {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 6), spacing: 4) {
+              ForEach(Holler.emoji, id: \.self) { e in
+                Button {
+                  send(.emoji(e))
+                } label: {
+                  Text(e).font(.system(size: 28)).dynamicTypeSize(.large)
+                    .frame(maxWidth: .infinity, minHeight: TW.touch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Holler.emojiNames[e] ?? e)
+                .accessibilityHint("Emoji. Sends it to everyone.")
+              }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(HollerWords.emoji)
+            ForEach(Holler.groups) { g in
+              Rule()
+              VStack(alignment: .leading, spacing: 8) {
+                Text(g.name).labelStyle().foregroundStyle(Color.woodMuted).accessibilityAddTraits(.isHeader)
+                FlowRow(spacing: 8) {
+                  ForEach(g.phrases, id: \.self) { w in
+                    HollerItemButton(piece: .phrase(w), hint: g.name + ". Sends it to everyone.") { send(.phrase(w)) }
+                  }
+                }
+              }
+              .accessibilityElement(children: .contain)
+              .accessibilityLabel(g.name)
+            }
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(w.capitalized)
-          .accessibilityHint(groupName + ". Sends it to everyone.")
+          .padding(.horizontal, 18)
+          .padding(.top, 4)
+          .padding(.bottom, safe.bottom + 20)
+          .fixedSize(horizontal: false, vertical: true)
+        }
+        .scrollBounceBehavior(.basedOnSize)
         }
       }
+      .frame(width: width)
+      .frame(maxHeight: size.height - safe.top - 12, alignment: .bottom)
+      .background(Color.woodPaper, in: UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20))
+      .overlay(
+        UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20)
+          .strokeBorder(Color.woodInk, lineWidth: TW.line)
+      )
+      // the bottom line under the screen's edge: the sheet stands on it
+      .offset(y: TW.line)
+      // a sheet over the pitch: its words stop growing at the first accessibility size
+      .dynamicTypeSize(.xSmall ... .accessibility1)
       .accessibilityElement(children: .contain)
-      .accessibilityLabel(groupName)
-      LazyVGrid(
-        columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: cols.emoji), spacing: 6
-      ) {
-        ForEach(Holler.emoji, id: \.self) { e in
-          Button {
-            send(.emoji(e))
-          } label: {
-            Text(e).font(.system(size: 28)).dynamicTypeSize(.large)
-              .frame(maxWidth: .infinity, minHeight: TW.touch)
-              .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(Holler.emojiNames[e] ?? e)
-          .accessibilityHint("Emoji. Sends it to everyone.")
-        }
-      }
-      .padding(6)
-      .background(Color.woodBaton, in: RoundedRectangle(cornerRadius: TW.controlRadius))
-      .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: 2))
-      .accessibilityElement(children: .contain)
-      .accessibilityLabel(HollerWords.emoji)
+      .accessibilityLabel(HollerWords.title)
+      .accessibilityAddTraits(.isModal)
+      .accessibilityAction(.escape) { model.hollerOpen = false }
+      .accessibilityIdentifier("holler-sheet")
+      .transition(.move(edge: .bottom))
     }
-    .padding(10)
-    .modifier(FitHollerRoom(height: room.height))
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .ignoresSafeArea()
+  }
+
+  private func send(_ piece: Holler.Piece) {
+    model.hollerOpen = false
+    source.shout(piece)
+  }
+}
+
+/// The moment row (the board's frame 2): the kicker ("BRAVE BIRCH KNOCKED ONE DOWN"), the
+/// three hollers that fit the throw and MORE, and under them a bar that runs down over the
+/// row's four seconds. A tap sends one and the row goes; MORE opens the sheet.
+struct MomentRowView: View {
+  let model: GameModel
+  let source: any HollerSource
+  let offer: MomentOffer
+  @State private var left: CGFloat = 1
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(offer.kicker).labelStyle().foregroundStyle(Color.woodMuted)
+        .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("moment-kicker")
+      HStack(spacing: 8) {
+        ForEach(offer.items, id: \.self) { piece in
+          HollerItemButton(piece: piece, fill: true) { source.sendMoment(piece) }
+        }
+        QuietButton(HollerWords.more) {
+          source.dismissMoment()
+          model.hollerOpen = true
+        }
+        .accessibilityHint("All the hollers")
+        .accessibilityIdentifier("moment-more")
+      }
+      // the bar runs down over the row's time
+      GeometryReader { g in
+        ZStack(alignment: .leading) {
+          Capsule().fill(Color.woodHairline)
+          Capsule().fill(Color.woodInk).frame(width: g.size.width * left)
+        }
+      }
+      .frame(height: 4)
+      .accessibilityHidden(true)
+    }
+    .padding(.horizontal, 14).padding(.vertical, 12)
+    .frame(maxWidth: 440)
     .background(Color.woodPaper, in: RoundedRectangle(cornerRadius: TW.cardRadius))
     .overlay(RoundedRectangle(cornerRadius: TW.cardRadius).strokeBorder(Color.woodInk, lineWidth: TW.line))
     .background(
-      RoundedRectangle(cornerRadius: TW.cardRadius).fill(Color.woodDrop)
-        .offset(x: TW.cardShadow, y: TW.cardShadow))
-    .frame(width: room.width)
-    // a panel over the pitch: its words stop growing at the first accessibility size
+      RoundedRectangle(cornerRadius: TW.cardRadius).fill(Color.woodDrop).offset(x: TW.cardShadow, y: TW.cardShadow))
     .dynamicTypeSize(.xSmall ... .accessibility1)
     .accessibilityElement(children: .contain)
-    .accessibilityLabel("Holler")
-    .accessibilityAction(.escape) { model.hollerOpen = false }
+    .accessibilityLabel(offer.kicker.capitalized)
+    .accessibilityIdentifier("moment-row")
+    .onAppear { run() }
+    .onChange(of: offer) { run() }
   }
 
-  private var groupName: String { Holler.groups.first { $0.id == group }?.name ?? "" }
-
-  private func send(_ piece: Holler.Piece) {
-    source.shout(piece)
-    model.hollerOpen = false
-  }
-}
-
-/// The panel's rows, as tall as they are where the room has them, scrolling inside where
-/// it does not (a phone on its side).
-private struct FitHollerRoom: ViewModifier {
-  let height: CGFloat
-  func body(content: Content) -> some View {
-    CapHeight(max: height - TW.cardShadow) {
-      FitHeight {
-        ScrollView { content.fixedSize(horizontal: false, vertical: true) }
-          .scrollBounceBehavior(.basedOnSize)
-      }
-    }
+  private func run() {
+    let now = Double(Date().timeIntervalSince1970 * 1000)
+    let total = Double(OnlinePitch.momentMs)
+    let remaining = max(0, min(total, Double(offer.until) - now))
+    var start = Transaction()
+    start.disablesAnimations = true
+    // the review's row holds still part way down (its `until` is far off)
+    let still = Double(offer.until) - now > total
+    withTransaction(start) { left = still ? 0.6 : CGFloat(remaining / total) }
+    guard !still else { return }
+    withAnimation(.linear(duration: remaining / 1000)) { left = 0 }
   }
 }
 
-/// Offers its content at most `max` of height and is as tall as the content.
-private struct CapHeight: Layout {
-  let max: CGFloat
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    guard let v = subviews.first else { return .zero }
-    let h = proposal.height.map { Swift.min($0, max) } ?? max
-    return v.sizeThatFits(ProposedViewSize(width: proposal.width, height: h))
-  }
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
-  }
-}
-
-/// The hollers on screen, newest last: the sender's name beside the phrase in display
-/// capitals, or beside the emoji drawn clearly larger. VoiceOver reads "Mighty Maple:
-/// NICE!".
-struct HollerFeed: View {
+/// The hollers at the top (the board's frame 3): each with its sender's name, centred under
+/// the rail, newest last; an emoji also floats up over the pitch and fades.
+struct HollerPops: View {
   let source: any HollerSource
-  var alignment: HorizontalAlignment = .trailing
-  /// The most height the hollers may take (HollerLayout.feedHeight): the newest that fit.
-  var height: CGFloat = .infinity
-  /// An emoji's size: twice a phrase's upright, a little less where the room is short.
-  var emojiSize: CGFloat = 40
-  /// A holler's plate's height at the default text size (measured on the review phones):
-  /// an emoji's is taller.
-  private func plateHeight(_ s: ShownHoller) -> CGFloat { s.piece.isEmoji ? emojiSize + 18 : 32 }
+  /// The review's pictures hold an emoji part way up instead of letting it go.
+  var still = false
   var body: some View {
-    let all = source.shouts
-    let n = HollerLayout.feedCount(heights: all.map(plateHeight), height: height)
-    VStack(alignment: alignment, spacing: 6) {
-      ForEach(Array(all.suffix(n).enumerated()), id: \.offset) { _, s in
-        HStack(alignment: .center, spacing: 8) {
-          Text(s.name).font(bodyFont(14, .bold, relativeTo: .footnote)).foregroundStyle(Color.woodInk)
-            .lineLimit(1).minimumScaleFactor(0.8)
-          if s.piece.isEmoji {
-            Text(s.piece.text).font(.system(size: emojiSize)).dynamicTypeSize(.large)
-          } else {
-            Text(s.piece.text).font(displayFont(20, relativeTo: .headline)).foregroundStyle(Color.woodInk)
-              .lineLimit(1).minimumScaleFactor(0.7)
-          }
+    let pops = source.pops
+    VStack(spacing: 4) {
+      ForEach(pops) { s in
+        // the name beside the holler, or over it where the room is narrow
+        ViewThatFits(in: .horizontal) {
+          HStack(alignment: .center, spacing: 8) { name(s); said(s) }
+          VStack(spacing: 0) { name(s); said(s) }
         }
-        .modifier(Plate(inset: 5))
+        .padding(.horizontal, 10).padding(.vertical, s.piece.isEmoji ? 2 : 4)
+        .background(Color.woodPaper, in: RoundedRectangle(cornerRadius: 4))
+        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.woodInk, lineWidth: TW.chipLine))
+        .background(RoundedRectangle(cornerRadius: 4).fill(Color.woodDrop).offset(x: 2, y: 2))
+        .transition(.scale(scale: 0.6).combined(with: .opacity))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(s.spoken)
       }
     }
+    .frame(maxWidth: 420)
+    .animation(.easeOut(duration: 0.18), value: pops.map(\.id))
+    .overlay(alignment: .bottom) {
+      ZStack {
+        ForEach(pops.filter(\.piece.isEmoji)) { s in
+          HollerFloat(emoji: s.piece.text, seed: s.id, still: still)
+        }
+      }
+      .frame(maxWidth: .infinity)
+      .offset(y: 48)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+    }
     .dynamicTypeSize(.xSmall ... .accessibility1)
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .contain)
+  }
+
+  private func name(_ s: ShownHoller) -> some View {
+    Text(s.name).font(bodyFont(14, .heavy, relativeTo: .footnote)).foregroundStyle(Color.woodInk)
+      .lineLimit(1).minimumScaleFactor(0.8)
+  }
+  @ViewBuilder private func said(_ s: ShownHoller) -> some View {
+    if s.piece.isEmoji {
+      Text(s.piece.text).font(.system(size: 40)).dynamicTypeSize(.large)
+    } else {
+      Text(s.piece.text).font(displayFont(20, relativeTo: .headline)).foregroundStyle(Color.woodInk)
+        .lineLimit(1).minimumScaleFactor(0.7)
+    }
+  }
+}
+
+/// An emoji floating up 120 pt and fading over a holler's 2.6 s, somewhere across the
+/// middle of the screen (the web's `.holler-float`). Under Reduce Motion it does not float.
+private struct HollerFloat: View {
+  let emoji: String
+  let seed: Int
+  let still: Bool
+  @State private var up = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  var body: some View {
+    GeometryReader { g in
+      // 30 to 70% across, the same for the same holler
+      let x = g.size.width * (0.3 + 0.4 * CGFloat((seed &* 7919) % 100) / 100)
+      Text(emoji).font(.system(size: 40)).dynamicTypeSize(.large)
+        .position(x: x, y: 20)
+        .offset(y: still ? 0 : (up ? -120 : 0))
+        .opacity(still ? 0.7 : (up ? 0 : 1))
+    }
+    .frame(height: 40)
+    .opacity(reduceMotion && !still ? 0 : 1)
+    .onAppear {
+      guard !still else { return }
+      withAnimation(.easeOut(duration: Double(OnlinePitch.popMs) / 1000)) { up = true }
+    }
   }
 }
 
 #if targetEnvironment(simulator)
-  /// The review pictures' HOLLER with no pitch server (MATCH_REVIEW "holler" opens the
-  /// panel, "hollered" shows a phrase and an emoji arrived): a solo match drawn as a
-  /// pitch's, only invented names. Sending shows the holler as the pitch would.
+  /// The review pictures' hollers with no pitch server, over a solo match drawn as a
+  /// pitch's, only invented names (MATCH_REVIEW "holler" opens the sheet, "hollered" shows
+  /// a phrase and an emoji popped, "hollermoment" the moment row after a kubb down,
+  /// "hollerquiet" the aimer's quiet screen with its own holler popped). Sending shows the
+  /// holler as the pitch would.
   @MainActor @Observable final class ReviewHoller: HollerSource {
-    private(set) var shouts: [ShownHoller] = []
+    private(set) var pops: [ShownHoller] = []
+    private(set) var moment: MomentOffer?
     let observing = false
-    init(arrived: Bool) {
-      if arrived {
-        shouts = [
-          ShownHoller(name: "Mighty Maple", piece: .phrase("KNOCKERHEAD!")),
-          ShownHoller(name: "Brave Birch", piece: .emoji("🔥")),
-        ]
+    let hollerShown = true
+    let aiming: Bool
+    private var serial = 0
+    init(mode: String) {
+      aiming = mode == "hollerquiet"
+      if mode == "hollered" {
+        pop("Brave Birch", .phrase("NICE STICK!"))
+        pop("Salty Moss", .emoji("🔥"))
+      }
+      // aiming: others' hollers wait; this device's own (Brave Birch's) shows at once
+      if mode == "hollerquiet" { pop("Brave Birch", .emoji("🔥")) }
+      if mode == "hollermoment" {
+        moment = MomentOffer(
+          kind: .kubb, kicker: Holler.kicker(.kubb, thrower: "Brave Birch"), items: Holler.moment(.kubb),
+          until: Int(Date().timeIntervalSince1970 * 1000) + 3_600_000)
       }
     }
-    func shout(_ piece: Holler.Piece) {
-      shouts.append(ShownHoller(name: "Brave Birch", piece: piece))
-      if shouts.count > 4 { shouts.removeFirst() }
+    private func pop(_ name: String, _ piece: Holler.Piece) {
+      serial += 1
+      pops.append(ShownHoller(name: name, piece: piece, from: name, id: serial))
+      if pops.count > OnlinePitch.popsMost { pops.removeFirst() }
     }
+    func shout(_ piece: Holler.Piece) { pop("Witty Elm", piece) }
+    func sendMoment(_ piece: Holler.Piece) {
+      moment = nil
+      shout(piece)
+    }
+    func dismissMoment() { moment = nil }
   }
 #endif

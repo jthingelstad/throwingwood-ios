@@ -22,12 +22,22 @@ import UIKit
   var pitch: PitchSession? { online?.board ?? sealed?.board ?? offline }
   var online: OnlinePitch?
   var onlineRevision = 0
-  /// HOLLER's feed on a shared pitch (Holler.swift), and whether its panel is open.
+  /// HOLLER on a shared pitch (Holler.swift: the sheet, the moment row, the pops), and
+  /// whether its sheet is open. Nil with Settings' Hollers off or the pitch's switch off.
   var holler: (any HollerSource)? {
     #if targetEnvironment(simulator)
       if let reviewHoller { return reviewHoller }
     #endif
-    return hollerOn ? online : nil
+    return hollerOn && hollers ? online : nil
+  }
+  /// Settings' Hollers (device scope, the web's prefs "hollers"; on unless turned off):
+  /// off, no HOLLER, no moment row, no lobby hollers and nothing shown on this device.
+  var hollers = UserDefaults.standard.object(forKey: "pitch.hollers") as? Bool ?? true {
+    didSet {
+      UserDefaults.standard.set(hollers, forKey: "pitch.hollers")
+      online?.hollersOn = hollerOn && hollers
+      if !hollers { hollerOpen = false }
+    }
   }
   var hollerOpen = false
   /// The badge moment over the winner card (BadgeMoment.swift), and the match it was last
@@ -38,7 +48,8 @@ import UIKit
   var winnerHold: String?
   @ObservationIgnored var momentFor: String?
   #if targetEnvironment(simulator)
-    /// The review pictures' HOLLER over a solo match (MATCH_REVIEW holler, hollered).
+    /// The review pictures' hollers over a solo match (MATCH_REVIEW holler, hollered,
+    /// hollermoment, hollerquiet).
     var reviewHoller: ReviewHoller?
   #endif
   /// One game's replay, the web's, in a Safari sheet (OnlineGamesKeep.swift).
@@ -334,6 +345,8 @@ import UIKit
     // the site's served name words kept from the last launch, before any engine is asked
     // to check a name (NamesWordsCheck, ServedNames)
     NamesWordsCheck.shared.giveKept()
+    // and the served holler list kept from the last launch (HollerCheck)
+    HollerCheck.shared.giveKept()
     defer {
       ErrorReporter.shared.isOn = { [weak self] in self?.isOn(.errorReports) ?? true }
       CrashReports.start()
@@ -466,8 +479,8 @@ import UIKit
                   ])
               ], key: "review")
           }
-          if mode == "holler" || mode == "hollered" {
-            reviewHoller = ReviewHoller(arrived: mode == "hollered")
+          if ["holler", "hollered", "hollermoment", "hollerquiet"].contains(mode) {
+            reviewHoller = ReviewHoller(mode: mode)
             hollerOpen = mode == "holler"
           }
           if mode == "report" || mode == "feedback" || mode == "painted" {
@@ -602,6 +615,7 @@ import UIKit
         }
       #endif
       hollerOn = isOn(.holler)
+      pitch.hollersOn = hollerOn && hollers
       pitch.board.handoffCues = true
       feedback.silence()
       feedback.attach(pitch.board)
