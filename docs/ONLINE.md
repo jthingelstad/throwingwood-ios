@@ -1232,8 +1232,23 @@ none on a Quick Pitch), each `games` line's and `share`'s.
   GAMES, and the reel card of a shared match (its link and COPY); else `/p/<code>#<n>` and
   the pitch's link as before. A `/t/` link opens the web's page (the site's
   apple-app-site-association lists `/p/*` only).
-- `TagsTests`; `MATCH_REVIEW=account` (with `SOCIAL=accounts` and `REVIEW_ACCOUNT`) shows
-  the profile, and the review players, pitches and games carry invented tags.
+- **Find by tag** (`FindTagForm`, the web's `src/ui/find-tag.js`): a field and FIND on Play
+  online, under JOIN WITH A CODE, while accounts are on. A wrong tag says what a tag is and
+  asks nothing. FIND opens the tag's screen.
+- **The tag's screen** (`TagSheet`, the web's `/t/<TAG>`, `src/ui/tag-page.js`):
+  `AccountAPI.lookUpTag` asks `GET tag/<TAG>` (no session; a 404 is "Nothing has that tag."
+  by its status alone, `slow-down` and `accounts-off` their sentences, anything else
+  "Couldn't look up the tag." with TRY AGAIN) and `TagAnswer` reads the answer. A player
+  opens as their profile (the player sheet, whole), a pitch as its card with each regular's
+  tag and JOIN only for an Open pitch that has not faded (the answer carries its code then
+  alone), and a game as who won (`TagGameWords`, bots by their level), "Game 3 · 14 turns ·
+  8 Dec 2026", PLAYERS with their tags, PLAYED ON (the pitch opens its own tag here) or "A
+  shared match, on no pitch", and WATCH while the replay is kept: the app has no replay
+  viewer, so WATCH opens the web's `/t/<TAG>` in a Safari sheet. Nothing found offers Find
+  by tag again.
+- `TagsTests`, `TagLookupTests`; `MATCH_REVIEW=account` (with `SOCIAL=accounts` and
+  `REVIEW_ACCOUNT`) shows the profile, `TAG_REVIEW=game|nothing` (with `ONLINE_REVIEW=entry`)
+  the tag's screen, and the review players, pitches and games carry invented tags.
 
 ## The PIN
 

@@ -78,6 +78,8 @@ struct PlayerSheet: View {
   let who: PlayerWho
   /// nil: no MUTE HOLLERS (a bot's, your own, or hollers off).
   var mute: MuteHollers? = nil
+  /// Open on the whole profile (a tag's page, 3.0).
+  var opensFull = false
   let close: () -> Void
   @State private var muted: Bool?
   @State private var full = false
@@ -98,6 +100,7 @@ struct PlayerSheet: View {
     .presentationCornerRadius(20)
     .accessibilityIdentifier("player-sheet")
     .onAppear {
+      if opensFull { full = true }
       #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["PLAYER_REVIEW"] == "profile" { full = true }
       #endif

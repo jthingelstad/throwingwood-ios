@@ -37,6 +37,8 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
     public let name: String
     public let king: String?
     public let games: Int
+    /// Their tag (3.0), when the answer carries one.
+    public var tag: String? = nil
   }
 
   /// The same record, faded now (pulled up from its card: the api answers no record).
@@ -48,8 +50,12 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
       tag: tag)
   }
 
-  public static func read(_ node: JSONNode?) -> PitchRecord? {
-    guard let node, node.kind == .object, let code = node["code"]?.string, OpenGames.isCode(code) else { return nil }
+  /// `needsCode` false: a card that may carry no code (a tag's answer for an Invite only
+  /// pitch), its `code` then "".
+  public static func read(_ node: JSONNode?, needsCode: Bool = true) -> PitchRecord? {
+    guard let node, node.kind == .object else { return nil }
+    let given = node["code"]?.string.flatMap { OpenGames.isCode($0) ? $0 : nil }
+    guard let code = given ?? (needsCode ? nil : "") else { return nil }
     let text = { (k: String) -> String? in node[k]?.string.flatMap { $0.isEmpty ? nil : $0 } }
     let flag = { (k: String) -> Bool in node[k]?.bool == true }
     let ms = { (k: String) -> Int? in node[k]?.int ?? node[k]?.double.map { Int($0) } }
@@ -62,7 +68,8 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
       played: flag("played"), followed: flag("followed"), plays: max(0, node["plays"]?.int ?? 0),
       players: (node["players"]?.items ?? []).prefix(12).compactMap { p in
         guard p.kind == .object, let name = p["name"]?.string, !name.isEmpty else { return nil }
-        return Player(name: name, king: p["king"]?.string, games: max(0, p["games"]?.int ?? 0))
+        return Player(
+          name: name, king: p["king"]?.string, games: max(0, p["games"]?.int ?? 0), tag: Tags.read(p["tag"]?.string))
       }, tag: Tags.read(node["tag"]?.string))
   }
 }
@@ -133,7 +140,7 @@ extension AccountAPI {
   /// `GET account/pitches`: the pitches the player made, plays on and follows, the most
   /// recent game first.
   public func accountPitches() async throws -> [PitchRecord] {
-    (try await send("account/pitches")["pitches"]?.items ?? []).compactMap(PitchRecord.read)
+    (try await send("account/pitches")["pitches"]?.items ?? []).compactMap { PitchRecord.read($0) }
   }
   /// `DELETE pitch/<code>`: the owner pulls up stakes; the pitch fades at once and its
   /// games stay.

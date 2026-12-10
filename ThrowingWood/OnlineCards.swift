@@ -243,6 +243,8 @@ struct OnlineCards: View {
 /// the right of the two cards at the foot (HomeOnline).
 struct OnlineEntryRows: View {
   let model: GameModel
+  /// The tag Find by tag opened (3.0).
+  @State private var finding: TagOpen?
   var body: some View {
     Text("Play online").cardTitle()
     Button("START A PITCH") { model.startPitch() }.buttonStyle(
@@ -254,6 +256,19 @@ struct OnlineEntryRows: View {
       Button("PITCH DISPLAY") { model.openDisplay() }.buttonStyle(WoodButton())
         .accessibilityHint(DisplayWords.offer)
       Text(DisplayWords.offer).fixedSize(horizontal: false, vertical: true)
+    }
+    // Find by tag (3.0; the web's home card, under Join with a code), while accounts are on
+    if model.account.isOn {
+      FindTagForm { finding = TagOpen(tag: $0) }
+        .sheet(item: $finding) { f in
+          TagSheet(model: model, start: f.tag) { finding = nil }
+        }
+        .onAppear {
+          #if targetEnvironment(simulator)
+            // the review pictures' tag page (TAG_REVIEW game or nothing; TagSheet's TagReview)
+            if ProcessInfo.processInfo.environment["TAG_REVIEW"] != nil { finding = TagOpen(tag: "#G4MEZ7WX") }
+          #endif
+        }
     }
     // Your online games (YourGamesCard.swift), kept on this device
     Button(OnlineGameWords.button) { model.screen = .onlineGames }.buttonStyle(WoodButton())
