@@ -1,4 +1,5 @@
 import AVFAudio
+import KubbEngine
 import KubbPitch
 import KubbRenderer
 import Observation
@@ -288,13 +289,44 @@ import SwiftUI
   func host() {
     remote()
     AppCounter.shared.count(.action(.pitchHosted))
+    let quick = socialOn(.pitches)
+    let scene = pendingScene ?? lastScene
+    // a Quick Pitch's scene is fixed when it is made: the screensaver's serves only when it
+    // is the scene picked
     if !updates.state.blocksOnline, let p = kioskPitch, p.stage == .lobby, p.isHost, Self.people(p) == 0,
-      kioskSocial == socialOn(.pitches)
+      kioskSocial == quick, !quick || kioskScene == scene
     {
+      if quick { pendingScene = nil }
       show(p, kiosk: false)
       return
     }
+    if quick {
+      // 3.0: the api makes the TV's pitch, a Quick Pitch in the picked scene (no sign-in);
+      // a code the TV made itself would be a 2.0 pitch
+      pendingScene = nil
+      enter(nil, create: true, quickScene: scene)
+      return
+    }
     enter(.fresh(), create: true)
+  }
+
+  /// A Quick Pitch made by the api (`POST pitches` with `quick: true`, the web's guest
+  /// START A PITCH): its name spun from the scene's words, the TV's newest engine.
+  private func makeQuick(scene: String) async throws -> (PitchLink, PitchMade) {
+    let engine: Engine
+    if let board = ensureAttract()?.board {
+      engine = board.engine
+    } else {
+      if namesBoard == nil { namesBoard = try PitchSession(appVersion: Self.version) }
+      engine = namesBoard!.engine
+    }
+    let making = PitchMaking(
+      name: PitchNaming.spinNew(engine, scene: scene, before: nil, seed: Names.randomSeed), scene: scene,
+      quick: true)
+    let api = AccountAPI(base: PitchEndpoints.api, appVersion: Self.version, session: MemoryAccountSession())
+    let record = try await api.makePitch(making)
+    guard let link = PitchLink(record.code) else { throw PitchError("make-failed") }
+    return (link, PitchMade(record: record, making: making))
   }
 
   /// "Watch": an open game, or a code, as an observer.
@@ -320,7 +352,7 @@ import SwiftUI
     return text.filter { !$0.isWhitespace }
   }
 
-  private func enter(_ link: PitchLink, create: Bool) {
+  private func enter(_ link: PitchLink?, create: Bool, quickScene: String? = nil) {
     request?.cancel()
     stopGames()
     let previous = online
@@ -347,16 +379,24 @@ import SwiftUI
         return
       }
       do {
+        var link = link
+        var made: PitchMade?
+        if let quickScene {
+          (link, made) = try await makeQuick(scene: quickScene)
+          guard !Task.isCancelled else { return }
+        }
+        guard let link else { throw PitchError("make-failed") }
         let game = try OnlinePitch(
           url: server, link: link, create: create, name: try deviceName(),
           appVersion: Self.version, api: PitchAPI(base: PitchEndpoints.api, appVersion: Self.version),
-          identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared, cards: guestCards)
+          identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared, cards: guestCards,
+          made: made)
         attachSound(game.board)
         online = game
         if active { game.connect() }
       } catch {
         reportError(error)
-        notice = error.localizedDescription
+        notice = quickScene == nil ? error.localizedDescription : MakeWords.said(error)
         screen = .start
         syncIdle()
       }
@@ -886,13 +926,42 @@ import SwiftUI
   }
 
   private func makeKioskPitch() {
+    if socialOn(.pitches) {
+      // 3.0: the screensaver's pitch is a Quick Pitch the api makes, in the TV's last scene;
+      // an api that refuses (thirty an hour from one network) backs off as a dead pitch does
+      guard kioskMaking == nil else { return }
+      let scene = lastScene
+      kioskMaking = Task { [weak self] in
+        do {
+          guard let made = try await self?.makeQuick(scene: scene) else { return }
+          self?.kioskMaking = nil
+          guard let self, !Task.isCancelled, self.kioskPitch == nil, self.socialOn(.pitches) else { return }
+          self.joinKioskPitch(made.0, made: made.1, scene: scene)
+        } catch {
+          self?.kioskMaking = nil
+          self?.keeper.makeFailed(now: Self.now())
+        }
+      }
+      return
+    }
+    joinKioskPitch(.fresh(), made: nil, scene: nil)
+  }
+
+  /// The pitch a Quick Pitch's make is waiting on the api for.
+  @ObservationIgnored private var kioskMaking: Task<Void, Never>?
+  /// The scene the screensaver's Quick Pitch was made in (nil for a 2.0 pitch).
+  @ObservationIgnored private var kioskScene: String?
+
+  private func joinKioskPitch(_ link: PitchLink, made: PitchMade?, scene: String?) {
     do {
       let game = try OnlinePitch(
-        url: server, link: .fresh(), create: true, name: try deviceName(),
+        url: server, link: link, create: true, name: try deviceName(),
         appVersion: Self.version, api: PitchAPI(base: PitchEndpoints.api, appVersion: Self.version),
-        identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared, cards: guestCards)
+        identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared, cards: guestCards,
+        made: made)
       kioskPitch = game
-      kioskSocial = socialOn(.pitches)
+      kioskScene = scene
+      kioskSocial = made != nil
       kioskWasLive = false
       kioskSuspended = false
       if active { game.connect() }
@@ -903,6 +972,9 @@ import SwiftUI
 
   private func dropKioskPitch() {
     let game = kioskPitch
+    kioskMaking?.cancel()
+    kioskMaking = nil
+    kioskScene = nil
     kioskPitch = nil
     kioskCode = nil
     kioskWasLive = false

@@ -82,6 +82,17 @@ struct KioskTests {
   /// A live pitch whose connection drops is waited on (its code hidden), and given up
   /// only after `patience`; one that comes back is kept, and once settled the backoff is
   /// forgotten.
+  /// (3.0) The api refusing to make the screensaver's Quick Pitch (thirty an hour from one
+  /// network) is waited out as a pitch that died: an hour of refusals is a handful of asks.
+  @Test func anApiThatWillNotMakeThePitchIsAskedRarely() {
+    var k = KioskPitchKeeper()
+    for t in stride(from: 0.0, to: 3600, by: 0.25) where k.step(.none, now: t) == .make {
+      k.makeFailed(now: t)
+    }
+    #expect(k.made.count <= 16 && k.made.count >= 10)
+    #expect(zip(k.made, k.made.dropFirst()).allSatisfy { $1 - $0 >= 15 })
+  }
+
   @Test func aDroppedConnectionIsWaitedOn() {
     var k = KioskPitchKeeper()
     _ = k.step(.none, now: 0)

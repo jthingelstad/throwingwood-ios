@@ -48,7 +48,12 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
 - **Hosting** (the lobby, the Devices board). The TV takes the screensaver's pitch when it
   is live and nobody has joined it (it is exactly such a pitch), else makes a fresh pitch
   (a 12 character code, `PitchLink.fresh`) by joining it as a player with `create`, as the
-  other clients make one. Over the scene's own picture, the left plate says PITCH ON THIS
+  other clients make one. **3.0, while `social.pitches` is on:** the pitch is a Quick Pitch
+  the api makes (`POST pitches` with `quick: true`, no sign-in; `DisplayModel.makeQuick`),
+  in the picked scene with a name spun from the scene's words, as the web's guest START A
+  PITCH; a code the TV made itself would be a 2.0 pitch. Its scene is fixed when it is
+  made, so the screensaver's pitch is taken only when it is in the scene picked. An api
+  that will not make one says why on the start screen (`MakeWords.said`). Over the scene's own picture, the left plate says PITCH ON THIS
   TV · SNOW, the pitch's name big (a revision 3 pitch's generated name), and TEAM A and
   TEAM B: each person with their king (a signed-in player's avatar from their card, a
   guest an outline), each bot as "Club Bot" with the Park king, an empty side's "<Level>
@@ -230,7 +235,10 @@ there that you can just come up and start playing a game as you wish."
    Motion: no fades and no replays.
 3. **The kiosk's pitch.** While the start screen shows the TV keeps one invite-only pitch
    open, made as START A PITCH FOR THIS TV makes one (a fresh 12 character code, joined as a
-   player with `create`, so the TV is its host with no side). Its code is shown only while
+   player with `create`, so the TV is its host with no side; with `social.pitches` on, a
+   Quick Pitch the api makes in the TV's last scene, and an api that refuses, thirty an hour
+   from one network, is waited out as a pitch that died, `KioskPitchKeeper.makeFailed`;
+   a Quick Pitch ends 24 hours after the last person leaves). Its code is shown only while
    the pitch is live (its lobby, the TV its host); while it connects or reconnects the card is
    not there, so a dead code is never on the screen. The same pitch is kept across fades and
    matches for as long as it lives (the TV's connection keeps it: the pitch server wipes a
