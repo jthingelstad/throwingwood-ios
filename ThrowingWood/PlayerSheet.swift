@@ -35,7 +35,7 @@ enum PlayerWho: Identifiable, Equatable {
           badges: [
             "double": BadgeCount(21, 2), "played": BadgeCount(40, 2), "winner": BadgeCount(12, 2),
             "triple": BadgeCount(2, 1), "winStreak": BadgeCount(3, 1), "kingHit": BadgeCount(1, 1),
-          ])
+          ], tag: "#M4RS8BTQ")
         return .player(id: "p", name: "Salty Moss", card: card, team: "B")
       }
     }
@@ -135,7 +135,8 @@ struct PlayerSheet: View {
           lines: [
             (PlayerWords.cardLine(avatar: Art.avatarName(card.king), card: card), false),
             (PlayerWords.teamLine(side: team, levels: board?.levels), true),
-          ]
+          ],
+          tag: card.tag
         ) { AvatarPicture(king: card.king.isEmpty ? "day" : card.king, size: 52) }
         let top = PlayerWords.top(board)
         if !top.isEmpty {
@@ -164,6 +165,16 @@ struct PlayerSheet: View {
   }
 
   private func who<Picture: View>(
+    name: String, lines: [(String, Bool)], tag: String? = nil, @ViewBuilder picture: () -> Picture
+  ) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      whoLines(name: name, lines: lines, picture: picture)
+      // their tag (3.0: the card's), with COPY, under the words and out of their element
+      TagLine(tag: tag, id: "player-tag").padding(.leading, 66)
+    }
+  }
+
+  private func whoLines<Picture: View>(
     name: String, lines: [(String, Bool)], @ViewBuilder picture: () -> Picture
   ) -> some View {
     HStack(spacing: 14) {
@@ -255,6 +266,7 @@ struct PlayerSheet: View {
             }
             .accessibilityElement(children: .combine)
           }
+          TagLine(tag: card.tag, id: "player-tag").padding(.leading, 78)
         }
         .padding(18)
         .background(Color.woodHeader)

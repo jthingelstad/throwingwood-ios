@@ -53,25 +53,29 @@ public struct AccountCard: Equatable, Sendable {
   }
 }
 
-/// `account`: `{ id, email, newsletter, card, created }`.
+/// `account`: `{ id, email, newsletter, card, created, tag }`.
 public struct Account: Equatable, Sendable {
   public let id: String
   public let email: String
   public let newsletter: Bool
   public let card: AccountCard?
+  /// The player's tag (3.0, "#K7QM3RXT"), or nil when the answer has none.
+  public let tag: String?
 
-  public init(id: String, email: String, newsletter: Bool, card: AccountCard?) {
+  public init(id: String, email: String, newsletter: Bool, card: AccountCard?, tag: String? = nil) {
     self.id = id
     self.email = email
     self.newsletter = newsletter
     self.card = card
+    self.tag = tag
   }
 
   static func read(_ node: JSONNode?) -> Account? {
     guard let node, node.kind == .object, let id = node["id"]?.string, let email = node["email"]?.string
     else { return nil }
     return Account(
-      id: id, email: email, newsletter: node["newsletter"]?.bool == true, card: AccountCard.read(node["card"]))
+      id: id, email: email, newsletter: node["newsletter"]?.bool == true, card: AccountCard.read(node["card"]),
+      tag: Tags.read(node["tag"]?.string))
   }
 }
 
@@ -549,10 +553,12 @@ public struct MemberCard: Equatable, Sendable {
   /// The pitches they play on most (3.0, pitch server 25: Open pitches only, names only,
   /// up to three); empty when the card has none.
   public var pitches: [String] = []
+  /// Their tag (3.0, pitch server: the signed card's `t`), or nil when the card has none.
+  public var tag: String? = nil
 
   public init(
     name: String, king: String, country: String, city: String? = nil, badges: [String: BadgeCount]? = nil,
-    pitches: [String] = []
+    pitches: [String] = [], tag: String? = nil
   ) {
     self.name = name
     self.king = king
@@ -560,6 +566,7 @@ public struct MemberCard: Equatable, Sendable {
     self.city = city
     self.badges = badges
     self.pitches = pitches
+    self.tag = tag
   }
 
   public static func of(_ member: JSONNode?) -> MemberCard? {
@@ -568,7 +575,8 @@ public struct MemberCard: Equatable, Sendable {
     else { return nil }
     return MemberCard(
       name: name, king: card["king"]?.string ?? "", country: card["country"]?.string ?? "",
-      city: cityOf(card["city"]), badges: badgesOf(card["badges"]), pitches: pitchesOf(card["pitches"]))
+      city: cityOf(card["city"]), badges: badgesOf(card["badges"]), pitches: pitchesOf(card["pitches"]),
+      tag: Tags.read(card["tag"]?.string))
   }
 
   /// The web's `cardOf` pitches: names of 1 to 80 characters, the first three.

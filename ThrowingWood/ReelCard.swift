@@ -31,20 +31,20 @@ extension GameModel {
   /// be. A match against the computer, once shared, opens it with the code alone. The
   /// same code and match keep their reel, so the card shows how it stands.
   /// `linked`: a match just shared, whose card says "The link:" before its address.
-  func openReel(code: String, match: ReelMatch? = nil, linked: Bool = false) {
-    makeReel(code: code, match: match, linked: linked)
+  func openReel(code: String, match: ReelMatch? = nil, linked: Bool = false, tag: String? = nil) {
+    makeReel(code: code, match: match, linked: linked, tag: tag)
     reelReturn = screen
     screen = .reel
   }
 
   /// The reel for a code and match, made once and kept while it is the same.
-  func makeReel(code: String, match: ReelMatch? = nil, linked: Bool = false) {
+  func makeReel(code: String, match: ReelMatch? = nil, linked: Bool = false, tag: String? = nil) {
     guard reel?.code != code || reel?.match != match else { return }
     reel?.hide()
     reel = HighlightReel(
       code: code, site: PitchConfiguration.site,
       cache: URL.cachesDirectory.appending(path: "reels"), hooks: reelHooksFor(code),
-      match: match, linked: linked)
+      match: match, linked: linked, tag: tag)
   }
 
   /// BACK: to where the card was opened, or, on a pitch that has moved since (a

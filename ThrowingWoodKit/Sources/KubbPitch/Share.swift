@@ -234,10 +234,13 @@ public struct ShareReply: Equatable, Sendable {
   public let code: String?
   public let v: Int?
   public let why: String?
-  public init(code: String?, v: Int?, why: String?) {
+  /// The shared game's tag (3.0), whose page is then its link; nil when none came.
+  public let tag: String?
+  public init(code: String?, v: Int?, why: String?, tag: String? = nil) {
     self.code = code
     self.v = v
     self.why = why
+    self.tag = tag
   }
 
   /// One answer from `POST share`: `{ code, v, why? }` (a refusal is thrown by the
@@ -245,7 +248,8 @@ public struct ShareReply: Equatable, Sendable {
   public static func read(_ reply: JSONNode) -> ShareReply {
     let code = reply["code"]?.string
     return ShareReply(
-      code: code?.isEmpty == false ? code : nil, v: reply["v"]?.int, why: reply["why"]?.string)
+      code: code?.isEmpty == false ? code : nil, v: reply["v"]?.int, why: reply["why"]?.string,
+      tag: Tags.read(reply["tag"]?.string))
   }
 }
 
@@ -278,6 +282,8 @@ public struct ShareState: Equatable, Sendable {
 
   public private(set) var phase = Phase.idle
   public private(set) var code: String?
+  /// The shared game's tag (3.0), whose page is its link; nil when none came.
+  public private(set) var tag: String?
   public private(set) var v: Int?
   public private(set) var why: ShareWhy?
   public private(set) var error: ErrorKind?
@@ -315,6 +321,7 @@ public struct ShareState: Equatable, Sendable {
       if let code = a.code {
         s.phase = .shared
         s.code = code
+        s.tag = a.tag
         s.v = a.v
         s.why = nil
       } else {

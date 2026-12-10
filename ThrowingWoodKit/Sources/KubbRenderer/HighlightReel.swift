@@ -111,12 +111,15 @@ import KubbPitch
   /// `match`: the finished match on the screen, or nil with only a code.
   public init(
     code: String, site: URL, cache: URL, hooks: Hooks, match: ReelMatch? = nil,
-    linked: Bool = false, every: Duration = .seconds(5), keptWait: Duration = .milliseconds(2500)
+    linked: Bool = false, tag: String? = nil, every: Duration = .seconds(5),
+    keptWait: Duration = .milliseconds(2500)
   ) {
     self.code = code
     self.linked = linked
     self.match = match
-    link = PitchEndpoints.link(code)
+    // a shared match with a tag is linked by its page, /t/<TAG> (3.0, the web's CLIENT.md
+    // "Tags"); else the pitch's link
+    link = Tags.link(tag) ?? PitchEndpoints.link(code)
     self.site = site
     self.cache = cache
     self.hooks = hooks

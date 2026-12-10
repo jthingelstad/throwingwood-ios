@@ -29,6 +29,8 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
   public let plays: Int
   /// `GET pitch/<code>` only: the regulars its card names, most games first.
   public let players: [Player]
+  /// Its tag (3.0, "#K7QM3RXT"); nil for a Quick Pitch.
+  public var tag: String? = nil
   public var id: String { code }
 
   public struct Player: Equatable, Sendable {
@@ -42,7 +44,8 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
     PitchRecord(
       code: code, name: name, scene: scene, mode: mode, open: open, quick: quick, listed: listed, pin: pin, mine: mine,
       pinCode: pinCode, point: point, made: made, last: last, faded: Int(at.timeIntervalSince1970 * 1000),
-      games: games, regulars: regulars, played: played, followed: followed, plays: plays, players: players)
+      games: games, regulars: regulars, played: played, followed: followed, plays: plays, players: players,
+      tag: tag)
   }
 
   public static func read(_ node: JSONNode?) -> PitchRecord? {
@@ -60,7 +63,7 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
       players: (node["players"]?.items ?? []).prefix(12).compactMap { p in
         guard p.kind == .object, let name = p["name"]?.string, !name.isEmpty else { return nil }
         return Player(name: name, king: p["king"]?.string, games: max(0, p["games"]?.int ?? 0))
-      })
+      }, tag: Tags.read(node["tag"]?.string))
   }
 }
 

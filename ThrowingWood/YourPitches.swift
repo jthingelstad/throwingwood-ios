@@ -217,6 +217,8 @@ struct PitchCardSheet: View {
       }
     }
     .accessibilityElement(children: .combine)
+    // its tag (3.0; a Quick Pitch has none), with COPY
+    TagLine(tag: p.tag, id: "pitch-card-tag")
     if isFaded {
       (Text(FadedWords.title).bold() + Text(" " + (said ?? FadedWords.text)))
         .fixedSize(horizontal: false, vertical: true)
@@ -379,6 +381,8 @@ struct PitchCardSheet: View {
             ("mine", .bool(mine)), ("pin", .bool(pin != nil)), ("pinCode", pin.map(JS.string) ?? .null),
             ("last", .int(last)), ("games", .int(plays * 3)), ("plays", .int(plays)),
             ("played", .bool(true)), ("followed", .bool(followed)), ("regulars", .int(3)),
+            // an invented tag, from the pitch's code
+            ("tag", .string("#P" + code.uppercased().filter { Tags.alphabet.contains($0) }.prefix(7))),
             (
               "players",
               .array([

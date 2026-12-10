@@ -126,7 +126,7 @@ extension GameModel {
         account.review(
           Account(
             id: "review", email: "player@example.com", newsletter: false,
-            card: AccountCard(name: name, king: "snow", city: city)))
+            card: AccountCard(name: name, king: "snow", city: city), tag: "#K7QM3RXT"))
         return
       }
     #endif
@@ -371,6 +371,8 @@ struct AccountRows: View {
     } else {
       Text(AccountText.noCard).helperText()
     }
+    // your tag (3.0), with COPY
+    TagLine(tag: account.tag, id: "account-tag")
     // the four newest coins and ALL BADGES (the Badges board), while badges are on
     BadgesRow(model: model)
     PlayedMostRow(model: model)
