@@ -367,8 +367,25 @@ in its scheme).
   five minutes left, forgotten on sign-out). A guest joins with `rev: 3` and no card. On
   `joined.card` `why: "expired"` the app asks for a new card and joins again
   (`PitchClient.rejoin`, at most once a minute). A member's card (`PitchMember.card`) is
-  its name, king and country and a signed-in mark. With `social.pitches` off, every join
-  is the 2.0 app's revision 2, byte for byte.
+  its name, king and country and a signed-in mark, and its city (while the pitch server's
+  `CARD_CITY` is on) and badges, read as strictly as the web's `cardOf` (`MemberCard.of`:
+  a city name of 1 to 80 characters; at most 40 badges, each `id: [count, level 0...3]`).
+  With `social.pitches` off, every join is the 2.0 app's revision 2, byte for byte.
+- **Tap a player** (2.1.2, the Player board; the web's #356, src/ui/player-sheet.js;
+  `PlayerSheet.swift`). While `social.pitches` is on, every name on the lobby's teams is
+  an underlined button. A member with a card opens a sheet from the bottom, as tall as it
+  holds: their avatar at 52, name, "Beach king · Göteborg, Sweden" (the avatar's name, then
+  the card's city and country, else the country alone; never where they are now), "Team B
+  · 31 levels of badges" and their five highest badges (coin at 48 and pips, level first,
+  then the list's order; `PlayerWords.top`), CLOSE and VIEW PROFILE. VIEW PROFILE is their
+  whole profile: PLAYER and DONE over the avatar at 64 on the wood band, then BADGES with
+  "31 of 63 levels" and every badge's coin by name, five across, not-yet ones dashed, and
+  no progress bars (those are your own). A guest's sheet is a grey dashed avatar and
+  "Guest · no profile yet"; a bot seat's is "Club Bot" and "Plays like a club player". TAKE
+  OFF is never on the sheet: it stays on the row. Not shown yet, as on the web: "Playing
+  since" and "You and <name>: 4 games, you won 3", which no answer carries today.
+  `PLAYER_REVIEW=player`, `profile`, `guest` or `bot` on a lobby review opens each sheet
+  with invented players on the simulator.
 - **Leaving**: SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA (the share sheet) and
   DELETE ACCOUNT, as the web. `AccountStore.willSignOut` runs before any of them while the
   session still works (Watch a pitch takes its push token off there).

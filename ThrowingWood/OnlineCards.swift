@@ -204,8 +204,18 @@ struct LobbyCard: View {
   @State private var copied = false
   /// The member the host is asked about taking off this pitch.
   @State private var takingOff: PitchMember?
+  /// The player whose sheet is up (2.1.2, the Player board).
+  @State private var player: PlayerWho?
   var body: some View {
     Text("Pitch lobby").cardTitle()
+      // a name opens that player's sheet (PlayerSheet.swift)
+      .sheet(item: $player) { who in PlayerSheet(who: who) { player = nil } }
+      .onAppear {
+        #if targetEnvironment(simulator)
+          // the review pictures' sheets (the Player board), invented players
+          if let kind = ProcessInfo.processInfo.environment["PLAYER_REVIEW"] { player = PlayerWho.review(kind) }
+        #endif
+      }
       // each change the host makes to a seat is said once (SeatWords.says)
       .onChange(of: online.seatNews?.count) {
         if let text = online.seatNews?.text { AccessibilityNotification.Announcement(text).post() }
@@ -372,7 +382,8 @@ struct LobbyCard: View {
         case .seat(let seat):
           SeatRow(
             model: model, online: online, seat: seat, other: other,
-            otherFull: online.players(other).count >= online.teamMax, top: i > 0)
+            otherFull: online.players(other).count >= online.teamMax, top: i > 0,
+            open: namesOpen ? { player = .bot(id: seat.id, level: seat.shownLevel, team: seat.side) } : nil)
         }
       }
       if online.kidPitch, players.contains(where: { $0.seat != nil }) {
@@ -399,11 +410,19 @@ struct LobbyCard: View {
       }
     }
   }
+  /// Names open their sheets while the pitches part is on (the web's `this.pitches`).
+  private var namesOpen: Bool { model.account.isOn && model.socialOn(.pitches) }
   private func memberName(_ m: PitchMember) -> some View {
     HStack(spacing: 6) {
-      // a name wraps between its words rather than being cut
-      Text(m.name).font(bodyFont(16, .semibold)).lineLimit(2).minimumScaleFactor(0.7)
+      // a name wraps between its words rather than being cut; a button opening the
+      // player's sheet (the Player board)
+      let name = Text(m.name).font(bodyFont(16, .semibold)).lineLimit(2).minimumScaleFactor(0.7)
         .fixedSize(horizontal: false, vertical: true)
+      if namesOpen {
+        PlayerNameButton(name: m.name, open: { player = .of(m) }) { name }
+      } else {
+        name
+      }
       if m.card != nil { Text("✓").font(bodyFont(14, .bold)).accessibilityLabel(PlayingNow.signedIn) }
     }
   }
@@ -504,13 +523,16 @@ struct SeatRow: View {
   let model: GameModel, online: OnlinePitch, seat: LobbySeat, other: String, otherFull: Bool
   /// A hairline over it, but as its team's first row (the web's `.seat-host`).
   var top = true
+  /// The bot's name opens its sheet (the Player board), where names do.
+  var open: (() -> Void)? = nil
   var body: some View {
     if online.isHost {
       VStack(alignment: .leading, spacing: 6) {
         if top { Rule() }
-        Text(
-          "\(Text(seat.name).font(bodyFont(16, .bold)))\(Text(SeatWords.computerTag).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted))"
-        )
+        HStack(spacing: 0) {
+          name(Text(seat.name).font(bodyFont(16, .bold)))
+          Text(SeatWords.computerTag).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)
+        }
         .fixedSize(horizontal: false, vertical: true)
         if seat.shownLevel == "kid" || online.houseLevel != nil {
           // a 1.13 Kid pitch's seat, or a house pitch's, whose bots stay at its level
@@ -537,11 +559,26 @@ struct SeatRow: View {
       .padding(.vertical, 4)
       .accessibilityElement(children: .contain)
       .accessibilityLabel(seat.spoken)
+    } else if open != nil {
+      // "Bold Birch · bot · Pro" with the name a button
+      HStack(spacing: 0) {
+        name(Text(seat.name).font(bodyFont(16, .semibold)))
+        Text(SeatWords.line(seat.name, seat.shownLevel).dropFirst(seat.name.count)).font(bodyFont(16, .semibold))
+      }
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(minHeight: 28, alignment: .leading)
     } else {
       Text(SeatWords.line(seat.name, seat.shownLevel)).font(bodyFont(16, .semibold))
         .fixedSize(horizontal: false, vertical: true)
         .frame(minHeight: 28, alignment: .leading)
         .accessibilityLabel(seat.spoken)
+    }
+  }
+  @ViewBuilder private func name(_ text: Text) -> some View {
+    if let open {
+      PlayerNameButton(name: seat.name, open: open) { text }
+    } else {
+      text
     }
   }
   private func move(_ title: String, _ label: String, off: Bool, _ change: SeatWords.Change) -> some View {

@@ -1,0 +1,237 @@
+import KubbPitch
+import KubbRenderer
+import SwiftUI
+
+// Another player (Throwing Wood 2.1.2, the design's Player board; the web's
+// src/ui/player-sheet.js): tap a name in the lobby, see who it is. A short sheet from the
+// bottom: their avatar, name, the avatar's name and the place on their profile (the city
+// they picked, else the country; never where they are now), their team and badge levels,
+// their five highest badges, CLOSE and VIEW PROFILE, which opens their whole profile
+// (every badge, no progress bars: those are your own). A guest's sheet says there is no
+// profile yet; a bot's says how it plays. TAKE OFF is never here (it stays on the lobby
+// row, so looking at someone is never one tap from removing them).
+
+/// Whose sheet: a member with a card, a guest, or a bot seat; `team` their side.
+enum PlayerWho: Identifiable, Equatable {
+  case player(id: String, name: String, card: MemberCard, team: String?)
+  case guest(id: String, name: String, team: String?)
+  case bot(id: String, level: String, team: String?)
+
+  var id: String {
+    switch self {
+    case .player(let id, _, _, _), .guest(let id, _, _), .bot(let id, _, _): id
+    }
+  }
+
+  #if targetEnvironment(simulator)
+    /// The review pictures' players (PLAYER_REVIEW player, profile, guest or bot).
+    static func review(_ kind: String) -> PlayerWho {
+      switch kind {
+      case "guest": return .guest(id: "g", name: "Jolly Pine", team: "A")
+      case "bot": return .bot(id: "cpu:1", level: "club", team: "B")
+      default:
+        let card = MemberCard(
+          name: "Salty Moss", king: "beach-king", country: "Sweden", city: "Göteborg",
+          badges: [
+            "double": BadgeCount(21, 2), "played": BadgeCount(40, 2), "winner": BadgeCount(12, 2),
+            "triple": BadgeCount(2, 1), "winStreak": BadgeCount(3, 1), "kingHit": BadgeCount(1, 1),
+          ])
+        return .player(id: "p", name: "Salty Moss", card: card, team: "B")
+      }
+    }
+  #endif
+
+  static func of(_ m: PitchMember) -> PlayerWho {
+    if let card = m.card { return .player(id: m.id, name: m.name, card: card, team: m.side) }
+    return .guest(id: m.id, name: m.name, team: m.side)
+  }
+}
+
+/// A name in the lobby as a button opening its sheet (the web's `nameEl`), underlined.
+struct PlayerNameButton<Label: View>: View {
+  let name: String
+  let open: () -> Void
+  @ViewBuilder let label: () -> Label
+  var body: some View {
+    Button(action: open) { label().underline() }
+      .buttonStyle(.plain)
+      .foregroundStyle(Color.woodInk)
+      .accessibilityLabel(PlayerWords.openLabel(name))
+      .accessibilityHint(PlayerWords.view)
+      .accessibilityIdentifier("player-name")
+  }
+}
+
+struct PlayerSheet: View {
+  let who: PlayerWho
+  let close: () -> Void
+  @State private var full = false
+  /// The short sheet's height, measured: it is as tall as what it holds.
+  @State private var height: CGFloat = 220
+
+  var body: some View {
+    Group {
+      if full, case .player(_, let name, let card, _) = who {
+        profile(name: name, card: card)
+      } else {
+        sheet
+      }
+    }
+    .background(Color.woodPaper)
+    .presentationDetents(full ? [.large] : [.height(height)])
+    .presentationDragIndicator(full ? .hidden : .visible)
+    .presentationCornerRadius(20)
+    .accessibilityIdentifier("player-sheet")
+    .onAppear {
+      #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["PLAYER_REVIEW"] == "profile" { full = true }
+      #endif
+    }
+  }
+
+  private var board: BadgeBoard? {
+    guard case .player(_, _, let card, _) = who, let list = BadgeDefs.current else { return nil }
+    return BadgeBoard(list: list, known: card.badges ?? [:])
+  }
+
+  // MARK: the sheet
+
+  @ViewBuilder private var sheet: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      switch who {
+      case .guest(_, let name, _):
+        who(name: name, lines: [(PlayerWords.guest, true)]) {
+          AvatarPicture(king: "day-king", size: 40).grayscale(1).opacity(0.5)
+            .overlay(Circle().strokeBorder(Color.woodInk, style: StrokeStyle(lineWidth: 2, dash: [4, 3])).padding(-3))
+        }
+        foot(more: false)
+      case .bot(_, let level, _):
+        who(name: SeatWords.botName(level), lines: [(PlayerWords.plays[level] ?? "", true)]) {
+          Text("BOT").font(displayFont(12)).foregroundStyle(Color.woodOnGold)
+            .frame(width: 40, height: 40)
+            .background(Color.woodGold, in: Circle())
+            .overlay(Circle().strokeBorder(Color.woodInk, lineWidth: 3))
+        }
+        foot(more: false)
+      case .player(_, let name, let card, let team):
+        let board = board
+        who(
+          name: name,
+          lines: [
+            (PlayerWords.cardLine(avatar: Art.avatarName(card.king), card: card), false),
+            (PlayerWords.teamLine(side: team, levels: board?.levels), true),
+          ]
+        ) { AvatarPicture(king: card.king.isEmpty ? "day" : card.king, size: 52) }
+        let top = PlayerWords.top(board)
+        if !top.isEmpty {
+          HStack(spacing: 10) {
+            ForEach(top) { b in
+              VStack(spacing: 3) {
+                BadgeCoin(badge: b.id, level: b.level, size: 48)
+                BadgePips(level: b.level, size: 8)
+              }
+              .frame(width: 56)
+              .accessibilityElement(children: .ignore)
+              .accessibilityLabel(BadgeWords.title(b.name, Badges.levels[b.level - 1]))
+              if b.id != top.last?.id { Spacer(minLength: 0) }
+            }
+          }
+          .accessibilityElement(children: .contain)
+        }
+        foot(more: true)
+      }
+    }
+    .padding(.horizontal, 18).padding(.top, 24).padding(.bottom, 12)
+    .frame(maxWidth: 480)
+    .fixedSize(horizontal: false, vertical: true)
+    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+    .frame(maxHeight: .infinity, alignment: .top)
+  }
+
+  private func who<Picture: View>(
+    name: String, lines: [(String, Bool)], @ViewBuilder picture: () -> Picture
+  ) -> some View {
+    HStack(spacing: 14) {
+      picture().accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(name).font(displayFont(28, relativeTo: .title)).foregroundStyle(Color.woodInk)
+          .lineLimit(1).minimumScaleFactor(0.6)
+          .accessibilityAddTraits(.isHeader)
+        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+          if !line.0.isEmpty {
+            Text(line.0).font(bodyFont(line.1 ? 14 : 15))
+              .foregroundStyle(line.1 ? Color.woodMuted : Color.woodInk)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+      }
+      Spacer(minLength: 0)
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private func foot(more: Bool) -> some View {
+    HStack {
+      QuietButton(PlayerWords.close, action: close).accessibilityIdentifier("player-close")
+      Spacer()
+      if more {
+        Button(PlayerWords.view) { full = true }.buttonStyle(WoodButton())
+          .accessibilityIdentifier("player-view")
+      }
+    }
+  }
+
+  // MARK: their profile
+
+  private func profile(name: String, card: MemberCard) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 14) {
+          HStack {
+            Text(PlayerWords.kicker).labelStyle()
+            Spacer()
+            QuietButton(PlayerWords.done, action: close).accessibilityIdentifier("player-done")
+          }
+          HStack(spacing: 14) {
+            AvatarPicture(king: card.king.isEmpty ? "day" : card.king, size: 64).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+              Text(name).font(displayFont(28, relativeTo: .title)).foregroundStyle(Color.woodInk)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityAddTraits(.isHeader)
+              let line = PlayerWords.cardLine(avatar: Art.avatarName(card.king), card: card)
+              if !line.isEmpty { Text(line).font(bodyFont(15)).foregroundStyle(Color.woodInk) }
+            }
+            .accessibilityElement(children: .combine)
+          }
+        }
+        .padding(18)
+        .background(Color.woodHeader)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.woodInk).frame(height: 3) }
+        if let board {
+          VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+              Text(PlayerWords.badges).labelStyle()
+              Spacer()
+              Text(PlayerWords.levelsOf(board.levels, board.of)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
+                .accessibilityIdentifier("player-levels")
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 5), spacing: 8) {
+              ForEach(board.badges) { b in
+                VStack(spacing: 3) {
+                  BadgeCoin(badge: b.id, level: b.level, size: 46)
+                  Text(b.name).font(bodyFont(12, .bold)).multilineTextAlignment(.center)
+                    .lineLimit(2).minimumScaleFactor(0.8)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(
+                  b.level > 0 ? BadgeWords.title(b.name, Badges.levels[b.level - 1]) : "\(b.name), \(BadgeWords.notYet)")
+              }
+            }
+          }
+          .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 24)
+        }
+      }
+    }
+    .accessibilityIdentifier("player-profile")
+  }
+}
