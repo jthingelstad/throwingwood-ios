@@ -471,8 +471,10 @@ other name it is sent and refuses a document or a start that names one.
   card says so before anything is sent. Nothing else about the player or the device is
   in it.
 
-**What a player authors that others see**: nothing free-form. Others see the player's
-generated name and team name (picked from the game's word lists), HOLLER's fixed
+**What a player authors that others see**: from 3.0, a signed-in player's typed name and a
+lasting pitch's typed name, each checked before it is kept (below, "From 3.0"); nothing
+else free-form. Others see the player's name and team name (generated from the game's
+word lists unless typed), HOLLER's fixed
 set of 24 phrases (NICE!, OOH!, TOK!, ...) and 12 emoji, which a receiver shows only when they are exactly on the list, match options from fixed lists, and the play
 itself (aim, throws, raises). The only free text in the app is Send feedback's answers,
 which go privately to the developer and are never shown to anyone else.
@@ -496,8 +498,9 @@ Answer **Yes** to data collection and **No** to tracking. There are no ad or ana
 | Diagnostics — Crash Data | App Functionality | From 2.1: a crash's exception type and signal, told on the next launch (iPhone and iPad). Not linked to the user. |
 | Usage Data — Product Interaction | Analytics | Counts of screens shown and actions taken, from a fixed list, with the platform, the marketing version and a random key for the UTC day. Not linked to the user. |
 
-**Contact Info — Name** comes off: no name the person types is collected; a generated
-name is made from the game's words and holds nothing about the person. Mark the five
+**Contact Info — Name** stays off: a generated name is made from the game's words, and a
+typed name (3.0) is a name in the game, not a contact name; it is Other User Content
+(below). Mark the five
 types above Product Interaction **linked to the user**: records connect the installation, the pitch and its
 generated names. Mark **Product Interaction not linked**: its requests carry no member,
 device or player id, no name and no code, only fixed names and how many, and the daily key
@@ -520,6 +523,21 @@ search, not kept) and a pitch's place (kept with the place, told only to its mak
 (`PrivacyManifestTests`). An account is deleted in the app (DELETE ACCOUNT on
 the account card), as App Review requires of an app that makes one. The Apple TV and
 Vision Pro apps make no account.
+
+### From 3.0: typed names, and the TV's sign-in (the owner's App Store Connect change)
+
+3.0.0 is the first App Store version with accounts, so 2.1's changes above (Email
+Address, Coarse Location, Crash Data) go in with it, never having been published. 3.0 adds
+one type: **User Content — Other User Content**, linked, **App Functionality**, not used
+for tracking: a signed-in player's typed name and a lasting pitch's typed name (while
+`/versions.json`'s `social.typedNames` is on; on since web 1.80.0). Each is checked by the
+api before it is kept: fixed rules, a word list, then Claude Haiku from Anthropic, which is
+sent the name alone, as the api's service provider for the check (the web's /privacy/ says
+so); the answer is kept 30 days. The iPhone's manifest declares it (`PrivacyManifestTests`).
+The player's typed name also stands as their screen name, already under **Identifiers —
+User ID**. An Apple TV signs in with a code a signed-in phone confirms: it holds the
+account's session in its Keychain and types no email, so its manifest keeps User ID and
+Gameplay Content as before. Vision Pro: no change.
 
 ### From 2.1: error reports and crashes (the owner's App Store Connect change)
 

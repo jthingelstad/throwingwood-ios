@@ -1,131 +1,117 @@
-# Review notes for 2.0.0
+# Review notes for 3.0.0
 
 The words for App Review's notes (App Store Connect, App Review Information, at most 4,000
 characters each), one each for the iPhone and iPad, the Apple TV and the Apple Vision Pro
-apps' 2.0.0 versions. Drafts for Jamie: none is in App Store Connect yet.
+apps' 3.0.0 versions. Drafts for Jamie: none is in App Store Connect yet, and submitting
+3.0.0 for App Review is his step.
 
-For every platform: **sign-in required: no** (no demo account; there is nothing to sign in
-to). **Contact information**: the iOS record's, unchanged; the tvOS and visionOS records
-hold the same name, email and phone. **Attachment**: none.
+3.0.0 is the first App Store version with accounts (2.1 never went to the store): an
+optional account by email, a profile, badges, lasting pitches with their names typed and
+checked, Quick Pitches, tags, and on the Apple TV a sign-in by a code a phone confirms.
+LISTING.md says what it adds and where each claim is true.
 
-The notes describe 2.0.0 on Kubb Engine 1.13.10 (LISTING.md says what it adds and how it was
-checked): the timed throw on every platform, best of and PLAY AGAIN online, the online
-games list, and the Apple TV playing on its own with the remote. A reviewer's phone with
-the App Store's 1.9.0 shares a match with 2.0.0 (both engine 1.13), so the TV's QR code may
-open either version.
+**Sign-in required: no** on every platform, with the notes saying how to make an account
+(recommended). An account is optional, everything but a lasting pitch and a typed name
+works without one, and anyone can make an account with their own email: the code arrives in
+seconds. A demo account would need a sign-in that skips the emailed code, which the api
+does not have, and a standing code to the live service is a weaker door than the one
+players use. If App Review asks for a demo account anyway, the answer is a separate
+change for Jamie's word. **Contact information**: the iOS record's, unchanged; the tvOS
+and visionOS records hold the same. **Attachment**: none.
 
-## iPhone and iPad: review notes (2,152 characters)
+## The age rating and App Privacy (Jamie's, in App Store Connect)
+
+- **App Privacy**: docs/DISTRIBUTION.md "From 3.0: typed names, and the TV's sign-in" lists
+  what changes. 2.1's two changes (email address and coarse location; crash data) were
+  never published either, since 2.1 never went to the store: all three go in before 3.0.0
+  is submitted.
+- **Age rating**: typed names are text one player writes that others see. Answer the age
+  rating questionnaire's user-generated content question **yes** (names only: no chat, no
+  messages, no pictures). Every typed name passes a word list and Claude Haiku before
+  anyone sees it, and HOLLER stays a fixed list. Accounts are 13 and over (a checkbox when
+  the account is made). Whether the rating moves from 4+ follows from Apple's answers; it
+  could not be checked here.
+
+## iPhone and iPad: review notes
 
 > Kubb: Throwing Wood is a free hobby game made by one person. It is the lawn game kubb:
 > throw six batons to knock down the other side's kubbs, then the king.
 >
-> No account and no sign-in: there is nothing to log in to, so no demo account is needed.
-> PRACTICE and PLAY THE COMPUTER work offline.
+> An account is optional. PRACTICE and PLAY A BOT work offline with no account. To see
+> the account features, tap SIGN IN and use any email address you can read: a six-digit
+> code arrives in a few seconds. Accounts are for 13 and over. DELETE ACCOUNT, on the
+> account card in SETTINGS, deletes it.
 >
-> How to throw (new in 2.0, the one throw): pull down on the screen for distance, let go
-> to start the swing, and tap anywhere as the knob crosses the solid mark. A light bar
-> beside your finger shows it, and a faint ghost of the gesture shows while you wait. Two
-> fingers move where you stand.
+> How to throw: pull down on the screen for distance, let go to start the swing, and tap
+> anywhere as the knob crosses the solid mark. Two fingers move where you stand.
 >
-> Online play: tap PLAY ONLINE, then START A PITCH, and share the pitch's link. To play
-> the other side yourself, open that link in a web browser (the same match plays at
-> https://play.throwingwood.com) or on a second iPhone or iPad with this version. Either
-> team can also be filled with computer players, so one device is enough to see a whole
-> online match. In the lobby the host can pick best of 3, 5 or 7, and after a game
-> everyone can tap PLAY AGAIN. Your online games are listed under PLAY ONLINE.
+> Online play without an account: tap PLAY ONLINE, then START A PITCH. It is a Quick
+> Pitch; share its link. To play the
+> other side yourself, open the link in a web browser (https://play.throwingwood.com) or on
+> a second device, or add bots to either team, so one device is enough for a whole match.
 >
-> Player content: players type nothing that others see. Every player and team name is
-> picked from names the game makes from its own word lists, and the only messages between
-> players are HOLLER, a fixed list of 25 preset phrases (such as NICE!, OOH!, TOK!,
-> UNLUCKY) and 12 emoji; a device shows only exact members of that list. Send feedback
-> goes privately to the developer, with a picture of the pitch the player may paint on.
+> Signed in, START A PITCH makes a pitch that lasts: a scene, who can join, an optional
+> PIN, and a name, which you may type. YOUR PITCHES lists them; a pitch's card shows its games and
+> regulars, and PULL UP STAKES takes it down. FOLLOW a pitch to be told when players
+> arrive (the app asks for notifications on the first FOLLOW, never at launch). Badges are given at the
+> end of a game. Every player, pitch and game has a tag like #K7QM3RXT: COPY copies it and
+> Find by tag looks one up.
 >
-> Photos: the app asks for add-only photo access only when you choose Save Video on a
-> finished match's highlight reel. It never reads the library.
+> Player content: the only text a player writes that others see is a name, their own or
+> a pitch's, and only when signed in. Each typed name is checked before it is kept: fixed
+> rules (no links, emails or handles), a word list, then Claude, an AI from Anthropic,
+> which is sent the name alone. A name that fails is refused, with names close to it
+> offered. Guests and Quick Pitches have names made from the game's own words. Messages
+> between players are HOLLER only, a fixed list of preset phrases and emoji. Send feedback
+> goes privately to the developer.
 >
-> Scenes: on the home screen, tap PLAY THE COMPUTER and pick any of the nine scenes; each
-> scene is its own ground, kubb set and sounds, so there is no surface or set to choose.
+> Location: asked only when you tap USE MY LOCATION, for pitches near you; reduced
+> accuracy, and rounded before it leaves the phone. Photos: add-only, when you choose
+> Save Video on a highlight reel.
 >
 > This record also carries the Apple TV and Apple Vision Pro apps, each with notes of its
-> own. To see the iPhone with the Apple TV app: on the TV choose "Start a pitch for this
-> TV", scan the TV's QR code with this iPhone, and pick a team.
+> own.
 >
 > Help: https://throwingwood.com/support/  Privacy: https://throwingwood.com/privacy/
 
-## Apple TV: review notes (2,136 characters)
+## Apple TV: review notes
 
-> Kubb: Throwing Wood on Apple TV is the room's screen for kubb, the lawn game. It does
-> two things: it shows a shared match while the players throw on their own phones, and it
-> plays on its own with the Siri Remote or a game controller.
+> Kubb: Throwing Wood on Apple TV is the room's screen for kubb, the lawn game. It shows a
+> shared match while the players throw on their own phones, and it plays on its own with
+> the Siri Remote or a game controller.
 >
-> No account and no sign-in, so no demo account is needed.
+> No sign-in is needed. Signing the TV in is optional: see the end.
 >
-> Playing on the TV alone: on the start screen choose PRACTICE or PLAY THE COMPUTER. On
-> your turn, swipe down on the clickpad to pull back, lift your finger to start the swing,
-> and click as the knob crosses the solid mark. The list in the bottom corner (AIM, ARC,
-> TILT or SPIN, STAND) changes the throw: up and down on the ring choose a row, left and
-> right change it, Play/Pause goes to the next row. With a controller, pull the right
-> trigger, let it go, and press A on the mark. In a match, Menu once asks, and Menu again
-> within 3 seconds leaves.
+> Playing on the TV alone: choose PRACTICE or PLAY A BOT. Swipe down on the clickpad to
+> pull back, lift to start the swing, and click as the knob crosses the solid mark. With a
+> controller, pull the right trigger, let go, and press A on the mark.
 >
-> With your phone and the TV (about 3 minutes; Safari on the phone is enough, nothing
-> needs installing):
-> 1. On the TV, choose "Start a pitch for this TV". The TV shows a QR code, a 12-character
->    code and an address, play.throwingwood.com/p/ followed by the code.
-> 2. On an iPhone, scan the code with the Camera, or open Safari and type the address. The
->    game opens on the same pitch.
-> 3. On the phone, join Team A. Press Start match on the TV. The computer plays Team B,
->    and the TV throws for it.
-> 4. Throw from the phone: pull down, let go, tap on the mark. Each throw plays on the TV,
->    and a throw that fells two kubbs or the king is played again, slower. Play/Pause on
->    the remote shows the whole pitch.
+> With your phone and the TV (Safari on the phone is enough):
+> 1. On the TV, choose START A PITCH HERE and a scene. It is a Quick Pitch: the TV shows a
+>    QR code and its address.
+> 2. Scan it with an iPhone's Camera. The game opens on the same pitch.
+> 3. On the phone, join Team A. Press Start match on the TV; a bot plays Team B.
+> 4. Throw from the phone. Each throw plays on the TV.
 >
-> The lobby's Add computer puts computer players on either team (Beginner, Club or Pro); a
-> shared match needs at least one person on a phone.
+> Signing the TV in: in Settings choose SIGN IN THIS TV. The TV shows a code. On a phone
+> signed in to Kubb: Throwing Wood (the iPhone app, or play.throwingwood.com/tv in a
+> browser), confirm that code. The TV then shows YOUR PITCHES and hosts them. To make an
+> account, sign in on the phone with any email address you can read; a code arrives in
+> seconds. SIGN OUT in Settings signs the TV out.
 >
-> Left alone, the start screen plays a match of the computer against the computer; after
-> 20 seconds the menu fades and a small card with a QR code appears. Any press brings the
-> menu back. "Stay on as a kiosk" keeps the TV awake while it plays; turn it off and tvOS
-> sleeps the TV as usual.
+> Left alone, the TV plays a bot against a bot with a small QR code to join; any press
+> brings the menu back.
 >
-> Names are generated from the game's word lists; nothing typed by a player is shown.
+> Names on the TV are made from the game's own words, or are names signed-in players
+> typed, each checked before it is kept. HOLLER is a fixed list of phrases.
 >
 > Help: https://throwingwood.com/support/  Privacy: https://throwingwood.com/privacy/
 
-## Apple Vision Pro: review notes (1,800 characters)
+## Apple Vision Pro: review notes
 
-> Kubb: Throwing Wood for Apple Vision Pro is a solo game of kubb, the lawn game, against
-> the computer, with practice and an inspector for its sets and throws. It has no online
-> play in this version.
->
-> No account and no sign-in, so no demo account is needed.
->
-> To play: on Home pick a scene, then "Play the computer" and an opponent (Kid, Beginner,
-> Club or Pro). A life-size pitch, 5 by 8 metres, opens on the floor with your throwing
-> spot at your feet; the app asks once for hand tracking. Look at a kubb and pinch to aim
-> at it.
->
-> To throw: the baton waits by your hip. Pinch it and pull your hand back for distance,
-> open your fingers to start the swing, and pinch again as the knob crosses the solid mark
-> on the see-through display by the baton.
->
-> Without hand tracking: press "THROW" on the board three times: once to wind back, again
-> to swing, and again on the solid mark. VoiceOver and Switch Control press it too. If
-> hand tracking is not allowed, the board says so and how to throw without it.
->
-> Short of floor: "Tabletop" on the board puts the same match on a table, to play seated:
-> pinch, pull toward you, let go, and pinch on the mark. "Life-size" brings it back.
->
-> Also try: "Replay" (the last throw, slowly, from the line or by the targets), "Inspect"
-> (the moment frozen, with each piece's collision shape, ground contacts and the throw's
-> path), and "Inspect a set" on Home (a stake, kubb, king and baton at true size to pick
-> up). "Home" on the board keeps the match; "Resume match" on Home carries it on. "Move
-> board here" brings the board in front of you.
->
-> Hand tracking: used only to follow the pinch, the pull and the release; hand data never
-> leaves the device. Names are generated from the game's word lists.
->
-> Help: https://throwingwood.com/support/  Privacy: https://throwingwood.com/privacy/
+The 2.0.0 notes, with two changes: "an opponent (Kid, Beginner, Club or Pro)" becomes "a
+bot (Beginner, Club or Pro)" and "Play the computer" becomes the button's word in 3.0.0,
+"Play a bot". No account and no online play on Vision Pro: sign-in required no.
 
 ## TestFlight: What to Test on build 463 (1.8.0), kept for its voice
 
