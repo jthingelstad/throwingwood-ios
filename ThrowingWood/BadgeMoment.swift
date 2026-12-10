@@ -307,7 +307,9 @@ struct BadgeMomentCard: View {
 
   var body: some View {
     let card = moment.card
-    let list = BadgeDefs.current
+    // the moment is the engine's own (docs/ONLINE.md "Badges from the server"; Codex on
+    // #239): its changes and the way to the next level from one list
+    let list = BadgeDefs.engine
     let after = list.map { BadgeBoard(list: $0, known: card.after) }
     let top = BadgeBoard.topChange(card.changes)
     let lead = top.flatMap { after?.badge($0.id) }
@@ -389,7 +391,11 @@ struct BadgeMomentCard: View {
     } buttons: {
       HStack(spacing: 12) {
         if mine, let after {
-          QuietButton(MomentWords.all) { board = BadgesOpen(board: after, start: top?.id) }
+          QuietButton(MomentWords.all) {
+            // every badge, the served list's, with this match counted
+            let all = BadgeDefs.current.map { BadgeBoard(list: $0, known: card.after) } ?? after
+            board = BadgesOpen(board: all, start: top?.id)
+          }
             .accessibilityIdentifier("badge-all")
         }
         QuietButton(MomentWords.skip) { model.closeBadgeMoment() }
