@@ -339,6 +339,85 @@ extension View {
   }
 }
 
+/// A card in two columns (2.1.2's wide layouts, the Desktop and iPad boards; the web's
+/// item 13), in a window at least 1100 by 600 (`ScreenGeometry.columns`): the main column
+/// at the left, the side column at the right behind a 2 pt hairline and 24 pt in, then the
+/// tail (notes) and the button row across both. The card is the web's 1120 at most,
+/// centred, at the cards' top edge; each column is as tall as its rows and scrolls on its
+/// own where the window is shorter, so the button row is always in reach. The columns
+/// share the width as the web's grid does (`WideColumns.Split`). The phone's cards and any
+/// narrower window keep `CardScreen`.
+struct ColumnsCard<Main: View, Side: View, Tail: View, Buttons: View>: View {
+  let split: WideColumns.Split
+  /// The card's title across both columns (Play a bot, Settings); the lobby's is in its
+  /// main column, as the web's kicker is.
+  var title: String? = nil
+  var dim = true
+  @ViewBuilder let main: () -> Main
+  @ViewBuilder let side: () -> Side
+  @ViewBuilder let tail: () -> Tail
+  @ViewBuilder let buttons: () -> Buttons
+  @Environment(\.screenGeometry) private var screen
+  var body: some View {
+    let card = WideColumns.cardWidth(size: screen.size, safe: screen.safe, side: TW.cardSide)
+    let cols = WideColumns.columns(inner: card - 2 * TW.cardPadding, split: split)
+    ZStack(alignment: .top) {
+      if dim { SkinDim().ignoresSafeArea().accessibilityHidden(true) }
+      VStack(alignment: .leading, spacing: 14) {
+        if let title { Text(title).cardTitle() }
+        HStack(alignment: .top, spacing: split.gap) {
+          ColumnScroll(content: main).frame(width: cols.main)
+          ColumnScroll(content: side)
+            .padding(.leading, WideColumns.sideInset)
+            .frame(width: cols.side, alignment: .leading)
+            .overlay(alignment: .leading) {
+              Rectangle().fill(Color.woodHairline).frame(width: TW.hairline).accessibilityHidden(true)
+            }
+        }
+        // the columns take what the tail and the buttons leave
+        .layoutPriority(1)
+        tail().fixedSize(horizontal: false, vertical: true)
+        buttons().fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(TW.cardPadding)
+      .frame(width: card, alignment: .leading)
+      .modifier(CardFace())
+      .padding(.top, WideLayout.edge)
+      .padding(.bottom, TW.cardSide)
+      .frame(maxWidth: .infinity, alignment: .top)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+  }
+}
+
+extension ColumnsCard where Tail == EmptyView {
+  init(
+    split: WideColumns.Split, title: String? = nil, dim: Bool = true, @ViewBuilder main: @escaping () -> Main,
+    @ViewBuilder side: @escaping () -> Side, @ViewBuilder buttons: @escaping () -> Buttons
+  ) {
+    self.init(split: split, title: title, dim: dim, main: main, side: side, tail: { EmptyView() }, buttons: buttons)
+  }
+}
+
+/// One column of a `ColumnsCard` (or the home's Play online): as tall as its rows where
+/// they fit, scrolling on its own where they do not, saying so (`MoreBelow`).
+struct ColumnScroll<Content: View>: View {
+  @ViewBuilder let content: () -> Content
+  var body: some View {
+    FitHeight {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) { content() }
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          // room for the hard shadows at the column's edge
+          .padding(.trailing, TW.controlShadow).padding(.bottom, TW.controlShadow)
+      }
+      .scrollBounceBehavior(.basedOnSize).defaultScrollAnchor(.top)
+      .modifier(MoreBelow())
+    }
+  }
+}
+
 /// Rows that scroll say so: the indicator flashes when they open, and while rows are
 /// still below the cut the last few points fade into the paper, so a cut row (a phone
 /// on its side shows a card's first rows only) reads as more to come, not as the end.
