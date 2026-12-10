@@ -322,8 +322,6 @@ struct AccountCardView: View {
               .joined(separator: " · ")
           )
           .helperText()
-          // "N badge levels earned" (BadgeMoment.swift), while badges are on
-          BadgeLevelsLine(model: model)
         }
       }
       .accessibilityElement(children: .combine)
@@ -331,6 +329,8 @@ struct AccountCardView: View {
     } else {
       Text(AccountText.noCard).helperText()
     }
+    // the four newest coins and ALL BADGES (the Badges board), while badges are on
+    BadgesRow(model: model)
     Text(AccountText.signedInAs(account.email)).helperText().accessibilityIdentifier("account-email")
     Button(account.card == nil ? AccountText.makeCard : AccountText.editCard) {
       model.accountSheet = .card(first: false)

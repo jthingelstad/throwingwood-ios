@@ -448,6 +448,11 @@ import UIKit
                   changes: [
                     BadgeChange(id: "double", family: "throws", name: "Double", from: "beginner", to: "club"),
                     BadgeChange(id: "played", family: "matches", name: "Played", from: nil, to: "beginner"),
+                  ],
+                  // the board's example player with this match counted: the 20th double
+                  after: [
+                    "double": BadgeCount(20, 2), "played": BadgeCount(1, 1), "triple": BadgeCount(3, 1),
+                    "winner": BadgeCount(4, 1), "winStreak": BadgeCount(2, 0),
                   ])
               ], key: "review")
           }

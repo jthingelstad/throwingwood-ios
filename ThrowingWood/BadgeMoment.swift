@@ -223,36 +223,85 @@ extension AccountAPI {
   }
 }
 
-/// The badge moment's card, over the winner card.
+/// The badge moment's card, over the winner card (the web's #347 `openBadgeMoment`): NEW
+/// LEVEL, who (avatar and name), the lead badge's coin, "Double · Club", the line under it
+/// and the way to the next level, the rest of the changes with their icons, ALSO CLOSER on
+/// your own card, then ALL BADGES, SKIP and the go (NEXT, or the winner card's on the last).
 struct BadgeMomentCard: View {
   @Bindable var model: GameModel
   let moment: BadgeMomentState
   /// The winner card's go (REMATCH, PLAY AGAIN, NEXT GAME), or nil.
   let next: (label: String, run: () -> Void)?
   @State private var turned = 0.0
+  @State private var board: BadgesOpen?
+
+  struct BadgesOpen: Identifiable {
+    let board: BadgeBoard
+    let start: String?
+    var id: String { start ?? "" }
+  }
 
   var body: some View {
     let card = moment.card
+    let list = BadgeDefs.current
+    let after = list.map { BadgeBoard(list: $0, known: card.after) }
+    let top = BadgeBoard.topChange(card.changes)
+    let lead = top.flatMap { after?.badge($0.id) }
+    let rest = card.changes.filter { $0 != top || lead == nil }
+    let mine = card.me && !card.guest
     CardScreen(width: 400) {
-      VStack(alignment: .leading, spacing: 10) {
-        Text(MomentWords.kicker).labelStyle().foregroundStyle(Color.woodMuted)
-        VStack(alignment: .leading, spacing: 8) {
-          HStack(spacing: 12) {
-            if let king = card.king { AvatarPicture(king: king, size: 96) }
-            Text(card.name).cardTitle(34)
+      VStack(spacing: 12) {
+        Text(MomentWords.kicker(card)).labelStyle().foregroundStyle(Color.woodMuted)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .accessibilityIdentifier("badge-kicker")
+        VStack(spacing: 12) {
+          HStack(spacing: 8) {
+            AvatarPicture(king: card.king ?? "day", size: 32)
+            Text(card.name).font(bodyFont(16, .bold)).lineLimit(1).minimumScaleFactor(0.7)
           }
-          if let line = Self.lead(card) { Text(line).helperText() }
-          // each change with its badge's icon at the level reached (the web's 52 px)
-          ForEach(card.changes) { c in
-            HStack(spacing: 10) {
-              BadgeIcon(badge: c.id, level: c.to, size: 52)
-              Text(Badges.changeWords(c)).font(bodyFont(17, .bold)).modifier(Chip())
+          .accessibilityElement(children: .combine)
+          if card.guest {
+            Text(card.me ? MomentWords.wouldHave : MomentWords.theyWouldHave).helperText()
+              .multilineTextAlignment(.center)
+          }
+          if let top, let lead { leadView(card, top: top, lead: lead) }
+          if !rest.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+              ForEach(rest) { c in
+                HStack(spacing: 10) {
+                  BadgeIcon(badge: c.id, level: c.to, size: 52)
+                  Text(Badges.changeWords(c)).font(bodyFont(16, .bold))
+                  Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Badges.changeWords(c))
+              }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Badges.changeWords(c))
+          }
+          if card.me, let after {
+            let closer = after.alsoCloser(card.changes)
+            if !closer.isEmpty {
+              VStack(alignment: .leading, spacing: 8) {
+                Text(MomentWords.closer).labelStyle().foregroundStyle(Color.woodInk)
+                ForEach(closer, id: \.badge.id) { x in
+                  VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                      Text(x.badge.name).font(bodyFont(15, .bold))
+                      Spacer(minLength: 8)
+                      Text(x.way.toNext ?? "").font(bodyFont(14)).foregroundStyle(Color.woodMuted)
+                    }
+                    BadgeBar(pct: x.way.pct)
+                  }
+                  .accessibilityElement(children: .combine)
+                }
+              }
+              .padding(.top, 6)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .accessibilityIdentifier("badge-closer")
+            }
           }
         }
-        .opacity(card.guest ? 0.55 : 1)
+        .opacity(card.guest && !card.me ? 0.55 : 1)
         .rotation3DEffect(.degrees(turned), axis: (x: 0, y: 1, z: 0))
         if card.me && card.guest {
           Button {
@@ -260,23 +309,27 @@ struct BadgeMomentCard: View {
           } label: {
             Text(MomentWords.signIn).frame(maxWidth: .infinity)
           }
-          .buttonStyle(WoodButton(accent: true)).disabled(moment.keeping)
+          .buttonStyle(WoodButton()).disabled(moment.keeping)
+          .accessibilityIdentifier("badge-signin")
         }
-        if let said = moment.said { Text(said).font(bodyFont(15)).accessibilityAddTraits(.updatesFrequently) }
+        if let said = moment.said {
+          Text(said).font(bodyFont(15)).accessibilityAddTraits(.updatesFrequently)
+        }
         if moment.cards.count > 1 {
           Text("\(moment.index + 1) of \(moment.cards.count)").helperText()
         }
       }
+      .frame(maxWidth: .infinity)
       .contentShape(Rectangle())
       .onTapGesture { if !moment.last { go(moment.index + 1) } }
     } buttons: {
       HStack(spacing: 12) {
-        QuietButton(MomentWords.skip) { model.closeBadgeMoment() }
-        if !moment.last {
-          Button { go(moment.index + 1) } label: { Text(MomentWords.more).frame(maxWidth: .infinity) }
-            .buttonStyle(WoodButton())
+        if mine, let after {
+          QuietButton(MomentWords.all) { board = BadgesOpen(board: after, start: top?.id) }
+            .accessibilityIdentifier("badge-all")
         }
-        if let next {
+        QuietButton(MomentWords.skip) { model.closeBadgeMoment() }
+        if moment.last, let next {
           Button {
             model.closeBadgeMoment()
             next.run()
@@ -284,18 +337,49 @@ struct BadgeMomentCard: View {
             Text(next.label).frame(maxWidth: .infinity)
           }
           .buttonStyle(WoodButton(accent: true))
-        } else if moment.last {
-          Button { model.closeBadgeMoment() } label: { Text(MomentWords.done).frame(maxWidth: .infinity) }
+        } else {
+          Button { go(moment.index + 1) } label: { Text(MomentWords.next).frame(maxWidth: .infinity) }
             .buttonStyle(WoodButton(accent: true))
+            .accessibilityIdentifier("badge-next")
         }
       }
       .lineLimit(1).minimumScaleFactor(0.7)
     }
+    .fullScreenCover(item: $board) { o in BadgesSheet(board: o.board, start: o.start) { board = nil } }
     .task(id: moment.index) { await autoNext() }
+    .onAppear {
+      // the review pictures' Badges sheet, and one badge (simulator only)
+      #if targetEnvironment(simulator)
+        let review = ProcessInfo.processInfo.environment["BADGES_REVIEW"]
+        if let review, let list = BadgeDefs.current, let mine = BadgesReview.mine() {
+          let full = BadgeBoard(list: list, known: mine.known, earned: mine.earned)
+          board = BadgesOpen(board: full, start: review == "detail" ? "double" : nil)
+        }
+      #endif
+    }
   }
 
-  static func lead(_ card: MomentCard) -> String? {
-    card.guest ? (card.me ? MomentWords.wouldHave : MomentWords.theyWouldHave) : (card.me ? MomentWords.yours : nil)
+  /// The lead: its coin at 120, "Double · Club", the line, and the way to the next level.
+  private func leadView(_ card: MomentCard, top: BadgeChange, lead: BoardBadge) -> some View {
+    let way = BadgeBoard.progress(lead)
+    let level = (Badges.levels.firstIndex(of: top.to) ?? 0) + 1
+    return VStack(spacing: 10) {
+      BadgeCoin(badge: lead.id, level: level, size: 120)
+      Text(BadgeWords.title(lead.name, top.to)).font(displayFont(30, relativeTo: .title))
+        .foregroundStyle(Color.woodInk).multilineTextAlignment(.center)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("badge-title")
+      Text(MomentWords.said(card, lead: lead)).font(bodyFont(15)).multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+      if let toNext = way.toNext {
+        VStack(alignment: .leading, spacing: 4) {
+          BadgeBar(pct: way.pct)
+          Text(toNext).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+      }
+    }
   }
 
   private func go(_ n: Int) {
@@ -312,7 +396,7 @@ struct BadgeMomentCard: View {
     guard !moment.last, !(card.me && card.guest), !UIAccessibility.isVoiceOverRunning else { return }
     let at = moment.index
     try? await Task.sleep(for: .milliseconds(2600))
-    if !Task.isCancelled, moment.index == at, model.badgeMoment === moment { go(at + 1) }
+    if !Task.isCancelled, moment.index == at, model.badgeMoment === moment, board == nil { go(at + 1) }
   }
 
   private func keep() {
@@ -324,24 +408,6 @@ struct BadgeMomentCard: View {
         moment.cards[moment.index].guest = false
         moment.said = words
       }
-    }
-  }
-}
-
-/// Settings' "N badge levels earned" (the web's src/ui/account.js `levels`), from
-/// `account/badges`, while badges are on and signed in.
-struct BadgeLevelsLine: View {
-  let model: GameModel
-  @State private var mine: MyBadges?
-  var body: some View {
-    Group {
-      if model.badgesShown, model.account.account != nil, let mine {
-        Text(MomentWords.levels(mine.levels)).helperText()
-      }
-    }
-    .task(id: model.account.account?.id) {
-      guard model.badgesShown, model.account.account != nil else { return }
-      mine = try? await BadgeCalls(send: model.account.api.sendCall).mine()
     }
   }
 }
