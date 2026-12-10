@@ -114,7 +114,7 @@ struct PlayingNowSection: View {
       if join.isEmpty { Text(PlayingNow.joinNone).font(.subheadline) }
       ForEach(join) { g in
         let last = g.id == join.last?.id
-        row(PlayingNow.joinLine(g), last: last, scene: g.scene) {
+        row(PlayingNow.joinLine(g), last: last, scene: g.scene, pin: g.pin) {
           Button(PlayingNow.join) { open(g.pitch, observe: false) }.buttonStyle(WoodButton())
         }
       }
@@ -124,7 +124,7 @@ struct PlayingNowSection: View {
       if watch.isEmpty { Text(PlayingNow.watchNone).font(.subheadline) }
       ForEach(watch) { g in
         let last = g.id == watch.last?.id
-        row(PlayingNow.watchLine(g), last: last, scene: g.scene) {
+        row(PlayingNow.watchLine(g), last: last, scene: g.scene, pin: g.pin) {
           QuietButton(PlayingNow.watch) { open(g.pitch, observe: true) }
         }
       }
@@ -222,7 +222,8 @@ struct PlayingNowSection: View {
   /// A pitch whose scene is known shows its picture first and its name before the words
   /// (2.1.2, scene first; the web's playing-now.js `row`).
   private func row(
-    _ text: String, last: Bool = false, scene: String? = nil, @ViewBuilder _ act: () -> some View
+    _ text: String, last: Bool = false, scene: String? = nil, pin: Bool = false,
+    @ViewBuilder _ act: () -> some View
   ) -> some View {
     let known = scene.flatMap { id in SceneID.catalogue.first { $0.id == id && SceneWords.info[id] != nil } }
     return HStack(spacing: 8) {
@@ -231,7 +232,11 @@ struct PlayingNowSection: View {
           .frame(width: 64, height: 37)
           .clipShape(RoundedRectangle(cornerRadius: 4))
       }
-      Text(known.map { "\($0.name) · \(text)" } ?? text).font(bodyFont(15)).fixedSize(horizontal: false, vertical: true)
+      let line = known.map { "\($0.name) · \(text)" } ?? text
+      // a pitch with a PIN: its lock and " · PIN" after the line (2.1.2, the web's row)
+      (pin ? Text(line) + Text(" · ") + Text(Image(systemName: "lock.fill")) + Text(" " + PinWords.playingNow) : Text(line))
+        .font(bodyFont(15)).fixedSize(horizontal: false, vertical: true)
+        .accessibilityLabel(pin ? "\(line) · \(PinWords.playingNow)" : line)
       Spacer(minLength: 4)
       act()
     }

@@ -36,6 +36,25 @@ extension GameModel {
         enter(link.observing(observe), create: mode == "host" || mode == "share")
       }
     }
+    /// PIN_REVIEW: the card a pitch with a PIN shows someone new, with invented names and
+    /// no pitch behind it. `gate`: asked, two numbers typed; `wrong`: four typed and
+    /// refused; `wait`: five wrong tries. (`host` is the lobby's row: ONLINE_REVIEW=host.)
+    func beginPinReview(_ mode: String) {
+      name = "Brave Birch"
+      let ask = { (why: PinAsk.Why) in
+        PinAsk(why: why, retry: why == .wait ? 600_000 : nil, name: "Frosty Lantern", scene: "snow", host: "Salty Moss")
+      }
+      let gate = PinGate(ask(.needed))
+      switch mode {
+      case "wrong", "wait":
+        for d in [1, 1, 1, 1] { gate.press(.digit(d)) }
+        gate.ask(ask(mode == "wait" ? .wait : .wrong))
+      default:
+        for d in [4, 0] { gate.press(.digit(d)) }
+      }
+      reviewPinGate = gate
+      screen = .pitch
+    }
   #endif
 }
 
@@ -299,6 +318,8 @@ struct LobbyCard: View {
       }
     }
     .hairlineRow()
+    // the PIN under it (2.1.2): About this pitch carries it where that shows
+    if online.pinRowNote != nil { PinRow(model: model, online: online).hairlineRow() }
     }
     // a house pitch's bots stay at its level (PROTOCOL.md 4b): no Bot level row there
     ForEach(online.optionRows.filter { $0.id != "computer" || (online.computerRow != nil && online.houseLevel == nil) }) { option in

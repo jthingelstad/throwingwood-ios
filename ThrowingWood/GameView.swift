@@ -114,6 +114,11 @@ struct GameView: View {
               } else {
                 MatchMenu(model: model, pitch: pitch)
               }
+            case .pitch where model.pinGate != nil:
+              // a pitch with a PIN asks someone new for it (PinViews.swift)
+              if let gate = model.pinGate {
+                PinGateCard(model: model, gate: gate, watch: model.pinGateWatch)
+              }
             case .onlineEntry, .join, .pitch, .invalidLink, .onlineGames: OnlineCards(model: model)
             case .report:
               if let report = model.report {

@@ -232,7 +232,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// The lobby's PIN row's note (`PinWords.rowNote`), nil when the row is not shown:
   /// revision 3 only, never on a house pitch or for a watcher.
   public var pinRowNote: String? {
-    guard pitch.speaksCards, houseLevel == nil, !observing else { return nil }
+    guard pitch.speaksCards || pinReviewed, houseLevel == nil, !observing else { return nil }
     return PinWords.rowNote(host: isHost, on: pinOn, mine: shownPinDigits)
   }
   /// This member was ever joined on this pitch (a later `open` is a reconnect).
@@ -1449,6 +1449,17 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// A link to a pitch with nobody on it that this device did not make: off it at once
   /// (`leave`, so it keeps no member), then the API's replay says whether it is a
   /// shared match against the computer (sealed, shown from its replay) or not there.
+  /// The review pictures' PIN (the app's PIN_REVIEW=host, simulator only): the host's
+  /// row as if the pitch had taken these digits, whatever revision the local server
+  /// speaks. Nothing is sent.
+  public func reviewPin(_ digits: String) {
+    guard PinWords.isPin(digits) else { return }
+    pinReviewed = true
+    pinDigits = digits
+    pinOn = true
+    changed?()
+  }
+  private var pinReviewed = false
   /// The review pictures' games (the app's GAMES_REVIEW, simulator only), shown as if
   /// the api had sent them.
   public func reviewGames(_ lines: [GameLine]) {
