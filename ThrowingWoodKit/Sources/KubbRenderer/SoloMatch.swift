@@ -5,7 +5,7 @@ import KubbPitch
 public struct MatchOption: Decodable, Identifiable, Sendable {
   public let id, label: String
   public let choices: [[String]]
-  init(id: String, label: String, choices: [[String]]) {
+  public init(id: String, label: String, choices: [[String]]) {
     self.id = id
     self.label = label
     self.choices = choices
@@ -16,6 +16,11 @@ public struct MatchOption: Decodable, Identifiable, Sendable {
     // the engine's "Computer" row reads "Bot" (2.1, SeatWords.bot)
     label = SeatWords.bot(try row.decode(String.self))
     choices = try row.decode([[String]].self)
+  }
+  /// Every scene the engine lists (SceneID.catalogue, its own order and names) as a Scene
+  /// row, for a picker shown before any card (the TV's START A PITCH HERE and PLAY A BOT).
+  public static var catalogueScenes: MatchOption {
+    MatchOption(id: "scene", label: "Scene", choices: SceneID.catalogue.map { [$0.id, $0.name] })
   }
   /// This row with the choices in `group` alone, labelled by the group's word (the scene
   /// picker's labelled rows: the engine's own `group`, SceneEntry.group), in the row's
