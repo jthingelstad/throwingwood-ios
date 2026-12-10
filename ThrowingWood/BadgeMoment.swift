@@ -406,9 +406,10 @@ struct BadgeMomentCard: View {
       // the review pictures' Badges sheet, and one badge (simulator only)
       #if targetEnvironment(simulator)
         let review = ProcessInfo.processInfo.environment["BADGES_REVIEW"]
-        if let review, let list = BadgeDefs.current, let mine = BadgesReview.mine() {
+        if let review, let mine = BadgesReview.mine(), let list = BadgeDefs.current {
           let full = BadgeBoard(list: list, known: mine.known, earned: mine.earned)
-          board = BadgesOpen(board: full, start: review == "detail" ? "double" : nil)
+          let start = review == "detail" ? "double" : review == "served-detail" ? "tester" : nil
+          board = BadgesOpen(board: full, start: start)
         }
       #endif
     }

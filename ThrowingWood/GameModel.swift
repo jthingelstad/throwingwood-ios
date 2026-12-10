@@ -362,6 +362,8 @@ import UIKit
     NamesWordsCheck.shared.giveKept()
     // and the served holler list kept from the last launch (HollerCheck)
     HollerCheck.shared.giveKept()
+    // and the served badge list (BadgeCheck, BadgeDefs)
+    BadgeDefs.check.giveKept()
     defer {
       ErrorReporter.shared.isOn = { [weak self] in self?.isOn(.errorReports) ?? true }
       CrashReports.start()

@@ -65,7 +65,30 @@ public struct ClaimAnswer: Sendable, Equatable {
 
 public enum Badges {
   public static let levels = ["beginner", "club", "pro"]
-  public static let levelNames = ["beginner": "Beginner", "club": "Club", "pro": "Pro"]
+  /// Every level a badge can have, in order (3.0): a badge has Beginner, Club and Pro, or
+  /// `one`, had or not.
+  public static let order = ["beginner", "club", "pro", "one"]
+  public static let levelNames = ["beginner": "Beginner", "club": "Club", "pro": "Pro", "one": "Got it"]
+
+  /// A badge's id: letters only, 1 to 24 (the pitch server's card rule).
+  public static func isId(_ id: String) -> Bool {
+    (1...24).contains(id.count) && id.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("A"..."Z").contains($0) }
+  }
+
+  /// A served icon's template: `/art/badges/<id>-{level}-{size}.png`.
+  static func isIcon(_ path: String) -> Bool {
+    let head = "/art/badges/", tail = "-{level}-{size}.png"
+    guard path.hasPrefix(head), path.hasSuffix(tail), path.count > head.count + tail.count else { return false }
+    return isId(String(path.dropFirst(head.count).dropLast(tail.count)))
+  }
+
+  /// A level's rank from the api's name: `one` is 1 (a one-level badge's), Beginner 1,
+  /// Club 2, Pro 3; anything else 0.
+  public static func rank(_ level: String?) -> Int {
+    guard let level else { return 0 }
+    if level == "one" { return 1 }
+    return levels.firstIndex(of: level).map { $0 + 1 } ?? 0
+  }
   /// The families a match's own facts add up (the engine's `badges.DEVICE_FAMILIES`).
   static let localFamilies: Set<String> = ["throws", "matches"]
   /// Badges whose count is not a sum, so one match's count cannot be added to the known one:
@@ -104,7 +127,7 @@ public enum Badges {
     if let list = node["badges"], list.kind == .array {
       for b in list.items {
         guard let id = b["id"]?.string else { continue }
-        let level = b["level"]?.string.flatMap { levels.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        let level = rank(b["level"]?.string)
         out[id] = BadgeCount(max(0, b["count"]?.int ?? 0), level)
       }
       return out

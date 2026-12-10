@@ -142,12 +142,12 @@ struct PlayerSheet: View {
           HStack(spacing: 10) {
             ForEach(top) { b in
               VStack(spacing: 3) {
-                BadgeCoin(badge: b.id, level: b.level, size: 48)
-                BadgePips(level: b.level, size: 8)
+                BadgeCoin(badge: b.id, level: b.level, size: 48, steps: b.steps)
+                BadgePips(level: b.level, size: 8, count: b.steps.count)
               }
               .frame(width: 56)
               .accessibilityElement(children: .ignore)
-              .accessibilityLabel(BadgeWords.title(b.name, Badges.levels[b.level - 1]))
+              .accessibilityLabel(BadgeWords.title(b.name, b.levelName ?? ""))
               if b.id != top.last?.id { Spacer(minLength: 0) }
             }
           }
@@ -271,13 +271,13 @@ struct PlayerSheet: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .top), count: 4), spacing: 10) {
               ForEach(board.badges) { b in
                 VStack(spacing: 3) {
-                  BadgeCoin(badge: b.id, level: b.level, size: 52)
+                  BadgeCoin(badge: b.id, level: b.level, size: 52, steps: b.steps)
                   Text(b.name).font(bodyFont(14, .bold)).multilineTextAlignment(.center)
                     .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
-                  b.level > 0 ? BadgeWords.title(b.name, Badges.levels[b.level - 1]) : "\(b.name), \(BadgeWords.notYet)")
+                  b.level > 0 ? BadgeWords.title(b.name, b.levelName ?? "") : "\(b.name), \(BadgeWords.notYet)")
               }
             }
           }

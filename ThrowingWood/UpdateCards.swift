@@ -36,6 +36,8 @@ extension GameModel {
     Task { await LookCheck.shared.ask() }
     // and the served holler list (HollerCheck)
     Task { await HollerCheck.shared.ask() }
+    // and the served badge list (BadgeCheck)
+    Task { await BadgeDefs.check.ask() }
     Task { [weak self] in
       guard let self else { return }
       await updates.ask()

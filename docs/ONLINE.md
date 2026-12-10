@@ -1407,7 +1407,7 @@ claimed quietly at the match's end.
 
 **The Badges board** (KubbPitch `BadgeBoard.swift`, the app's `BadgesBoard.swift`; the
 web's src/ui/badges-board.js and the design's Badges board). Signed in, while badges are on,
-the profile shows BADGES with "N of 63 levels", the four badges whose newest level came
+the profile shows BADGES with "N of 63 levels" (each badge's own levels summed), the four badges whose newest level came
 last (coin at 62, name, level; each opens its badge) and ALL BADGES. The Badges sheet is
 "Badges" with DONE, "8 of 63 levels · 7 of 21 badges started", then each family (the
 engine's order and names, `badges.list`) as rows: the coin at 52, the name, three pips, the
@@ -1420,6 +1420,21 @@ goes: the higher of the api's level and the count's. The words for what a badge 
 ("doubles") are the web's `BADGE_UNITS` until the engine carries them. `BadgeBoardTests`
 are the web's tests/ui/badges-board.test.mjs; `BADGES_REVIEW=sheet` or `detail` with
 `MATCH_REVIEW=moment` and `SOCIAL=accounts` are the review pictures on the simulator.
+
+**Badges from the server** (3.0; the web's docs/VERSIONS.md "/badges.json" and its "What
+the Apple apps mirror"; Jamie, 2026-12-10: new badges with no App Store release). Every
+badge comes from the site's `/badges.json` (`BadgeCheck`, fetched and kept as the hollers'
+list is; `BadgeList(json:)` checks it as the web's `readBadgeList`), held by `BadgeDefs`;
+the newest engine's `badges.list` only while none is held. Any badge it names is drawn,
+whatever its `kind`: its name, words, family and its own levels, three or one. A one-level
+badge (`one`, "Got it") has one pip, no bar and no counts: "Got it" and the day it came,
+or "Not yet"; "N of M levels" sums each badge's own levels. A badge the app bundles no art
+for draws the list's `icon`, filled in at the smallest size that covers it
+(`ServedBadgeArt`). The api's `level` `"one"` is rank 1 (`Badges.rank`). The badge moment
+stays the engine's. A TestFlight build (`BuildChannel`, its receipt the sandbox's; never a
+Debug build or the simulator) sends `x-throwing-wood-channel: testflight` on its signed-in
+api calls, for the Tester badge. `ServedBadgesTests`; `BADGES_REVIEW=served` or
+`served-detail` (Tester) shows the served list on the simulator.
 
 **A signed-in player's solo matches are sent** (the plan's "How a badge is kept": games on
 a device earn Throws and Matches, Jamie, 2026-12-08): at the winner card of a finished,
