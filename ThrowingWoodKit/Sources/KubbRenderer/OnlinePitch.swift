@@ -954,18 +954,24 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// A side's name in the match on screen: the winner's as the engine gives it, a side of
   /// one under its player's name, the computer's side by its level ("Club Bot", the
   /// 2.1.2 Words board), else the team name (the web's `sideName`).
-  private func matchSideName(_ side: String) -> String {
-    if let w = board.need?.winner, w.winner == side { return SeatWords.shown(w.winnerName, level: options["computer"]) }
+  /// `shown` false: the engine's own name ("Computer"), as a kept game holds it and
+  /// `Names.teamPasses` judges it (Codex on #212).
+  private func matchSideName(_ side: String, shown: Bool = true) -> String {
+    if let w = board.need?.winner, w.winner == side {
+      return shown ? SeatWords.shown(w.winnerName, level: options["computer"]) : w.winnerName
+    }
     let m = controller.match
     let ps = m?["players"]?[side]?.items ?? []
     if ps.count == 1, let id = ps[0]["id"]?.string {
       return controller.isSeat(id) ? controller.seatName(id) : controller.nameOf(id)
     }
-    if m?["cpu"]?.string == side { return SeatWords.botName(options["computer"]) }
+    if m?["cpu"]?.string == side { return shown ? SeatWords.botName(options["computer"]) : Names.computer }
     return controller.teamNameOf(side)
   }
-  /// A side's name as the match shows it, for Your online games (`OnlineGames`).
-  public func sideName(_ side: String) -> String { matchSideName(side) }
+  /// A side's name as the match keeps it, for Your online games (`OnlineGames`): the
+  /// engine's names, never the "Club Bot" shown on screen, which history's name check
+  /// would refuse.
+  public func sideName(_ side: String) -> String { matchSideName(side, shown: false) }
   /// The lobby's line between a series' games (the web's `lobbySeries`).
   private func lobbySeriesLine() -> String? {
     guard let sr = series(), sr.played > 0, sr.winner == nil else { return nil }
