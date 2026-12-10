@@ -1227,10 +1227,6 @@ struct MatchScreen: View {
       VStack(alignment: .leading, spacing: 10) {
         Text(n.short ?? "GAME").labelStyle().foregroundStyle(Color.woodMuted)
         Text("\(SeatWords.shown(w.winnerName, level: model.botLevel)) wins").cardTitle(40)
-        // a best-of series' standing with the game just won (engine 1.13.1)
-        if let series = model.online?.winnerSeries {
-          Text(series.line).font(bodyFont(17, .bold)).fixedSize(horizontal: false, vertical: true)
-        }
         if let how = n.how { Text(how).font(bodyFont(17)).fixedSize(horizontal: false, vertical: true) }
         // the match's figures as chips, on two lines where one does not hold them
         ViewThatFits(in: .horizontal) {
@@ -1265,7 +1261,7 @@ struct MatchScreen: View {
           .buttonStyle(WoodButton()).lineLimit(1).minimumScaleFactor(0.7)
         }
         if let online = model.online, online.observing {
-          Text(online.winnerSeries?.next == true ? "The players start the next game." : "The players can play again.")
+          Text("The players start the next game.")
             .font(bodyFont(15)).foregroundStyle(Color.woodMuted)
         }
         QuietButton("HOME", action: model.home)
@@ -1286,7 +1282,7 @@ struct MatchScreen: View {
     if let online = model.online {
       guard !online.observing else { return nil }
       return (
-        online.winnerSeries?.next == true ? "NEXT GAME" : "PLAY AGAIN",
+        "NEXT GAME",
         { model.runOnline { try await online.playAgain(true) } }
       )
     }
@@ -1294,15 +1290,15 @@ struct MatchScreen: View {
     return ("PLAY AGAIN", { model.screen = .options })
   }
 
-  /// The winner card's go: online, PLAY AGAIN, or NEXT GAME while a best-of series is
-  /// undecided, every player's since engine 1.13.1 (the host's device starts the match);
+  /// The winner card's go: on a pitch NEXT GAME (2.1.2, No Games setting; the Words
+  /// board), every player's since engine 1.13.1 (the host's device starts the match);
   /// against a bot PLAY AGAIN (REMATCH before the 2.1.2 Words board), back to the options; none for a watcher or a sealed
   /// pitch opened by its code.
   @ViewBuilder private var rematchButton: some View {
     if let online = model.online {
       if !online.observing {
         Button { model.runOnline { try await online.playAgain(true) } } label: {
-          Text(online.winnerSeries?.next == true ? "NEXT GAME" : "PLAY AGAIN").frame(maxWidth: .infinity)
+          Text("NEXT GAME").frame(maxWidth: .infinity)
         }.buttonStyle(WoodButton(accent: true))
       }
     } else if model.sealed == nil {

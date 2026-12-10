@@ -137,12 +137,12 @@ private func quick() -> PitchClient.Timing {
     defer { online.close() }
     online.connect()
     try await soon { online.stage == .lobby && online.isHost && !online.optionRows.isEmpty }
-    #expect(online.optionRows.map(\.id) == ["scene", "games", "computer", "opening", "togo", "raising", "wind"])
+    #expect(online.optionRows.map(\.id) == ["scene", "computer", "opening", "togo", "raising", "wind"])
     // no Kid: it is its own offline game since engine 2.1
     #expect(online.optionRows.first { $0.id == "computer" }?.choices.map { $0[0] } == ["beginner", "club", "pro"])
     // the throw to go is on for a new pitch (engine 1.4.0; the engine's absent is off)
     try await soon { online.options["togo"] == "on" }
-    #expect(OnlinePitch.hiddenRows == ["set"])
+    #expect(OnlinePitch.hiddenRows == ["set", "games"])
     #expect(online.options["set"] == "classic")
     // a set the scene does not allow is held to the scene's
     try await online.option("set", "usa")
@@ -155,7 +155,7 @@ private func quick() -> PitchClient.Timing {
     #expect(online.options["set"] == "usa" && online.options["surface"] == "grass")
     try await online.option("scene", "bw")
     try await soon { online.options["scene"] == "bw" }
-    #expect(online.optionRows.map(\.id) == ["scene", "games", "computer", "opening", "togo", "raising", "wind"])
+    #expect(online.optionRows.map(\.id) == ["scene", "computer", "opening", "togo", "raising", "wind"])
     #expect(online.options["surface"] == "grass" && online.options["set"] == "classic")
     #expect(!online.optionRows.map(\.id).contains("set"))
   }

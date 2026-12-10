@@ -5,8 +5,9 @@ import Testing
 @testable import KubbPitch
 @testable import KubbRenderer
 
-// PLAY AGAIN and best of (engine 1.13.1, the web's 1.35.0) on the in-process pitch server:
-// two phones, the host on Team A and a guest on Team B.
+// NEXT GAME, and a 2.0 host's best of (engine 1.13.1, the web's 1.35.0; since 2.1.2 the
+// apps offer no Games row, the web's 1.56.0) on the in-process pitch server: two phones,
+// the host on Team A and a guest on Team B.
 
 @MainActor private final class TestID: MemberIDStore {
   var id: String?
@@ -71,9 +72,9 @@ private func quick() -> PitchClient.Timing {
     #expect(guest.board.need?.winner?.winner == "B")
   }
 
-  /// versions.json's `bestOf` switch off (the web's docs/VERSIONS.md): the host's lobby
-  /// has no Games row, and a best of kept from an earlier pitch is not put on the new one.
-  @Test func withBestOfOffTheLobbyOffersOneGame() async throws {
+  /// No Games setting (2.1.2): the host's lobby has no Games row, and a best of kept
+  /// from an earlier pitch is not put on the new one.
+  @Test func theLobbyOffersOneGame() async throws {
     let fake = FakePitch()
     let defaults = UserDefaults(suiteName: "best-of-\(UUID().uuidString)")!
     OnlinePitch.keep("games", "5", in: defaults)
@@ -81,7 +82,6 @@ private func quick() -> PitchClient.Timing {
       url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)), create: true,
       name: "Plucky Pine", appVersion: "0.0-test", store: TestID("Host_Member"), timing: quick(),
       defaults: defaults, factory: fake.factory)
-    host.bestOf = false
     defer { host.close() }
     host.connect()
     try await soon { host.stage == .lobby && host.isHost && !host.optionRows.isEmpty }
@@ -97,8 +97,9 @@ private func quick() -> PitchClient.Timing {
     defer { host.close() }
     host.connect()
     try await soon { host.stage == .lobby && host.isHost }
-    // the lobby's card has the Games row, first after the Scene
-    #expect(host.optionRows.map(\.id).prefix(2) == ["scene", "games"])
+    // no Games row (2.1.2); a 2.0 host's best of is still the engine's, set here as one
+    // would set it
+    #expect(!host.optionRows.map(\.id).contains("games"))
     try await host.team("A")
     let guest = try phone(fake, "Guest_Member", "Mighty Maple", create: false)
     defer { guest.close() }
@@ -109,15 +110,14 @@ private func quick() -> PitchClient.Timing {
     // the throw to go off, so the opening alternates and the lobby names who opens
     try await host.option("togo", "off")
     try await soon { host.canStart && guest.options["games"] == "3" && guest.options["togo"] == "off" }
-    #expect(host.lobbySeries == nil)
 
     // game 1: the host resigns, Mighty Maple leads; NEXT GAME on both cards
     #expect(try await host.start(seed: 11, at: at))
     try await soon { guest.stage == .match }
     try await hostResigns(host, guest)
-    #expect(guest.winnerSeries?.line == "Game 1 of 3. Mighty Maple leads 1–0")
-    #expect(guest.winnerSeries?.next == true)
-    #expect(host.winnerSeries?.line == "Game 1 of 3. Mighty Maple leads 1–0")
+    // the series plays on underneath, shown game by game
+    let one = try #require(guest.series(win: "B"))
+    #expect(one.game == 1 && one.wins == ["A": 0, "B": 1] && one.winner == nil)
 
     // the guest's LOBBY: back without starting; the lobby says the standing and who opens
     // game 2 (Team B, the even games)
@@ -125,15 +125,13 @@ private func quick() -> PitchClient.Timing {
     try await soon { host.stage == .lobby && guest.stage == .lobby }
     try await Task.sleep(for: .milliseconds(30))
     #expect(host.stage == .lobby)
-    #expect(guest.lobbySeries == "Best of 3: game 2 is next, Mighty Maple leads 1–0. Mighty Maple throws first.")
     #expect(host.series()?.first == "B")
 
     // game 2 from the host's START: Mighty Maple wins the series
     #expect(try await host.start(seed: 12, at: at))
     try await soon { guest.stage == .match }
     try await hostResigns(host, guest)
-    #expect(guest.winnerSeries?.line == "Mighty Maple wins the series 2–0")
-    #expect(guest.winnerSeries?.next == false)
+    #expect(guest.series(win: "B")?.winner == "B")
 
     // the guest's PLAY AGAIN: the host's phone starts a new series at once
     let before = try #require(host.controller.matchNumber)
@@ -162,7 +160,7 @@ private func quick() -> PitchClient.Timing {
     #expect(try await host.start(seed: 21, at: at))
     try await soon { guest.stage == .match }
     try await hostResigns(host, guest)
-    #expect(guest.winnerSeries == nil && host.series() == nil)
+    #expect(guest.series() == nil && host.series() == nil)
     let before = try #require(host.controller.matchNumber)
     try await guest.playAgain(true)
     try await soon { (host.controller.matchNumber ?? 0) > before && host.stage == .match && guest.stage == .match }
