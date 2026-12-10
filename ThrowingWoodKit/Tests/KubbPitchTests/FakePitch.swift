@@ -159,6 +159,14 @@ import Foundation
   /// `tw1.<name>.<king>.<country>` (`tw1.expired...` is out of date); a real pitch checks
   /// a mac. Nil: taken; else the refusal's `why`.
   var cardRefusal: (String) -> String? = { $0.hasPrefix("tw1.expired") ? "expired" : nil }
+  /// The PIN (PROTOCOL.md section 4c; the Worker's `PITCH_PIN` switch, on here): the
+  /// pitch's PIN (a real pitch keeps only a salted hash), wrong tries from this one place,
+  /// and when a place that tried five times may try again.
+  var pinSwitch = true
+  var pin: String?
+  var pinTries = 0
+  var pinWaitUntil = 0
+  static let pinWaitMs = 600_000
 
   init(code: String = "abcdefghjk") { self.code = code }
 
@@ -267,12 +275,15 @@ import Foundation
       link.push(page)
     }
   }
-  func stateFrame() -> JS {
-    .object([
+  func stateFrame(rev: Int = 2) -> JS {
+    var f: [(String, JS)] = [
       ("t", .string("state")), ("s", .int(s)), ("ts", .int(tick())), ("host", host.map(JS.string) ?? .null),
       ("members", membersJS), ("v", .int(v)), ("by", by.map(JS.string) ?? .null), ("doc", .raw(doc)),
       ("match", matchView(n: nil, seq: nil, full: true)),
-    ])
+    ]
+    // revision 3 (section 4c): `pin: true` while the pitch has a PIN, no field otherwise
+    if rev >= 3, pin != nil { f.append(("pin", .bool(true))) }
+    return .object(f)
   }
 
   func handle(_ link: Link, _ text: String) {
@@ -328,7 +339,19 @@ import Foundation
     case "open":
       guard id == host else { return error(link, "not-host", re: "open", id: nil) }
       open = msg["open"]?.raw
-    case "resync": pushWhole(link, stateFrame())
+    case "resync": pushWhole(link, stateFrame(rev: link.rev))
+    case "pin" where pinSwitch && link.rev >= 3:
+      // the host sets or clears the PIN (section 4c); every revision 3 connection is told
+      if role == "observer" { return error(link, "observer", re: t, id: nil) }
+      guard id == host else { return error(link, "not-host", re: t, id: nil) }
+      guard let value = msg["pin"], value.isNull || PinWords.isPin(value.string ?? "") else {
+        return error(link, "bad-message", re: t, id: nil)
+      }
+      pin = value.string
+      pinTries = 0
+      for l in joinedLinks() where l.rev >= 3 {
+        l.push(.object([("t", .string("pin")), ("pin", .bool(pin != nil)), ("by", .string(id)), ("ts", .int(tick()))]))
+      }
     case "kick":
       // revision 2: the host takes a member off, for the pitch's life
       guard id == host else { return error(link, "not-host", re: "kick", id: nil) }
@@ -411,6 +434,43 @@ import Foundation
       return error(link, "bad-key", re: "join", id: nil)
     }
     if let m = members[id], m.role != role { return error(link, "bad-role", re: "join", id: nil) }
+    // the PIN (section 4c): a join that would make a new member carries it; a member
+    // already on the pitch is never asked
+    if members[id] == nil, pinSwitch, let want = pin {
+      if rev < 3 {
+        return link.push(
+          .object([
+            ("t", .string("error")), ("code", .string("update")), ("message", .string("update")),
+            ("re", .string("join")), ("rev", .int(3)),
+          ]))
+      }
+      let hostName = host.flatMap { h in members[h]?.me.first { $0.0 == "name" }.map { $0.1 } } ?? .null
+      let shown = (try? JSONNode.parse(doc))
+      let pitchView = JS.object([
+        ("name", shown?["pitchName"]?.string.map(JS.string) ?? .null),
+        ("scene", .string(shown?["settings"]?["scene"]?.string ?? "day")), ("host", hostName),
+      ])
+      func refuse(_ why: String, retry: Int? = nil) {
+        var f: [(String, JS)] = [
+          ("t", .string("error")), ("code", .string("pin")), ("why", .string(why)), ("message", .string("pin")),
+        ]
+        if let retry { f.append(("retry", .int(retry))) }
+        f.append(("pitch", pitchView))
+        link.push(.object(f))
+      }
+      if now < pinWaitUntil { return refuse("wait", retry: pinWaitUntil - now) }
+      guard let given = msg["pin"]?.string else { return refuse("needed") }
+      guard given == want else {
+        pinTries += 1
+        if pinTries >= 5 {
+          pinTries = 0
+          pinWaitUntil = now + Self.pinWaitMs
+          return refuse("wait", retry: Self.pinWaitMs)
+        }
+        return refuse("wrong")
+      }
+      pinTries = 0
+    }
     if members[id] == nil {
       let last = members.values.map(\.joined).max() ?? 0
       members[id] = Member(role: role, me: [], joined: max(now, last + 1), since: now, link: nil)
@@ -455,6 +515,7 @@ import Foundation
     if !(msg["v"]?.int == v && v > 0) { f.append(("doc", .raw(doc))) }
     f.append(("match", matchView(n: msg["n"]?.int, seq: msg["seq"]?.int)))
     f += [("rev", .int(rev)), ("key", .string(members[id]!.key!))]
+    if rev >= 3, pin != nil { f.append(("pin", .bool(true))) }
     if let cardAnswer { f.append(("card", cardAnswer)) }
     pushWhole(link, .object(f))
   }
