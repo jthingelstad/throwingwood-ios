@@ -1040,8 +1040,9 @@ PORCH!), shown when an older app sends one and never offered.
 - **In the lobby** the four lobby hollers are buttons under the teams (not for an
   observer, not with Hollers off), and a holler heard there shows on its sender's row
   for 4 s (`OnlinePitch.lobbyHoller`).
-- **Mute.** MUTE HOLLERS on a person's player sheet (never on this device's own or a
-  bot's) stops that member's pops and lobby hollers on this screen for this visit only;
+- **Mute.** MUTE HOLLERS on a person's player sheet, between CLOSE and VIEW PROFILE (a
+  guest's beside CLOSE alone; never on this device's own or a bot's, nor with hollers
+  off; UNMUTE HOLLERS undoes it) stops that member's pops and lobby hollers on this screen for this visit only;
   the note says "Muted: their hollers stop on your screen only. They are not told."
   (`OnlinePitch.mute`, `isMuted`).
 - **Hollers off.** Settings' Hollers row (a device setting, `pitch.hollers`, On by
@@ -1052,7 +1053,7 @@ PORCH!), shown when an older app sends one and never offered.
 - Review: the solo review modes `holler` (the sheet open), `hollered` (pops at the top),
   `hollermoment` (the moment row) and `hollerquiet` (this device aiming: no HOLLER, only
   its own holler popped); `REVIEW_LOBBY_HOLLER=<word>` with `ONLINE_REVIEW=share` puts a lobby holler
-  on the host's row.
+  on the host's row, and `PLAYER_REVIEW` with `REVIEW_MUTED` a person's sheet muted.
 
 ## Observers and open games
 
