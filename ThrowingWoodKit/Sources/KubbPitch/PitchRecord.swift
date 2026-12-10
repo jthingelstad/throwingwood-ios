@@ -37,6 +37,14 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
     public let games: Int
   }
 
+  /// The same record, faded now (pulled up from its card: the api answers no record).
+  public func fadedNow(_ at: Date = Date()) -> PitchRecord {
+    PitchRecord(
+      code: code, name: name, scene: scene, mode: mode, open: open, quick: quick, listed: listed, pin: pin, mine: mine,
+      pinCode: pinCode, point: point, made: made, last: last, faded: Int(at.timeIntervalSince1970 * 1000),
+      games: games, regulars: regulars, played: played, followed: followed, plays: plays, players: players)
+  }
+
   public static func read(_ node: JSONNode?) -> PitchRecord? {
     guard let node, node.kind == .object, let code = node["code"]?.string, OpenGames.isCode(code) else { return nil }
     let text = { (k: String) -> String? in node[k]?.string.flatMap { $0.isEmpty ? nil : $0 } }
