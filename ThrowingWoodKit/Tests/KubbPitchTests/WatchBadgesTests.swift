@@ -79,6 +79,13 @@ import Testing
     #expect(
       WatchWords.note(device: "iPhone")
         == "Pitches you play on are followed for you. Your iPhone tells you when this one is playing; tap FOLLOWING to unfollow.")
+    // the alerts ask (the MatchEnd board's third panel)
+    #expect(WatchWords.askTitle(pitch: "Quiet Fjord") == "Want a ping when Quiet Fjord plays?")
+    #expect(WatchWords.askTitle(pitch: nil) == "Want a ping when this pitch plays?")
+    #expect(
+      WatchWords.askBody(device: "iPhone")
+        == "Follow this pitch and your iPhone tells you when a match starts on it. You can stop any time from the pitch or from home.")
+    #expect(WatchWords.notNow == "NOT NOW")
     #expect(WatchWords.refusal("too-many").contains("50"))
     #expect(WatchWords.refusal("anything") == WatchWords.offline)
   }

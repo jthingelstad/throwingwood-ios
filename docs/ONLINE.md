@@ -1154,8 +1154,13 @@ the web's API.md "Watching on its own": the api adds the watch from the match's 
 claimed seat, `auto` on the list). FOLLOWING ✓ in the lobby (never on a house pitch) and
 UNFOLLOW in "Pitches you follow" (`WatchingSection`) stop a pitch for good; FOLLOW follows
 it again; signed out, the lobby says "Sign in to follow this pitch." The list is the account's (`account/watch`), at most 50. Alerts are asked
-for at the winner card of a signed-in player's first finished online match (and on a tap of
-WATCH), never at launch; a player who says no still watches and is told alerts are off. With alerts
+for after a signed-in player's first finished online match that is not on a house pitch
+(the MatchEnd board's third panel, once a device, `pitch.alertsAsked`): when the player
+leaves the winner card by NEXT GAME, LOBBY or HOME, "Want a ping when <pitch> plays?"
+(NOT NOW, FOLLOW) takes the place of its buttons, and either answer carries on to where
+they were going; iOS's own question comes only after FOLLOW, which follows the pitch as
+the lobby's FOLLOW does. The web has no such card until it has web push. A tap of FOLLOW
+in the lobby asks too; nothing asks at launch; a player who says no still watches and is told alerts are off. With alerts
 allowed and signed in, the device's APNs token goes to the account (`PUT account/device {
 token, platform: "ios", sandbox? }`), at most once per account and token, and again at a
 launch that brings a new one; `sandbox` is true only for a build whose embedded profile

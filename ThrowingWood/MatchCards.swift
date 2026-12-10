@@ -537,6 +537,9 @@ struct MatchScreen: View {
   let model: GameModel, pitch: PitchSession, revision: Int, playing: Bool
   /// HOLLER's foot upright (screen points): the panel hangs under it.
   @State private var hollerBottom: CGFloat?
+  /// Where the winner card was going when the alerts ask took its buttons' place.
+  @State private var leaving: (() -> Void)?
+  @State private var following = false
   @Environment(\.screenGeometry) private var screen
   var body: some View {
     if let n = pitch.need {
@@ -1245,6 +1248,59 @@ struct MatchScreen: View {
         .accessibilityElement(children: .combine)
       }
     } buttons: {
+      if let go = leaving {
+        alertsAsk(go)
+      } else {
+        winnerButtons
+      }
+    }
+    .onAppear {
+      model.prepareShare()
+      model.countMatchFinished()
+      model.endOnlineGame(winner: w.winner)
+      #if targetEnvironment(simulator)
+        // the review picture of the alerts ask (MATCH_REVIEW=moment with ALERTS_ASK=1)
+        if ProcessInfo.processInfo.environment["ALERTS_ASK"] != nil { leaving = {} }
+      #endif
+    }
+  }
+
+  /// Leaves the winner card, through the alerts ask the first time it is due.
+  private func leave(_ go: @escaping () -> Void) {
+    guard model.alertsAskDue else { return go() }
+    model.alertsAsked()
+    leaving = go
+  }
+
+  /// The alerts ask (the MatchEnd board's third panel), in the buttons' place: either
+  /// answer carries on to where the player was going.
+  private func alertsAsk(_ go: @escaping () -> Void) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(WatchWords.askTitle(pitch: model.online?.pitchName)).cardTitle(28)
+      Text(WatchWords.askBody(device: WatchPitchButton.device))
+        .font(bodyFont(16)).fixedSize(horizontal: false, vertical: true)
+      HStack(spacing: 12) {
+        Button {
+          leaving = nil
+          go()
+        } label: { Text(WatchWords.notNow).frame(maxWidth: .infinity) }
+          .buttonStyle(WoodButton())
+        Button {
+          following = true
+          Task {
+            await model.followAfterMatch()
+            following = false
+            leaving = nil
+            go()
+          }
+        } label: { Text(WatchWords.watchPitch).frame(maxWidth: .infinity) }
+          .buttonStyle(WoodButton(accent: true))
+      }
+      .disabled(following)
+    }
+  }
+
+  @ViewBuilder private var winnerButtons: some View {
       VStack(alignment: .leading, spacing: 10) {
         if screen.wide {
           // on its side a phone is about 390 pt tall: the buttons share one row, REMATCH
@@ -1269,15 +1325,8 @@ struct MatchScreen: View {
           Text("The players start the next game.")
             .font(bodyFont(15)).foregroundStyle(Color.woodMuted)
         }
-        QuietButton("HOME", action: model.home)
+        QuietButton("HOME") { leave(model.home) }
       }
-    }
-    .onAppear {
-      model.prepareShare()
-      model.countMatchFinished()
-      model.endOnlineGame(winner: w.winner)
-      model.askAlertsAfterMatch()
-    }
   }
 
   /// The winner card's go: on a pitch NEXT GAME (2.1.2, No Games setting; the Words
@@ -1287,7 +1336,7 @@ struct MatchScreen: View {
   @ViewBuilder private var rematchButton: some View {
     if let online = model.online {
       if !online.observing {
-        Button { model.runOnline { try await online.playAgain(true) } } label: {
+        Button { leave { model.runOnline { try await online.playAgain(true) } } } label: {
           Text("NEXT GAME").frame(maxWidth: .infinity)
         }.buttonStyle(WoodButton(accent: true))
       }
@@ -1301,7 +1350,7 @@ struct MatchScreen: View {
   /// back to the pitch's lobby without starting, to change teams or options.
   @ViewBuilder private var lobbyButton: some View {
     if let online = model.online, !online.observing {
-      Button { model.runOnline { try await online.playAgain(false) } } label: {
+      Button { leave { model.runOnline { try await online.playAgain(false) } } } label: {
         Text("LOBBY").frame(maxWidth: .infinity)
       }
     }
