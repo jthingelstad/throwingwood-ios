@@ -1261,6 +1261,9 @@ import KubbEngine
         }
       case .status(let status):
         if status == .closed || status == .replaced { mayAct = false }
+      case .pin, .pinAsk:
+        // the PIN (PROTOCOL.md 4c): the screen's (OnlinePitch); no match changes
+        break
       }
     } catch {
       lastError = String(describing: error)

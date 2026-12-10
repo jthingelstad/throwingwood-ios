@@ -18,6 +18,13 @@ import Foundation
     /// `pong`, `bye`. Frames that move `s` arrive here only in order: one past a gap is
     /// held back and a `resync` sent instead.
     case message(JSONNode)
+    /// Revision 3 (PROTOCOL.md 4c): whether the pitch has a PIN changed (a `pin` frame,
+    /// or `joined` / `state` saying otherwise), and the member who set it when a frame
+    /// said so. A new PIN in place of an old one is told too, `on` true again.
+    case pin(on: Bool, by: String?)
+    /// Revision 3 (PROTOCOL.md 4c): the join was refused for the pitch's PIN; no member
+    /// was made. The screen asks for it and calls `joinWithPin`.
+    case pinAsk(PinAsk)
   }
   /// The join refusals that end the client (the web's pitch-client.js FINAL). `bad-key`
   /// (revision 2) is final the second time: the first takes a new member id once.
@@ -45,6 +52,16 @@ import Foundation
   public var onCard: (@MainActor (_ taken: Bool, _ why: String?) -> Void)?
   /// The revision the pitch answered on the last `joined` (2 or 3).
   public private(set) var joinedRevision = 2
+  /// The pitch has a PIN (revision 3, PROTOCOL.md 4c: `joined` / `state`'s `pin: true`
+  /// and the `pin` frames). Always false on revision 2.
+  public private(set) var pinOn = false
+  /// The PIN this player typed at the gate, carried on every revision 3 join while it is
+  /// held. Memory only: never stored, logged or shown.
+  private var pin: String?
+  /// Joins with a PIN on this socket (past three, a new socket: the pitch's join burst).
+  private var pinJoins = 0
+  /// The last refusal for the PIN, until a join is taken (the gate's state).
+  public private(set) var pinAsked: PinAsk?
   /// A member id the pitch takes: 8 to 40 of `A-Z a-z 0-9 _ -`.
   nonisolated public static func validMember(_ id: String) -> Bool {
     id.range(of: "^[A-Za-z0-9_-]{8,40}$", options: .regularExpression) != nil
@@ -297,7 +314,14 @@ import Foundation
         self?.disconnected(gen)
       }
     }
+    pinJoins = 0
     enqueue(joinFrame())
+    armJoinTimer()
+  }
+  /// A join not answered within `Timing.answer` counts the socket as gone.
+  private func armJoinTimer() {
+    let gen = generation
+    joinTimer?.cancel()
     joinTimer = Task { [weak self, timing] in
       do { try await Task.sleep(for: timing.answer) } catch { return }
       self?.disconnected(gen)
@@ -319,7 +343,42 @@ import Foundation
       fields.append(("card", .string(token)))
     }
     if let key { fields.append(("key", .string(key))) }
+    // revision 3 (PROTOCOL.md 4c): the PIN typed at the gate, on every join while held
+    if speaksCards, let pin { fields.append(("pin", .string(pin))) }
     return .object(fields)
+  }
+
+  // MARK: - The PIN (revision 3, PROTOCOL.md section 4c)
+
+  /// Join again with the PIN typed at the gate (after a `pinAsk`): on the same socket,
+  /// but past three joins with a PIN on one socket (the pitch's join burst, `rate`) a new
+  /// socket, joined with it. Nothing on revision 2, which the pitch never asks.
+  public func joinWithPin(_ digits: String) {
+    guard speaksCards, PinWords.isPin(digits), !stopped else { return }
+    pin = digits
+    guard !joined else { return }
+    pinJoins += 1
+    if pinJoins > 3 || socket == nil {
+      disconnected(generation, now: true)
+    } else {
+      enqueue(joinFrame())
+      armJoinTimer()
+    }
+  }
+
+  /// The host's PIN (`{ t: "pin", pin }`): four digits, or nil to clear it. False when
+  /// it was not sent (not joined, an observer, revision 2, not four digits). The pitch's
+  /// `pin` frame says whether it took it.
+  @discardableResult public func setPin(_ digits: String?) -> Bool {
+    guard speaksCards, joinedRevision >= Self.revisionCards, !observing else { return false }
+    if let digits, !PinWords.isPin(digits) { return false }
+    return send("pin", fields: [("pin", digits.map(JS.string) ?? .null)])
+  }
+
+  private func setPinOn(_ on: Bool, by: String?) {
+    guard on != pinOn else { return }
+    pinOn = on
+    emit(.pin(on: on, by: by))
   }
 
   /// Join again on a new socket now (a card renewed): the member and its state stay, and
@@ -467,6 +526,7 @@ import Foundation
       }
       resyncing = false
       lastJoin = msg
+      pinAsked = nil
       s = msg["s"]?.int ?? s
       host = msg["host"]?.string
       members = msg["members"]?.items ?? []
@@ -491,6 +551,8 @@ import Foundation
       }
       joined = true
       joinedOnce = true
+      // revision 3: whether the pitch has a PIN (no field when it has none)
+      if speaksCards { setPinOn(msg["pin"]?.bool == true, by: nil) }
       setStatus(.open)
       // revision 2: a full match's log follows in `log` pages, before any other frame;
       // the state is told once they are in (or at once when none come)
@@ -520,6 +582,13 @@ import Foundation
     case "host":
       host = msg["host"]?.string
       emit(.host)
+    case "pin":
+      // the pitch's PIN set or cleared (revision 3, unstamped): every one is told, with
+      // who set it, a new PIN in place of an old one too
+      guard speaksCards else { return }
+      pinOn = msg["pin"]?.bool == true
+      emit(.pin(on: pinOn, by: msg["by"]?.string))
+      return
     case "doc":
       adopt(msg["v"]?.int ?? 0, msg["doc"]?.raw ?? .null, msg["by"]?.string)
     case "start":
@@ -553,6 +622,17 @@ import Foundation
         you = Self.randomID(16)
         key = nil
         enqueue(joinFrame())
+        return
+      }
+      if error.code == "pin" && !joined {
+        // a pitch with a PIN (revision 3, PROTOCOL.md 4c): no member made; the screen asks
+        // for it and joins again on this socket (`joinWithPin`). Never final, never retried
+        // on the backoff: the socket stays, waiting for the PIN.
+        joinTimer?.cancel()
+        attempt = 0
+        let ask = PinAsk.of(msg)
+        pinAsked = ask
+        emit(.pinAsk(ask))
         return
       }
       if error.code == "replaced" {
