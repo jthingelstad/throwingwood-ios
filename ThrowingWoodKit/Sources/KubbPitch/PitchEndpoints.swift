@@ -56,6 +56,8 @@ public enum PitchEndpoints {
   public static var look: URL { site.appending(path: "look.json") }
   /// The hollers' list, served (the web's docs/VERSIONS.md "/hollers.json").
   public static var hollers: URL { site.appending(path: "hollers.json") }
+  /// Every badge, served (3.0; the web's docs/VERSIONS.md "/badges.json").
+  public static var badges: URL { site.appending(path: "badges.json") }
 
   public static var server: URL { server(from: nil) }
 

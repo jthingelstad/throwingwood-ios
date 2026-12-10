@@ -335,7 +335,7 @@ public enum UpdateState: Equatable, Sendable {
 
   /// A plain GET of one of the site's files: an ephemeral session, no cookies, no cache,
   /// 10 s, 200 only, at most `maxBytes`.
-  static func get(_ url: URL, maxBytes: Int) async throws -> Data {
+  public static func get(_ url: URL, maxBytes: Int) async throws -> Data {
     let config = URLSessionConfiguration.ephemeral
     config.requestCachePolicy = .reloadIgnoringLocalCacheData
     config.httpShouldSetCookies = false

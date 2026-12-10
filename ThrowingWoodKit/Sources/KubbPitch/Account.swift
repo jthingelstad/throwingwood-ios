@@ -168,6 +168,19 @@ public enum AccountWords {
   public func clear() { kept = nil }
 }
 
+/// Where this build came from (3.0; the web's docs/VERSIONS.md "What the Apple apps mirror"
+/// 8): `testflight` for a TestFlight build (its receipt is the sandbox's), nil for an App
+/// Store build, a Debug build and the simulator.
+public enum BuildChannel {
+  public static let current: String? = {
+    #if DEBUG || targetEnvironment(simulator)
+      return nil
+    #else
+      return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" ? "testflight" : nil
+    #endif
+  }()
+}
+
 /// The api's session cookie, read from a Set-Cookie header.
 public enum AccountCookie {
   /// Production's (on throwingwood.com) and the local stand-in's.
@@ -258,6 +271,10 @@ public enum AccountCookie {
     request.setValue("ThrowingWood/\(appVersion) (ios)", forHTTPHeaderField: "User-Agent")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     if let kept = session.load() { request.setValue("\(kept.name)=\(kept.value)", forHTTPHeaderField: "Cookie") }
+    // a TestFlight build says so on its signed-in calls, for the Tester badge (API.md "Badges")
+    if let channel = BuildChannel.current, session.load() != nil {
+      request.setValue(channel, forHTTPHeaderField: "x-throwing-wood-channel")
+    }
     if let body {
       if method == "GET" { request.httpMethod = "POST" }
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
