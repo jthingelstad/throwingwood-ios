@@ -118,6 +118,18 @@ extension GameModel {
   func refreshAccount() {
     account.isOn = socialOn(.accounts)
     guard account.isOn else { return }
+    #if targetEnvironment(simulator)
+      // the review pictures' signed-in player (REVIEW_ACCOUNT=<an invented name>), Snow king
+      // of an invented city: no api asked
+      if let name = ProcessInfo.processInfo.environment["REVIEW_ACCOUNT"] {
+        let city = AccountCity.read(try? JSONNode.parse(#"{"name":"Duluth","region":"Minnesota","country":"US"}"#))
+        account.review(
+          Account(
+            id: "review", email: "player@example.com", newsletter: false,
+            card: AccountCard(name: name, king: "snow", city: city)))
+        return
+      }
+    #endif
     Task { await account.refresh() }
   }
 
@@ -278,25 +290,12 @@ struct CheckRow: View {
 
 struct AccountCardView: View {
   let model: GameModel
-  @State private var said = ""
   @State private var busy = false
-  @State private var exported: ExportedData?
   var body: some View {
-    let store = model.account
     CardScreen(width: 420) {
       VStack(alignment: .leading, spacing: 12) {
         Text(AccountText.section).cardTitle()
-        if !store.checked && !store.signedIn {
-          Text(AccountText.checking).helperText()
-        } else if let account = store.account {
-          signedIn(account)
-        } else {
-          Text(AccountText.signedOut).helperText()
-          Button(AccountText.signIn) { model.accountSheet = .signIn }
-            .buttonStyle(WoodButton(accent: true))
-            .accessibilityIdentifier("account-signin")
-        }
-        AccountStatus(text: said)
+        AccountRows(model: model, busy: $busy)
       }
     } buttons: {
       ButtonRow {
@@ -311,6 +310,33 @@ struct AccountCardView: View {
       }
     }
     .disabled(busy)
+  }
+}
+
+/// The account's rows: the account card's, and Settings' right column in a window at
+/// least 1100 by 600 (2.1.2, the Desktop board's profile page): the profile's king, name,
+/// king and city line, its badges, your email line, EDIT PROFILE, the newsletter, sign
+/// out, download and delete; signed out, SIGN IN.
+struct AccountRows: View {
+  let model: GameModel
+  @Binding var busy: Bool
+  @State private var said = ""
+  @State private var exported: ExportedData?
+  var body: some View {
+    let store = model.account
+    VStack(alignment: .leading, spacing: 12) {
+      if !store.checked && !store.signedIn {
+        Text(AccountText.checking).helperText()
+      } else if let account = store.account {
+        signedIn(account)
+      } else {
+        Text(AccountText.signedOut).helperText()
+        Button(AccountText.signIn) { model.accountSheet = .signIn }
+          .buttonStyle(WoodButton(accent: true))
+          .accessibilityIdentifier("account-signin")
+      }
+      AccountStatus(text: said)
+    }
     .sheet(item: $exported) { file in ShareSheet(items: [file.url]) }
   }
 

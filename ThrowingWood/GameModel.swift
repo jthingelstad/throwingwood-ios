@@ -153,9 +153,18 @@ import UIKit
   private(set) var homeMoving = false
   /// Asks the home match for what the screen shows now: on every change of screen, of
   /// the app's phase and of Reduce Motion.
+  /// The window is at least 1100 by 600 (`WideColumns`): Play online and your online
+  /// games are the home's own right card, so the home's match plays behind them too.
+  var homeSpread = false {
+    didSet { if homeSpread != oldValue { syncHome() } }
+  }
+  /// The home is what the screen shows: home itself, or Play online on the wide home.
+  var showsHome: Bool {
+    screen == .home || (homeSpread && (screen == .onlineEntry || screen == .onlineGames))
+  }
   func syncHome() {
     let state = HomeMatch.state(
-      home: screen == .home && offline != nil, background: inBackground,
+      home: showsHome && offline != nil, background: inBackground,
       reduced: UIAccessibility.isReduceMotionEnabled)
     homeMatch.want(state)
     if homeMoving != (state != .off) { homeMoving = state != .off }
@@ -310,6 +319,9 @@ import UIKit
   var howToReturn = Screen.menu
   /// Where Settings goes back to.
   var settingsReturn = Screen.home
+  /// Settings opened from home (the web's /settings/ page), not over a match: in a window
+  /// at least 1100 by 600 it is the profile page in two columns (SettingsCard).
+  var settingsIsPage: Bool { [.home, .onlineEntry, .onlineGames].contains(settingsReturn) }
   func openSettings() {
     settingsReturn = screen
     screen = .settings

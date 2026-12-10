@@ -14,45 +14,17 @@ import UniformTypeIdentifiers
 /// HOME quiet at the left, START go at the right.
 struct MatchOptionsCard: View {
   @Bindable var model: GameModel
+  @Environment(\.screenGeometry) private var screen
   var body: some View {
-    CardScreen(width: 440) {
-      VStack(alignment: .leading, spacing: 10) {
-        Text("Play a bot").cardTitle()
-        // the scene picked, as a plate at the top; CHANGE opens the picker (2.1.2)
-        if let row = sceneRow, let pitch = model.pitch {
-          let id = binding(row).wrappedValue
-          ScenePlate(
-            scenery: pitch.scene.scenery, id: id, name: row.choices.first { $0.first == id }?.last ?? id,
-            change: { open(row) })
-        }
-        // the player's name is the device's (Settings); this card's rows are the
-        // game's, its Computer level the match's `computer` option
-        PlayerLine(model: model)
-        if model.pitch?.options.throwLevels.isEmpty == false { ThrowRow(model: model) }
-        Rule()
-        ForEach(model.pitch?.options.cardRows(model.selections) ?? []) { row in
-          if row.id == "scene" {
-            EmptyView()
-          } else {
-            FormRow(row.label) { full in
-              Segmented(label: row.label, choices: row.choices.map { ($0[0], $0[1]) }, value: binding(row), full: full)
-            }
-          }
-        }
-      }
-    } buttons: {
-      ButtonRow {
-        QuietButton("HOME", action: model.home)
-      } trailing: {
-        Button(action: model.start) { Text("START").frame(minWidth: 110) }
-          .buttonStyle(WoodButton(accent: true))
-      }
+    Group {
+      if screen.columns { wide } else { card }
     }
     // the card comes after the scene: hidden behind the picker PLAY A BOT opened
-    .opacity(picking?.first == true || model.sceneFirst ? 0 : 1)
+    .opacity(picking?.first == true || (model.sceneFirst && !screen.columns) ? 0 : 1)
     .onAppear {
-      // PLAY A BOT opens on the scene picker (the web's sceneFirst)
-      if model.sceneFirst, let row = sceneRow { open(row) }
+      // PLAY A BOT opens on the scene picker (the web's sceneFirst); a wide window has
+      // the tiles on the card itself
+      if model.sceneFirst, !screen.columns, let row = sceneRow { open(row) }
       model.sceneFirst = false
     }
     .fullScreenCover(item: $picking) { p in
@@ -74,6 +46,87 @@ struct MatchOptionsCard: View {
           picking = nil
         }
       }
+    }
+  }
+
+  /// Play a bot in a window at least 1100 by 600 (2.1.2, the Desktop and iPad boards'
+  /// "Scene first and options, one screen"; the web's `.solo-wide`): the nine tiles in
+  /// their three labelled rows and the picked scene's line at the left, the picked
+  /// scene's plate (no CHANGE: the tiles are right there), your name, Throw and the
+  /// match's options at the right, HOME and START at the foot. A tile shows on the pitch
+  /// behind at once and goes into the match; no picker opens over the card.
+  private var wide: some View {
+    ColumnsCard(split: .solo, title: "Play a bot") {
+      if let row = sceneRow, let pitch = model.pitch {
+        let value = binding(row)
+        let name = row.choices.first { $0.first == value.wrappedValue }?.last ?? value.wrappedValue
+        Text(SceneWords.pick).labelStyle().foregroundStyle(Color.woodInk).accessibilityAddTraits(.isHeader)
+        ForEach(SceneWords.groups, id: \.id) { g in
+          let mine = row.scenes(in: g.id)
+          if !mine.choices.isEmpty {
+            Text(g.word).labelStyle().foregroundStyle(Color.woodInk).accessibilityAddTraits(.isHeader)
+            SceneTiles(scenery: pitch.scene.scenery, row: mine, value: value, columns: 3)
+              .accessibilityIdentifier("solo-tiles-\(g.id)")
+          }
+        }
+        Text(SceneWords.line(value.wrappedValue, name))
+          .font(bodyFont(15, relativeTo: .body)).foregroundStyle(Color.woodInk)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityAddTraits(.updatesFrequently)
+      }
+    } side: {
+      if let row = sceneRow, let pitch = model.pitch {
+        let id = binding(row).wrappedValue
+        ScenePlate(scenery: pitch.scene.scenery, id: id, name: row.choices.first { $0.first == id }?.last ?? id)
+      }
+      optionRows
+    } buttons: {
+      startRow
+    }
+  }
+
+  /// Your name, Throw and the match's rows (the scene is the plate or the tiles).
+  @ViewBuilder private var optionRows: some View {
+    // the player's name is the device's (Settings); this card's rows are the
+    // game's, its Computer level the match's `computer` option
+    PlayerLine(model: model)
+    if model.pitch?.options.throwLevels.isEmpty == false { ThrowRow(model: model) }
+    Rule()
+    ForEach(model.pitch?.options.cardRows(model.selections) ?? []) { row in
+      if row.id == "scene" {
+        EmptyView()
+      } else {
+        FormRow(row.label) { full in
+          Segmented(label: row.label, choices: row.choices.map { ($0[0], $0[1]) }, value: binding(row), full: full)
+        }
+      }
+    }
+  }
+
+  private var startRow: some View {
+    ButtonRow {
+      QuietButton("HOME", action: model.home)
+    } trailing: {
+      Button(action: model.start) { Text("START").frame(minWidth: 110) }
+        .buttonStyle(WoodButton(accent: true))
+    }
+  }
+
+  private var card: some View {
+    CardScreen(width: 440) {
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Play a bot").cardTitle()
+        // the scene picked, as a plate at the top; CHANGE opens the picker (2.1.2)
+        if let row = sceneRow, let pitch = model.pitch {
+          let id = binding(row).wrappedValue
+          ScenePlate(
+            scenery: pitch.scene.scenery, id: id, name: row.choices.first { $0.first == id }?.last ?? id,
+            change: { open(row) })
+        }
+        optionRows
+      }
+    } buttons: {
+      startRow
     }
   }
   private struct Picking: Identifiable {
@@ -191,7 +244,9 @@ struct SceneTiles: View {
           }
         } else {
           VStack(spacing: 0) {
-            picture
+            // the picture its whole width first, the name the rest (a wide card's tiles
+            // are taller than their words need)
+            picture.layoutPriority(1)
             Rectangle().fill(Color.woodInk).frame(height: TW.line)
             name.padding(.horizontal, 1).padding(.vertical, 6)
               .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)

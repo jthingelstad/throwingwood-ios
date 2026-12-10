@@ -188,9 +188,11 @@ import Testing
   @Test func theAppsCardFollowsTheOrder() throws {
     let text = try String(contentsOf: Self.app.appending(path: "MatchCards.swift"), encoding: .utf8)
     let start = try #require(text.range(of: "struct MatchOptionsCard: View"))
-    let body = String(text[start.upperBound...].prefix(4000))
+    let body = String(text[start.upperBound...].prefix(9000))
     #expect(body.contains("options.cardRows(model.selections)") && body.contains("ScenePlate("))
     #expect(body.contains("PickAScene("))
+    // a wide window (WideColumns) draws the tiles beside the options: no picker
+    #expect(body.contains("ColumnsCard(split: .solo"))
     let home = try #require(body.range(of: "QuietButton(\"HOME\""))
     let go = try #require(body.range(of: "\"START\""))
     #expect(home.lowerBound < go.lowerBound)

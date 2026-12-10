@@ -33,6 +33,7 @@
       let p = model.online
       switch mode {
       case "entry": return model.screen == .onlineEntry
+      case "games": return model.screen == .onlineGames
       case "join": return model.screen == .join
       case "share": return p?.stage == .lobby && p?.isHost == true
       case "host", "guest":

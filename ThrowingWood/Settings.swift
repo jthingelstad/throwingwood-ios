@@ -301,48 +301,85 @@ struct PlayerLine: View {
 struct SettingsCard: View {
   @Bindable var model: GameModel
   @State private var icon = AppIconChoice()
+  /// The account's rows are busy (the page's right column).
+  @State private var busy = false
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.screenGeometry) private var screen
   var body: some View {
+    if screen.columns, model.account.isOn, model.settingsIsPage {
+      page
+    } else {
+      card
+    }
+  }
+
+  private var card: some View {
     let footInRows = FootInRows.at(type, wide: screen.wide)
-    CardScreen(width: 400) {
+    return CardScreen(width: 400) {
       VStack(alignment: .leading, spacing: 10) {
         Text("Settings").cardTitle()
-        // the web's one muted line (its src/ui/settings.js)
-        Text("Kept on this device. The match options are on each match's card.").helperText()
-        if let picker = model.namePicker {
-          // the name picker as it is (2.1.2, the Names board; the web's settings-name-row)
-          Text("Your name").labelStyle().accessibilityHidden(true)
-          NamePickerView(picker: picker, size: 30)
-        }
-        if model.account.isOn {
-          Rule().padding(.top, 4)
-          SettingsAccountRow(model: model)
-        }
-        Rule().padding(.top, 4)
-        FeedbackSettings(feedback: model.feedback)
-        // Hollers on a shared pitch (the Hollers board; the web's settings.js): off, none
-        // sent or shown on this device
-        FormRow(HollerWords.setting) { full in
-          Segmented(onOff: HollerWords.setting, value: $model.hollers, full: full)
-        }
-        if icon.available {
-          Rule()
-          AppIconSettings(choice: icon)
-        }
+        deviceRows(account: true)
         if footInRows, let label = model.pitch?.versionLabel { VersionFooter(label: label) }
       }
     } buttons: {
-      ButtonRow {
-        if !footInRows, let label = model.pitch?.versionLabel { VersionFooter(label: label) }
-      } trailing: {
-        Button {
-          model.screen = model.settingsReturn
-        } label: {
-          Text("DONE").frame(minWidth: 96)
-        }
-        .buttonStyle(WoodButton(accent: true))
+      footer(versionInRow: !footInRows)
+    }
+  }
+
+  /// Settings from home in a window at least 1100 by 600, with accounts on (2.1.2, the
+  /// Desktop board's profile page; the web's `.settings-cols`): the device's rows at the
+  /// left, the account (your profile, its badges, your email, EDIT PROFILE, the
+  /// newsletter, sign out, download, delete) at the right, DONE at the foot. Over a match
+  /// it stays the card, as the web's does.
+  private var page: some View {
+    ColumnsCard(split: .settings, title: "Settings") {
+      deviceRows(account: false)
+    } side: {
+      Text(AccountText.section).font(displayFont(26, relativeTo: .title2)).foregroundStyle(Color.woodInk)
+        .accessibilityAddTraits(.isHeader)
+      AccountRows(model: model, busy: $busy).disabled(busy)
+    } buttons: {
+      footer(versionInRow: true)
+    }
+  }
+
+  /// The device's own rows: the muted line, your name, the account row (`account`: not
+  /// where the account has its own column), Sound, Haptics, Hollers and the app icon.
+  @ViewBuilder private func deviceRows(account: Bool) -> some View {
+    // the web's one muted line (its src/ui/settings.js)
+    Text("Kept on this device. The match options are on each match's card.").helperText()
+    if let picker = model.namePicker {
+      // the name picker as it is (2.1.2, the Names board; the web's settings-name-row)
+      Text("Your name").labelStyle().accessibilityHidden(true)
+      NamePickerView(picker: picker, size: 30)
+    }
+    if account, model.account.isOn {
+      Rule().padding(.top, 4)
+      SettingsAccountRow(model: model)
+    }
+    Rule().padding(.top, 4)
+    FeedbackSettings(feedback: model.feedback)
+    // Hollers on a shared pitch (the Hollers board; the web's settings.js): off, none
+    // sent or shown on this device
+    FormRow(HollerWords.setting) { full in
+      Segmented(onOff: HollerWords.setting, value: $model.hollers, full: full)
+    }
+    if icon.available {
+      Rule()
+      AppIconSettings(choice: icon)
+    }
+  }
+
+  private func footer(versionInRow: Bool) -> some View {
+    ButtonRow {
+      if versionInRow, let label = model.pitch?.versionLabel { VersionFooter(label: label) }
+    } trailing: {
+      Button {
+        model.screen = model.settingsReturn
+      } label: {
+        Text("DONE").frame(minWidth: 96)
       }
+      .buttonStyle(WoodButton(accent: true))
     }
   }
 }

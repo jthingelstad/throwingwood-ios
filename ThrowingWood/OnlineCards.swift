@@ -23,6 +23,7 @@ extension GameModel {
     func beginReview(_ mode: String) {
       switch mode {
       case "entry", "opengames": screen = .onlineEntry
+      case "games": screen = .onlineGames
       case "join": screen = .join
       default:
         let env = ProcessInfo.processInfo.environment
@@ -60,7 +61,19 @@ extension GameModel {
 
 struct OnlineCards: View {
   @Bindable var model: GameModel
+  @Environment(\.screenGeometry) private var screen
   var body: some View {
+    if screen.columns, model.screen == .pitch, let online = model.online, online.stage == .lobby, !online.observing,
+      !(model.welcomeCode == online.link.code && !online.isHost)
+    {
+      // the lobby in two columns (LobbyCard's ColumnsCard), in a window at least 1100 by 600
+      LobbyCard(model: model, online: online, columnsButtons: AnyView(buttons))
+    } else {
+      card
+    }
+  }
+
+  private var card: some View {
     CardScreen(width: 400) {
      VStack(alignment: .leading, spacing: 12) {
       switch model.screen {
@@ -68,23 +81,7 @@ struct OnlineCards: View {
         // older than the oldest that plays online (versions.json): one card, why and UPDATE
         UpdateOnlineRows()
       case .onlineEntry:
-        Text("Play online").cardTitle()
-        Button("START A PITCH") { model.enter(.fresh(), create: true) }.buttonStyle(
-          WoodButton(accent: true))
-        // Join with a code (2.1.2, the Arriving board), under START A PITCH
-        Button(JoinWords.open) { model.openJoinCode() }.buttonStyle(WoodButton())
-        if model.offersDisplay {
-          // the Apple TV's pitch display on a spare iPad (docs/ONLINE.md "An iPad as the pitch display")
-          Button("PITCH DISPLAY") { model.openDisplay() }.buttonStyle(WoodButton())
-            .accessibilityHint(DisplayWords.offer)
-          Text(DisplayWords.offer).fixedSize(horizontal: false, vertical: true)
-        }
-        // Your online games (YourGamesCard.swift), kept on this device
-        Button(OnlineGameWords.button) { model.screen = .onlineGames }.buttonStyle(WoodButton())
-        // Playing now (2.1: the house pitches, Join, Watch; the older Open games list from a
-        // server without them), unless versions.json's `openGames` switch is off (a link or
-        // code still joins and watches)
-        if model.isOn(.openGames) { PlayingNowSection(model: model) }
+        OnlineEntryRows(model: model)
       case .onlineGames:
         YourGamesSection(model: model)
       case .join:
@@ -105,29 +102,34 @@ struct OnlineCards: View {
       }
      }
     } buttons: {
-      // HOME quiet at the left; the lobby's START, go, at the right for the host
-      ButtonRow {
-        // Join with a code has its own CANCEL, as the board draws it
-        if model.screen != .join { QuietButton("HOME", action: model.home) }
-      } trailing: {
-        if model.screen == .onlineGames {
-          Button("BACK") { model.screen = .onlineEntry }.buttonStyle(WoodButton())
-        } else if model.screen == .onlineEntry, model.update.blocksOnline {
-          UpdateButton(model: model, accent: true)
-        } else if model.screen == .pitch, let online = model.online, online.stage == .lobby,
-          VersionWords.asksToUpdate(online.engineLine)
-        {
-          // this app is the one behind on the pitch, host or not: the way to the newest
-          // (START could not start the match anyway: no engine everyone shares)
-          UpdateButton(model: model, accent: true)
-        } else if model.screen == .pitch, let online = model.online, online.stage == .lobby, !online.observing,
-          online.isHost
-        {
-          LobbyStart(model: model, online: online)
-        }
+      buttons
+    }
+  }
+
+  /// HOME quiet at the left; the lobby's START, go, at the right for the host.
+  private var buttons: some View {
+    ButtonRow {
+      // Join with a code has its own CANCEL, as the board draws it
+      if model.screen != .join { QuietButton("HOME", action: model.home) }
+    } trailing: {
+      if model.screen == .onlineGames {
+        Button("BACK") { model.screen = .onlineEntry }.buttonStyle(WoodButton())
+      } else if model.screen == .onlineEntry, model.update.blocksOnline {
+        UpdateButton(model: model, accent: true)
+      } else if model.screen == .pitch, let online = model.online, online.stage == .lobby,
+        VersionWords.asksToUpdate(online.engineLine)
+      {
+        // this app is the one behind on the pitch, host or not: the way to the newest
+        // (START could not start the match anyway: no engine everyone shares)
+        UpdateButton(model: model, accent: true)
+      } else if model.screen == .pitch, let online = model.online, online.stage == .lobby, !online.observing,
+        online.isHost
+      {
+        LobbyStart(model: model, online: online)
       }
     }
   }
+
   @ViewBuilder private func connection(_ stage: OnlinePitch.Stage) -> some View {
     switch stage {
     case .notFound:
@@ -215,6 +217,32 @@ struct OnlineCards: View {
 /// The lobby (the 1.0 design: the one-line name row; every two to four way option a
 /// segmented bar, five or more a plain button that opens its list). START is the host's,
 /// go, in the card's pinned button row (`LobbyStart`).
+/// Play online's rows: START A PITCH, JOIN WITH A CODE, the pitch display, YOUR ONLINE
+/// GAMES and Playing now. Its own card, and on a wide home (a window at least 1100 by 600)
+/// the right of the two cards at the foot (HomeOnline).
+struct OnlineEntryRows: View {
+  let model: GameModel
+  var body: some View {
+    Text("Play online").cardTitle()
+    Button("START A PITCH") { model.enter(.fresh(), create: true) }.buttonStyle(
+      WoodButton(accent: true))
+    // Join with a code (2.1.2, the Arriving board), under START A PITCH
+    Button(JoinWords.open) { model.openJoinCode() }.buttonStyle(WoodButton())
+    if model.offersDisplay {
+      // the Apple TV's pitch display on a spare iPad (docs/ONLINE.md "An iPad as the pitch display")
+      Button("PITCH DISPLAY") { model.openDisplay() }.buttonStyle(WoodButton())
+        .accessibilityHint(DisplayWords.offer)
+      Text(DisplayWords.offer).fixedSize(horizontal: false, vertical: true)
+    }
+    // Your online games (YourGamesCard.swift), kept on this device
+    Button(OnlineGameWords.button) { model.screen = .onlineGames }.buttonStyle(WoodButton())
+    // Playing now (2.1: the house pitches, Join, Watch; the older Open games list from a
+    // server without them), unless versions.json's `openGames` switch is off (a link or
+    // code still joins and watches)
+    if model.isOn(.openGames) { PlayingNowSection(model: model) }
+  }
+}
+
 struct LobbyCard: View {
   let model: GameModel, online: OnlinePitch
   @State private var copied = false
@@ -222,7 +250,33 @@ struct LobbyCard: View {
   @State private var takingOff: PitchMember?
   /// The player whose sheet is up (2.1.2, the Player board).
   @State private var player: PlayerWho?
+  /// A window at least 1100 by 600: the card is the lobby's own `ColumnsCard`, with these
+  /// buttons at its foot (OnlineCards' row); else its rows go in OnlineCards' card.
+  var columnsButtons: AnyView? = nil
   var body: some View {
+    if let buttons = columnsButtons {
+      // 2.1.2, the Desktop and iPad boards' lobby (the web's `.lobby-cols`): the pitch, its
+      // name, SHARE, You are, Throw, the teams, the hollers and Watching at the left; this
+      // pitch's games, the match's options and About this pitch at the right; the notes
+      // across the foot over START. Each column scrolls on its own, so START is in reach.
+      ColumnsCard(split: .lobby) {
+        main
+      } side: {
+        side(columns: true)
+      } tail: {
+        tail
+      } buttons: {
+        buttons
+      }
+    } else {
+      main
+      side(columns: false)
+      tail
+    }
+  }
+
+  /// The pitch and its people (the web's `.lobby-main`).
+  @ViewBuilder private var main: some View {
     Text("Pitch lobby").cardTitle()
       // a name opens that player's sheet (PlayerSheet.swift)
       .sheet(item: $player) { who in PlayerSheet(who: who, mute: muteHollers(who)) { player = nil } }
@@ -310,9 +364,14 @@ struct LobbyCard: View {
       }
     }
     ForEach(watching) { row($0) }
+  }
+
+  /// This pitch's games, the match's options and About this pitch (the web's
+  /// `.lobby-side`); in columns no rule at the column's head.
+  @ViewBuilder private func side(columns: Bool) -> some View {
     // the pitch's games, from one (2.1.2: THIS PITCH'S GAMES)
     PitchGamesButton(online: online)
-    Rule()
+    if !columns || !online.games.isEmpty { Rule() }
     // Who can join, until About this pitch shows Who can find it (2.1.2, the web's #340)
     if !aboutShown {
     FormRow("Who can join") { full in
@@ -365,6 +424,10 @@ struct LobbyCard: View {
       Rule()
       PitchPlacePanel(model: model, online: online)
     }
+  }
+
+  /// The notes over START (the web's `.lobby-tail`).
+  @ViewBuilder private var tail: some View {
     if let line = online.engineLine, line != online.note { Text(line).font(bodyFont(16, .bold)) }
     if !online.note.isEmpty { Text(online.note).font(bodyFont(16, .bold)) }
     if !online.isHost {
