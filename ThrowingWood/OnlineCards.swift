@@ -52,10 +52,8 @@ struct OnlineCards: View {
         Text("Play online").cardTitle()
         Button("START A PITCH") { model.enter(.fresh(), create: true) }.buttonStyle(
           WoodButton(accent: true))
-        Button("JOIN A PITCH") {
-          model.joinInput = ""
-          model.screen = .join
-        }.buttonStyle(WoodButton())
+        // Join with a code (2.1.2, the Arriving board), under START A PITCH
+        Button(JoinWords.open) { model.openJoinCode() }.buttonStyle(WoodButton())
         if model.offersDisplay {
           // the Apple TV's pitch display on a spare iPad (docs/ONLINE.md "An iPad as the pitch display")
           Button("PITCH DISPLAY") { model.openDisplay() }.buttonStyle(WoodButton())
@@ -71,17 +69,14 @@ struct OnlineCards: View {
       case .onlineGames:
         YourGamesSection(model: model)
       case .join:
-        Text("Join a pitch").cardTitle()
-        TextField("Pitch link or code", text: $model.joinInput)
-          .textFieldStyle(.roundedBorder).textInputAutocapitalization(.never)
-          .autocorrectionDisabled().submitLabel(.go).onSubmit { model.join(model.joinInput) }
-        Button("JOIN") { model.join(model.joinInput) }.buttonStyle(WoodButton(accent: true))
-          .disabled(model.joinInput.isEmpty)
+        JoinCodeRows(model: model)
       case .invalidLink: connection(.notFound)
       default:
         if let online = model.online {
           if online.stage == .lobby && online.observing {
             WatchCard(model: model, online: online)
+          } else if online.stage == .lobby, model.welcomeCode == online.link.code, !online.isHost {
+            WelcomeCard(model: model, online: online)
           } else if online.stage == .lobby {
             LobbyCard(model: model, online: online)
           } else {
@@ -93,7 +88,8 @@ struct OnlineCards: View {
     } buttons: {
       // HOME quiet at the left; the lobby's START, go, at the right for the host
       ButtonRow {
-        QuietButton("HOME", action: model.home)
+        // Join with a code has its own CANCEL, as the board draws it
+        if model.screen != .join { QuietButton("HOME", action: model.home) }
       } trailing: {
         if model.screen == .onlineGames {
           Button("BACK") { model.screen = .onlineEntry }.buttonStyle(WoodButton())
@@ -119,7 +115,8 @@ struct OnlineCards: View {
       // the States board: what happened, and the way on
       Text(TrustWords.noPitchTitle).cardTitle()
       Text(TrustWords.noPitch).fixedSize(horizontal: false, vertical: true)
-      Button("START A PITCH") { model.enter(.fresh(), create: true) }.buttonStyle(WoodButton(accent: true))
+      // JOIN ANOTHER, Join with a code (2.1.2, the web's #342)
+      Button(JoinWords.another) { model.openJoinCode() }.buttonStyle(WoodButton(accent: true))
     case .full:
       Text(TrustWords.fullTitle).cardTitle()
       Text(TrustWords.full).fixedSize(horizontal: false, vertical: true)
