@@ -470,7 +470,15 @@ public enum LobbyEntry: Identifiable, Equatable {
         if let gate = pinGate {
           gate.ask(ask)
         } else {
-          let gate = PinGate(ask)
+          // the refusal's names are someone else's words: shown only where the engine
+          // takes them (a pitch's name by `checkName`, the host's as a player's name),
+          // else the gate's own words ("A pitch with a PIN", "The host")
+          let judged = PinAsk(
+            why: ask.why, retry: ask.retry,
+            name: PitchNaming.passes(controller.engines.newest, ask.name) ? ask.name : nil,
+            scene: ask.scene,
+            host: controller.names.passes(.player, ask.host) ? ask.host : nil)
+          let gate = PinGate(judged)
           gate.onJoin = { [weak self] digits in self?.pitch.joinWithPin(digits) }
           pinGate = gate
         }

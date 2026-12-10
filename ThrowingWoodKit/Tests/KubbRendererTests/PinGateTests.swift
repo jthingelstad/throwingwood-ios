@@ -104,6 +104,29 @@ private func quick() -> PitchClient.Timing {
     #expect(host.pinRowNote == PinWords.rowNoteOff && guest.pinRowNote == nil)
   }
 
+  /// The refusal's names are someone else's words: a name the engine does not take is
+  /// never shown on the gate, which says "the host" instead (Codex on #229).
+  @Test func aNameTheEngineDoesNotTakeIsNotShown() async throws {
+    let fake = FakePitch(code: "k7mpq2rstwxz")
+    let host = try phone(fake, "Member_Host2", name: "Mighty Maple", create: true)
+    defer { host.close() }
+    host.connect()
+    try await soon { host.stage == .lobby && host.isHost }
+    #expect(host.setPin("4071"))
+    try await soon { host.pinOn }
+    // as a build that sent any name would leave it on the pitch
+    let id = host.pitch.you
+    let me = (fake.members[id]?.me ?? []).map { $0.0 == "name" ? ("name", JS.string("visit example dot com")) : $0 }
+    fake.members[id]?.me = me
+    let guest = try phone(fake, "Member_Guest2", name: "Bold Birch", create: false)
+    defer { guest.close() }
+    guest.connect()
+    try await soon { guest.pinGate != nil }
+    let gate = try #require(guest.pinGate)
+    #expect(gate.has == "This pitch has a PIN. Ask the host.")
+    #expect(PinWords.wrong(gate.host) == "That's not the PIN. Check with the host.")
+  }
+
   /// The host's digits go when another member sets a new PIN, and after a reconnect (a
   /// PIN set meanwhile would not be known here); the row then says the pitch has one.
   @Test func theHostsDigitsAreForgottenWhenNotKnownToBeThePitchs() async throws {
