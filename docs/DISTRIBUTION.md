@@ -1,6 +1,6 @@
 # Distribution
 
-## Where it stands (2026-12-06)
+## Where it stands (2026-12-10)
 
 - **App Review: 2.0.0 for all three apps**, each to release on approval. iPhone and iPad
   2.0.0 (564, from `27c4bcc`) was submitted at 9:46 PM Central; Apple TV and Vision Pro
@@ -17,6 +17,20 @@
 - **An App Store build needs `--external` on every platform.** Apple TV and Vision Pro 564
   were uploaded without it, came back `INTERNAL_ONLY` and could not be put on a version,
   hence 565.
+- **TestFlight 3.0.0 build 696 (2026-12-10)**: iPhone and iPad, Apple TV and Vision Pro,
+  from `9dbaf1f`, each uploaded with `scripts/testflight.sh --external` (`--tvos`,
+  `--visionos`) at the owner's word ("Approved: upload Throwing Wood 3.0 from
+  throwingwood-ios main to external TestFlight for iPhone and iPad, Apple TV and Vision Pro,
+  add it to the Beta group and submit it to Beta App Review"); the full suite passed for
+  each. The social release, engine 3.0.2 with 1.13 beside it: making a pitch through its
+  record, your pitches and a pitch's card, Quick Pitch, pull up stakes, typed names,
+  badges from the server, tags with COPY and Find by tag; on Apple TV, Quick Pitches and
+  signing in by a code a phone confirms. Vision Pro has nothing social and takes the
+  engine and fixes. What to Test set (its own words for each platform), added to the Beta
+  group and submitted to Beta App Review with `scripts/asc.swift` at 4:17 PM (iPhone and
+  iPad), 4:29 PM (Apple TV) and 4:50 PM (Vision Pro) Central. The first Vision Pro run
+  stopped on `theComputersThrowIsDrawnOnThePlayersPitch` under load (the flight budget is
+  wall-clock time; the test now gives it more) and uploaded nothing; the rerun passed.
 - **TestFlight 2.1.2 build 675 (2026-12-10)**: iPhone and iPad, Apple TV and Vision Pro,
   from `8fffed3`, each uploaded with `scripts/testflight.sh --external` (`--tvos`,
   `--visionos`) at the owner's word ("Approved: once the iPhone, iPad, Apple TV and Vision
