@@ -86,9 +86,9 @@ public enum PlaceWords {
     ].compactMap { $0 }.joined(separator: " · ")
   }
 
-  public static let title = "This pitch's place"
+  public static let title = "About this pitch"
   public static let lead =
-    "Give this pitch a name and set where it is. Listed, it shows in Pitches near me for anyone nearby."
+    "Give this pitch a name and set where it is. Open, nearby, it shows in Pitches near me for anyone nearby."
   public static let none = "No place yet."
   public static let edit = "SET ITS PLACE"
   public static let save = "SAVE"
@@ -101,10 +101,12 @@ public enum PlaceWords {
   public static let kept = "Its spot is kept to about 1 km. Others see only how far away it is."
   public static let orTown = "Or pick a town"
   public static let townPrompt = "Search for its town"
-  public static let listedLabel = "Pitches near me"
-  public static let listedNote = "Listed pitches show to players nearby. Unlisted is the default."
-  public static let listed = "Listed"
-  public static let unlisted = "Unlisted"
+  // Who can find it (2.1.2, the canvas's Lobby board): one choice in place of Who can
+  // join and Listed
+  public static let visTitle = "Who can find it"
+  public static let visSignIn = "Sign in to put this pitch in Pitches near me."
+  public static let visUnknown = "Couldn't check where this pitch is listed. Try again."
+  public static let visFailed = "Couldn't change who can join. Try again."
   public static let saved = "Saved."
   public static let byCode: [String: String] = [
     "not-maker": "Only the player who made this pitch can set its place.",
@@ -120,10 +122,34 @@ public enum PlaceWords {
   public static func of(_ error: Error) -> String {
     (error as? PitchError).flatMap { byCode[$0.code] } ?? unreachable
   }
-  /// The place's line: "Kelp Cove · Listed", or "No place yet."
-  public static func line(_ place: PitchPlace?) -> String {
-    guard let place else { return none }
-    return [place.name, place.listed ? listed : unlisted].joined(separator: " · ")
+  /// The place's line: its name, or "No place yet." (whether it is listed is Who can
+  /// find it's).
+  public static func line(_ place: PitchPlace?) -> String { place?.name ?? none }
+}
+
+/// Who can find it (2.1.2, the web's #340 `VISIBILITY` and `visibilityOf`; the canvas's
+/// Lobby board, Jamie, 2026-12-09): Invite only (the document invite only, the place
+/// unlisted), Open (the document open, on Playing now; the place unlisted) or Open, nearby
+/// (open, and the place listed for Pitches near me, which only its maker can write).
+public enum PitchVisibility: String, CaseIterable, Sendable {
+  case invite, open, nearby
+  public var words: String {
+    switch self {
+    case .invite: "Invite only"
+    case .open: "Open"
+    case .nearby: "Open, nearby"
+    }
+  }
+  public var note: String {
+    switch self {
+    case .invite: "Only people with the link can join."
+    case .open: "On Playing now: anyone can join."
+    case .nearby: "On Playing now, and in Pitches near me for players nearby: anyone can join."
+    }
+  }
+  /// The choice from both halves: invite only whenever the document is.
+  public static func of(open: Bool, place: PitchPlace?) -> PitchVisibility {
+    !open ? .invite : place?.listed == true ? .nearby : .open
   }
 }
 

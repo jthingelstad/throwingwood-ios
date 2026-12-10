@@ -46,7 +46,8 @@ import Testing
       try await api.setPlace(
         code: "abcdefghjkmn", name: "Kelp Cove", scene: "beach", point: point, listed: true, proof: "abc"))
     #expect(place.mine && place.listed && place.point == point)
-    #expect(PlaceWords.line(place) == "Kelp Cove · Listed")
+    #expect(PlaceWords.line(place) == "Kelp Cove")
+    #expect(PlaceWords.line(nil) == "No place yet.")
     let sent = try fake.body(1)
     #expect(sent["point"]?["lat"]?.double == 44.99 && sent["point"]?["lon"]?.double == -93.27)
     #expect(sent["proof"]?.string == "abc" && sent["listed"]?.bool == true && sent["town"] == nil)
@@ -57,5 +58,21 @@ import Testing
     #expect(asked.queryItems?.map(\.name) == ["lat", "lon"])
     _ = try await api.near(nil)
     #expect(fake.requests[3].url?.query == nil, "no point: the card's city")
+  }
+
+  /// Who can find it (the web's tests/ui/visibility.test.mjs).
+  @Test func whoCanFindIt() throws {
+    #expect(PitchVisibility.allCases.map(\.words) == ["Invite only", "Open", "Open, nearby"])
+    #expect(PlaceWords.visTitle == "Who can find it")
+    let listed = try #require(
+      PitchPlace.read(try JSONNode.parse(#"{"name":"Kelp Cove","listed":true}"#)))
+    let unlisted = try #require(
+      PitchPlace.read(try JSONNode.parse(#"{"name":"Kelp Cove","listed":false}"#)))
+    #expect(PitchVisibility.of(open: false, place: nil) == .invite)
+    // invite only wins over a listing left behind: nobody can join from near me
+    #expect(PitchVisibility.of(open: false, place: listed) == .invite)
+    #expect(PitchVisibility.of(open: true, place: nil) == .open)
+    #expect(PitchVisibility.of(open: true, place: unlisted) == .open)
+    #expect(PitchVisibility.of(open: true, place: listed) == .nearby)
   }
 }
