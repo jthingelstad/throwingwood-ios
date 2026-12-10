@@ -7,7 +7,9 @@ import UIKit
 @MainActor @Observable final class GameModel {
   enum Screen {
     case home, options, practice, match, menu, sheet, onlineEntry, join, pitch, report, invalidLink,
-      reel, share, sealed, settings, howTo, practiceMenu, display, onlineGames
+      reel, share, sealed, settings, howTo, practiceMenu, display, onlineGames,
+      /// 3.0: the making card, before a pitch is made through the api (MakePitch.swift)
+      makePitch
 
     var usesFeedback: Bool {
       switch self {
@@ -303,6 +305,7 @@ import UIKit
   private func scene(on screen: Screen) -> String {
     switch screen {
     case .home, .onlineEntry, .join, .invalidLink, .settings, .onlineGames: return "day"
+    case .makePitch: return SceneID.shown(making?.scene)
     case .options:
       return pitch?.options.takesScene == true ? SceneID.shown(selections["scene"]) : "day"
     case .pitch:
@@ -593,7 +596,7 @@ import UIKit
     if kingWarning != pitch.kingWarning { kingWarning = pitch.kingWarning }
     if revision != pitch.revision { revision = pitch.revision }
   }
-  func enter(_ link: PitchLink, create: Bool, counted: Bool = true) {
+  func enter(_ link: PitchLink, create: Bool, counted: Bool = true, made: PitchMade? = nil, madePin: String? = nil) {
     // a build too old to play online (versions.json's onlinePlay) joins nothing: PLAY
     // ONLINE's card says why, with UPDATE (UpdateCards.swift)
     guard !update.blocksOnline else {
@@ -606,7 +609,7 @@ import UIKit
         url: PitchConfiguration.server(from: settings), link: link, create: create,
         name: name, throw: throwLevel, appVersion: Self.version, api: PitchConfiguration.client,
         identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared,
-        cards: pitchCards)
+        cards: pitchCards, made: made, madePin: madePin)
       if online != nil { leaveOnline() }
       sealed = nil
       pitch.pitchNames = socialOn(.accounts) && socialOn(.names)
@@ -715,6 +718,9 @@ import UIKit
     screen = .join
   }
   var joinReturn = Screen.onlineEntry
+  /// The making card's choices while it is open, and the screen CANCEL goes back to.
+  var making: MakingState?
+  var makingReturn = Screen.onlineEntry
   /// The pitch the welcome is shown for, until JOIN THE GAME (WelcomeCard).
   var welcomeCode: String?
   /// A device that has never thrown (the web's `firstVisit`: no throw of its own kept).

@@ -417,8 +417,11 @@ import KubbEngine
   /// Whether the lobby's engine holds the pitch's own fields (scene, who can join, name)
   /// apart from the game's options (engine 3.0, `pitchFixed`; the web's lobby.js): such a
   /// pitch is made with `setPitch` and they never change after.
-  public func lobbyPitchFixed() -> Bool {
-    (try? Self.pitchCall(lobbyEngine(), "features", [])["pitchFixed"]?.bool) == true
+  public func lobbyPitchFixed() -> Bool { Self.fixesPitch(lobbyEngine()) }
+  /// The engine fixes a pitch's own fields when it is made (3.0, `pitchFixed`): START A
+  /// PITCH then makes it through the api first (the pitch record).
+  public static func fixesPitch(_ engine: Engine) -> Bool {
+    (try? pitchCall(engine, "features", [])["pitchFixed"]?.bool) == true
   }
   /// Whether the lobby's engine gives a person a throw of their own (engine 1.3's
   /// `THROW_LEVELS`): the lobby shows each player's beside the name only then.
@@ -434,10 +437,16 @@ import KubbEngine
   /// document. False when it was not this member's to make.
   /// `name`: the pitch's own name (2.1, `PitchNaming`), spun by its maker from the
   /// scene's words, written with the options.
-  @discardableResult public func prepareLobby(options kept: [String: String], name: String? = nil) async throws -> Bool {
+  /// `made`: a pitch made through the api (3.0, the pitch record): the pitch server wrote
+  /// its lobby from the record, so this writes the game's options and `setPitch` with the
+  /// record's own fields (they match, so nothing is refused `fixed`), into the document it
+  /// finds (the web's pitch.js `made`).
+  @discardableResult public func prepareLobby(
+    options kept: [String: String], name: String? = nil, made: PitchMade? = nil
+  ) async throws -> Bool {
     guard !observing else { return false }
     return try await pitch.update { [self] doc in
-      guard doc == .null, pitch.isHost else { return nil }
+      guard doc == .null || made != nil, pitch.isHost else { return nil }
       let lobby = try pitchCall("lobbyOf", [("doc", .raw(doc))])
       // the throw to go is on by default (the product's call, 2026-11-26): the engine's
       // absent is off, so a new pitch says on unless the host last turned it off
@@ -446,7 +455,8 @@ import KubbEngine
       var taken = try takenOptions(kept)
       // engine 3.0: the scene is the pitch's, written below with setPitch, not an option
       let fixed = lobbyPitchFixed()
-      let scene = fixed ? taken.removeValue(forKey: "scene") : nil
+      let scene = fixed ? (made?.scene ?? taken.removeValue(forKey: "scene")) : nil
+      if fixed { taken["scene"] = nil }
       var out = lobby.raw
       if !taken.isEmpty {
         let set = try Self.pitchCall(
@@ -462,7 +472,8 @@ import KubbEngine
         // `made`): its scene settles the surface, set and wind; each field only when valid
         var fields = [(String, JS)]()
         if let scene { fields.append(("scene", .string(scene))) }
-        if let name { fields.append(("name", .string(name))) }
+        if let open = made?.open { fields.append(("open", .bool(open))) }
+        if let name = made?.name ?? name { fields.append(("name", .string(name))) }
         if !fields.isEmpty {
           let set = try Self.pitchCall(
             lobbyEngine(), "setPitch", [("doc", .raw(out)), ("pitch", .object(fields))])

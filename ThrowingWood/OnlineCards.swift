@@ -179,6 +179,17 @@ struct OnlineCards: View {
         Button(TrustWords.newMatch) { model.runOnline { try await online.rematch() } }
           .buttonStyle(WoodButton(accent: true))
       }
+    case .faded(let name, let scene):
+      // 3.0 (PROTOCOL.md 4d): pulled up, or long unplayed; its games are kept
+      if let scene, let row = model.offline?.options.cardRows([:]).first(where: { $0.id == "scene" }),
+        let scenery = model.offline?.scene.scenery
+      {
+        ScenePlate(scenery: scenery, id: scene, name: row.choices.first { $0.first == scene }?.last ?? scene)
+      }
+      if let name { Text(name).labelStyle() }
+      Text(FadedWords.title).cardTitle()
+      Text(FadedWords.text).fixedSize(horizontal: false, vertical: true)
+      Button("START A PITCH") { model.startPitch() }.buttonStyle(WoodButton(accent: true))
     case .namesRefused:
       // a match holding a name the game did not make (a forged start): not shown
       if let online = model.online { Text("PITCH \(online.link.code)").labelStyle() }
@@ -224,7 +235,7 @@ struct OnlineEntryRows: View {
   let model: GameModel
   var body: some View {
     Text("Play online").cardTitle()
-    Button("START A PITCH") { model.enter(.fresh(), create: true) }.buttonStyle(
+    Button("START A PITCH") { model.startPitch() }.buttonStyle(
       WoodButton(accent: true))
     // Join with a code (2.1.2, the Arriving board), under START A PITCH
     Button(JoinWords.open) { model.openJoinCode() }.buttonStyle(WoodButton())
@@ -375,7 +386,8 @@ struct LobbyCard: View {
     // Who can join, until About this pitch shows Who can find it (2.1.2, the web's #340)
     if !aboutShown {
     FormRow("Who can join") { full in
-      if online.isHost, online.houseLevel == nil {
+      // 3.0: who can join is the pitch's, fixed when it was made
+      if online.isHost, online.houseLevel == nil, !online.pitchFixed {
         Segmented(
           label: "Who can join", choices: [(false, "Invite only"), (true, "Open")],
           value: Binding(
@@ -402,7 +414,7 @@ struct LobbyCard: View {
         Text(option.label).labelStyle().accessibilityHidden(true)
         SceneChoice(
           scenery: online.board.scene.scenery, row: option, value: pick,
-          canChange: online.isHost && online.houseLevel == nil)
+          canChange: online.isHost && online.houseLevel == nil && !online.pitchFixed)
       } else if option.id == "computer", let form = online.computerRow {
         ComputerRow(model: model, online: online, option: option, form: form).hairlineRow()
       } else {

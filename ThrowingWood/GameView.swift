@@ -128,6 +128,8 @@ struct GameView: View {
                 PinGateCard(model: model, gate: gate, watch: model.pinGateWatch)
               }
             case .onlineEntry, .join, .pitch, .invalidLink, .onlineGames: OnlineCards(model: model)
+            case .makePitch:
+              if let making = model.making { MakePitchCard(model: model, state: making) }
             case .report:
               if let report = model.report {
                 ReportCard(model: model, report: report, kind: reviewReportKind)

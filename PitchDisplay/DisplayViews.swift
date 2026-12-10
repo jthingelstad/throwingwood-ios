@@ -70,6 +70,7 @@ import SwiftUI
     case .update: updatePitch
     case .sealed: "This link holds a recorded match."
     case .namesRefused: "Cannot show this match."
+    case .faded: FadedWords.title
     case .sceneUnavailable(let scene): "This pitch uses a scene this \(DisplayDevice.word) cannot draw (\(scene))."
     case .outOfStep: game.outOfStepLine
     case .lobby, .match: ""

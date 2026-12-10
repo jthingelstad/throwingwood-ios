@@ -1,0 +1,185 @@
+import Foundation
+
+/// The pitch record (Throwing Wood 3.0; the web's backend/api/API.md "The pitch record",
+/// src/net/finding.js and src/net/pitch.js): a pitch is made before anyone joins it, by
+/// the api (`POST pitches`), which answers its code. Its name, scene, who can find it and
+/// its PIN are fixed when it is made (Jamie, 2026-12-10: "The pitch is the scene, its
+/// mode, a possible PIN code. Those are not changeable."); the game's options stay the
+/// host's. A signed-in maker makes a lasting pitch; a guest a Quick Pitch: Invite only,
+/// no place, no PIN, never listed, ending a day after everyone leaves.
+public struct PitchRecord: Equatable, Sendable, Identifiable {
+  public let code: String
+  public let name: String?
+  public let scene: String?
+  /// Who can find it, or nil for a place from before 3.0 that is not listed.
+  public let mode: PitchVisibility?
+  /// What the pitch server writes into the game document (nil: leave it).
+  public let open: Bool?
+  public let quick, listed, pin, mine: Bool
+  /// The four digits, for the owner's session only.
+  public let pinCode: String?
+  /// Where it is, for the owner's session only.
+  public let point: PitchPoint?
+  /// Epoch ms: made, the last game's end, faded (nil while it has not).
+  public let made, last, faded: Int?
+  /// The games played there, and the signed-in players who play there.
+  public let games, regulars: Int
+  /// `account/pitches` only: the account plays on it, follows it, and its own games there.
+  public let played, followed: Bool
+  public let plays: Int
+  /// `GET pitch/<code>` only: the regulars its card names, most games first.
+  public let players: [Player]
+  public var id: String { code }
+
+  public struct Player: Equatable, Sendable {
+    public let name: String
+    public let king: String?
+    public let games: Int
+  }
+
+  public static func read(_ node: JSONNode?) -> PitchRecord? {
+    guard let node, node.kind == .object, let code = node["code"]?.string, OpenGames.isCode(code) else { return nil }
+    let text = { (k: String) -> String? in node[k]?.string.flatMap { $0.isEmpty ? nil : $0 } }
+    let flag = { (k: String) -> Bool in node[k]?.bool == true }
+    let ms = { (k: String) -> Int? in node[k]?.int ?? node[k]?.double.map { Int($0) } }
+    let pinCode = text("pinCode").flatMap { PinWords.isPin($0) ? $0 : nil }
+    return PitchRecord(
+      code: code, name: text("name"), scene: text("scene"), mode: text("mode").flatMap(PitchVisibility.init(rawValue:)),
+      open: node["open"]?.bool, quick: flag("quick"), listed: flag("listed"), pin: flag("pin"), mine: flag("mine"),
+      pinCode: pinCode, point: PitchPoint.read(node["point"]), made: ms("made"), last: ms("last"), faded: ms("faded"),
+      games: max(0, node["games"]?.int ?? 0), regulars: max(0, node["regulars"]?.int ?? 0),
+      played: flag("played"), followed: flag("followed"), plays: max(0, node["plays"]?.int ?? 0),
+      players: (node["players"]?.items ?? []).prefix(12).compactMap { p in
+        guard p.kind == .object, let name = p["name"]?.string, !name.isEmpty else { return nil }
+        return Player(name: name, king: p["king"]?.string, games: max(0, p["games"]?.int ?? 0))
+      })
+  }
+}
+
+/// A pitch made through the api, as its maker's client writes it into the lobby on its
+/// first join (the web's pitch.js `madeWith`): the record's scene, who can join and name.
+public struct PitchMade: Equatable, Sendable {
+  public let scene: String
+  public let open: Bool
+  public let name: String?
+  public init(scene: String, open: Bool, name: String?) { (self.scene, self.open, self.name) = (scene, open, name) }
+  /// From the record, the maker's choices standing in for what it lacks.
+  public init(record: PitchRecord, making: PitchMaking) {
+    self.init(
+      scene: record.scene ?? making.scene, open: record.open ?? (making.mode != .invite),
+      name: record.name ?? making.name)
+  }
+}
+
+/// What MAKE THE PITCH sends (`POST pitches`, the web's `pitchBody`): a Quick Pitch is its
+/// name and scene alone; a lasting one its mode, a point only when nearby, a PIN only when
+/// given.
+public struct PitchMaking: Equatable, Sendable {
+  public var name: String?
+  public var scene: String
+  public var mode: PitchVisibility
+  public var pin: String?
+  public var point: PitchPoint?
+  public var quick: Bool
+  public init(
+    name: String?, scene: String, mode: PitchVisibility = .invite, pin: String? = nil, point: PitchPoint? = nil,
+    quick: Bool = false
+  ) {
+    (self.name, self.scene, self.mode, self.pin, self.point, self.quick) = (name, scene, mode, pin, point, quick)
+  }
+  public var body: JS {
+    var fields: [(String, JS)] = [("name", name.map(JS.string) ?? .null), ("scene", .string(scene))]
+    if quick { return .object(fields + [("quick", .bool(true))]) }
+    fields.append(("mode", .string(mode.rawValue)))
+    if mode == .nearby, let point { fields.append(("point", point.json)) }
+    if let pin, PinWords.isPin(pin) { fields.append(("pin", .string(pin))) }
+    return .object(fields)
+  }
+}
+
+extension AccountAPI {
+  /// `POST pitches`: the new pitch's record, its `code` the api's.
+  public func makePitch(_ making: PitchMaking) async throws -> PitchRecord {
+    let reply: JSONNode
+    do {
+      reply = try await send("pitches", method: "POST", body: making.body)
+    } catch {
+      throw MakeWords.error(error)
+    }
+    guard let record = PitchRecord.read(reply["pitch"]) else { throw PitchError("make-failed") }
+    return record
+  }
+  /// `GET pitch/<code>`: the record, or nil when the code has none (a pitch from before
+  /// 3.0; a 404 is read by its status alone).
+  public func pitchRecord(code: String) async throws -> PitchRecord? {
+    guard OpenGames.isCode(code) else { return nil }
+    do {
+      return PitchRecord.read(try await send("pitch/\(code)", notFound: "no-pitch")["pitch"])
+    } catch let error as PitchError where error.code == "no-pitch" {
+      return nil
+    }
+  }
+  /// `GET account/pitches`: the pitches the player made, plays on and follows, the most
+  /// recent game first.
+  public func accountPitches() async throws -> [PitchRecord] {
+    (try await send("account/pitches")["pitches"]?.items ?? []).compactMap(PitchRecord.read)
+  }
+  /// `DELETE pitch/<code>`: the owner pulls up stakes; the pitch fades at once and its
+  /// games stay.
+  public func pullUpStakes(code: String) async throws {
+    guard OpenGames.isCode(code) else { throw PitchError("bad-pitch") }
+    try await send("pitch/\(code)", method: "DELETE")
+  }
+}
+
+/// The making card's words (the web's src/ui/make-pitch.js `MAKE_WORDS`), word for word.
+public enum MakeWords {
+  public static let kicker = "NEW PITCH"
+  public static let title = "Make your pitch"
+  public static let lead = "Pick these once. They stay with the pitch. The game's options are in the lobby."
+  public static let scene = "Scene"
+  public static let name = "Name"
+  public static let mode = "Who can find it"
+  public static let pin = "PIN to get in"
+  public static let shuffle = "SHUFFLE"
+  public static let pinNote =
+    "Leave it empty and anyone with the link gets in. With four numbers here, anyone new needs the link and the PIN."
+  public static let badPin = "A PIN is four numbers. Or leave it empty."
+  public static let make = "MAKE THE PITCH"
+  public static let making = "MAKING…"
+  public static let cancel = "CANCEL"
+  public static let failed = "Could not reach the server. Check the connection and try again."
+  public static let quick = "Quick Pitch"
+  public static let quickNote =
+    "For the friends you send the link to. It ends a day after everyone leaves. Sign in to make a pitch that lasts: open to others, nearby, or with a PIN."
+  public static let signIn = "SIGN IN"
+  public static let notSignedIn = "Not signed in. You can still start a Quick Pitch."
+  /// The api's answers to MAKE THE PITCH the card says itself.
+  public static let errors: [String: String] = [
+    "make-signed-out": "You were signed out. Sign in again to make this pitch.",
+    "make-failed": "Couldn't make the pitch. Try again.",
+    "bad-pin": "A PIN is four numbers. Or leave it empty.",
+    "slow-down": "Lots of new pitches from here just now. Wait a while and try again.",
+  ]
+  /// The web's `makeError`: the api's refusal as the card's own code.
+  public static func error(_ error: Error) -> PitchError {
+    let code = (error as? PitchError)?.code
+    switch code {
+    case "bad-name", "bad-point", "slow-down", "bad-pin": return PitchError(code!)
+    case "signed-out": return PitchError("make-signed-out")
+    default: return PitchError("make-failed")
+    }
+  }
+  /// What the card says for a failed MAKE THE PITCH.
+  public static func said(_ error: Error) -> String {
+    let code = (error as? PitchError)?.code ?? ""
+    return errors[code] ?? PlaceWords.byCode[code] ?? failed
+  }
+}
+
+/// A faded pitch's card (PROTOCOL.md 4d; the web's `FADED_WORDS`).
+public enum FadedWords {
+  public static let title = "This pitch has faded."
+  public static let text =
+    "Nobody has played here in a long time. Its games are kept, but no new game starts here. Start a pitch of your own."
+}

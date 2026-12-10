@@ -132,6 +132,9 @@ public enum LobbyEntry: Identifiable, Equatable {
     /// Nothing more is sent for it; the card says why (`outOfStepLine`) and offers HOME,
     /// and the host a new match (`rematch`).
     case outOfStep
+    /// 3.0 (PROTOCOL.md 4d): the pitch has faded (pulled up, or long unplayed): its name
+    /// and scene when the engine takes them, FadedWords, and no new game.
+    case faded(name: String?, scene: String?)
   }
   public enum VersionCard: String { case newer, older }
   public let controller: PitchController
@@ -232,7 +235,15 @@ public enum LobbyEntry: Identifiable, Equatable {
   private var pinDigits: String?
   /// The host's own digits as the lobby shows them: only once the pitch says it has a
   /// PIN (a set it refused shows none).
-  public var shownPinDigits: String? { pinOn ? pinDigits : nil }
+  public var shownPinDigits: String? { pinOn ? (pinDigits ?? madePin) : nil }
+  /// A pitch this device made through the api (3.0, the pitch record): the record's
+  /// scene, who can join and name, written with the game's options on the first join,
+  /// and its PIN, carried on every join and shown here with SHOW (the web's `madePin`).
+  public let made: PitchMade?
+  private var madePin: String?
+  /// The pitch's own fields (scene, who can join, name, PIN) are fixed when it is made
+  /// (engine 3.0, `pitch.features().pitchFixed`): the lobby shows them and changes none.
+  public var pitchFixed: Bool { controller.lobbyPitchFixed() }
   /// The arriving card at a pitch with a PIN, while it stands (`PinGate`): from the
   /// pitch's first `pin` refusal until a join is taken; nil once a later refusal (full,
   /// no pitch) or anything else ends the pitch.
@@ -241,6 +252,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// revision 3 only, never on a house pitch or for a watcher.
   public var pinRowNote: String? {
     guard pitch.speaksCards || pinReviewed, houseLevel == nil, !observing else { return nil }
+    if pitchFixed { return PinWords.fixedRowNote(host: isHost, on: pinOn, mine: shownPinDigits) }
     return PinWords.rowNote(host: isHost, on: pinOn, mine: shownPinDigits)
   }
   /// This member was ever joined on this pitch (a later `open` is a reconnect).
@@ -334,6 +346,9 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// The lobby options this device last picked as a host, for the next pitch it hosts
   /// (the web's `pitchOptions`): `[key: value]`, each set as it is picked.
   static let hostOptionsKey = "pitch.hostOptions"
+  /// The scene this host picked last (the making card starts on it), and keeping a new one.
+  public static func lastScene(_ defaults: UserDefaults = .standard) -> String? { keptOptions(defaults)["scene"] }
+  public static func keepScene(_ scene: String, _ defaults: UserDefaults = .standard) { keep("scene", scene, in: defaults) }
   /// Before 0.5 only the scene was kept, here (read once into `hostOptionsKey`).
   static let hostSceneKey = "pitch.hostScene"
   /// The kept host options. A kept scene is put on a new pitch only when it is one of
@@ -369,9 +384,11 @@ public enum LobbyEntry: Identifiable, Equatable {
     timing: PitchClient.Timing = .init(), defaults: UserDefaults = .standard,
     api: PitchAPI? = nil, identities: (any PitchIdentityStore)? = nil, reveals: (any PitchRevealStore)? = nil,
     factory: PitchClient.Factory? = nil, catalog: EngineCatalog = .bundled,
-    cards: PitchCards? = nil
+    cards: PitchCards? = nil, made: PitchMade? = nil, madePin: String? = nil
   ) throws {
     self.link = link
+    self.made = made
+    self.madePin = made != nil && PinWords.isPin(madePin ?? "") ? madePin : nil
     self.api = api
     self.defaults = defaults
     self.create = create
@@ -409,6 +426,8 @@ public enum LobbyEntry: Identifiable, Equatable {
         }
       }
     }
+    // the maker's PIN, carried from the first join (PROTOCOL.md 4d)
+    client.carryPin(self.madePin)
     controller = try PitchController(pitch: client, engines: engines)
     // (engine 1.7.0) the pitch's engine computes throws a slice a frame, pumped by `tick`
     controller.slicing = true
@@ -503,7 +522,10 @@ public enum LobbyEntry: Identifiable, Equatable {
         pinOn = on
         // the digits this device set go once the pitch has none, or another member (a
         // host after this one) set a new PIN
-        if !on || (by != nil && by != pitch.you) { pinDigits = nil }
+        if !on || (by != nil && by != pitch.you) {
+          pinDigits = nil
+          madePin = nil
+        }
       case .pinAsk(let ask):
         // the pitch wants its PIN before it makes this member: the gate (no timeout to
         // "Cannot reach the server" while it stands; the socket is open)
@@ -566,7 +588,19 @@ public enum LobbyEntry: Identifiable, Equatable {
         }
       case .state:
         aims.reset()
-        if pitch.version == 0 && pitch.isHost && pitch.document == .null {
+        if let made, create, firstJoin, pitch.isHost, !observing {
+          // made through the api: the pitch server wrote its lobby from the record; the
+          // maker writes the game's options and the record's own fields (the web's
+          // `madeWith`), so nothing is refused `fixed`
+          Task { [weak self] in
+            guard let self else { return }
+            do {
+              var kept = Self.keptOptions(defaults)
+              kept["games"] = nil
+              try await controller.prepareLobby(options: kept, made: made)
+            } catch { if !ended && !suspended { note = "Could not prepare the lobby." } }
+          }
+        } else if pitch.version == 0 && pitch.isHost && pitch.document == .null {
           if observing {
             noGame()
             changed?()
@@ -603,7 +637,7 @@ public enum LobbyEntry: Identifiable, Equatable {
         switch m["t"]?.string {
         case "error" where m["re"]?.string == "join":
           // a join refused for good after the PIN: its card, not the gate
-          if ["full", "no-pitch", "bad-member", "bad-role", "already-joined", "update"].contains(m["code"]?.string ?? "") {
+          if ["full", "no-pitch", "bad-member", "bad-role", "already-joined", "update", "faded"].contains(m["code"]?.string ?? "") {
             closePinGate()
           }
           switch m["code"]?.string {
@@ -613,6 +647,12 @@ public enum LobbyEntry: Identifiable, Equatable {
           case "bad-member", "bad-role", "already-joined": finish(.notFound)
           case "bad-message": stage = .unreachable
           case "update": finish(.update)
+          case "faded":
+            // someone else's words: the name only where the engine takes it
+            let said = pitch.faded
+            let name = said?.name.flatMap { PitchNaming.passes(controller.engines.newest, $0) ? $0 : nil }
+            let scene = said?.scene.flatMap { s in SceneID.catalogue.contains { $0.id == s } ? s : nil }
+            finish(.faded(name: name, scene: scene))
           default: break  // refused for now: the client tries again
           }
         case "error" where m["re"]?.string == "cast" && m["code"]?.string == "observer":
@@ -719,7 +759,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     }
     isOpen = l["open"]?.bool == true
     pitchName = reviewedName ?? (pitchNames ? PitchNaming.shown(controller.engines.newest, doc: doc) : nil)
-    canSpinName = pitchNames && isHost && !observing && houseLevel == nil
+    canSpinName = pitchNames && isHost && !observing && houseLevel == nil && !pitchFixed
     // every option, the engine's own (computer, scene) too, on the engine the next
     // match would run on (PitchController.roomOptions)
     options = try controller.roomOptions(pitch.document)
@@ -857,6 +897,8 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// the digits kept in memory to show here. Never on a house pitch or revision 2.
   @discardableResult public func setPin(_ digits: String?) -> Bool {
     guard isHost, !observing, houseLevel == nil else { return false }
+    // 3.0: the PIN is the record's, fixed when the pitch was made (PROTOCOL.md 4d)
+    guard !pitchFixed else { return false }
     guard pitch.setPin(digits) else { return false }
     pinDigits = digits
     changed?()

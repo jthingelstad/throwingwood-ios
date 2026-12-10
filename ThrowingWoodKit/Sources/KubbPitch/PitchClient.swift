@@ -31,7 +31,7 @@ import Foundation
   /// `update` (2026-12-01, PROTOCOL.md section 12 item 12): the pitch takes a newer
   /// revision than this build speaks; never joined again ("Update to play online").
   static let final: Set<String> = [
-    "full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message", "bad-key", "update",
+    "full", "no-pitch", "bad-member", "bad-role", "already-joined", "bad-message", "bad-key", "update", "faded",
   ]
   /// The protocol revision this client speaks (PROTOCOL.md section 3a): every `join` says it.
   public static let revision = 2
@@ -62,6 +62,17 @@ import Foundation
   private var pinJoins = 0
   /// The last refusal for the PIN, until a join is taken (the gate's state).
   public private(set) var pinAsked: PinAsk?
+  /// A join refused `faded` (3.0, PROTOCOL.md 4d): the pitch's name and scene, for the
+  /// card that says so. Nil otherwise.
+  public private(set) var faded: (name: String?, scene: String?)?
+
+  /// The PIN of a pitch this player made (3.0, PROTOCOL.md 4d "The PIN is the record's":
+  /// the maker's own client carries it like anyone new), carried from the first join.
+  /// Memory only. Nothing on revision 2.
+  public func carryPin(_ digits: String?) {
+    guard speaksCards, let digits, PinWords.isPin(digits) else { return }
+    pin = digits
+  }
   /// A member id the pitch takes: 8 to 40 of `A-Z a-z 0-9 _ -`.
   nonisolated public static func validMember(_ id: String) -> Bool {
     id.range(of: "^[A-Za-z0-9_-]{8,40}$", options: .regularExpression) != nil
@@ -634,6 +645,10 @@ import Foundation
         pinAsked = ask
         emit(.pinAsk(ask))
         return
+      }
+      if error.code == "faded" && !joined {
+        let pitch = msg["pitch"].flatMap { $0.kind == .object ? $0 : nil }
+        faded = (pitch?["name"]?.string, pitch?["scene"]?.string)
       }
       if error.code == "replaced" {
         if msg["why"]?.string == "kicked" { kicked = true }

@@ -47,7 +47,8 @@ struct PitchPlacePanel: View {
       WatchPitchButton(model: model, code: code)
       if editing {
         editor
-      } else if signedIn {
+      } else if signedIn, !online.pitchFixed {
+        // 3.0: a pitch's place is its record's, set when it was made
         Button(PlaceWords.edit) { edit() }.buttonStyle(WoodButton())
       }
       if !said.isEmpty { Text(said).font(bodyFont(15, .bold)).fixedSize(horizontal: false, vertical: true) }
@@ -60,7 +61,8 @@ struct PitchPlacePanel: View {
   @ViewBuilder private var visibility: some View {
     let value = PitchVisibility.of(open: online.isOpen, place: place)
     FormRow(PlaceWords.visTitle) { full in
-      if online.isHost {
+      // 3.0: who can find it is the pitch's, fixed when it was made
+      if online.isHost, !online.pitchFixed {
         Segmented(
           label: PlaceWords.visTitle, choices: PitchVisibility.allCases.map { ($0, $0.words) },
           value: Binding(get: { value }, set: { v in queue { await pick(v) } }), full: full)

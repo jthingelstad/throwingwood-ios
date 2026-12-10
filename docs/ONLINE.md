@@ -1,6 +1,7 @@
 # A pitch is a link
 
-Home → Play online → Start a pitch makes a random code. The lobby displays the
+Home → Play online → Start a pitch makes a random code (from 3.0, the api makes it:
+"Making a pitch" below). The lobby displays the
 canonical HTTPS link, Copy and the system share sheet. JOIN WITH A CODE accepts
 the same link or its code. Both paths pass a PitchLink to the same entry point.
 A pitch link (`https://play.throwingwood.com/p/<code>`, the game's host since the owner's
@@ -1158,6 +1159,33 @@ would otherwise come back as a host that never acts, and the pitch would stall
   shows it), and shown only when the newest engine's `pitch.checkName` takes it. The
   host's SPIN AGAIN (SPIN A NAME on a pitch made before) turns both words and says
   "This pitch is Kelp Cove." once to VoiceOver. A house pitch is never renamed.
+
+## Making a pitch (3.0, the pitch record)
+
+3.0 (the web's src/ui/make-pitch.js and pitch.js `showRecordCard`; backend/api/API.md "The
+pitch record"; PROTOCOL.md 4d): a pitch is made before anyone joins it. While accounts and
+`social.pitches` are on and the newest engine fixes a pitch's own fields
+(`pitch.features().pitchFixed`, `PitchController.fixesPitch`), START A PITCH opens the
+making card (`MakePitchCard`, `GameModel.startPitch`; its words are `MakeWords`, the web's):
+NEW PITCH, "Make your pitch", the scene tiles in their groups, the name spun from the scene's
+words with SHUFFLE, **Who can find it** (Invite only, Open, Open, nearby; nearby asks where:
+USE MY LOCATION or a town), an optional four-number PIN, then MAKE THE PITCH (MAKING…) and
+CANCEL. A guest gets the Quick Pitch instead of Who can find it and the PIN: Invite only, no
+place, no PIN, never listed, ending a day after everyone leaves, with SIGN IN for a lasting
+one. MAKE THE PITCH sends `POST pitches` (`PitchMaking`, the web's `pitchBody`), takes the
+api's code and joins it as its maker (`OnlinePitch(made:madePin:)`): the record's PIN goes
+on every join (`PitchClient.carryPin`), and the first write is the game's options with
+`setPitch` of the record's scene, who can join and name, the same fields the pitch server
+wrote, so nothing is refused `fixed`. A refusal is said on the card (`MakeWords.said`, the
+web's `makeError`). The scene picked is kept for the next card.
+
+On such a pitch the lobby changes none of its own fields, for anyone: the scene plate has no
+CHANGE, Who can join and Who can find it are words, there is no SET ITS PLACE or SPIN AGAIN,
+and the PIN row is None or •••• with SHOW / HIDE only on the device that made it
+(`PinWords.fixedRowNote`). A pitch on the 1.13 engine keeps the 2.1 lobby. A join refused
+`faded` (pulled up, or long unplayed) ends on its own card, `Stage.faded` with the pitch's
+name and scene where the engine takes them, `FadedWords` and START A PITCH. The pitch
+display (`PitchDisplay`) still starts its pitch the 2.1 way; it moves with the Apple TV app.
 
 ## The PIN
 

@@ -164,6 +164,9 @@ import Foundation
   /// The PIN (PROTOCOL.md section 4c; the Worker's `PITCH_PIN` switch, on here): the
   /// pitch's PIN (a real pitch keeps only a salted hash), wrong tries from this one place,
   /// and when a place that tried five times may try again.
+  /// 3.0 (PROTOCOL.md 4d): a faded pitch refuses every revision 3 join `faded`, with its
+  /// name and scene.
+  var faded: (name: String, scene: String)?
   var pinSwitch = true
   var pin: String?
   var pinTries = 0
@@ -444,6 +447,14 @@ import Foundation
         ]))
     }
     if refuseKeys { return error(link, "bad-key", re: "join", id: nil) }
+    if let faded, rev >= 3 {
+      return link.push(
+        .object([
+          ("t", .string("error")), ("code", .string("faded")), ("message", .string("This pitch has faded.")),
+          ("re", .string("join")),
+          ("pitch", .object([("name", .string(faded.name)), ("scene", .string(faded.scene))])),
+        ]))
+    }
     if kicked.contains(id) {
       return link.push(.object([("t", .string("error")), ("code", .string("replaced")), ("message", .string("replaced")), ("re", .string("join")), ("why", .string("kicked"))]))
     }
