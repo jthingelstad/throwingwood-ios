@@ -41,6 +41,8 @@ struct PitchPlacePanel: View {
       Text(PlaceWords.title).labelStyle()
       Text(PlaceWords.line(place)).font(bodyFont(16, .semibold))
       visibility
+      // the PIN, under Who can find it (2.1.2, the web's pin.js): the host's to set
+      PinRow(model: model, online: online)
       // FOLLOW (PushAlerts.swift): signed in only
       WatchPitchButton(model: model, code: code)
       if editing {

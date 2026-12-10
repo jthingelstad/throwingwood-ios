@@ -375,6 +375,10 @@ import UIKit
     namePicker = picker
     perform {
       #if targetEnvironment(simulator)
+        if let mode = ProcessInfo.processInfo.environment["PIN_REVIEW"], mode != "host" {
+          beginPinReview(mode)
+          return
+        }
         if let mode = ProcessInfo.processInfo.environment["ONLINE_REVIEW"] {
           beginReview(mode)
           return
@@ -582,6 +586,10 @@ import UIKit
       sealed = nil
       pitch.pitchNames = socialOn(.accounts) && socialOn(.names)
       #if targetEnvironment(simulator)
+        // the host's PIN row with its digits (PIN_REVIEW=host beside ONLINE_REVIEW=host)
+        if ProcessInfo.processInfo.environment["PIN_REVIEW"] == "host" { pitch.reviewPin("4071") }
+      #endif
+      #if targetEnvironment(simulator)
         // the review pictures' games: tonight's three, a streak, and an evening before
         if ProcessInfo.processInfo.environment["GAMES_REVIEW"] != nil {
           let now = Int(Date().timeIntervalSince1970 * 1000), min = 60_000
@@ -710,6 +718,25 @@ import UIKit
     join(link)
     return true
   }
+  /// The card a pitch with a PIN shows someone new (PinViews.swift), while it asks.
+  var pinGate: PinGate? {
+    #if targetEnvironment(simulator)
+      if let reviewPinGate { return reviewPinGate }
+    #endif
+    return online?.pinGate
+  }
+  /// JUST WATCH on it: to watch instead (asked for the PIN too); not for a watcher.
+  var pinGateWatch: (() -> Void)? {
+    #if targetEnvironment(simulator)
+      if reviewPinGate != nil { return {} }
+    #endif
+    guard let online, !online.observing else { return nil }
+    return { [weak self] in self?.enter(online.link.observing(true), create: false) }
+  }
+  #if targetEnvironment(simulator)
+    /// PIN_REVIEW's gate, with invented names and no pitch behind it (OnlineCards.swift).
+    var reviewPinGate: PinGate?
+  #endif
   func leaveOnline() {
     guard let online else { return }
     online.changed = nil
@@ -753,6 +780,9 @@ import UIKit
 
   func home() {
     feedback.silence()
+    #if targetEnvironment(simulator)
+      reviewPinGate = nil
+    #endif
     if sealed != nil {
       // the solo match behind it, if any, stays as it was
       sealed = nil
