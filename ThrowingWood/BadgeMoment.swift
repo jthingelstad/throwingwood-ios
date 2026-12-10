@@ -6,12 +6,16 @@ import SwiftUI
 
 // The badge moment (Throwing Wood 2.1; the plan's "The badge moment at the end of a
 // match", Jamie, 2026-12-08), the web's src/ui/badge-moment.js and src/game/badge-flow.js:
-// after the winner is shown, each player's card turns over in turn, yours first, and the
-// badges this match made new flip in on it, "Triple, Club". Bots sit out. A guest's card
-// shows what the match would have given them, faded; on your own, "Sign in to keep these"
-// opens the sign-in sheet and keeps the match (a pitch's by claiming its seat, a solo
-// match by sending it with the session). One tap skips; the winner card's go is always one
-// tap away; a match with nothing new never shows it.
+// at a match's end, before the winner card (2.1.2, the MatchEnd board: the web's
+// `momentThenWinner`), each player's card turns over in turn, yours first, and the badges
+// this match made new flip in on it, "Triple, Club". Bots sit out. It waits for a tap:
+// NEXT (the one go button) goes to the next card and then the winner card, SKIP straight
+// to it; nothing moves on by itself. The winner card shows at once when the match made
+// nothing new or the facts failed, and after 8 s when they are slow (a moment ready later
+// is not shown). Another guest's card shows what the match would have given them, faded;
+// your own guest card is plain, with "Sign in to keep these" across it, which opens the
+// sign-in sheet and keeps the match (a pitch's by claiming its seat, a solo match by
+// sending it with the session).
 //
 // Shown only while versions.json's `social` names `accounts` and `badges`, for a match on an
 // engine with badges (2.1 and later), never for a Kid match, a sealed pitch or a watcher.
@@ -38,9 +42,6 @@ extension GameModel {
   /// `socialOn("accounts")`).
   var badgesShown: Bool { socialOn(.accounts) && socialOn(.badges) }
 
-  /// The winner card appeared: work out the moment for the match on it, once a match, and
-  /// show it over the card when there is something new. A signed-in player's solo match is
-  /// sent with the session first (`POST game`), so it earns Throws and Matches.
   /// A signed-in player's finished online match watches the pitch for them (API.md
   /// "Watching on its own", not a house pitch): alerts are asked for here, never at launch
   /// (iOS shows its question only the first time; after that this just asks for the token).
@@ -51,19 +52,52 @@ extension GameModel {
     Task { await PushAlerts.shared.ask() }
   }
 
-  func startBadgeMoment() {
-    guard badgesShown, sealed == nil, pitch?.need?.kid != true, pitch?.need?.kind == "over" else { return }
-    if let online {
-      startPitchMoment(online)
-    } else {
-      startSoloMoment()
+  /// How long the winner card waits for slow facts (the web's MOMENT_WAIT_MS).
+  static let momentWait = Duration.seconds(8)
+
+  /// The match is over (the winner is known): the badge moment first, then the winner card
+  /// (the MatchEnd board, the web's `momentThenWinner`). The winner card is held while the
+  /// moment is worked out, once a match, and shows when it closes, at once when nothing is
+  /// new or anything failed, and after 8 s when the facts are slow. A signed-in player's
+  /// solo match is sent with the session first (`POST game`), so it earns Throws and Matches.
+  func matchEnded() {
+    countMatchFinished()
+    if let w = pitch?.need?.winner?.winner { endOnlineGame(winner: w) }
+    guard let key = startBadgeMoment() else { return }
+    winnerHold = key
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(for: Self.momentWait)
+      self?.releaseWinner(key)
     }
   }
 
-  private func startSoloMoment() {
+  /// The match moved on under the moment (a new match, the lobby): it goes quietly, with
+  /// no winner card after.
+  func dropMoment() {
+    badgeMoment = nil
+    winnerHold = nil
+  }
+
+  /// The winner card of match `key`, unless its moment is on the screen.
+  private func releaseWinner(_ key: String) {
+    guard winnerHold == key, badgeMoment?.key != key else { return }
+    winnerHold = nil
+  }
+
+  /// Starts working the moment out; its key, or nil when there is none to wait for.
+  private func startBadgeMoment() -> String? {
+    guard badgesShown, sealed == nil, pitch?.need?.kid != true, pitch?.need?.kind == "over" else { return nil }
+    if let online {
+      return startPitchMoment(online)
+    } else {
+      return startSoloMoment()
+    }
+  }
+
+  private func startSoloMoment() -> String? {
     guard let found = save.finishedMatch(), found.complete, Badges.engineHas(found.engine),
       let key = found.finalHash, momentFor != key
-    else { return }
+    else { return nil }
     momentFor = key
     let inputs = MomentInputs(
       start: found.start, log: zip(found.actions, found.hashes).map { ($0, Optional($1)) })
@@ -71,6 +105,8 @@ extension GameModel {
     let deviceName = name
     let names = pitch?.names
     Task { @MainActor [weak self] in
+      // every way out shows the winner card, unless the moment is up
+      defer { self?.releaseWinner(key) }
       let signedIn = store.account != nil
       var mine: MyBadges?
       if signedIn {
@@ -91,20 +127,22 @@ extension GameModel {
       else { return }
       self.show(cards, key: key)
     }
+    return key
   }
 
-  private func startPitchMoment(_ online: OnlinePitch) {
+  private func startPitchMoment(_ online: OnlinePitch) -> String? {
     let controller = online.controller
     guard !online.observing, !online.kidPitch, let n = controller.head?.n,
       Badges.engineHas(controller.engine.engineVersion)
-    else { return }
+    else { return nil }
     let key = "\(online.link.code)#\(n)"
-    guard momentFor != key else { return }
+    guard momentFor != key else { return nil }
     momentFor = key
     let code = online.link.code
     let engine = controller.engine.engineVersion
     let store = account
     Task { @MainActor [weak self] in
+      defer { self?.releaseWinner(key) }
       // the winner card can show before the pitch confirms the last action (a slow
       // connection): wait for it, up to 20 seconds, while this match is still on the screen
       var ready = controller.finishedInputs
@@ -150,11 +188,14 @@ extension GameModel {
       else { return }
       self.show(cards, key: key)
     }
+    return key
   }
 
+  /// The moment, while the winner card still waits for it (a moment ready after the wait
+  /// is not shown, so it never comes over the winner card).
   private func show(_ cards: [MomentCard], key: String) {
     let news = cards.filter(\.hasNews)
-    guard !news.isEmpty else { return }
+    guard !news.isEmpty, winnerHold == key else { return }
     badgeMoment = BadgeMomentState(cards: news, key: key)
   }
 
@@ -213,7 +254,11 @@ extension GameModel {
     return MomentWords.keptLater
   }
 
-  func closeBadgeMoment() { badgeMoment = nil }
+  /// NEXT past the last card, or SKIP: the winner card.
+  func closeBadgeMoment() {
+    badgeMoment = nil
+    winnerHold = nil
+  }
 }
 
 extension AccountAPI {
@@ -223,15 +268,14 @@ extension AccountAPI {
   }
 }
 
-/// The badge moment's card, over the winner card (the web's #347 `openBadgeMoment`): NEW
-/// LEVEL, who (avatar and name), the lead badge's coin, "Double · Club", the line under it
-/// and the way to the next level, the rest of the changes with their icons, ALSO CLOSER on
-/// your own card, then ALL BADGES, SKIP and the go (NEXT, or the winner card's on the last).
+/// The badge moment's card, before the winner card (the web's `openBadgeMoment`, the
+/// MatchEnd board): NEW LEVEL, who (avatar and name), the lead badge's coin, "Double ·
+/// Club", the line under it and the way to the next level, the rest of the changes with
+/// their icons, ALSO CLOSER on your own card, then ALL BADGES, SKIP and NEXT, the one go
+/// button (on the last card it goes to the winner card).
 struct BadgeMomentCard: View {
   @Bindable var model: GameModel
   let moment: BadgeMomentState
-  /// The winner card's go (REMATCH, PLAY AGAIN, NEXT GAME), or nil.
-  let next: (label: String, run: () -> Void)?
   @State private var turned = 0.0
   @State private var board: BadgesOpen?
 
@@ -329,24 +373,15 @@ struct BadgeMomentCard: View {
             .accessibilityIdentifier("badge-all")
         }
         QuietButton(MomentWords.skip) { model.closeBadgeMoment() }
-        if moment.last, let next {
-          Button {
-            model.closeBadgeMoment()
-            next.run()
-          } label: {
-            Text(next.label).frame(maxWidth: .infinity)
-          }
+          .accessibilityIdentifier("badge-skip")
+        // NEXT: the next card, then the winner card; it waits for the tap
+        Button { go(moment.index + 1) } label: { Text(MomentWords.next).frame(maxWidth: .infinity) }
           .buttonStyle(WoodButton(accent: true))
-        } else {
-          Button { go(moment.index + 1) } label: { Text(MomentWords.next).frame(maxWidth: .infinity) }
-            .buttonStyle(WoodButton(accent: true))
-            .accessibilityIdentifier("badge-next")
-        }
+          .accessibilityIdentifier("badge-next")
       }
       .lineLimit(1).minimumScaleFactor(0.7)
     }
     .fullScreenCover(item: $board) { o in BadgesSheet(board: o.board, start: o.start) { board = nil } }
-    .task(id: moment.index) { await autoNext() }
     .onAppear {
       // the review pictures' Badges sheet, and one badge (simulator only)
       #if targetEnvironment(simulator)
@@ -387,16 +422,6 @@ struct BadgeMomentCard: View {
     turned = 90
     moment.index = n
     withAnimation(.easeOut(duration: 0.35)) { turned = 0 }
-  }
-
-  /// On to the next card by itself (2.6 s, the web's), never past your own sign-in, and
-  /// never under Reduce Motion's or VoiceOver's reading.
-  private func autoNext() async {
-    let card = moment.card
-    guard !moment.last, !(card.me && card.guest), !UIAccessibility.isVoiceOverRunning else { return }
-    let at = moment.index
-    try? await Task.sleep(for: .milliseconds(2600))
-    if !Task.isCancelled, moment.index == at, model.badgeMoment === moment, board == nil { go(at + 1) }
   }
 
   private func keep() {

@@ -568,11 +568,11 @@ struct MatchScreen: View {
           hollerLayer(holler).accessibilitySortPriority(30)
         }
         if let w = n.winner {
-          // the badge moment turns over on top of the winner card, once it is worked out
-          // (BadgeMoment.swift)
+          // the badge moment first, then the winner card (the MatchEnd board): the winner
+          // card waits while the moment is worked out, up to 8 s (BadgeMoment.swift)
           if let moment = model.badgeMoment {
-            BadgeMomentCard(model: model, moment: moment, next: momentNext).accessibilitySortPriority(20)
-          } else {
+            BadgeMomentCard(model: model, moment: moment).accessibilitySortPriority(20)
+          } else if model.winnerHold == nil {
             winner(n, w)
           }
         } else if let banner = model.online?.watchHandoff {
@@ -582,6 +582,11 @@ struct MatchScreen: View {
         }
       }
       .accessibilityElement(children: .contain)
+      // the match's end, once: the badge moment, then the winner card; a match moving on
+      // (a new match, the lobby) takes a moment still up away quietly
+      .onChange(of: n.winner != nil, initial: true) { _, over in
+        if over { model.matchEnded() } else { model.dropMoment() }
+      }
     }
   }
 
@@ -1271,23 +1276,8 @@ struct MatchScreen: View {
       model.prepareShare()
       model.countMatchFinished()
       model.endOnlineGame(winner: w.winner)
-      model.startBadgeMoment()
       model.askAlertsAfterMatch()
     }
-  }
-
-  /// The winner card's go, as the badge moment offers it (one tap from NEXT GAME): the
-  /// same as `rematchButton`, none for a watcher or a sealed pitch.
-  private var momentNext: (label: String, run: () -> Void)? {
-    if let online = model.online {
-      guard !online.observing else { return nil }
-      return (
-        "NEXT GAME",
-        { model.runOnline { try await online.playAgain(true) } }
-      )
-    }
-    guard model.sealed == nil else { return nil }
-    return ("PLAY AGAIN", { model.screen = .options })
   }
 
   /// The winner card's go: on a pitch NEXT GAME (2.1.2, No Games setting; the Words

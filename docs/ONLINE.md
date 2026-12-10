@@ -1166,8 +1166,9 @@ pitch's code as `pitch`: tapping it opens that pitch as its link does. While the
 open an alert shows as a banner, unless it is about the pitch on the screen. The Apple TV
 and the Vision Pro get no alerts.
 
-**The badge moment** (KubbPitch `Badges.swift`, the app's `BadgeMoment.swift`). After the
-winner card shows, while versions.json's `social` names `accounts` and `badges`, for a
+**The badge moment** (KubbPitch `Badges.swift`, the app's `BadgeMoment.swift`). At a
+match's end, before the winner card (2.1.2, the MatchEnd board; the web's
+`momentThenWinner`), while versions.json's `social` names `accounts` and `badges`, for a
 match on an engine with badges (2.1 and later): the match's facts are worked out on a fresh
 engine of its own release off the main thread (`badges.facts`), counted on top of what each
 person is known to have (yours from `account/badges`, the others' from their cards), and
@@ -1180,10 +1181,15 @@ on your own card "Your 20th double. The bar starts again toward Pro." (no count 
 level from the counts with this match in (`MomentCard.after`), then the other changes with
 their icons ("Played, Beginner"), and on your own card ALSO CLOSER: the two badges this
 match did not change that are nearest their next level. The foot is ALL BADGES (yours,
-signed in: the Badges sheet open on the lead), SKIP, and NEXT, or the winner card's go
-(PLAY AGAIN, NEXT GAME) on the last card. It moves to the next card by itself after 2.6
-seconds (not past your own sign-in, not while VoiceOver runs, not while the sheet is
-open). Another guest's card is faded; on your own, SIGN IN TO KEEP THESE (a plain button) opens
+signed in: the Badges sheet open on the lead), SKIP and NEXT, the one go button. It waits
+for a tap: NEXT goes to the next card and past the last to the winner card, SKIP straight
+to it; nothing moves on by itself. The winner card is held while the facts are worked out
+(`GameModel.winnerHold`): it shows at once when the match made nothing new or anything
+failed, and after 8 seconds when the facts are slow (a moment ready later is not shown).
+The header and controls are hidden under it, as under the winner card. A match that moves
+on under it (a new match, the lobby) takes it away quietly, with no winner card after.
+Another guest's card is faded; your own is drawn plain, with SIGN IN TO KEEP THESE (a
+plain button, the card's width) across it, which opens
 the sign-in sheet, then keeps the match: a pitch's by `POST account/claim { pitch, n, proof
 }` (the proof is sha256 of "throwing-wood seat <code> <n> <member key>"; the key, from the
 Keychain, never leaves the device; `not-yet` is asked again four times), a solo match by
