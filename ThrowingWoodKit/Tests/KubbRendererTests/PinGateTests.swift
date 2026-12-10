@@ -104,6 +104,23 @@ private func quick() -> PitchClient.Timing {
     #expect(host.pinRowNote == PinWords.rowNoteOff && guest.pinRowNote == nil)
   }
 
+  /// A key pressed while the pitch answers never turns JOIN back on (Codex on #229).
+  @Test func joinStaysOffUntilTheAnswer() {
+    let gate = PinGate(PinAsk(why: .needed, name: nil, scene: "snow", host: nil))
+    var sent: [String] = []
+    gate.onJoin = { sent.append($0) }
+    for d in [1, 1, 1, 1] { gate.press(.digit(d)) }
+    gate.join()
+    gate.press(.digit(2))
+    gate.press(.delete)
+    for d in [1] { gate.press(.digit(d)) }
+    #expect(!gate.canJoin())
+    gate.join()
+    #expect(sent == ["1111"])
+    gate.ask(PinAsk(why: .wrong))
+    #expect(gate.canJoin())
+  }
+
   /// The refusal's names are someone else's words: a name the engine does not take is
   /// never shown on the gate, which says "the host" instead (Codex on #229).
   @Test func aNameTheEngineDoesNotTakeIsNotShown() async throws {

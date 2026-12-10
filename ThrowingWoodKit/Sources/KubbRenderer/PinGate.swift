@@ -52,7 +52,8 @@ import Observation
     case .delete: if !digits.isEmpty { digits.removeLast() }
     case .digit(let d): if (0...9).contains(d), digits.count < 4 { digits += String(d) }
     }
-    waiting = false
+    // JOIN stays off until the pitch answers the attempt it has (Codex on #229): a key
+    // pressed meanwhile must not let the same PIN go twice and spend the tries
   }
 
   /// JOIN: the digits to the pitch, once, while it can be pressed.
