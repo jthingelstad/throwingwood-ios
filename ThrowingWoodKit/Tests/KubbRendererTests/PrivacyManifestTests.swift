@@ -83,17 +83,18 @@ import Testing
     }
   }
 
-  /// The iPhone: the worksheet's nine types; no Contact Info Name (every name is
-  /// generated from the game's words, none typed). Crash Data (2.1): MetricKit's crash,
+  /// The iPhone: the worksheet's ten types; no Contact Info Name (a name is generated from
+  /// the game's words or, from 3.0, typed as a player's or pitch's name in the game, not a
+  /// person's contact name). From 3.0 typed names are Other User Content, linked. Crash Data (2.1): MetricKit's crash,
   /// told on the next launch as an error report, not linked. Its error reports fall under
   /// Other Diagnostic Data, declared linked for feedback. From 2.1 an optional account:
   /// its Email Address (and the newsletter's box) and the card's city, Coarse Location.
-  @Test func theIPhoneCollectsTheWorksheetsNineTypes() throws {
+  @Test func theIPhoneCollectsTheWorksheetsTenTypes() throws {
     #expect(
       try collected(manifest("ThrowingWood"), unlinked: ["CrashData"])
         == [
           "UserID", "DeviceID", "GameplayContent", "CustomerSupport", "OtherDiagnosticData", "CrashData",
-          "ProductInteraction", "EmailAddress", "CoarseLocation",
+          "ProductInteraction", "EmailAddress", "CoarseLocation", "OtherUserContent",
         ])
   }
 
