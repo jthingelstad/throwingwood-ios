@@ -20,13 +20,46 @@ struct HomeCard: View {
   @Environment(\.dynamicTypeSize) private var type
   var body: some View {
     let wide = screen.wide
-    ViewThatFits(in: .vertical) {
-      layout(wide: wide)
-      ScrollView {
-        layout(wide: wide, scrolls: true)
+    if screen.columns && !type.isAccessibilitySize {
+      spread
+    } else {
+      ViewThatFits(in: .vertical) {
+        layout(wide: wide)
+        ScrollView {
+          layout(wide: wide, scrolls: true)
+        }
+        .scrollBounceBehavior(.basedOnSize)
       }
-      .scrollBounceBehavior(.basedOnSize)
+      .accessibilityElement(children: .contain)
     }
+  }
+
+  /// The home in a window at least 1100 by 600 (2.1.2, the Desktop board's home; the
+  /// web's `.home-foot` grid): the masthead a bar across the top (`WideColumns.homeWidth`
+  /// at most), and at the foot the play card (PRACTICE, PLAY A BOT, the version) and Play
+  /// online (START A PITCH, JOIN WITH A CODE, YOUR ONLINE GAMES, Playing now) side by
+  /// side, their feet in line, nothing behind a tap: no PLAY ONLINE and no BACK. Play
+  /// online scrolls on its own, at most the window less 220 pt; YOUR ONLINE GAMES takes
+  /// its place (`.onlineGames`).
+  private var spread: some View {
+    let width = WideColumns.cardWidth(size: screen.size, safe: screen.safe, cap: WideColumns.homeWidth, side: HomeLayout.side)
+    let cols = WideColumns.columns(inner: width, split: .home)
+    return VStack(spacing: 0) {
+      HomeMasthead(model: model, wide: true)
+        .frame(width: width)
+      Spacer(minLength: HomeLayout.gap)
+      HStack(alignment: .bottom, spacing: WideColumns.Split.home.gap) {
+        HomePlay(model: model, wide: false, spread: true).frame(width: cols.main)
+        HomeOnline(model: model)
+          .frame(width: cols.side)
+          .frame(maxHeight: max(0, screen.size.height - HomeLayout.onlineRoom))
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .frame(width: width)
+    }
+    .padding(.top, WideLayout.edge)
+    .padding(.bottom, HomeLayout.bottom)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .accessibilityElement(children: .contain)
   }
 
@@ -68,6 +101,9 @@ enum HomeLayout {
   static let width: CGFloat = 520
   /// The masthead and the card on a wide screen (the card's one row).
   static let wideWidth: CGFloat = 600
+  /// What a window at least 1100 by 600 keeps clear of Play online's height (the web's
+  /// `max-height: calc(100dvh - 220px)`): the masthead and the margins.
+  static let onlineRoom: CGFloat = 220
 }
 
 /// The masthead: KUBB over THROWING WOOD on the header's plate, the sign-in state
@@ -164,6 +200,9 @@ struct HomeSettingsButton: View {
 struct HomePlay: View {
   let model: GameModel
   let wide: Bool
+  /// The wide home's left card (a window at least 1100 by 600): Play online stands
+  /// beside it, so no PLAY ONLINE; PRACTICE over PLAY A BOT, go last.
+  var spread = false
   @Environment(\.dynamicTypeSize) private var type
   var body: some View {
     VStack(spacing: 12) {
@@ -176,7 +215,12 @@ struct HomePlay: View {
       if let text = model.announcement {
         HomeAnnouncementLine(model: model, text: text).accessibilitySortPriority(2.4)
       }
-      if wide {
+      if spread {
+        VStack(spacing: 12) {
+          practice
+          computer
+        }
+      } else if wide {
         // the two plain buttons as wide as their words, the go button the rest
         HStack(spacing: 12) {
           online.fixedSize(horizontal: true, vertical: false)
@@ -231,6 +275,42 @@ struct HomePlay: View {
     }
     .buttonStyle(WoodButton(side: 10))
     .accessibilitySortPriority(1)
+  }
+}
+
+/// Play online on the wide home (a window at least 1100 by 600; the web's `.home-online`
+/// beside `.home-main`): its own card, scrolling on its own; YOUR ONLINE GAMES takes its
+/// place with BACK, and a build too old to play online says why with UPDATE.
+struct HomeOnline: View {
+  let model: GameModel
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      ColumnScroll {
+        if model.screen == .onlineGames {
+          YourGamesSection(model: model)
+        } else if model.update.blocksOnline {
+          UpdateOnlineRows()
+        } else {
+          OnlineEntryRows(model: model)
+        }
+      }
+      if model.screen == .onlineGames {
+        ButtonRow {
+          EmptyView()
+        } trailing: {
+          Button("BACK") { model.screen = .home }.buttonStyle(WoodButton())
+        }
+      } else if model.update.blocksOnline {
+        ButtonRow {
+          EmptyView()
+        } trailing: {
+          UpdateButton(model: model, accent: true)
+        }
+      }
+    }
+    .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 10)
+    .modifier(CardFace())
+    .accessibilitySortPriority(-0.5)
   }
 }
 
