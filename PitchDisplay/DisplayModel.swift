@@ -352,7 +352,23 @@ import SwiftUI
     return text.filter { !$0.isWhitespace }
   }
 
-  private func enter(_ link: PitchLink?, create: Bool, quickScene: String? = nil) {
+  /// YOUR PITCHES (3.0, a signed-in TV): host one of the owner's lasting pitches, its
+  /// fields fixed and its PIN carried as the maker's (PROTOCOL.md 4d).
+  func hostOwn(_ p: PitchRecord) {
+    remote()
+    guard let link = PitchLink(p.code) else { return }
+    AppCounter.shared.count(.action(.pitchHosted))
+    let fixed = PitchMade(scene: p.scene ?? "day", open: p.open ?? (p.mode != .invite), name: p.name)
+    enter(link, create: false, given: fixed, pin: p.pinCode)
+  }
+
+  /// The TV's account (3.0, the TV only; docs/TVOS.md "Signing in").
+  let account = DisplayAccount(appVersion: DisplayModel.version)
+  var accountsOn: Bool { DisplayDevice.isTV && socialOn(.accounts) }
+
+  private func enter(
+    _ link: PitchLink?, create: Bool, quickScene: String? = nil, given: PitchMade? = nil, pin: String? = nil
+  ) {
     request?.cancel()
     stopGames()
     let previous = online
@@ -380,7 +396,7 @@ import SwiftUI
       }
       do {
         var link = link
-        var made: PitchMade?
+        var made: PitchMade? = given
         if let quickScene {
           (link, made) = try await makeQuick(scene: quickScene)
           guard !Task.isCancelled else { return }
@@ -390,7 +406,7 @@ import SwiftUI
           url: server, link: link, create: create, name: try deviceName(),
           appVersion: Self.version, api: PitchAPI(base: PitchEndpoints.api, appVersion: Self.version),
           identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared, cards: guestCards,
-          made: made)
+          made: made, madePin: pin)
         attachSound(game.board)
         online = game
         if active { game.connect() }

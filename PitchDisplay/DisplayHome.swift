@@ -14,8 +14,10 @@ struct DisplayStart: View {
   @Bindable var model: DisplayModel
   @FocusState private var hostFocused: Bool
   @State private var settingsOpen = false
+  @State private var signingIn = false
+  @State private var pitchesOpen = false
   @Namespace private var namespace
-  private var covered: Bool { model.picking != nil || settingsOpen }
+  private var covered: Bool { model.picking != nil || settingsOpen || signingIn || pitchesOpen }
   var body: some View {
     ZStack {
       menu
@@ -26,16 +28,47 @@ struct DisplayStart: View {
         picker(what, scenery)
       }
       if settingsOpen {
-        DisplaySettingsCard(model: model) {
+        DisplaySettingsCard(
+          model: model,
+          signIn: {
+            settingsOpen = false
+            model.account.beginSignIn()
+            signingIn = true
+          }
+        ) {
           settingsOpen = false
+          hostFocused = true
+        }
+      }
+      if signingIn {
+        TVSignInCard(account: model.account) {
+          model.account.endSignIn()
+          signingIn = false
+          hostFocused = true
+        }
+      }
+      if pitchesOpen {
+        TVYourPitchesCard(account: model.account) { p in
+          pitchesOpen = false
+          model.hostOwn(p)
+        } close: {
+          pitchesOpen = false
           hostFocused = true
         }
       }
     }
     .task { await model.pollPlayingNow() }
+    // a signed-in TV (3.0): who it is, from its kept session
+    .task(id: model.accountsOn) { if model.accountsOn { await model.account.refresh() } }
     #if targetEnvironment(simulator)
       .task {
         if DisplayModel.review == "picker" { model.pickScene(for: .bot) }
+        if DisplayModel.review == "signin" {
+          let m = TVSignInModel(api: model.account.api)
+          model.account.reviewSignIn(m)
+          m.review(code: "K7QM3RXT")
+          signingIn = true
+        }
         if DisplayModel.review == "lobby" {
           model.pickScene(for: .host)
           model.picked("snow")
@@ -54,6 +87,11 @@ struct DisplayStart: View {
             .focused($hostFocused)
             .remoteDefaultFocus(in: namespace)
             .accessibilityIdentifier("display-host")
+          if model.accountsOn, model.account.signedIn {
+            // the owner's lasting pitches, hosted here (3.0; docs/TVOS.md "Signing in")
+            DisplayButton(title: TVSignInWords.yourPitches, wide: true) { pitchesOpen = true }
+              .accessibilityIdentifier("tv-your-pitches")
+          }
           #if os(tvOS)
             // the TV's own pitch, thrown with the remote (docs/TVOS.md "Playing on the TV")
             DisplayButton(title: TVHomeWords.playBot, wide: true) { model.pickScene(for: .bot) }
@@ -252,6 +290,8 @@ struct DisplayLink: View {
 /// Menu or DONE closes it.
 struct DisplaySettingsCard: View {
   @Bindable var model: DisplayModel
+  /// SIGN IN THIS TV (3.0): the settings card gives way to the sign-in card.
+  var signIn: () -> Void = {}
   let close: () -> Void
   @FocusState private var doneFocused: Bool
   var body: some View {
@@ -272,6 +312,24 @@ struct DisplaySettingsCard: View {
             Text(TVLatency.stored.map(TVPlayWords.lagNow) ?? TVPlayWords.lagNever).font(bigText(24))
               .foregroundStyle(Color.displayInk)
           #endif
+          if model.accountsOn {
+            // the TV's account (3.0): sign in by a code a phone confirms, or sign out
+            HStack(spacing: 24) {
+              Text(model.account.account.map { TVSignInWords.signedIn($0.card?.name) } ?? TVSignInWords.signedOut)
+                .font(bigText(24)).foregroundStyle(Color.displayInk)
+                .fixedSize(horizontal: false, vertical: true)
+              if model.account.signedIn {
+                DisplayButton(title: TVSignInWords.signOut, small: true) {
+                  Task { await model.account.signOut() }
+                }
+                .accessibilityIdentifier("tv-signout")
+              } else {
+                DisplayButton(title: TVSignInWords.signIn, small: true, action: signIn)
+                  .accessibilityIdentifier("tv-signin")
+              }
+            }
+            .remoteSection()
+          }
           DisplayButton(title: SceneWords.done, go: true, action: close)
             .focused($doneFocused)
             .accessibilityIdentifier("settings-done")
