@@ -1243,8 +1243,9 @@ none on a Quick Pitch), each `games` line's and `share`'s.
 
 - **The tag line** (`TagLine`, the web's `src/ui/tag-line.js`): small under a name, with
   COPY, which puts it on the pasteboard and says COPIED for 1.6 s. On your profile
-  (Account), a player's sheet and profile, a pitch's card and each line of THIS PITCH'S
-  GAMES. Nothing for a guest, a bot or a Quick Pitch.
+  (Account), a player's sheet and profile, the lobby under the pitch's name (the
+  document's `pitchTag`, `OnlinePitch.pitchTag`), a pitch's card and each line of THIS
+  PITCH'S GAMES. Nothing for a guest, a bot or a Quick Pitch.
 - **Sharing a game** shares its page, `/t/<TAG>`, when it has a tag: SHARE on THIS PITCH'S
   GAMES, and the reel card of a shared match (its link and COPY); else `/p/<code>#<n>` and
   the pitch's link as before. A `/t/` link opens the web's page (the site's
