@@ -109,21 +109,24 @@ public enum PushToken {
   }
 }
 
-/// The words of Watch a pitch, the web's (src/net/finding.js `FIND_WORDS`), with the
+/// The words of Follow a pitch ("watch" in the api's routes and records; Jamie,
+/// 2026-12-09: "watch" means watching live, "follow" means alerts), the web's (src/net/finding.js `FIND_WORDS`), with the
 /// device's own name where the web says what an iPhone does.
 public enum WatchWords {
-  public static let watchPitch = "WATCH THIS PITCH"
-  public static let watchingPitch = "WATCHING"
+  public static let watchPitch = "FOLLOW"
+  public static let watchingPitch = "FOLLOWING"
+  public static let unfollowPitch = "Following. Press to unfollow"
+  public static let followSignedOut = "Sign in to follow this pitch."
   public static func note(device: String) -> String {
-    "Pitches you play on are watched for you. Your \(device) tells you when someone joins; tap WATCHING to stop."
+    "Pitches you play on are followed for you. Your \(device) tells you when this one is playing; tap FOLLOWING to unfollow."
   }
-  public static let watchingTitle = "Pitches you watch"
+  public static let watchingTitle = "Pitches you follow"
   public static let watchingNone =
-    "No pitches yet. Every pitch you play on signed in is watched for you, but the house pitches."
+    "No pitches yet. Every pitch you play on signed in is followed for you, but the house pitches."
   public static func watchingNote(device: String) -> String {
-    "You watch every pitch you play on, but the house pitches. Your \(device) tells you when someone joins one; STOP silences it."
+    "You follow every pitch you play on, but the house pitches. Your \(device) tells you when one is playing; UNFOLLOW stops it."
   }
-  public static let unwatch = "STOP"
+  public static let unwatch = "UNFOLLOW"
   public static let open = "OPEN"
   public static let aPitch = "A pitch"
   /// Notifications are off for the app: watching still keeps the pitch on the list.
@@ -132,8 +135,8 @@ public enum WatchWords {
   }
   public static let offline = "Could not reach the server. Check the connection and try again."
   public static let refused: [String: String] = [
-    "too-many": "You watch 50 pitches already. Stop watching one first.",
-    "signed-out": "Sign in to watch this pitch.",
+    "too-many": "You follow 50 pitches already. Unfollow one first.",
+    "signed-out": "Sign in to follow this pitch.",
     "slow-down": "Too many changes. Wait a few minutes and try again.",
   ]
   public static func refusal(_ code: String) -> String { refused[code] ?? offline }

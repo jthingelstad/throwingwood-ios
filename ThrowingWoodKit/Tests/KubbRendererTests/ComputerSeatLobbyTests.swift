@@ -53,6 +53,17 @@ private func quick() -> PitchClient.Timing {
 }
 
 @Suite @MainActor struct ComputerSeatLobbyTests {
+  /// "<Level> Bot" (2.1.2's Words board, the web's `botName` and `shownSide`).
+  @Test func theBotIsNamedByItsLevel() {
+    #expect(SeatWords.botName("club") == "Club Bot")
+    #expect(SeatWords.botName("beginner") == "Beginner Bot")
+    #expect(SeatWords.botName("pro") == "Pro Bot")
+    #expect(SeatWords.botName(nil) == "Bot")
+    #expect(SeatWords.botName("kid") == "Bot")
+    #expect(SeatWords.shown("Computer", level: "pro") == "Pro Bot")
+    #expect(SeatWords.shown("Brave Birch", level: "pro") == "Brave Birch")
+  }
+
   @Test func theWordsAreTheWebs() {
     #expect(SeatWords.line("Bold Birch", "pro") == "Bold Birch · bot · Pro")
     #expect(SeatWords.spoken("Bold Birch", "pro", place: 2, of: 3, side: "A") == "Bold Birch, bot, Pro, 2 of 3 in Team A")

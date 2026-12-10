@@ -69,15 +69,15 @@ public struct NearPitch: Equatable, Sendable, Identifiable {
 public enum PlaceWords {
   public static let nearTitle = "Pitches near me"
   public static let nearLead = "Pitches their makers listed, nearest first. Anyone can open one."
-  public static let nearByCity = "Nearest to your card's city."
+  public static let nearByCity = "Nearest to your profile's city."
   public static let nearByHere = "Nearest to where you are."
   public static let nearAsk = "Use your location to see listed pitches near you."
   public static let nearUse = "USE MY LOCATION"
-  public static let nearNone = "No listed pitches near you yet."
+  public static let nearNone = "No pitches set near you yet. Start one and set its place."
   public static let nearDenied =
-    "The iPhone did not share your location. Allow it in Settings, or make your player card to search from your city."
+    "The iPhone did not share your location. Allow it in Settings, or add a city to your profile in Settings to search from it."
   public static let nearNoFix = "Your location could not be found just now. Try again."
-  public static let offline = "The pitches near you could not be loaded just now."
+  public static let offline = "Couldn't load pitches."
   public static func nearLine(_ p: NearPitch) -> String {
     [
       p.km.map { "\($0) km" },

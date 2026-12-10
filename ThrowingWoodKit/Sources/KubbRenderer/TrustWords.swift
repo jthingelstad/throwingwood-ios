@@ -28,6 +28,14 @@ public enum TrustWords {
   /// The host took this member off the pitch (the pitch protocol's revision 2, `kick`).
   public static let kickedTitle = "Taken off this pitch"
   public static let kicked = "The host took you off this pitch."
+  /// The States board's refused joins (the 2.1.2 design; the web's words, UPDATE for its
+  /// RELOAD).
+  public static let noPitchTitle = "No such pitch"
+  public static let noPitch = "No pitch with that code. It may have closed: a pitch closes 30 days after its last game."
+  public static let fullTitle = "This pitch is full"
+  public static let full = "This pitch is full. Watch it: a watcher can take a seat when one opens."
+  public static let updateTitle = "Update needed"
+  public static let update = "This pitch plays on a newer Throwing Wood."
   /// A lobby change while a match runs is the host's (revision 2's `not-host` on a `set`).
   public static let hostOnlyDuringMatch = "Only the host changes the pitch during a match."
 

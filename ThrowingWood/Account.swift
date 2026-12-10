@@ -19,7 +19,7 @@ import UIKit
 /// The words, in one place (the web's ACCOUNT_TEXT).
 enum AccountText {
   static let section = "Account"
-  static let signedOut = "Optional. An account keeps your player card. Your email is never shown to other players."
+  static let signedOut = "Optional. An account keeps your profile and your badges. Your email is never shown to other players."
   static let signIn = "SIGN IN"
   static let sheetTitle = "Sign in"
   static let sheetLead = "We will send a six-digit code to your email. No other player ever sees it."
@@ -36,9 +36,9 @@ enum AccountText {
   static let verify = "SIGN IN"
   static let newCode = "SEND A NEW CODE"
   static func signedInAs(_ email: String) -> String { "Signed in as \(email). No other player sees it." }
-  static let editCard = "EDIT CARD"
-  static let makeCard = "MAKE YOUR CARD"
-  static let noCard = "No player card yet."
+  static let editCard = "EDIT PROFILE"
+  static let makeCard = "MAKE YOUR PROFILE"
+  static let noCard = "No profile yet."
   static let newsletterRow = "Newsletter"
   static let signOut = "SIGN OUT"
   static let signOutEverywhere = "SIGN OUT EVERYWHERE"
@@ -46,11 +46,11 @@ enum AccountText {
   static let remove = "DELETE ACCOUNT"
   static let removeTitle = "Delete your account?"
   static let removeLead =
-    "This removes your email, your player card and everything kept with them, and takes your address off the newsletter. Matches you played stay, with no link to you. It cannot be undone."
+    "This removes your email, your profile and everything kept with them, and takes your address off the newsletter. Matches you played stay, with no link to you. It cannot be undone."
   static let keep = "KEEP IT"
-  static let cardTitle = "Your player card"
+  static let cardTitle = "Your profile"
   static let cardLead =
-    "Everyone on a pitch with you sees your card. Players who are not regulars on your pitches see only your country."
+    "Everyone on a pitch with you sees your profile. Players who are not regulars on your pitches see only your country."
   static let name = "Name"
   static let king = "King"
   static let city = "City"
@@ -144,7 +144,7 @@ struct HomeAccountChip: View {
             Text(card.name).lineLimit(1).minimumScaleFactor(0.7)
           } else if store.signedIn {
             Image(systemName: "person.crop.circle.badge.checkmark").font(.system(size: 18, weight: .semibold))
-            Text("MAKE YOUR CARD").lineLimit(1).minimumScaleFactor(0.7)
+            Text(AccountText.makeCard).lineLimit(1).minimumScaleFactor(0.7)
           } else {
             Image(systemName: "person.crop.circle").font(.system(size: 18, weight: .semibold))
             Text(AccountText.signIn).lineLimit(1).minimumScaleFactor(0.7)
@@ -161,13 +161,13 @@ struct HomeAccountChip: View {
       }
       .buttonStyle(.plain)
       .accessibilityLabel(label(store))
-      .accessibilityHint(store.signedIn ? "Your account and player card" : "Optional. Keeps your player card.")
+      .accessibilityHint(store.signedIn ? "Your account and profile" : "Optional. Keeps your profile.")
       .accessibilityIdentifier("home-account")
     }
   }
   private func label(_ store: AccountStore) -> String {
     if let card = store.account?.card { return "Signed in as \(card.name)" }
-    return store.signedIn ? "Signed in. Make your card" : "Sign in"
+    return store.signedIn ? "Signed in. Make your profile" : "Sign in"
   }
 }
 
@@ -616,9 +616,9 @@ struct PlayerCardEditor: View {
   private func start() {
     guard row == nil, let names = model.offline?.names else { return }
     let card = model.account.account?.card
-    row = NameRowModel(names: names, kind: .player, text: card?.name ?? model.name, label: "Your card's name")
+    row = NameRowModel(names: names, kind: .player, text: card?.name ?? model.name, label: "Your profile's name")
     if NameReelsModel.available(names) {
-      reels = NameReelsModel(names: names, kind: .player, text: card?.name ?? model.name, label: "Your card's name")
+      reels = NameReelsModel(names: names, kind: .player, text: card?.name ?? model.name, label: "Your profile's name")
     }
     king = card?.king
     city = card?.city

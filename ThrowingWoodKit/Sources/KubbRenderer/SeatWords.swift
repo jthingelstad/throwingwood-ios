@@ -24,6 +24,21 @@ public enum SeatWords {
     "Computer": "Bot", "Computer level": "Bot level", "computer": "bot", "COMPUTER": "BOT",
   ]
   public static func bot(_ words: String) -> String { botWords[words] ?? words }
+  /// The side the game plays, named by its level (Jamie, 2026-12-09, the 2.1.2 Words
+  /// board; the web's `botName`): "Club Bot", "Bot" with no level. Only the words a
+  /// screen shows: the match still names that side "Computer" (`Names.computer`, the
+  /// engine's default, which names.check, records, replays and the pitch server keep).
+  public static func botName(_ level: String?) -> String {
+    switch level {
+    case "beginner", "club", "pro": "\(Self.level(level)) Bot"
+    default: "Bot"
+    }
+  }
+  /// A side's name as a screen shows it (the web's `shownSide`): the match's
+  /// "Computer" is its level's bot, any other name is itself.
+  public static func shown(_ name: String, level: String?) -> String {
+    name == "Computer" ? botName(level) : name
+  }
   /// The levels a seat may have, in the bar's order (the engine's `SEAT_LEVELS`).
   public static let seatLevels = ["beginner", "club", "pro"]
   public static func team(_ side: String) -> String { "Team \(side)" }
