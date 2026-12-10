@@ -84,6 +84,11 @@ import Testing
     let column = (Self.card - 2 * 10 - 2) / 2
     let team = widest(teams, Self.display, 22)
     #expect(team.1 * Self.rowScale <= column, "\(team) in a column of \(column)")
+    // a member's name in that column (Inter semibold 16, least scale 0.7), beside its
+    // dot (about 10) and a card's king (20), 6 apart: TAKE OFF goes under the row there
+    // and the name wraps between its words, so every word fits whole
+    let member = widest(Array(Set(players.flatMap { $0.split(separator: " ").map(String.init) })), system(0.3), 16)
+    #expect(member.1 * 0.7 <= column - 10 - 20 - 2 * 6, "\(member) beside a member's dot and king")
     let word = widest(Array(words), bold, 15)
     #expect(word.1 <= Self.word, "\(word)")
     let handoff = widest(Array(words), Self.display, 44)
