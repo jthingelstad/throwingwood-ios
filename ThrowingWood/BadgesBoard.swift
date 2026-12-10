@@ -14,9 +14,14 @@ import SwiftUI
 /// docs/VERSIONS.md "What the Apple apps mirror"), else the newest engine's `badges.list`,
 /// read once. Neither shows anything when it fails.
 @MainActor enum BadgeDefs {
+  /// The served list, observed: a view that read `current` is drawn again when a fetch
+  /// brings one (Codex on #239).
+  @Observable final class Served {
+    var list: BadgeList?
+  }
   private static var read: BadgeList??
-  private static var served: BadgeList?
-  static var current: BadgeList? { served ?? engine }
+  private static let served = Served()
+  static var current: BadgeList? { served.list ?? engine }
   static var engine: BadgeList? {
     if let read { return read }
     let list = (try? Engine(appVersion: GameModel.version)).flatMap { BadgeList.of($0) }
@@ -24,7 +29,7 @@ import SwiftUI
     return list
   }
   /// A good served list, for every screen from now (BadgeCheck).
-  static func hold(_ list: BadgeList) { served = list }
+  static func hold(_ list: BadgeList) { if served.list != list { served.list = list } }
   /// The app's fetch of `/badges.json`, as the hollers' (HollerCheck).
   static let check = BadgeCheck(take: { BadgeDefs.hold($0) })
 }
