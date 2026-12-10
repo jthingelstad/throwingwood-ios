@@ -225,11 +225,15 @@ struct LobbyCard: View {
   var body: some View {
     Text("Pitch lobby").cardTitle()
       // a name opens that player's sheet (PlayerSheet.swift)
-      .sheet(item: $player) { who in PlayerSheet(who: who) { player = nil } }
+      .sheet(item: $player) { who in PlayerSheet(who: who, mute: muteHollers(who)) { player = nil } }
       .onAppear {
         #if targetEnvironment(simulator)
           // the review pictures' sheets (the Player board), invented players
-          if let kind = ProcessInfo.processInfo.environment["PLAYER_REVIEW"] { player = PlayerWho.review(kind) }
+          if let kind = ProcessInfo.processInfo.environment["PLAYER_REVIEW"] {
+            // REVIEW_MUTED: the person's hollers muted (the Hollers board's frame 6)
+            if ProcessInfo.processInfo.environment["REVIEW_MUTED"] != nil { online.mute(PlayerWho.review(kind).id, true) }
+            player = PlayerWho.review(kind)
+          }
         #endif
       }
       // each change the host makes to a seat is said once (SeatWords.says)
@@ -849,5 +853,15 @@ struct LobbyHollerTag: View {
       .transition(.scale(scale: 0.6).combined(with: .opacity))
       .accessibilityLabel("\(name): \(text.capitalized)")
       .accessibilityIdentifier("lobby-holler")
+  }
+}
+
+extension LobbyCard {
+  /// MUTE HOLLERS on a person's sheet: never a bot's or this device's own, and only
+  /// while hollers show here (the web's pitch.js `mute`).
+  func muteHollers(_ who: PlayerWho) -> MuteHollers? {
+    if case .bot = who { return nil }
+    guard who.id != online.pitch.you, online.hollerShown, model.holler != nil else { return nil }
+    return MuteHollers(on: online.isMuted(who.id)) { [online] on in online.mute(who.id, on) }
   }
 }
