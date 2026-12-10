@@ -78,6 +78,12 @@ import Testing
     }
     // Settings' stepper words (Inter bold 15, measured here in the system's bold, about
     // as wide), whole across the card
+    // a side's team name in the lobby's half-width column (the two teams side by side,
+    // 10 apart either side of the 2 pt hairline): SHUFFLE goes under the name there, so
+    // the name has the column
+    let column = (Self.card - 2 * 10 - 2) / 2
+    let team = widest(teams, Self.display, 22)
+    #expect(team.1 * Self.rowScale <= column, "\(team) in a column of \(column)")
     let word = widest(Array(words), bold, 15)
     #expect(word.1 <= Self.word, "\(word)")
     let handoff = widest(Array(words), Self.display, 44)

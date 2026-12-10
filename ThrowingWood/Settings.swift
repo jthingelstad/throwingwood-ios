@@ -5,7 +5,8 @@ import SwiftUI
 /// SHUFFLE on one line, on the solo card, the lobby (the You row and a side's team name)
 /// and the share card. No word is held: SHUFFLE rolls a whole new name. Stepping word by word is
 /// in Settings alone (`NameSteppers`). The name fits the widest the engine can make
-/// (`NameFitTests`); from the largest three text sizes SHUFFLE goes under the name, so no
+/// (`NameFitTests`); where the name does not fit beside SHUFFLE (a half-width lobby
+/// column), and from the largest three text sizes, SHUFFLE goes under the name, so no
 /// word is broken.
 struct NameRowView: View {
   @Bindable var row: NameRowModel
@@ -18,10 +19,15 @@ struct NameRowView: View {
       if type >= .accessibility3 {
         VStack(alignment: .leading, spacing: 8) { name; shuffle }
       } else {
-        HStack(spacing: 10) {
-          name
-          Spacer(minLength: 4)
-          shuffle
+        // on one line where the whole name fits beside the button; else the button goes
+        // under it (a team's name in the lobby's half-width column)
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 10) {
+            name
+            Spacer(minLength: 4)
+            shuffle
+          }
+          VStack(alignment: .leading, spacing: 8) { name; shuffle }
         }
       }
     }
