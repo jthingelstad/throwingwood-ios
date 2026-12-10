@@ -827,13 +827,13 @@ struct WatchCard: View {
 struct LobbyHollers: View {
   let online: OnlinePitch
   var body: some View {
-    // the four in one row, as the board draws them (two lines each where narrow)
-    HStack(spacing: 8) {
+    // the four in one row, as the board draws them, where each keeps its words on one
+    // line; two by two where narrow (a 16e upright), never a word broken over two lines
+    LazyVGrid(columns: [GridItem(.adaptive(minimum: 124), spacing: 8)], spacing: 8) {
       ForEach(Holler.lobby, id: \.self) { w in
         HollerItemButton(piece: .phrase(w), fill: true) { online.shout(.phrase(w)) }
       }
     }
-    .fixedSize(horizontal: false, vertical: true)
     .padding(.vertical, 4)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(HollerWords.buttonLabel)
