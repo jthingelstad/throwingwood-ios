@@ -213,19 +213,24 @@ struct BadgeIcon: View {
   let level: String
   var size: CGFloat = 52
   @Environment(\.displayScale) private var scale
-  /// The served icon, for a badge the app has no art for (3.0).
-  @State private var served: CGImage?
+  /// The served icon, for a badge the app has no art for (3.0), with the path it was
+  /// fetched from: a new list, level or size asks again (Codex on #239).
+  @State private var served: (path: String, image: CGImage)?
   var body: some View {
-    if let image = Art.badge(badge, level: level, points: size, scale: scale) ?? served {
-      Image(decorative: image, scale: 1).resizable().interpolation(.high)
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    } else {
-      Color.clear.frame(width: size, height: size)
-        .task(id: "\(badge)-\(level)-\(size)") {
-          guard let path = BadgeDefs.current?.iconPath(badge, level: level, px: Double(size * scale)) else { return }
-          served = await ServedBadgeArt.image(path)
-        }
+    let bundled = Art.badge(badge, level: level, points: size, scale: scale)
+    let path = bundled == nil ? BadgeDefs.current?.iconPath(badge, level: level, px: Double(size * scale)) : nil
+    Group {
+      if let image = bundled ?? served.flatMap({ $0.path == path ? $0.image : nil }) {
+        Image(decorative: image, scale: 1).resizable().interpolation(.high)
+      } else {
+        Color.clear
+      }
+    }
+    .frame(width: size, height: size)
+    .accessibilityHidden(true)
+    .task(id: path) {
+      guard let path, served?.path != path else { return }
+      if let image = await ServedBadgeArt.image(path) { served = (path, image) }
     }
   }
 }
