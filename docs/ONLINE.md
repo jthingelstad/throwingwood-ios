@@ -345,7 +345,7 @@ in its scheme).
 
 - **Home shows who you are** (Jamie, 2026-12-09: "I want sign in status to be visible on
   the main screen not hidden in options"): `HomeAccountChip` in the masthead, beside the
-  gear: SIGN IN when signed out, the card's king and name when signed in (MAKE YOUR CARD
+  gear: SIGN IN when signed out, the card's avatar and name when signed in (MAKE YOUR CARD
   before there is one). Settings has the same as an Account row.
 - **Signing in** is the email and the six-digit code typed in the app (`SignInCardView`).
   The mail's link opens the web's /signin/ and signs in that browser, not the app: the
@@ -358,7 +358,7 @@ in its scheme).
   the account calls alone (`AccountAPI`, which never uses URLSession's cookie jar). A
   `signed-out` answer forgets it. Never logged or put in a report.
 - **The card** is generated, picked and searched, never typed (`PlayerCardEditor`): the
-  name picker (as Settings has it), the nine kings (drawn as their app icons), a city from `places`,
+  name picker (as Settings has it), the avatar (any of the 28, below), a city from `places`,
   sent back exactly as the search gave it. Saving it makes the card's name the device's
   name (`followCard`), so a 2.0 member on the pitch sees the same name.
 - **On a pitch** (revision 3, while `social.pitches` is on; PROTOCOL.md section 3b and
@@ -1069,7 +1069,24 @@ pitch's place is a point (Jamie, 2026-12-09), never a town.
 - **Pitches near me** (in Playing now): listed pitches nearest the device's point, else
   the card's city ("Kelp Cove · 3 km · 1 regular · 1 game", OPEN); with neither, USE MY
   LOCATION alone.
-- **Player cards** in the lobby: a signed-in member's king, its country and a ✓ beside
+- **Avatars and badge icons** (2.1.2; the web's #346, #349 and #355, docs/CLIENT.md
+  "Avatars and badge icons"): renders of the engine's own pieces in its scenes, made by
+  the web (`tools/render-art.mjs`) and copied byte for byte by `scripts/vendor-art.sh`
+  from one web commit (`REF`) into KubbRenderer's `Art/`: 28 avatars (each scene's king,
+  kubb and baton, and Techno's two kubbs) and 21 badges at Beginner, Club and Pro, each
+  round with its ring built in, at 64, 128, 256 and 512 px. `check` (in CI) holds every
+  file to the manifest's sha256. Never edit them: the web renders them again, then move
+  `REF`. `Art` is the web's src/ui/art.js: a card's `king` is an avatar's id (`mars-kubb`),
+  or a scene's from before (`night`, the Camping king); anything else is the Park king.
+  `AvatarPicture` takes the smallest file that covers its size at the screen's scale:
+  the home chip at 32 pt, Settings' account row at 64, the picker's tiles at 72 and the
+  badge moment at 96; `BadgeIcon` is 52 on the moment. The profile's picker offers all 28,
+  three to a row, labelled "Avatar", and a card saved as a scene opens with its king
+  picked. No adornment is drawn or said (Jamie, 2026-12-09: "Approved: drop the king
+  adornment (crown, cape, gold crown) from avatars in 2.1.2"); the api's `adornment` is
+  read and not shown. `ArtTests`; `MATCH_REVIEW=avatars` (with `SOCIAL=accounts`) and
+  `MATCH_REVIEW=moment` are their review pictures on the simulator.
+- **Player cards** in the lobby: a signed-in member's avatar, its country and a ✓ beside
   the name (the web's memberRow).
 
 The social switches: Playing now's 2.1 sections need `social.pitches`; a pitch's own name

@@ -81,7 +81,7 @@ extension GameModel {
       }
       let shown = names.map { $0.valid(.player, deviceName).ok } == true ? deviceName : (found.name ?? deviceName)
       let seat = MomentSeat(
-        name: shown, king: store.account?.card?.king, adorn: mine?.adornment ?? 0, me: true,
+        name: shown, king: store.account?.card?.king, me: true,
         guest: mine == nil, known: mine?.known ?? [:])
       let cards = await Self.work(
         engine: found.engine, app: GameModel.version, inputs: inputs, where: "device", players: [seat])
@@ -132,7 +132,7 @@ extension GameModel {
             MomentSeat(
               side: side, seat: i + 1, name: card?["name"]?.string ?? p["name"]?.string ?? "",
               king: card?["king"]?.string ?? (me ? store.account?.card?.king : nil),
-              adorn: card?["adorn"]?.int ?? (me ? mine?.adornment ?? 0 : 0), me: me,
+              me: me,
               guest: me ? mine == nil : !hasCard,
               known: me && mine != nil ? mine!.known : Badges.known(card?["badges"])))
         }
@@ -238,18 +238,18 @@ struct BadgeMomentCard: View {
         Text(MomentWords.kicker).labelStyle().foregroundStyle(Color.woodMuted)
         VStack(alignment: .leading, spacing: 8) {
           HStack(spacing: 12) {
-            if let king = card.king { KingPicture(king: king, size: 56) }
+            if let king = card.king { AvatarPicture(king: king, size: 96) }
             Text(card.name).cardTitle(34)
           }
           if let line = Self.lead(card) { Text(line).helperText() }
+          // each change with its badge's icon at the level reached (the web's 52 px)
           ForEach(card.changes) { c in
-            Text(Badges.changeWords(c)).font(bodyFont(17, .bold)).modifier(Chip())
-              .accessibilityLabel(Badges.changeWords(c))
-          }
-          if !card.guest, card.adornment.to > card.adornment.from,
-            let words = MomentWords.adornment[min(3, card.adornment.to)]
-          {
-            Text(words).font(bodyFont(17, .bold)).modifier(Chip())
+            HStack(spacing: 10) {
+              BadgeIcon(badge: c.id, level: c.to, size: 52)
+              Text(Badges.changeWords(c)).font(bodyFont(17, .bold)).modifier(Chip())
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Badges.changeWords(c))
           }
         }
         .opacity(card.guest ? 0.55 : 1)

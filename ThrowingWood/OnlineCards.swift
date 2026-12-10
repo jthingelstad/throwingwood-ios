@@ -414,14 +414,14 @@ struct LobbyCard: View {
     // the name and its tags on one line, what else is known under it in the muted
     // colour (the web's .member wraps the same way), so a row fits a team's column
     let words = (m.card.map { card in
-      [KingNames.name(card.king).map(AccountText.kingOf), card.country.isEmpty ? nil : card.country].compactMap { $0 }
+      [Art.avatarName(card.king), card.country.isEmpty ? nil : card.country].compactMap { $0 }
     } ?? []) + (m.throwLevel.map { ["\(ThrowChoice.name($0)) throw"] } ?? []) + (m.connected ? [] : ["Away"])
     let who = HStack(alignment: .center, spacing: 6) {
       Image(systemName: m.connected ? "circle.fill" : "circle").font(.caption2)
         .accessibilityLabel(m.connected ? "Connected" : "Away")
       if let card = m.card, !card.king.isEmpty {
         // a signed-in player's card (2.1, revision 3; the web's lobby.js memberRow)
-        KingPicture(king: card.king, size: 20).accessibilityHidden(true)
+        AvatarPicture(king: card.king, size: 24).accessibilityHidden(true)
       }
       VStack(alignment: .leading, spacing: 0) {
         // in a team's narrow column the tags go under the name

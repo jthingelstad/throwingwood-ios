@@ -1,0 +1,56 @@
+import Foundation
+import Testing
+
+@testable import KubbRenderer
+@testable import KubbEngine
+@testable import KubbPitch
+
+/// The avatars and badge icons (2.1.2): the web's src/ui/art.js, tests/ui/art.test.mjs.
+@Suite struct ArtTests {
+  @Test func theArtIsThere() {
+    #expect(Art.avatars.count == 28)
+    #expect(Art.badgeIds.count == 63)
+    #expect(Art.sizes == [64, 128, 256, 512])
+  }
+
+  @Test func everyBadgeOfTheEngineHasItsThreeLevels() throws {
+    let engine = try Engine(appVersion: "0.0-test")
+    let list = try JSONNode.parse(try engine.call("badges.list", json: "{}"))
+    let ids = (list["badges"]?.items ?? []).compactMap { $0["id"]?.string }
+    #expect(ids.count == 21)
+    for id in ids {
+      for level in ["beginner", "club", "pro"] { #expect(Art.badgeIds.contains("\(id)-\(level)"), "\(id)-\(level)") }
+    }
+    #expect(Art.engine == engine.engineVersion)
+  }
+
+  @Test func aCardsKingIsAnAvatar() {
+    #expect(Art.avatarId("mars-kubb") == "mars-kubb")
+    #expect(Art.avatarId("night") == "night-king")  // a card from before the 28
+    #expect(Art.avatarId("nowhere") == "day-king")
+    #expect(Art.avatarId(nil) == "day-king")
+    #expect(Art.avatarName("night") == "Camping king")
+    #expect(Art.avatarName("neon-kubb-b") == "Techno kubb B")
+    #expect(Art.avatarName("day-baton") == "Park baton")
+    #expect(Art.avatarName("nowhere") == nil)
+  }
+
+  @Test func thePickerIsRowsOfThreeWithTechnosBLast() {
+    let ids = Art.avatarChoices.map(\.id)
+    #expect(ids.count == 28)
+    #expect(Array(ids.prefix(3)) == ["day-king", "day-kubb", "day-baton"])
+    #expect(ids.last == "neon-kubb-b")
+    #expect(ids.contains("neon-kubb") && ids.firstIndex(of: "neon-kubb")! < ids.firstIndex(of: "neon-baton")!)
+  }
+
+  @Test func theSmallestFileThatCovers() throws {
+    #expect(Art.size(for: 32 * 3) == 128)
+    #expect(Art.size(for: 148 * 3) == 512)
+    #expect(Art.size(for: 2000) == 512)
+    let a = try #require(Art.avatar("mars-kubb", points: 64, scale: 3))
+    #expect(a.width == 256)
+    let b = try #require(Art.badge("double", level: "club", points: 52, scale: 2))
+    #expect(b.width == 128)
+    #expect(Art.badge("newerBadge", level: "club", points: 52, scale: 2) == nil)
+  }
+}
