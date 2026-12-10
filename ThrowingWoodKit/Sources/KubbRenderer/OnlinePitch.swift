@@ -425,9 +425,15 @@ public enum LobbyEntry: Identifiable, Equatable {
     // revision 3 (2.1): the signed-in player's card on every join (PROTOCOL.md 3b)
     if let cards {
       client.speaksCards = true
-      client.card = cards.current
       let last = CardRenewal()
       renewal = last
+      // every join reads the newest card (a saved card, a refresh), and its typed name
+      // follows it (Codex on PR #242)
+      client.card = {
+        let token = cards.current()
+        last.pitch?.followCardName(token)
+        return token
+      }
       client.onCard = { [weak client] taken, why in
         guard let client else { return }
         // an expired card: a new one, and the pitch joined again with it, at most once a

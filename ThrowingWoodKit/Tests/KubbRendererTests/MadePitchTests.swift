@@ -63,6 +63,38 @@ private func quick() -> PitchClient.Timing {
     #expect(online.isOpen && online.options["scene"] == "beach")
   }
 
+  /// (3.0) A typed card name follows the card each join carries, a card saved or renewed
+  /// while the pitch is open included (Codex on PR #242).
+  @Test func aTypedCardNameFollowsTheCardEachJoinCarries() async throws {
+    func token(_ name: String) -> String {
+      let payload = Data(#"{"v":1,"acct":"AAAAAAAAAAAAAAAA","name":"\#(name)","king":"day-king","iat":1,"exp":2}"#.utf8)
+        .base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+        .replacingOccurrences(of: "=", with: "")
+      return "tw1.\(payload).mac"
+    }
+    let fake = FakePitch()
+    var card = token("Sunny Sam")
+    let online = try OnlinePitch(
+      url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)), create: true,
+      name: "Brave Birch", appVersion: "0.0-test", store: TestID("Host_Member"), timing: quick(),
+      defaults: UserDefaults(suiteName: "typed-\(UUID().uuidString)")!, factory: fake.factory,
+      cards: PitchCards(current: { card }, renew: { nil }))
+    defer { online.close() }
+    online.connect()
+    // the last name this member sent, in its join or a `me` frame: a join goes in the
+    // engine's generated stand-in until the lobby shows everyone takes typed names
+    func lastName() -> String? { fake.links.flatMap { $0.sent }.compactMap { $0["me"]?["name"]?.string }.last }
+    // the lobby written (a rejoin to a pitch with none would be a pitch that is gone)
+    try await soon { lastName() == "Sunny Sam" && fake.v > 0 }
+    card = token("Happy Hal")
+    fake.dropAll()
+    try await soon { fake.links.count > 1 && lastName() == "Happy Hal" }
+    // a generated card name is the device's own: the device's name goes
+    card = token("Brave Birch")
+    fake.dropAll()
+    try await soon { fake.links.count > 2 && lastName() == "Brave Birch" }
+  }
+
   @Test func aFadedPitchSaysSo() async throws {
     let fake = FakePitch()
     fake.faded = ("Kelp Cove", "beach")

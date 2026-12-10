@@ -66,9 +66,11 @@ import Testing
     #expect(try body("OnlineCards.swift", "LobbyCard").contains("PlayerLine(model: model)"))
   }
 
-  /// No name is typed anywhere (the owner, 2026-11-21): the only text fields left are the
+  /// No name is typed anywhere but the one typed-name field (the owner, 2026-11-21; 3.0's
+  /// typed names, behind `social.typedNames`, are `TypedNameField`, used by the player card
+  /// and the making card alone): the only other text fields are the
   /// pitch code to join, Send feedback's answers, which go privately to the developer, the
-  /// sign-in's address and code, the four-number PIN (the host's in 2.1.2, the making
+  /// sign-in's address and code, Find by tag's tag (3.0), the four-number PIN (the host's in 2.1.2, the making
   /// card's in 3.0), and the town searches
   /// (a city is picked from the api's list, never typed in as it is shown). Each field by its first argument, a literal or not.
   @Test func noNameIsTyped() throws {
@@ -77,13 +79,16 @@ import Testing
     for name in files {
       let text = try file(name)
       for m in text.matches(of: /TextField\(([^,]*),/) { fields.append(String(m.1)) }
-      #expect(!text.contains("NameField"), "\(name) keeps a name field")
+      #expect(
+        ["TypedNameField.swift", "Account.swift", "MakePitch.swift"].contains(name) || !text.contains("NameField"),
+        "\(name) keeps a name field")
     }
     #expect(
       fields.sorted()
         == [
           #""""#, "AccountText.cityPrompt", "AccountText.code", "AccountText.email", "JoinWords.label",
           "PinWords.none", "PinWords.none", "PlaceWords.townPrompt", "PlaceWords.townPrompt",
+          "TagWords.findPlaceholder", "TypedWords.placeholder(model.kind)",
         ])
     #expect(try file("ThrowReport.swift").contains(#"TextField("", text: $value"#))
   }
