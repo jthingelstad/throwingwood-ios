@@ -60,9 +60,12 @@ protocol's examples):
   same); `n` and `seq` the match and last action held, own actions in flight not
   counted. `me` is the presence: name and `pitch.announce`'s engines (no level)
   (docs/ONLINE.md "Engines in one room").
+- A revision 3 join (`speaksCards`) adds `pin` last when the player has typed one at the
+  PIN card (`joinWithPin`); revision 2 sends none.
 - `me {me}`; `set {id, base, doc}`, compare-and-set on `base`; `start {id, base, doc,
   n, h, snap, meta}`; `act {id, n, seq, a, h, snap, over?, c: "ios"}`; `cast {d, all?}`;
-  `open {open}`; `resync`; `leave`; and the literal text `ping`, answered `pong`.
+  `open {open}`; `pin {pin}` (revision 3, the host only: four digits or null, `setPin`);
+  `resync`; `leave`; and the literal text `ping`, answered `pong`.
 
 Server frames that move `s` on by one (`member`, `left`, `host`, `doc`, `start`, `act`)
 are taken only in order: one past a gap sends `resync` and nothing past the gap counts
@@ -107,7 +110,16 @@ For good, with no more tries: `replaced` (with `why: "kicked"`, or a close 4001 
 the host took this member off, `kicked`), and a join refused as `full`, `no-pitch`,
 `bad-member`, `bad-role`, `already-joined`, `bad-message` or a second `bad-key`
 (`PitchClient.final`); the first `bad-key` gives up the kept member for a new id and joins
-again on the same socket. Any other join error (busy, rate) tries again after the backoff.
+again on the same socket. Any other join error (busy, rate) tries again after the backoff. A join refused `pin`
+(revision 3, before `joined`) is neither: no member was made, the join timer stops, nothing
+retries, and the client says `pinAsk` (`PinAsk`: why `needed`, `wrong` or `wait` with its
+`retry` ms, and the refusal's `pitch {name, scene, host}`) until `joinWithPin` sends the
+join again with the digits, on the same socket for three such joins, then on a new one
+(the pitch's join burst is four). The digits live in the client's memory only, never in
+the Keychain or a log. `joined` and `state` carry `pin: true` while the pitch has a PIN
+(`pinOn`), and the unstamped `pin {pin: true|false, by, ts}` says when it changes
+(`.pin(on:by:)`); it does not move `s`. A revision 2 newcomer at a pitch with a PIN is
+refused `update` (final, "Update to play online").
 After a full `joined` or `state` a revision 2 pitch sends the match's log in `log` pages
 (`match.log` of them, before any other frame): the client holds the state until they are
 in (`lastLog`, its start and every action with its sender), and a `match.log` of null asks

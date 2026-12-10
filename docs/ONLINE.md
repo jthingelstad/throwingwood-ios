@@ -1093,6 +1093,48 @@ would otherwise come back as a host that never acts, and the pitch would stall
   host's SPIN AGAIN (SPIN A NAME on a pitch made before) turns both words and says
   "This pitch is Kelp Cove." once to VoiceOver. A house pitch is never renamed.
 
+## The PIN
+
+2.1.2 (the Pin board; PROTOCOL.md section 4c; the web's docs/MULTIPLAYER.md "The PIN" and
+src/ui/pin.js, their words in `PinWords`): an optional lock on a pitch, like a meeting
+passcode. The long link still finds the pitch; with a PIN on, someone new needs the link
+and the PIN to play or watch. A member already on the pitch is never asked. Revision 3
+only (`speaksCards`: accounts and `social.pitches` on); a revision 2 app sends and reads
+nothing of it, and a revision 2 newcomer at a pitch with one is told to update.
+
+- **The host sets it** in the lobby (`PinRow`, PinViews.swift), under Who can find it in
+  About this pitch, or under Who can join where that panel is hidden: "PIN to get in
+  (optional)", a four-number field ("None" when empty), SAVE and CLEAR, with the web's note
+  under it (`PinWords.rowNote`). SAVE is `OnlinePitch.setPin` (`PitchClient.setPin`,
+  `{ t: "pin", pin }`). The digits are kept in `OnlinePitch`'s memory only, shown once the
+  pitch says it has a PIN (`shownPinDigits`), and forgotten when it has none, when another
+  member sets one, or after a reconnect (a PIN set meanwhile would not be known here).
+  Everyone else reads "This pitch has a PIN. Ask the host."; a host without the digits
+  reads "This pitch has a PIN. Type four numbers to change it, or CLEAR." Never on a house
+  pitch or for a watcher.
+- **Arriving** (`PinGate`, `PinGateCard`): a join refused `pin` makes no member, and the
+  pitch screen shows the PIN card instead of its lobby: the refusal's scene as a
+  postcard, "YOU'RE INVITED · SNOW", the pitch's name (or "A pitch with a PIN"), the lock
+  and "Salty Moss's pitch has a PIN. Ask them for it.", four boxes ("PIN, four numbers"
+  and how many are typed, to VoiceOver, never the numbers), the wrong or wait line, JOIN
+  as the go (on with four numbers, off while the pitch answers and through a wait), a
+  number pad (1 to 9, a blank, 0, Delete; always shown, a phone being a touchscreen),
+  then CANCEL (home) and JUST WATCH (the observer link, asked for the PIN too; not shown
+  to a watcher). JOIN is `PitchClient.joinWithPin`. Wrong: "That's not the PIN. Check
+  with Salty Moss.", the digits staying. Five wrong from one place: "Too many tries. Try
+  again in 10 minutes.", JOIN off until then. The card closes when the join is taken, onto
+  the lobby (the iPhone has no welcome card to close into); a later refusal (full, no
+  pitch, update) closes it onto that refusal's card.
+- **Playing now** shows a lock and " · PIN" after the line of a listed pitch whose entry
+  has `pin: true` (`ListedGame.pin`; anything else reads as none); its JOIN opens the
+  link, and the pitch asks.
+- **Tests**: `PinTests` (the client on `FakePitch`, which keeps a PIN as PROTOCOL.md 4c
+  says) and `PinGateTests` (the app's pitch object and the card's model).
+- **Review pictures** (simulator only, invented names): `PIN_REVIEW=gate` (asked, two
+  numbers typed), `PIN_REVIEW=wrong` (four typed and refused) and `PIN_REVIEW=wait` (five
+  wrong), each with no pitch behind it; `PIN_REVIEW=host` beside `ONLINE_REVIEW=host`
+  shows the host's row with 4071 saved, whatever the local pitch server's revision.
+
 ## Pitch places and Pitches near me
 
 2.1 (the web's src/ui/pitch-place.js and playing-now.js, their words; backend/api/API.md
