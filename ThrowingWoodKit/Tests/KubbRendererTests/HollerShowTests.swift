@@ -134,6 +134,25 @@ private func quick() -> PitchClient.Timing {
     #expect(online.pops.isEmpty)
   }
 
+  /// A watcher sees the hollers popped, though it has no HOLLER, sheet or moment row
+  /// (Codex on #230).
+  @Test func aWatcherSeesThePops() async throws {
+    let (fake, host, online) = try await pair("watch")
+    defer { host.close(); online.close() }
+    let watcher = try OnlinePitch(
+      url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)).observing(true), create: false,
+      name: "Salty Moss", appVersion: "0.0-test", store: TestID("Watch_Member"), timing: quick(),
+      defaults: UserDefaults(suiteName: "holler-watch-\(UUID().uuidString)")!, factory: fake.factory)
+    defer { watcher.close() }
+    watcher.connect()
+    try await soon { watcher.observing && watcher.stage != .connecting }
+    watcher.stage = .match
+    #expect(!watcher.hollerShown && watcher.popsShown)
+    watcher.showShout(.phrase("NICE!"), from: host.pitch.you, now: 1_000_000)
+    #expect(watcher.pops.map(\.piece.text) == ["NICE!"])
+    _ = online
+  }
+
   /// Quiet while this device aims: another's holler waits and shows once the throw is let
   /// go; its own shows at once; a throw that lands offers the moment row.
   @Test func quietWhileAimingAndTheMomentRow() async throws {
