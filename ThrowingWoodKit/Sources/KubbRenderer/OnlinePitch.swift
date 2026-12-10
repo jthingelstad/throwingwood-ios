@@ -71,6 +71,14 @@ public struct PitchMember: Identifiable, Equatable {
   /// country beside the name, and a signed-in mark. Nil for a guest, and always on
   /// revision 2.
   public var card: MemberCard? = nil
+  public init(
+    id: String, name: String, connected: Bool, host: Bool, you: Bool, side: String?, throwLevel: String? = nil,
+    card: MemberCard? = nil
+  ) {
+    (self.id, self.name, self.connected, self.host, self.you, self.side) = (id, name, connected, host, you, side)
+    self.throwLevel = throwLevel
+    self.card = card
+  }
 }
 
 /// A computer seat in the lobby (engine 0.17, docs/PITCH.md "Computer seats"): its id
@@ -710,7 +718,7 @@ public enum LobbyEntry: Identifiable, Equatable {
         card: pitch.speaksCards ? MemberCard.of(m) : nil)
     }
     isOpen = l["open"]?.bool == true
-    pitchName = pitchNames ? PitchNaming.shown(controller.engines.newest, doc: doc) : nil
+    pitchName = reviewedName ?? (pitchNames ? PitchNaming.shown(controller.engines.newest, doc: doc) : nil)
     canSpinName = pitchNames && isHost && !observing && houseLevel == nil
     // every option, the engine's own (computer, scene) too, on the engine the next
     // match would run on (PitchController.roomOptions)
@@ -733,6 +741,11 @@ public enum LobbyEntry: Identifiable, Equatable {
             up: i > 0 ? doc.firstIndex(of: ids[i - 1]) : nil,
             down: i < ids.count - 1 ? doc.firstIndex(of: ids[i + 1]) : nil))
       }
+    }
+    // the review pictures' people (`reviewLobby`, simulator only), first on their sides
+    for m in reviewedPeople {
+      members.append(m)
+      if let side = m.side { next[side, default: []].insert(.member(m), at: 0) }
     }
     roster = next
     computerRow = SeatWords.computerRow(
@@ -767,6 +780,10 @@ public enum LobbyEntry: Identifiable, Equatable {
           ("host", .string(pitch.you ?? "")),
         ])
       if let why = check["why"]?.string, why != "scene", let text = check["text"]?.string { lineupRefusal = text }
+    }
+    if !reviewedPeople.isEmpty {
+      canStart = isHost && !observing && engineLine == nil
+      lineupRefusal = nil
     }
     // the host rolls a team name for a side that has come to several players, once, so
     // everyone sees what it will play as (the web's rollTeamNames)
@@ -1640,6 +1657,18 @@ public enum LobbyEntry: Identifiable, Equatable {
     changed?()
   }
   private var pinReviewed = false
+  /// The review pictures' lobby (the TV's TV_REVIEW=lobby, simulator only): people on the
+  /// teams as if they had joined, with their cards where they have one, so a picture
+  /// shows kings without a signed card from a local pitch server. Nothing is sent, and
+  /// the pitch's own members stay as they are.
+  public func reviewLobby(_ people: [PitchMember], name: String? = nil) {
+    reviewedPeople = people
+    reviewedName = name
+    try? refreshPitch()
+    changed?()
+  }
+  private var reviewedPeople: [PitchMember] = []
+  private var reviewedName: String?
   /// The review pictures' games (the app's GAMES_REVIEW, simulator only), shown as if
   /// the api had sent them.
   public func reviewGames(_ lines: [GameLine]) {
