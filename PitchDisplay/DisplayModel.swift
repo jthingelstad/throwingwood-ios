@@ -202,6 +202,11 @@ import SwiftUI
   @ObservationIgnored private var kioskPlayed = false
   @ObservationIgnored private var kioskLoop: Task<Void, Never>?
   @ObservationIgnored private var asked = false
+  /// The first settings check has answered (or failed): until then the kiosk makes no
+  /// pitch, since `social.pitches` decides its revision (Codex on #232).
+  @ObservationIgnored private var settled = false
+  /// Whether the kiosk's pitch was made as revision 3 (`social.pitches` on then).
+  @ObservationIgnored private var kioskSocial = false
 
   init() {
     NamesWordsCheck.shared.giveKept()
@@ -283,7 +288,9 @@ import SwiftUI
   func host() {
     remote()
     AppCounter.shared.count(.action(.pitchHosted))
-    if !updates.state.blocksOnline, let p = kioskPitch, p.stage == .lobby, p.isHost, Self.people(p) == 0 {
+    if !updates.state.blocksOnline, let p = kioskPitch, p.stage == .lobby, p.isHost, Self.people(p) == 0,
+      kioskSocial == socialOn(.pitches)
+    {
       show(p, kiosk: false)
       return
     }
@@ -801,7 +808,10 @@ import SwiftUI
   private func startKiosk() {
     if !asked {
       asked = true
-      Task { await updates.ask() }
+      Task {
+        await updates.ask()
+        settled = true
+      }
     }
     // the served name words on every return to the front: the check keeps its own few asks
     // a day (an Apple TV can stay running for weeks)
@@ -847,6 +857,12 @@ import SwiftUI
       kioskCode = nil
       return
     }
+    guard settled else { return }
+    // the switch moved since the pitch was made and nobody is on it: make it again at the
+    // revision the switch now asks for
+    if let p = kioskPitch, kioskSocial != socialOn(.pitches), Self.people(p) == 0 {
+      dropKioskPitch()
+    }
     if let p = kioskPitch, kioskSuspended {
       kioskSuspended = false
       p.connect()
@@ -876,6 +892,7 @@ import SwiftUI
         appVersion: Self.version, api: PitchAPI(base: PitchEndpoints.api, appVersion: Self.version),
         identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared, cards: guestCards)
       kioskPitch = game
+      kioskSocial = socialOn(.pitches)
       kioskWasLive = false
       kioskSuspended = false
       if active { game.connect() }
