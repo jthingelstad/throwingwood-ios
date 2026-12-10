@@ -178,7 +178,10 @@ struct PitchPlacePanel: View {
         }
         try await setListed(true)
       } else {
-        if placeKnown { try await setListed(false) }
+        // off the nearby list first, where this member made the place (its point is told
+        // only to its maker); a host who did not still sets who can join, as before 2.1.2,
+        // and the listing stays its maker's
+        if placeKnown, place?.point != nil { try await setListed(false) }
         try await setOpen(v == .open)
       }
     } catch let error as PitchError where error.code == "access" {
