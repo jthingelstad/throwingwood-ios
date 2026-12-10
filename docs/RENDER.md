@@ -96,7 +96,9 @@ centres them; Play online's buttons keep their own widths, as on the phone's onl
 Review hooks for them (simulator only): `MATCH_REVIEW=home|scenes|settings`,
 `ONLINE_REVIEW=share` (the lobby), `ONLINE_REVIEW=games` (YOUR ONLINE GAMES), and
 `REVIEW_ACCOUNT=<an invented name>` with `SOCIAL=accounts` for a signed-in account (Snow
-king, an invented city; no api asked).
+king, an invented city; no api asked). `ONLINE_REVIEW=make` is the making card (3.0;
+a guest's Quick Pitch, or with `REVIEW_ACCOUNT` and `SOCIAL=accounts,pitches` a lasting
+pitch's), and `ONLINE_REVIEW=makenearby` the same with Open, nearby and a PIN typed.
 
 ## Scenes
 

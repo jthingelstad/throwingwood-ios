@@ -45,7 +45,7 @@ private func quick() -> PitchClient.Timing {
     name: name, appVersion: "0.0-test", store: PinID(id), observerStore: PinID(id), timing: quick(),
     defaults: UserDefaults(suiteName: "pin-\(UUID().uuidString)")!, factory: fake.factory,
     cards: PitchCards(current: { nil }, renew: { nil }),
-    made: madePin.map { _ in PitchMade(scene: "day", open: false, name: nil) }, madePin: madePin)
+    made: madePin.map { _ in PitchMade(scene: "day", open: false, name: "Kelp Cove") }, madePin: madePin)
 }
 
 /// 3.0: a pitch made through the api with a PIN (the pitch record): the pitch server holds
@@ -69,7 +69,7 @@ private func quick() -> PitchClient.Timing {
     let host = try maker(fake, "Member_Host1", name: "Mighty Maple")
     defer { host.close() }
     host.connect()
-    try await soon { host.stage == .lobby && host.isHost && host.pinOn }
+    try await soon { host.stage == .lobby && host.isHost && host.pinOn && host.pitchName == "Kelp Cove" }
     // the maker's row: its digits, behind SHOW
     #expect(host.shownPinDigits == "4071" && host.pinRowNote == PinWords.fixedNoteOn)
 
@@ -79,7 +79,7 @@ private func quick() -> PitchClient.Timing {
     try await soon { guest.pinGate != nil }
     let gate = try #require(guest.pinGate)
     #expect(gate.kicker == "YOU'RE INVITED · PARK")
-    // the pitch's name as its lobby shows it (spun from the scene's words), from the refusal
+    // the pitch's name as its lobby shows it (the record's), from the refusal
     #expect(host.pitchName != nil && gate.title == host.pitchName)
     #expect(gate.has == "Mighty Maple's pitch has a PIN. Ask them for it.")
     #expect(!gate.canJoin() && gate.said == nil)
@@ -165,6 +165,7 @@ private func quick() -> PitchClient.Timing {
     defer { host.close() }
     host.connect()
     try await soon { host.stage == .lobby && host.isHost && host.shownPinDigits == "4071" }
+    try await soon { fake.doc != .null }
     fake.dropAll()
     try await soon { fake.live.count == 1 && host.stage == .lobby && host.pitch.status == .open }
     #expect(host.shownPinDigits == "4071" && host.pinRowNote == PinWords.fixedNoteOn)
