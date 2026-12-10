@@ -100,6 +100,20 @@ let cardedJSON =
     #expect(fake.requests[2].httpShouldHandleCookies == false)
   }
 
+  @Test func aVerifySaysWhetherItMadeTheAccount() async throws {
+    // account_created counts on the api's made alone (the web's #359)
+    let session = MemoryAccountSession()
+    for (reply, made) in [(#"{"made":true,"account":"#, true), (#"{"made":false,"account":"#, false), (#"{"account":"#, false)] {
+      let fake = FakeAccountAPI()
+      let inner = accountJSON.dropFirst(#"{"account":"#.count)
+      fake.answers["POST /api/account/verify"] = .init(body: reply + inner)
+      let api = AccountAPI(base: base, appVersion: "2.1.0", session: session, fetch: fake.fetch)
+      let answer = try await api.verified(email: "player@example.com", code: "123456")
+      #expect(answer.made == made)
+      #expect(answer.account.email == "player@example.com")
+    }
+  }
+
   @Test func aSignedOutAnswerForgetsTheSession() async throws {
     let fake = FakeAccountAPI()
     fake.answers["GET /api/account"] = .init(

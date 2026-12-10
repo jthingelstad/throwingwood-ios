@@ -560,7 +560,8 @@ struct SignInCardView: View {
     Task { @MainActor in
       defer { busy = false }
       do {
-        let account = try await model.account.api.verify(email: email, code: code)
+        let (account, made) = try await model.account.api.verified(email: email, code: code)
+        if made { AppCounter.shared.count(.action(.accountCreated)) }
         model.account.signedIn(account)
         said = ""
         // a first sign-in makes the card at once (the web's onSignedIn)
