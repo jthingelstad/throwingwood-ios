@@ -1297,6 +1297,9 @@ import KubbEngine
       try? self.pitchCall("shownActor", [("need", .raw(self.need)), ("ctx", ctx)]).string
     }
     if let key = th?["key"]?.string {
+      // this device acts, its words "Your throw" (the web's say "YOUR THROW FOR <them>"
+      // with their face): its own face, even standing in for someone (Codex on #255)
+      if !owner, mayAct, key != pitch.you { return .member(pitch.you, level: nil) }
       let mine = owner || mayAct
       let actor = mine ? nil : shown()
       if let actor, actor != "cpu", actor != key { return .member(actor, level: nil) }
