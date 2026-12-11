@@ -469,8 +469,8 @@ import UIKit
             return
           }
           if mode == "account" {
-            // the signed-in profile (needs SOCIAL=accounts and REVIEW_ACCOUNT)
-            accountSheet = .account
+            // the signed-in profile, which holds Settings (needs SOCIAL=accounts and REVIEW_ACCOUNT)
+            openSettings()
             return
           }
           if mode == "avatars" {

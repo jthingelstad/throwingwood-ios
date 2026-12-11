@@ -521,7 +521,7 @@ accuracy, rounded to 0.01 degree before it is sent, for Pitches near me (used fo
 search, not kept) and a pitch's place (kept with the place, told only to its maker;
 `NSLocationWhenInUseUsageDescription` says so). The manifest says both
 (`PrivacyManifestTests`). An account is deleted in the app (DELETE ACCOUNT on
-the account card), as App Review requires of an app that makes one. The Apple TV and
+Your profile), as App Review requires of an app that makes one. The Apple TV and
 Vision Pro apps make no account.
 
 ### From 3.0: typed names, and the TV's sign-in (the owner's App Store Connect change)

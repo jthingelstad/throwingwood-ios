@@ -80,9 +80,9 @@ hairline between them, and the buttons across the foot. Its widths are the web's
   the scene's line at the left, the scene's plate (no CHANGE), your name, Throw and the
   match's options at the right. No picker opens: a tile shows on the pitch behind at once.
 - **Settings** (`SettingsCard.page`, while accounts are on and Settings was opened from home
-  or the online screens): the device's rows at the left, Account at the right, its rows
-  (`AccountRows`) in place of the ACCOUNT button. From a match's menu Settings stays the one
-  card.
+  or the online screens): signed out, the device's rows at the left and Account at the right
+  (`AccountRows`, SIGN IN); signed in, "Your profile" at the left and its Settings section at
+  the right. From a match's menu Settings stays the one card.
 - **The lobby** (`LobbyCard` with `columnsButtons`, a host's or a player's lobby, never a
   watcher's or the welcome): the link, your name, Throw and the teams at the left; the scene,
   the match's options, who can find it, the PIN and About this pitch at the right; the engine

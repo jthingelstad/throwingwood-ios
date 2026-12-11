@@ -277,6 +277,15 @@ struct NameWordSheet: View {
   }
 }
 
+/// The Settings card's words (the web's SETTINGS_TEXT).
+enum SettingsWords {
+  static let title = "Settings"
+  /// Signed in, Settings is a section of the profile (the web's profileTitle).
+  static let profileTitle = "Your profile"
+  static let section = "Settings"
+  static let kept = "Kept on this device. The match options are on each match's card."
+}
+
 /// The words of the You row (the web's SETTINGS_TEXT).
 enum YouWords {
   /// Under a signed-in player's name, where a guest's would be changed.
@@ -374,12 +383,31 @@ struct SettingsCard: View {
     }
   }
 
+  /// Signed in (Jamie, 2026-12-10: "settings probably should just be a section inside of
+  /// your profile"; the web's settingsCard): the card is "Your profile", the account's rows
+  /// first, then a "Settings" heading over the device's rows, with no name row. Signed
+  /// out: "Settings", the device's rows with the guest's name, then the account's rows
+  /// (SIGN IN) under a rule.
+  private var profiled: Bool { model.account.isOn && model.account.signedIn }
+  private var title: String { profiled ? SettingsWords.profileTitle : SettingsWords.title }
+
   private var card: some View {
     let footInRows = FootInRows.at(type, wide: screen.wide)
-    return CardScreen(width: 400) {
+    return CardScreen(width: 420) {
       VStack(alignment: .leading, spacing: 10) {
-        Text("Settings").cardTitle()
-        deviceRows(account: true)
+        Text(title).cardTitle().accessibilityIdentifier("settings-title")
+        if profiled {
+          AccountRows(model: model, busy: $busy).disabled(busy)
+          Rule().padding(.top, 4)
+          section
+          deviceRows()
+        } else {
+          deviceRows()
+          if model.account.isOn {
+            Rule().padding(.top, 4)
+            AccountRows(model: model, busy: $busy).disabled(busy)
+          }
+        }
         if footInRows, let label = model.pitch?.versionLabel { VersionFooter(label: label) }
       }
     } buttons: {
@@ -388,36 +416,47 @@ struct SettingsCard: View {
   }
 
   /// Settings from home in a window at least 1100 by 600, with accounts on (2.1.2, the
-  /// Desktop board's profile page; the web's `.settings-cols`): the device's rows at the
-  /// left, the account (your profile, its badges, your email, EDIT PROFILE, the
-  /// newsletter, sign out, download, delete) at the right, DONE at the foot. Over a match
-  /// it stays the card, as the web's does.
+  /// Desktop board's profile page; the web's `.settings-cols`): a guest's device rows at
+  /// the left and the account at the right; signed in, the profile at the left and its
+  /// Settings at the right. DONE at the foot. Over a match it stays the card, as the web's
+  /// does.
   private var page: some View {
-    ColumnsCard(split: .settings, title: "Settings") {
-      deviceRows(account: false)
+    ColumnsCard(split: .settings, title: title) {
+      if profiled {
+        AccountRows(model: model, busy: $busy).disabled(busy)
+      } else {
+        deviceRows()
+      }
     } side: {
-      Text(AccountText.section).font(displayFont(26, relativeTo: .title2)).foregroundStyle(Color.woodInk)
-        .accessibilityAddTraits(.isHeader)
-      AccountRows(model: model, busy: $busy).disabled(busy)
+      if profiled {
+        section
+        deviceRows()
+      } else {
+        Text(AccountText.section).font(displayFont(26, relativeTo: .title2)).foregroundStyle(Color.woodInk)
+          .accessibilityAddTraits(.isHeader)
+        AccountRows(model: model, busy: $busy).disabled(busy)
+      }
     } buttons: {
       footer(versionInRow: true)
     }
   }
 
-  /// The device's own rows: the muted line, your name, the account row (`account`: not
-  /// where the account has its own column), Sound, Haptics, Hollers and the app icon.
-  @ViewBuilder private func deviceRows(account: Bool) -> some View {
+  /// The "Settings" heading inside the profile.
+  private var section: some View {
+    Text(SettingsWords.section).font(displayFont(26, relativeTo: .title2)).foregroundStyle(Color.woodInk)
+      .accessibilityAddTraits(.isHeader).accessibilityIdentifier("settings-heading")
+  }
+
+  /// The device's own rows: the muted line, a guest's name, Sound, Haptics, Hollers and
+  /// the app icon.
+  @ViewBuilder private func deviceRows() -> some View {
     // the web's one muted line (its src/ui/settings.js)
-    Text("Kept on this device. The match options are on each match's card.").helperText()
+    Text(SettingsWords.kept).helperText()
     if model.profileName == nil, let picker = model.namePicker {
       // the name picker as it is (2.1.2, the Names board; the web's settings-name-row),
       // for a guest only: signed in with a profile, the name is the profile's (#395)
       Text("Your name").labelStyle().accessibilityHidden(true)
       NamePickerView(picker: picker, size: 30)
-    }
-    if account, model.account.isOn {
-      Rule().padding(.top, 4)
-      SettingsAccountRow(model: model)
     }
     Rule().padding(.top, 4)
     FeedbackSettings(feedback: model.feedback)
@@ -457,21 +496,3 @@ struct SettingsButton: View {
   }
 }
 
-/// Settings' Account row (2.1, while accounts are on): who this device is signed in as,
-/// and the way to the account card (home's masthead has the same).
-struct SettingsAccountRow: View {
-  let model: GameModel
-  var body: some View {
-    let store = model.account
-    FormRow(AccountText.section) { _ in
-      Button(store.signedIn ? "ACCOUNT" : AccountText.signIn, action: model.openAccount)
-        .buttonStyle(WoodButton(side: 10))
-        .accessibilityIdentifier("settings-account")
-    }
-    Text(
-      store.account.map { a in a.card.map { "Signed in as \($0.name)." } ?? AccountText.signedInAs(a.email) }
-        ?? AccountText.signedOut
-    )
-    .helperText()
-  }
-}

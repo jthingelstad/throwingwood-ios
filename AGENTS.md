@@ -254,8 +254,12 @@ names, and never show a refusal's text. Every name is measured in the app's font
 
 ## Where a setting lives
 
-Device settings (name, sound, haptics, Hollers, app icon) are on one Settings card,
-reached from home and every match menu. Game settings are the match options (the solo card,
+Device settings (a guest's name, sound, haptics, Hollers, app icon) are on one Settings
+card, reached from home and every match menu. Signed in, that card is "Your profile": the
+account's rows first (name, king, city, tag, badges, pitches, newsletter, sign out, sign out
+everywhere after a question, download, delete), then a "Settings" heading over the device's
+rows (Jamie, 2026-12-10; the web's settings.js). The home chip opens it; signed out, the
+chip goes straight to SIGN IN and Settings has the account's rows under its own. Game settings are the match options (the solo card,
 the practice menu, the lobby), scene first from the engine's `pitch.optionRows`; a scene
 decides its surface, kubb set and sounds, and no screen offers those separately.
 `SettingsScopesTests` checks this.

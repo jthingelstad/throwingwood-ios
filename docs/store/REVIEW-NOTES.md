@@ -39,8 +39,8 @@ and visionOS records hold the same. **Attachment**: none.
 >
 > An account is optional. PRACTICE and PLAY A BOT work offline with no account. To see
 > the account features, tap SIGN IN and use any email address you can read: a six-digit
-> code arrives in a few seconds. Accounts are for 13 and over. DELETE ACCOUNT, on the
-> account card in SETTINGS, deletes it.
+> code arrives in a few seconds. Accounts are for 13 and over. DELETE ACCOUNT, on
+> Your profile (the account chip on home), deletes it.
 >
 > How to throw: pull down on the screen for distance, let go to start the swing, and tap
 > anywhere as the knob crosses the solid mark. Two fingers move where you stand.
