@@ -335,6 +335,13 @@ struct AccountRows: View {
   @Binding var busy: Bool
   @State private var said = ""
   @State private var exported: ExportedData?
+  /// The BADGES row's answer and the pitches played on most, loaded here on the rows'
+  /// stack, which is always drawn: a row that draws nothing until its answer is in cannot
+  /// carry its own load (a `.task` on an empty Group never runs: 3.0.0 build 696 showed
+  /// no BADGES row).
+  @State private var badges: MyBadges?
+  @State private var badgesFor: String?
+  @State private var played: [PitchRecord] = []
   var body: some View {
     let store = model.account
     VStack(alignment: .leading, spacing: 12) {
@@ -351,6 +358,15 @@ struct AccountRows: View {
       AccountStatus(text: said)
     }
     .sheet(item: $exported) { file in ShareSheet(items: [file.url]) }
+    .task(id: BadgesRow.Load(model)) {
+      // a failure keeps what was shown for this account; signed out, badges off or
+      // another account clears it
+      let account = model.account.account?.id
+      if badgesFor != account { badges = nil }
+      badgesFor = account
+      do { badges = try await BadgesRow.load(model) } catch {}
+    }
+    .task(id: PlayedMostRow.Load(model)) { played = await PlayedMostRow.load(model) }
   }
 
   @ViewBuilder private func signedIn(_ account: Account) -> some View {
@@ -374,8 +390,8 @@ struct AccountRows: View {
     // your tag (3.0), with COPY
     TagLine(tag: account.tag, id: "account-tag")
     // the four newest coins and ALL BADGES (the Badges board), while badges are on
-    BadgesRow(model: model)
-    PlayedMostRow(model: model)
+    BadgesRow(model: model, mine: badges)
+    PlayedMostRow(top: played)
     Text(AccountText.signedInAs(account.email)).helperText().accessibilityIdentifier("account-email")
     Button(account.card == nil ? AccountText.makeCard : AccountText.editCard) {
       model.accountSheet = .card(first: false)
