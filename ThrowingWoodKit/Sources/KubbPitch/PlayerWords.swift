@@ -15,7 +15,8 @@ public enum PlayerWords {
   public static let unmute = "UNMUTE HOLLERS"
   public static let muted = "Muted: their hollers stop on your screen only. They are not told."
   public static func team(_ side: String) -> String { "Team \(side)" }
-  public static func levels(_ n: Int) -> String { "\(n) \(n == 1 ? "level" : "levels") of badges" }
+  /// "31 levels of badges", or "No badges yet" (the web's #409).
+  public static func levels(_ n: Int) -> String { n > 0 ? "\(n) \(n == 1 ? "level" : "levels") of badges" : "No badges yet" }
   public static func levelsOf(_ n: Int, _ of: Int) -> String { "\(n) of \(of) levels" }
   public static let guest = "Guest · no profile yet"
   public static let plays: [String: String] = [
@@ -43,4 +44,10 @@ public enum PlayerWords {
       .sorted { $0.element.level != $1.element.level ? $0.element.level > $1.element.level : $0.offset < $1.offset }
       .prefix(n).map(\.element)
   }
+}
+
+/// The lobby's own words, the web's src/ui/lobby.js.
+public enum LobbyWords {
+  /// Where nobody is off the teams (the web's #409).
+  public static let noneWatching = "No one watching"
 }

@@ -25,7 +25,7 @@ struct PinRow: View {
             .labelStyle()
             .accessibilityLabel("\(PinWords.rowTitle), optional")
           HStack(spacing: 10) {
-            TextField(PinWords.none, text: $digits)
+            TextField(PinWords.none, text: $digits, prompt: Text(PinWords.noPin).foregroundStyle(Color.woodMuted))
               .keyboardType(.numberPad).autocorrectionDisabled()
               .font(displayFont(30, relativeTo: .title))
               .multilineTextAlignment(.center)
@@ -81,7 +81,7 @@ private struct FixedPinValue: View {
     let mine = online.shownPinDigits
     FormRow(PinWords.rowTitle) { _ in
       HStack(spacing: 10) {
-        Text(!online.pinOn ? PinWords.none : (mine != nil && shown) ? mine! : PinWords.hidden)
+        Text(!online.pinOn ? PinWords.noPin : (mine != nil && shown) ? mine! : PinWords.hidden)
           .font(bodyFont(15, .bold))
           .accessibilityIdentifier("pin-value")
         if mine != nil {

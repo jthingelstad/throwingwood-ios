@@ -66,6 +66,9 @@ public enum PinWords {
   public static let rowTitle = "PIN to get in"
   public static let optional = "(optional)"
   public static let none = "None"
+  /// The lobby's row with no PIN, and the empty field's prompt: plain words, not the
+  /// PIN's figures (the web's #409, `noPin`; QA 2026-12-10: "None" looked switched off)
+  public static let noPin = "No PIN"
   public static let save = "SAVE"
   public static let clear = "CLEAR"
   public static let rowNoteOff =

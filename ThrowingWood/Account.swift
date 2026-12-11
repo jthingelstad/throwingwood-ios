@@ -176,13 +176,14 @@ struct HomeAccountChip: View {
         HStack(spacing: 6) {
           if let card = store.account?.card {
             AvatarPicture(king: card.king, size: 32)
-            Text(card.name).lineLimit(1).minimumScaleFactor(0.7)
+            // never under 14 pt (the design's floor); a long name takes a second line
+            Text(card.name).lineLimit(2).minimumScaleFactor(14 / 15).fixedSize(horizontal: false, vertical: true)
           } else if store.signedIn {
             Image(systemName: "person.crop.circle.badge.checkmark").font(.system(size: 18, weight: .semibold))
-            Text(AccountText.makeCard).lineLimit(1).minimumScaleFactor(0.7)
+            Text(AccountText.makeCard).lineLimit(2).minimumScaleFactor(14 / 15).fixedSize(horizontal: false, vertical: true)
           } else {
             Image(systemName: "person.crop.circle").font(.system(size: 18, weight: .semibold))
-            Text(AccountText.signIn).lineLimit(1).minimumScaleFactor(0.7)
+            Text(AccountText.signIn).lineLimit(1).minimumScaleFactor(14 / 15)
           }
         }
         .font(bodyFont(15, .bold, relativeTo: .subheadline))
@@ -769,9 +770,12 @@ struct PlayerCardEditor: View {
           VStack(spacing: 4) {
             AvatarPicture(king: choice.id, size: 72).padding(.top, 8)
             Text(choice.name).font(bodyFont(14, .bold, relativeTo: .subheadline))
-              .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+              // two lines at 14 pt, off the tile's edges (QA 2026-12-10: "Camping kubb"
+              // touched them)
+              .lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+              .padding(.horizontal, 6)
               .foregroundStyle(on ? Color.woodPaper : Color.woodInk)
-              .frame(maxWidth: .infinity, minHeight: 40).padding(.horizontal, 2)
+              .frame(maxWidth: .infinity, minHeight: 40)
               .background(on ? Color.woodInk : Color.clear)
           }
           .frame(maxWidth: .infinity)
@@ -805,6 +809,20 @@ struct PlayerCardEditor: View {
       }
       .accessibilityElement(children: .contain)
     } else {
+      ScrollViewReader { proxy in
+        citySearch
+          // the places show under the field, which sits at the card's foot: scroll them
+          // into sight above SAVE and the keyboard (QA 2026-12-10: they were hidden)
+          .onChange(of: found.map(\.text)) { _, places in
+            guard !places.isEmpty else { return }
+            withAnimation { proxy.scrollTo("city-results", anchor: .bottom) }
+          }
+      }
+    }
+  }
+
+  @ViewBuilder private var citySearch: some View {
+    VStack(alignment: .leading, spacing: 10) {
       TextField(AccountText.cityPrompt, text: $search)
         .textFieldStyle(.roundedBorder).font(bodyFont(17, relativeTo: .body))
         .textContentType(.addressCity).autocorrectionDisabled()
@@ -824,6 +842,7 @@ struct PlayerCardEditor: View {
         }
         .buttonStyle(.plain)
       }
+      Color.clear.frame(height: 1).id("city-results")
     }
   }
 

@@ -428,7 +428,9 @@ struct MoreBelow: ViewModifier {
     content
       .scrollIndicatorsFlash(onAppear: true)
       .onScrollGeometryChange(for: Bool.self) { g in
-        g.contentOffset.y + g.containerSize.height < g.contentSize.height - 1
+        // more than a rounding's worth below: a point or two hidden is no row to scroll to,
+        // and its fade would only grey the last row out (the winner card's chips, QA 12-10)
+        g.contentOffset.y + g.containerSize.height < g.contentSize.height - 6
       } action: { _, more in below = more }
       .mask {
         VStack(spacing: 0) {

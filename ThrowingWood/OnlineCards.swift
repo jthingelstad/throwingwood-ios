@@ -401,6 +401,11 @@ struct LobbyCard: View {
         Button("SIT OUT") { model.runOnline { try await online.team(nil) } }.buttonStyle(WoodButton())
       }
     }
+    if watching.isEmpty {
+      // the web's #409: plain words where nobody is off the teams
+      Text(LobbyWords.noneWatching).font(bodyFont(15)).foregroundStyle(Color.woodMuted)
+        .accessibilityIdentifier("watch-none")
+    }
     ForEach(watching) { row($0) }
   }
 
@@ -912,7 +917,10 @@ struct WatchCard: View {
     }
     let watching = online.members.filter { $0.side == nil }
     (Text("Watching  ").font(.headline)
-      + Text(watching.map { $0.name + ($0.you ? " (you)" : "") }.joined(separator: ", ")))
+      + Text(
+        watching.isEmpty
+          ? LobbyWords.noneWatching
+          : watching.map { $0.name + ($0.you ? " (you)" : "") }.joined(separator: ", ")))
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
       .hairlineRow()

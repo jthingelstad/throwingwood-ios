@@ -227,7 +227,8 @@ struct MakePitchCard: View {
     (Text(MakeWords.pin) + Text(" " + PinWords.optional).foregroundStyle(Color.woodMuted))
       .labelStyle()
       .accessibilityLabel("\(MakeWords.pin), optional")
-    TextField(PinWords.none, text: Binding(get: { state.pin }, set: { state.pin = $0 }))
+    TextField(PinWords.none, text: Binding(get: { state.pin }, set: { state.pin = $0 }),
+      prompt: Text(PinWords.noPin).foregroundStyle(Color.woodMuted))
       .keyboardType(.numberPad).autocorrectionDisabled()
       .font(displayFont(30, relativeTo: .title))
       .multilineTextAlignment(.center)
