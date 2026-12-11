@@ -133,9 +133,10 @@ public enum NameKind: String, Sendable { case player, team }
     (try? call("botName", [("level", .string(level)), ("n", .int(n))]))?["name"]?.string
   }
 
-  /// A team's name: a team name, or on a side of one player that player's name.
+  /// A team's name: a team name, or on a side of one player that player's name, a bot's
+  /// "Club Bot" too (engine 3.0.3; Codex on #251: Your online games showed "Team B").
   public func teamPasses(_ text: String?, players: Int = 2) -> Bool {
-    passes(.team, text) || (players == 1 && passes(.player, text))
+    passes(.team, text) || (players == 1 && (passes(.player, text) || valid(.player, text).bot))
   }
 
   /// The text when it passes, else the fallback (the default for its place).

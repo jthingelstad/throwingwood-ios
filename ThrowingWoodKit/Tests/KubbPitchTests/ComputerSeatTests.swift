@@ -75,6 +75,13 @@ import Testing
   /// A member that does not take bot names (3.0.0 to 3.0.2, such as TestFlight 696):
   /// every seat with no kept name gets a generated name from its seat number, the same on
   /// every client; START carries it. When that member leaves, the seat is "Club Bot" again.
+  /// Your online games keeps a bot's side as "Club Bot", not "Team B" (Codex on #251).
+  @Test func aBotNamePassesAsAOnePlayerSide() throws {
+    let names = Names(engine: try Engine(appVersion: "0.0-test"))
+    #expect(names.teamPasses("Club Bot", players: 1) && names.teamPasses("Pro Bot 2", players: 1))
+    #expect(!names.teamPasses("Club Bot", players: 2))
+  }
+
   @Test func aMemberWithoutBotNamesKeepsSeatsGenerated() async throws {
     let fake = FakePitch()
     let host = try await player(fake, "Member_H1")
