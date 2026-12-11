@@ -809,6 +809,11 @@ struct MatchScreen: View {
   private func headerFace(_ n: MatchNeed, online: Bool) -> PitchFace? {
     guard online, let o = model.online, n.kind != "togo" else { return nil }
     if !playing, !pitch.raiseShowing, !o.turnLabel.isEmpty { return o.turnFace }
+    // the throw on the board, whose thrower the header names (during playback the
+    // controller has moved on to the next need; Codex on #255)
+    if n.kind == "throw", let th = n.setup?.thrower {
+      return o.throwerFace(key: th.key, cpu: th.cpu, level: th.level)
+    }
     return o.ownerFace
   }
 

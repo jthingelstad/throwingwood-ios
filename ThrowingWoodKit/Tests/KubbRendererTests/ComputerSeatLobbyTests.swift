@@ -393,6 +393,11 @@ private func quick() -> PitchClient.Timing {
     try await soon { watcher.stage == .match }
     #expect(watcher.faceOf("Phone_Member") == .card(king: "snow-king"))
     #expect(watcher.winnerFaces("A").contains(.card(king: "snow-king")))
+    #expect(watcher.faceOf(mate) == .bot(level: "beginner"))
+    // the header's face is the board's thrower's, by its key and level (Codex on #255)
+    #expect(online.throwerFace(key: b[0], cpu: true, level: "pro") == .bot(level: "pro"))
+    #expect(online.throwerFace(key: "Phone_Member", cpu: nil, level: nil) == .card(king: "snow-king"))
+    #expect(watcher.throwerFace(key: nil, cpu: true, level: nil) == .bot(level: "club"))
     // (a watcher has a member id of its own, never its player's)
     try await soon { online.faceOf(watcher.pitch.you) == .card(king: "beach-king") }
     #expect(online.winnerFaces(nil).isEmpty)
