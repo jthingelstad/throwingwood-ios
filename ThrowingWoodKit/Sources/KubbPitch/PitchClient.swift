@@ -343,8 +343,9 @@ import Foundation
   /// to resume from, and (revision 2) `rev` and the member's key when it holds one.
   private func joinFrame() -> JS {
     // the card first: reading it may set `me`'s name (3.0, a typed card name follows the
-    // token this join carries)
-    let token = speaksCards && !observing ? card?() : nil
+    // token this join carries). A watcher joins with its card too (web #404): the pitch
+    // server names it by the card and seats nobody for it.
+    let token = speaksCards ? card?() : nil
     var fields: [(String, JS)] = [
       ("t", .string("join")), ("member", .string(you)),
       ("role", .string(observing ? "observer" : "player")), ("me", .object(me)),

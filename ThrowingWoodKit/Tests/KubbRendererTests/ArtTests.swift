@@ -57,4 +57,17 @@ import Testing
     #expect(b.width == 128)
     #expect(Art.badge("newerBadge", level: "club", points: 52, scale: 2) == nil)
   }
+
+  /// A bot's avatar by its level (3.0, web #403): the club bot's for a level the art lacks;
+  /// a guest's face is the Park king (greyed by the view).
+  @Test func aBotHasItsLevelsAvatar() throws {
+    #expect(Art.botIds == ["bot-beginner", "bot-club", "bot-pro"])
+    for level in ["beginner", "club", "pro"] {
+      #expect(Art.bot(level, points: 24, scale: 3) != nil)
+    }
+    #expect(Art.bot("kid", points: 24, scale: 3) != nil)
+    #expect(Art.bot(nil, points: 24, scale: 3) != nil)
+    #expect(Art.face(.guest, points: 24, scale: 3) != nil)
+    #expect(Art.face(.card(king: "beach-king"), points: 24, scale: 3) != nil)
+  }
 }

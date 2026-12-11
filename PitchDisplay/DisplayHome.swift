@@ -461,7 +461,18 @@ struct ScenePicker: View {
 /// A player's king beside their name in the TV's lobby (the Devices board): a signed-in
 /// player's avatar from their card, a bot's the Park king, a guest an outline.
 struct PlayerKing: View {
-  enum Kind: Equatable { case card(String), bot, guest }
+  enum Kind: Equatable {
+    case card(String), guest
+    /// a bot, by its level's avatar (3.0, web #403); nil the club bot's
+    case bot(String?)
+    init(_ face: PitchFace) {
+      switch face {
+      case .card(let king): self = .card(king)
+      case .bot(let level): self = .bot(level)
+      case .guest: self = .guest
+      }
+    }
+  }
   let kind: Kind
   var size: CGFloat = 44
   @Environment(\.displayScale) private var scale
@@ -470,12 +481,16 @@ struct PlayerKing: View {
       switch kind {
       case .card(let king):
         rendered(king)
-      case .bot:
-        // The engine's own Park king, as the iPhone draws a bot (never a Swift copy of
-        // the piece's paint or crown).
-        rendered("day-king")
+      case .bot(let level):
+        // the bot's level avatar, the web's art (3.0, web #403)
+        if let image = Art.bot(level, points: size, scale: scale) {
+          Image(decorative: image, scale: scale).resizable().scaledToFit()
+        } else {
+          rendered("day-king")
+        }
       case .guest:
-        KingShape().stroke(Color.displayInk, style: StrokeStyle(lineWidth: 3, dash: [5, 4]))
+        // a guest's grey mark: the Park king, greyed (3.0, the web's faceImg)
+        rendered("day-king").grayscale(1).opacity(0.5)
       }
     }
     .frame(width: size * 0.75, height: size)
@@ -542,6 +557,7 @@ struct DisplayHollers: View {
       }
       ForEach(pops) { s in
         HStack(alignment: .center, spacing: 18) {
+          if let face = s.face { FacePicture(face: face, size: 40) }
           Text(s.name).font(bigText(30, .heavy)).foregroundStyle(paint.ink).lineLimit(1)
           if s.piece.isEmoji {
             Text(s.piece.text).font(.system(size: 64))

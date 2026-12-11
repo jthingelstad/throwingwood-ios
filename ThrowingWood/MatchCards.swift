@@ -804,6 +804,14 @@ struct MatchScreen: View {
     return fallback
   }
 
+  /// The face before the header's name on a pitch (3.0, web #403): whoever the turn
+  /// words name while they show, else the throw's owner; none for the throw to go.
+  private func headerFace(_ n: MatchNeed, online: Bool) -> PitchFace? {
+    guard online, let o = model.online, n.kind != "togo" else { return nil }
+    if !playing, !pitch.raiseShowing, !o.turnLabel.isEmpty { return o.turnFace }
+    return o.ownerFace
+  }
+
   private func header(_ n: MatchNeed, nameSize: CGFloat, fills: Bool = false) -> some View {
     let online = model.online != nil
     // where the WATCH tab says so (a throw this device watches, its meter drawn), the
@@ -823,9 +831,12 @@ struct MatchScreen: View {
         // upright the line may take two lines, broken between its parts (wrapped); on its side
         // the header's plate has a fixed height
         .labelStyle().foregroundStyle(Color.woodMuted).lineLimit(fills ? 1 : 2).minimumScaleFactor(0.7)
-        Text(headerName(n, online: online))
-        .font(displayFont(nameSize, relativeTo: .title2)).foregroundStyle(Color.woodInk)
-        .lineLimit(1).minimumScaleFactor(0.6)  // the widest name fits (NameFitTests)
+        HStack(spacing: 6) {
+          if let face = headerFace(n, online: online) { FacePicture(face: face, size: nameSize) }
+          Text(headerName(n, online: online))
+            .font(displayFont(nameSize, relativeTo: .title2)).foregroundStyle(Color.woodInk)
+            .lineLimit(1).minimumScaleFactor(0.6)  // the widest name fits (NameFitTests)
+        }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityElement(children: .combine)
@@ -1303,6 +1314,13 @@ struct MatchScreen: View {
     CardScreen(width: 400) {
       VStack(alignment: .leading, spacing: 10) {
         Text(n.short ?? "GAME").labelStyle().foregroundStyle(Color.woodMuted)
+        // the winning side's faces (3.0, web #403), kept from the match's START
+        if let faces = model.online?.winnerFaces(w.winner), !faces.isEmpty {
+          HStack(spacing: 6) {
+            ForEach(Array(faces.enumerated()), id: \.offset) { FacePicture(face: $0.element, size: 40) }
+          }
+          .accessibilityIdentifier("winner-faces")
+        }
         Text("\(SeatWords.shown(w.winnerName, level: model.botLevel)) wins").cardTitle(40)
         if let how = n.how { Text(how).font(bodyFont(17)).fixedSize(horizontal: false, vertical: true) }
         // the match's figures as chips, wrapping where one line does not hold them: one

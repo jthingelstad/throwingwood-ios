@@ -746,7 +746,7 @@ struct DisplayLobby: View {
               .accessibilityIdentifier("seat-\(s.id)")
           } else {
             HStack(spacing: 16) {
-              PlayerKing(kind: .bot, size: size + 8)
+              PlayerKing(kind: .bot(s.shownLevel), size: size + 8)
               Text(SeatWords.line(s.name, s.shownLevel)).font(bigText(size, .semibold)).foregroundStyle(Color.displayInk)
                 .lineLimit(1).minimumScaleFactor(0.7)
             }
@@ -757,12 +757,12 @@ struct DisplayLobby: View {
       if players.isEmpty, !other.isEmpty, !game.kidPitch, let bot = emptyBot {
         // the bot that plays this side if nobody takes it (the engine's empty-side computer)
         if hosting {
-          Button { levelOpen = true } label: { BotLine(name: bot, size: size) }
+          Button { levelOpen = true } label: { BotLine(name: bot, level: emptyLevel, size: size) }
             .buttonStyle(BareButton())
             .accessibilityLabel(bot + ", plays this side if nobody joins it")
             .accessibilityIdentifier("empty-bot-\(side)")
         } else {
-          BotLine(name: bot, size: size)
+          BotLine(name: bot, level: emptyLevel, size: size)
         }
       }
       if !players.contains(where: { $0.member != nil }) {
@@ -795,11 +795,12 @@ struct DisplayLobby: View {
 /// A bot's row: its king and its name ("Club Bot"), a focus target for the host.
 private struct BotLine: View {
   let name: String
+  var level: String? = nil
   let size: CGFloat
   @Environment(\.isFocused) private var focused
   var body: some View {
     HStack(spacing: 16) {
-      PlayerKing(kind: .bot, size: size + 8)
+      PlayerKing(kind: .bot(level), size: size + 8)
       Text(name).font(bigText(size, .semibold)).foregroundStyle(Color.displayInk).lineLimit(1)
     }
     .padding(.horizontal, focused ? 10 : 0).padding(.vertical, 2)
@@ -883,7 +884,7 @@ private struct SeatLine: View {
   @Environment(\.isFocused) private var focused
   var body: some View {
     HStack(spacing: 16) {
-      PlayerKing(kind: .bot, size: size + 8)
+      PlayerKing(kind: .bot(seat.shownLevel), size: size + 8)
       Text(SeatWords.line(seat.name, seat.shownLevel))
         .font(bigText(size, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
         .foregroundStyle(Color.displayInk)

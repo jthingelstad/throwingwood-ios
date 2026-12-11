@@ -402,6 +402,8 @@ import SwiftUI
           appVersion: Self.version, api: PitchAPI(base: PitchEndpoints.api, appVersion: Self.version),
           identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared, cards: guestCards,
           made: made, madePin: pin)
+        // faces beside names (3.0, web #403)
+        game.facesOn = socialOn(.pitches)
         attachSound(game.board)
         online = game
         if active { game.connect() }
@@ -976,6 +978,7 @@ import SwiftUI
         appVersion: Self.version, api: PitchAPI(base: PitchEndpoints.api, appVersion: Self.version),
         identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared, cards: guestCards,
         made: made)
+      game.facesOn = socialOn(.pitches)
       kioskPitch = game
       kioskScene = scene
       kioskSocial = made != nil

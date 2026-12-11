@@ -340,7 +340,9 @@ let cardedJSON =
     #expect(MemberCard.of(b.members.first { $0["id"]?.string == "Member_B1" }) == nil)
   }
 
-  @Test func aWatcherNeverShowsACard() async throws {
+  /// A watcher joins with its card (web #404): the pitch server names it by the card
+  /// and seats nobody for it.
+  @Test func aWatcherJoinsWithItsCard() async throws {
     let fake = FakePitch()
     let host = try makeClient(fake.factory, store: MemoryID("Member_A1"))
     defer { host.close() }
@@ -353,7 +355,8 @@ let cardedJSON =
     w.connect()
     try await w.ready()
     let join = try #require(fake.links.last?.sent("join").first)
-    #expect(join["rev"]?.int == 3 && join["card"] == nil)
+    #expect(join["rev"]?.int == 3 && join["card"]?.string == "tw1.Mighty Maple.snow.US")
+    #expect(join["role"]?.string == "observer")
   }
 
   @Test func anExpiredCardIsRenewedAndJoinedAgain() async throws {

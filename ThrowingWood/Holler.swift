@@ -321,8 +321,11 @@ struct HollerPops: View {
   }
 
   private func name(_ s: ShownHoller) -> some View {
-    Text(s.name).font(bodyFont(14, .heavy, relativeTo: .footnote)).foregroundStyle(Color.woodInk)
-      .lineLimit(1).minimumScaleFactor(0.8)
+    HStack(spacing: 4) {
+      if let face = s.face { FacePicture(face: face, size: 20) }
+      Text(s.name).font(bodyFont(14, .heavy, relativeTo: .footnote)).foregroundStyle(Color.woodInk)
+        .lineLimit(1).minimumScaleFactor(0.8)
+    }
   }
   @ViewBuilder private func said(_ s: ShownHoller) -> some View {
     if s.piece.isEmoji {
@@ -430,7 +433,9 @@ private struct HollerFloat: View {
     }
     private func pop(_ name: String, _ piece: Holler.Piece) {
       serial += 1
-      pops.append(ShownHoller(name: name, piece: piece, from: name, id: serial))
+      // the review's senders with faces (3.0): a card's, then a guest's grey mark
+      let face: PitchFace = serial % 2 == 1 ? .card(king: "beach-king") : .guest
+      pops.append(ShownHoller(name: name, piece: piece, from: name, id: serial, face: face))
       if pops.count > OnlinePitch.popsMost { pops.removeFirst() }
     }
     func shout(_ piece: Holler.Piece) {
