@@ -44,12 +44,11 @@ private func quick() -> PitchClient.Timing {
   @Test func theMakerWritesTheRecordsFields() async throws {
     let fake = FakePitch()
     fake.pin = "4071"  // the record's, as the pitch server writes it
-    let online = try maker(fake, made: PitchMade(scene: "beach", open: true, name: "Kelp Cove"), pin: "4071")
+    let online = try maker(fake, made: PitchMade(scene: "beach", open: true, name: "Tuesday Lawn Crew"), pin: "4071")
     defer { online.close() }
     online.connect()
     try await soon { online.stage == .lobby && online.options["scene"] == "beach" }
-    #expect(online.pitchFixed && online.isOpen && online.pitchName == "Kelp Cove")
-    #expect(!online.canSpinName, "no SPIN AGAIN on a fixed pitch")
+    #expect(online.pitchFixed && online.isOpen && online.pitchName == "Tuesday Lawn Crew")
     #expect(fake.links.first?.sent("join").first?["pin"]?.string == "4071", "the maker carries its PIN")
     // the PIN is the record's: shown to its maker, never changed here
     #expect(online.pinOn && online.shownPinDigits == "4071")
@@ -63,10 +62,22 @@ private func quick() -> PitchClient.Timing {
     #expect(online.isOpen && online.options["scene"] == "beach")
   }
 
-  /// (3.0) A lasting pitch's tag, which the pitch server writes into the document from
-  /// the record, shows under its name in the lobby; a pitch with no tag (a Quick Pitch)
-  /// and one with no name show none (the web's lobby.js `pitchTagRow`).
-  @Test func theLobbyShowsALastingPitchsTag() async throws {
+  /// (web #408) The maker writes the record's tag with its fields, so the lobby shows it at
+  /// once; a pitch with no name goes by it.
+  @Test func theMakerWritesTheRecordsTag() async throws {
+    let fake = FakePitch()
+    let online = try maker(fake, made: PitchMade(scene: "beach", open: false, name: nil, tag: "#K7QM3RXT"))
+    defer { online.close() }
+    online.connect()
+    try await soon { online.stage == .lobby && online.pitchTag != nil }
+    #expect(online.pitchName == nil && online.pitchTitle == "#K7QM3RXT")
+    #expect(fake.doc.text.contains("#K7QM3RXT") && !fake.doc.text.contains("pitchName"), "no name is spun")
+  }
+
+  /// (3.0) A pitch's tag, which the pitch server writes into the document from the
+  /// record, shows under its typed name in the lobby, or as its title with no name; a
+  /// spun name is never shown (web #408), and a tag of the wrong shape is no tag.
+  @Test func theLobbyShowsAPitchsTag() async throws {
     func lobby(_ doc: String) async throws -> OnlinePitch {
       let fake = FakePitch()
       fake.doc = JSONText(doc)
@@ -75,12 +86,18 @@ private func quick() -> PitchClient.Timing {
       try await soon { online.stage == .lobby }
       return online
     }
-    let tagged = try await lobby(##"{"settings":{"scene":"beach"},"pitchName":"Kelp Cove","pitchTag":"#K7QM3RXT"}"##)
-    #expect(tagged.pitchName == "Kelp Cove" && tagged.pitchTag == "#K7QM3RXT")
+    let tagged = try await lobby(
+      ##"{"settings":{"scene":"beach"},"pitchName":"Tuesday Lawn Crew","pitchTag":"#K7QM3RXT"}"##)
+    #expect(tagged.pitchName == "Tuesday Lawn Crew" && tagged.pitchTag == "#K7QM3RXT")
+    #expect(tagged.pitchTitle == "Tuesday Lawn Crew")
     tagged.close()
-    let quick = try await lobby(#"{"settings":{"scene":"beach"},"pitchName":"Kelp Cove"}"#)
-    #expect(quick.pitchName == "Kelp Cove" && quick.pitchTag == nil)
-    quick.close()
+    // a name the game spun (a 2.1 to 3.0 maker's) is never shown: the pitch goes by its tag
+    let spun = try await lobby(##"{"settings":{"scene":"beach"},"pitchName":"Kelp Cove","pitchTag":"#K7QM3RXT"}"##)
+    #expect(spun.pitchName == nil && spun.pitchTitle == "#K7QM3RXT")
+    spun.close()
+    let untagged = try await lobby(#"{"settings":{"scene":"beach"},"pitchName":"Tuesday Lawn Crew"}"#)
+    #expect(untagged.pitchName == "Tuesday Lawn Crew" && untagged.pitchTag == nil)
+    untagged.close()
     let bad = try await lobby(##"{"settings":{"scene":"beach"},"pitchName":"Kelp Cove","pitchTag":"#K7QM3RX0"}"##)
     #expect(bad.pitchTag == nil, "a tag of the wrong shape is no tag")
     bad.close()
@@ -120,11 +137,19 @@ private func quick() -> PitchClient.Timing {
 
   @Test func aFadedPitchSaysSo() async throws {
     let fake = FakePitch()
-    fake.faded = ("Kelp Cove", "beach")
+    fake.faded = ("Tuesday Lawn Crew", "beach")
     let online = try maker(fake, made: nil)
     defer { online.close() }
     online.connect()
     try await soon { if case .faded = online.stage { true } else { false } }
-    #expect(online.stage == .faded(name: "Kelp Cove", scene: "beach"))
+    #expect(online.stage == .faded(name: "Tuesday Lawn Crew", scene: "beach"))
+    // a spun name is never said (web #408)
+    let spunFake = FakePitch()
+    spunFake.faded = ("Kelp Cove", "beach")
+    let spun = try maker(spunFake, made: nil)
+    defer { spun.close() }
+    spun.connect()
+    try await soon { if case .faded = spun.stage { true } else { false } }
+    #expect(spun.stage == .faded(name: nil, scene: "beach"))
   }
 }

@@ -63,6 +63,9 @@ struct TypedNameField: View {
   @Bindable var model: TypedNameModel
   let label: String
   var id = "typed-name"
+  /// Focused as it appears (the card's TYPE A NAME); not on the making card, where the
+  /// name is optional and the keyboard would cover the scene.
+  var focusFirst = true
   @FocusState private var focused: Bool
 
   var body: some View {
@@ -91,7 +94,7 @@ struct TypedNameField: View {
         }
       }
     }
-    .onAppear { focused = true }
+    .onAppear { if focusFirst { focused = true } }
   }
 }
 

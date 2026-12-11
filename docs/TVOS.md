@@ -50,8 +50,8 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
   (a 12 character code, `PitchLink.fresh`) by joining it as a player with `create`, as the
   other clients make one. **3.0, while `social.pitches` is on:** the pitch is a Quick Pitch
   the api makes (`POST pitches` with `quick: true`, no sign-in; `DisplayModel.makeQuick`),
-  in the picked scene with a name spun from the scene's words, as the web's guest START A
-  PITCH; a code the TV made itself would be a 2.0 pitch. Its scene is fixed when it is
+  in the picked scene with no name (it goes by its tag; web #408), as the web's guest START
+  A PITCH; a code the TV made itself would be a 2.0 pitch. Its scene is fixed when it is
   made, so the screensaver's pitch is taken only when it is in the scene picked. An api
   that will not make one says why on the start screen (`MakeWords.said`). Over the scene's own picture, the left plate says PITCH ON THIS
   TV · SNOW, the pitch's name big (a revision 3 pitch's generated name), and TEAM A and

@@ -11,6 +11,25 @@ import Testing
   static let record =
     #"{"code":"abcdefghjkmnpq","name":"Kelp Cove","scene":"beach","mode":"nearby","open":true,"quick":false,"listed":true,"pin":true,"pinCode":"4071","point":{"lat":44.99,"lon":-93.27},"made":1765400000000,"last":null,"games":3,"regulars":2,"faded":null,"mine":true}"#
 
+  /// (web #408) A pitch goes by its typed name or its tag, never a spun one: the maker
+  /// writes only the record's name, and its tag; a Quick Pitch goes by its tag.
+  @Test func aMadePitchTakesOnlyTheRecordsNameAndItsTag() throws {
+    let making = PitchMaking(name: "Kelp Cove", scene: "beach", mode: .open)
+    let none = try #require(
+      PitchRecord.read(try JSONNode.parse(##"{"code":"abcdefghjkmnpq","name":null,"tag":"#K7QM3RXT","quick":true}"##)))
+    let made = PitchMade(record: none, making: making)
+    #expect(made.name == nil && made.tag == "#K7QM3RXT")
+    #expect(none.title == "#K7QM3RXT")
+    let typed = try #require(
+      PitchRecord.read(try JSONNode.parse(##"{"code":"abcdefghjkmnpq","name":"Tuesday Lawn Crew","tag":"#K7QM3RXT"}"##)))
+    #expect(PitchMade(record: typed, making: making).name == "Tuesday Lawn Crew" && typed.title == "Tuesday Lawn Crew")
+    // a place whose name the api answers as none is still a place, by its tag
+    let place = try #require(PitchPlace.read(try JSONNode.parse(##"{"name":null,"tag":"#K7QM3RXT","listed":true}"##)))
+    #expect(place.name == nil && place.tag == "#K7QM3RXT" && place.listed)
+    let near = try #require(NearPitch.read(try JSONNode.parse(##"{"code":"abcdefghjkmnpq","name":null,"tag":"#K7QM3RXT"}"##)))
+    #expect(near.title == "#K7QM3RXT")
+  }
+
   @Test func aRecordIsRead() throws {
     let r = try #require(PitchRecord.read(try JSONNode.parse(Self.record)))
     #expect(r.code == "abcdefghjkmnpq" && r.name == "Kelp Cove" && r.scene == "beach")

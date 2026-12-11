@@ -140,7 +140,7 @@ struct PlayingNowSection: View {
     if !nearHow.isEmpty { Text(nearHow).font(.subheadline) }
     ForEach(near) { p in
       let last = p.id == near.last?.id
-      row([p.name ?? PlayingNow.aPitch, PlaceWords.nearLine(p)].joined(separator: " · "), last: last) {
+      row([p.title ?? PlayingNow.aPitch, PlaceWords.nearLine(p)].joined(separator: " · "), last: last) {
         Button(PlayingNow.open) { open(p.code, observe: false) }.buttonStyle(WoodButton())
       }
     }

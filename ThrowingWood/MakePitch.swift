@@ -9,6 +9,10 @@ import SwiftUI
 /// name, who can find it and PIN are asked once and stay with the pitch; the api makes it
 /// (`POST pitches`) and its code is joined. A guest makes a Quick Pitch (Invite only, no
 /// place, no PIN, ending a day after everyone leaves), or signs in here for a lasting one.
+/// Nothing is spun (web #408; Jamie, 2026-12-10: "the pitches should either be known by
+/// their tag, or a name given to them. Never the name generator."): a lasting pitch's
+/// maker may type a name while `social.typedNames` is on, or leave it empty, and the pitch
+/// goes by its tag. A Quick Pitch has no name.
 extension GameModel {
   /// START A PITCH: the making card where the record makes pitches, else a pitch as before.
   func startPitch() {
@@ -67,14 +71,11 @@ extension GameModel {
 /// comes back to them).
 @Observable @MainActor final class MakingState {
   var scene: String
-  var name: String?
   var mode: PitchVisibility = .invite
   var pin = ""
   var point: PitchPoint?
-  /// (3.0, `social.typedNames`) a lasting pitch's typed name, and whether it shows in
-  /// place of the spun one.
+  /// (3.0, `social.typedNames`) a lasting pitch's typed name: empty is none.
   var typed: TypedNameModel?
-  var typing = false
   init(scene: String) { self.scene = scene }
 }
 
@@ -126,10 +127,7 @@ struct MakePitchCard: View {
         .accessibilityIdentifier("make-pitch-go")
       }
     }
-    .onAppear {
-      if state.name == nil { spin() }
-      readyTyped()
-    }
+    .onAppear { readyTyped() }
   }
 
   // MARK: - The scene and its name
@@ -142,8 +140,6 @@ struct MakePitchCard: View {
         set: { v in
           guard v != state.scene else { return }
           state.scene = v
-          // the name is the scene's words: a new scene, a new name
-          spin()
         })
       ForEach(SceneWords.groups, id: \.id) { g in
         let mine = row.scenes(in: g.id)
@@ -158,37 +154,20 @@ struct MakePitchCard: View {
         .font(bodyFont(15, relativeTo: .body)).foregroundStyle(Color.woodInk)
         .fixedSize(horizontal: false, vertical: true)
     }
-    if let name = state.name {
-      FormRow(MakeWords.name) { _ in
-        if typingName, let typed = state.typed {
-          TypedNameField(model: typed, label: MakeWords.name, id: "make-pitch-name-typed")
-        } else {
-          HStack(spacing: 8) {
-            Text(name).font(displayFont(22, relativeTo: .title3)).accessibilityIdentifier("make-pitch-name")
-            Spacer(minLength: 4)
-            Button(MakeWords.shuffle) { spin() }.buttonStyle(WoodButton())
-              .accessibilityIdentifier("make-pitch-shuffle")
-          }
-        }
-      }
-      // typing the name (3.0): a lasting pitch only
-      if !quick, state.typed != nil {
-        TypedSwap(typing: Bindable(state).typing, id: "make-pitch-name-swap")
-      }
+    // the name: typed, or none (a lasting pitch only, while typing is on)
+    if !quick, let typed = state.typed {
+      Rule()
+      (Text(MakeWords.name) + Text(" " + PinWords.optional).foregroundStyle(Color.woodMuted))
+        .labelStyle()
+        .accessibilityHidden(true)
+      TypedNameField(model: typed, label: MakeWords.name, id: "make-pitch-name-typed", focusFirst: false)
+      Text(MakeWords.nameNote).helperText().accessibilityIdentifier("make-pitch-name-note")
     }
   }
-
-  /// The typed name shows: a lasting pitch, typed names on, and the maker chose to type.
-  private var typingName: Bool { !quick && state.typed != nil && state.typing }
 
   private func readyTyped() {
     guard state.typed == nil, model.socialOn(.typedNames), let names = model.offline?.names else { return }
     state.typed = TypedNameModel(names: names, kind: .pitch)
-  }
-
-  private func spin() {
-    guard let engine else { return }
-    state.name = PitchNaming.spinNew(engine, scene: state.scene, before: state.name, seed: Names.randomSeed)
   }
 
   // MARK: - A guest's Quick Pitch
@@ -341,13 +320,11 @@ struct MakePitchCard: View {
       said = PlaceWords.byCode["bad-point"] ?? MakeWords.errors["make-failed"]!
       return
     }
-    // the api takes only a name from the engine's lists: with none spun the pitch
-    // takes one from the scene's words now
-    if state.name == nil { spin() }
-    let typing = typingName
+    // an empty name is none: the pitch goes by its tag
+    let typing = !quick && !(state.typed?.text.trimmingCharacters(in: .whitespaces).isEmpty ?? true)
     if typing, let typed = state.typed, !typed.check() { return }
     let making = PitchMaking(
-      name: typing ? state.typed?.clean : state.name, scene: state.scene, mode: quick ? .invite : state.mode,
+      name: typing ? state.typed?.clean : nil, scene: state.scene, mode: quick ? .invite : state.mode,
       pin: pin.isEmpty ? nil : pin, point: state.mode == .nearby ? state.point : nil, quick: quick)
     busy = true
     Task { @MainActor in
@@ -355,12 +332,10 @@ struct MakePitchCard: View {
       do {
         try await model.makePitch(making)
       } catch let refusal as NameRefusal {
-        // a typed name the api refused: said under the field, with its suggestions (or
-        // here, when it sends the maker back to SHUFFLE)
-        if typing, let typed = state.typed, typed.refused(refusal) {
-          state.typing = false
-          said = refusal.words
-        } else if !typing {
+        // a typed name the api refused: said under the field, with its suggestions
+        if typing, let typed = state.typed {
+          _ = typed.refused(refusal)
+        } else {
           said = refusal.words
         }
       } catch {

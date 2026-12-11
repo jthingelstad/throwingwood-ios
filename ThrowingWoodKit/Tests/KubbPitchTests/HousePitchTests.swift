@@ -75,7 +75,9 @@ import Testing
     let named = try #require(PitchNaming.with(engine, lobby: lobby, name: spun.name))
     let read = try JSONNode.parse(named)
     #expect(read["pitchName"]?.string == spun.name && read["teams"] != nil)
-    #expect(PitchNaming.shown(engine, doc: read) == spun.name)
+    // shown only when typed (web #408): a spun name is never shown
+    #expect(PitchNaming.shown(engine, doc: read) == nil && !PitchNaming.isShown(engine, spun.name))
+    #expect(PitchNaming.isShown(engine, "Mean Words"))
     #expect(PitchNaming.with(engine, lobby: read, name: spun.name) == nil, "nothing changes")
     let house = try JSONNode.parse(#"{"v":1,"house":{"level":"pro"}}"#)
     #expect(PitchNaming.with(engine, lobby: house, name: spun.name) == nil)

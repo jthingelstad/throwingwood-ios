@@ -62,7 +62,7 @@ struct YourPitchesSection: View {
         VStack(alignment: .leading, spacing: 2) {
           HStack(spacing: 6) {
             Button { card = PitchCardCode(code: p.code) } label: {
-              Text(p.name ?? YourPitchesWords.aPitch).font(bodyFont(17, .bold)).underline()
+              Text(p.title ?? YourPitchesWords.aPitch).font(bodyFont(17, .bold)).underline()
                 .multilineTextAlignment(.leading)
                 .frame(minHeight: TW.touch, alignment: .leading)
                 .contentShape(Rectangle())
@@ -194,7 +194,7 @@ struct PitchCardSheet: View {
     .task { await load() }
   }
 
-  private func name(_ p: PitchRecord) -> String { p.name ?? YourPitchesWords.aPitch }
+  private func name(_ p: PitchRecord) -> String { p.title ?? YourPitchesWords.aPitch }
 
   private func sceneName(_ p: PitchRecord) -> String? {
     guard let s = p.scene, SceneWords.info[s] != nil else { return nil }
@@ -221,8 +221,8 @@ struct PitchCardSheet: View {
       }
     }
     .accessibilityElement(children: .combine)
-    // its tag (3.0; a Quick Pitch has none), with COPY
-    TagLine(tag: p.tag, id: "pitch-card-tag")
+    // its tag with COPY, under a name only: with none the tag is its title (web #408)
+    TagLine(tag: p.name == nil ? nil : p.tag, id: "pitch-card-tag")
     if isFaded {
       (Text(FadedWords.title).bold() + Text(" " + (said ?? FadedWords.text)))
         .fixedSize(horizontal: false, vertical: true)
@@ -434,7 +434,7 @@ struct PlayedMostRow: View {
         Text(YourPitchesWords.mostYours).labelStyle().padding(.bottom, 4)
         ForEach(Array(top.enumerated()), id: \.element.code) { n, p in
           HStack {
-            Text(p.name ?? YourPitchesWords.aPitch).font(bodyFont(16, .bold))
+            Text(p.title ?? YourPitchesWords.aPitch).font(bodyFont(16, .bold))
             Spacer(minLength: 4)
             Text(YourPitchesWords.games(p.plays)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
           }

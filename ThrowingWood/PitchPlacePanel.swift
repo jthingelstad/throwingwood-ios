@@ -5,8 +5,10 @@ import SwiftUI
 /// About this pitch, in its lobby (2.1, the web's src/ui/pitch-place.js, its words; 2.1.2
 /// the web's #340 and the canvas's Lobby board): the place's name, Who can find it (the
 /// host's to pick, everyone else's to read), FOLLOW, and for a signed-in player SET ITS
-/// PLACE: a name from the scene's words (SHUFFLE for another) and where it is (USE MY
-/// LOCATION, or a town from the city search, whose point it takes). The api takes a place
+/// PLACE (a pitch from before 3.0's record): where it is (USE MY LOCATION, or a town from
+/// the city search, whose point it takes). The card shows no name (web #408: nothing is
+/// spun to show); the api still needs one for the listing, so one is spun from the scene's
+/// words and sent unseen, and the api answers it as none. The api takes a place
 /// only from the pitch's maker, proved by the maker's member key
 /// (`PitchClient.makerProof`; the key never leaves the device). A house pitch has no place
 /// to set and no choice: it is always open. Shown only while accounts and
@@ -76,13 +78,6 @@ struct PitchPlacePanel: View {
 
   @ViewBuilder private var editor: some View {
     Text(PlaceWords.lead).helperText()
-    HStack(spacing: 8) {
-      Text(name ?? "").font(displayFont(22, relativeTo: .title3))
-      Spacer(minLength: 4)
-      Button(PlaceWords.shuffle) { shuffle() }.buttonStyle(WoodButton())
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(PlaceWords.name)
     Text(PlaceWords.whereLabel).labelStyle()
     Button(PlaceWords.useHere) { useHere() }.buttonStyle(WoodButton()).disabled(busy)
     if !whereSaid.isEmpty { Text(whereSaid).helperText() }
@@ -208,9 +203,11 @@ struct PitchPlacePanel: View {
     guard let current = place, current.listed != on else { return }
     // where it is is told only to its maker: without it the api would refuse anyway
     guard let point = current.point else { throw PitchError("not-maker") }
+    // the api answers a spun name as none (web #408), and a listing needs one: spun unseen
+    guard let name = current.name ?? spun(before: nil) else { throw PitchError("bad-name") }
     let proof = current.mine ? nil : online.pitch.makerProof()
     place = try await model.account.api.setPlace(
-      code: code, name: current.name, scene: current.scene ?? scene, point: point, listed: on, proof: proof)
+      code: code, name: name, scene: current.scene ?? scene, point: point, listed: on, proof: proof)
     placeKnown = true
     placeSeq += 1
   }
@@ -219,7 +216,7 @@ struct PitchPlacePanel: View {
 
   private func edit() {
     said = ""
-    name = place?.name ?? online.pitchName ?? spun(before: nil)
+    name = place?.name ?? spun(before: nil)
     point = place?.point
     whereSaid = point != nil ? PlaceWords.hereSet : ""
     town = nil
@@ -228,11 +225,9 @@ struct PitchPlacePanel: View {
     editing = true
   }
 
+  /// The listing's unseen name: a pitch from before 3.0 needs one the game makes.
   private func spun(before: String?) -> String? {
     PitchNaming.spinNew(online.controller.engines.newest, scene: scene, before: before, seed: Names.randomSeed)
-  }
-  private func shuffle() {
-    if let next = spun(before: name) { name = next }
   }
 
   private func useHere() {
