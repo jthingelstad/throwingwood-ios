@@ -222,7 +222,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   private func liveFace(_ id: String, level: String?) -> PitchFace? {
     if controller.isSeat(id) {
       let doc = try? JSONNode.parse(pitch.document)
-      return .bot(level: level ?? doc?["computers"]?[id]?["level"]?.string ?? options["computer"] ?? "club")
+      return .bot(level: level ?? doc?["computers"]?[id]?["level"]?.string ?? faceBotLevel)
     }
     // read from the pitch's members as they are now, never the lobby's list, which a
     // watcher or player joining a started match never fills (Codex on #255)
@@ -231,6 +231,21 @@ public enum LobbyEntry: Identifiable, Equatable {
     else { return nil }
     return .card(king: card.king)
     return nil
+  }
+  /// The pitch's bot level for a face (the web's `botLevel`): the lobby's options, or for
+  /// a watcher or player who came after START (whose lobby options are never read) the
+  /// document's, as the match plays them (Codex on #255).
+  private var faceBotLevel: String {
+    if let level = options["computer"] { return level }
+    if options.isEmpty, let level = (try? controller.roomOptions(pitch.document))?["computer"] { return level }
+    return "club"
+  }
+  /// The face of a throw's thrower as the board plays it (the header names the thrower of
+  /// the throw on the board, which during playback is behind the controller's need).
+  public func throwerFace(key: String?, cpu: Bool?, level: String?) -> PitchFace? {
+    guard facesOn, stage == .match else { return nil }
+    if cpu == true, key == nil || !(controller.isSeat(key)) { return .bot(level: level ?? faceBotLevel) }
+    return faceOf(key, level: level)
   }
   private func takeFaces(_ match: JSONNode) {
     startFaces = [:]
@@ -250,7 +265,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   public func actorFace(owner: Bool = false) -> PitchFace? {
     guard facesOn, stage == .match else { return nil }
     switch controller.actorFace(owner: owner) {
-    case .bot(let level): return .bot(level: level ?? options["computer"] ?? "club")
+    case .bot(let level): return .bot(level: level ?? faceBotLevel)
     case .member(let id, let level): return faceOf(id, level: level)
     case nil: return nil
     }
@@ -258,10 +273,10 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// The winning side's faces, by the match's players (the web's `winnerFaces`), or empty.
   public func winnerFaces(_ side: String?) -> [PitchFace] {
     guard facesOn, let side, side == "A" || side == "B", let m = controller.match else { return [] }
-    if m["cpu"]?.string == side { return [.bot(level: options["computer"] ?? "club")] }
+    if m["cpu"]?.string == side { return [.bot(level: faceBotLevel)] }
     return (m["players"]?[side]?.items ?? []).compactMap { p in
       if p["cpu"]?.bool == true, p["id"]?.string == nil {
-        return .bot(level: p["level"]?.string ?? options["computer"] ?? "club")
+        return .bot(level: p["level"]?.string ?? faceBotLevel)
       }
       return faceOf(p["id"]?.string, level: p["level"]?.string)
     }
