@@ -89,6 +89,11 @@ private func quick() -> PitchClient.Timing {
     // the match
     #expect(SeatWords.headerTail(cpu: true, level: "pro") == " · bot · pro")
     #expect(SeatWords.headerTail(cpu: nil, level: "pro") == nil)
+    // a bot name (engine 3.0.3) carries its level: no mark beside it
+    #expect(SeatWords.headerTail(cpu: true, level: "pro", name: "Pro Bot") == nil)
+    #expect(SeatWords.handoffFirst(thrower: "Club Bot 2", cpu: true, level: "club") == "Club Bot 2 throws first")
+    #expect(SeatWords.line("Club Bot", "club") == "Club Bot" && SeatWords.computerTag("Club Bot").isEmpty)
+    #expect(SeatWords.computerTag("Bold Birch") == " · bot" && !SeatWords.saysBot("Bot Birch"))
     #expect(
       SeatWords.handoffFirst(thrower: "Bold Birch", cpu: true, level: "pro") == "Bold Birch throws first · bot · Pro")
     #expect(SeatWords.handoffFirst(thrower: "Bold Birch", cpu: nil, level: nil) == nil)
@@ -110,25 +115,27 @@ private func quick() -> PitchClient.Timing {
     let seat = try #require(online.players("A").last?.seat)
     #expect(seat.level == "club" && seat.place == 2 && seat.of == 2 && !seat.first && seat.last)
     #expect(online.seatNews?.text == "\(seat.name) joins Team A at Club.")
-    #expect(online.controller.names.valid(.player, seat.name).ok && seat.name != "Brave Birch")
+    #expect(seat.name == "Club Bot")
     try await online.seatLevel(seat.id, "pro")
     #expect(online.players("A").last?.seat?.level == "pro")
-    #expect(online.seatNews?.text == "\(seat.name) now plays at Pro.")
-    try await online.moveSeat(seat, .up)
+    // named by its level, renamed with it (engine 3.0.3)
+    #expect(online.seatNews?.text == "Club Bot is now Pro Bot.")
+    let pro = "Pro Bot"
+    try await online.moveSeat(try #require(online.players("A").last?.seat), .up)
     #expect(online.players("A").first?.seat?.id == seat.id)
-    #expect(online.seatNews?.text == "\(seat.name) moves up.")
+    #expect(online.seatNews?.text == "\(pro) moves up.")
     try await online.moveSeat(try #require(online.players("A").first?.seat), .down)
     #expect(online.players("A").last?.seat?.id == seat.id)
     try await online.moveSeat(try #require(online.players("A").last?.seat), .across("B"))
     #expect(online.players("B").map(\.id) == [seat.id] && online.players("A").count == 1)
-    #expect(online.seatNews?.text == "\(seat.name) moves to Team B.")
+    #expect(online.seatNews?.text == "\(pro) moves to Team B.")
     // no empty side, a seat on the pitch: no Computer row (no Kid match switch since
     // engine 2.1: a pitch never plays a Kid match), and the seat shows its own level
     #expect(online.computerRow == nil)
     #expect(!online.kidPitch && online.players("B").first?.seat?.shownLevel == "pro")
     try await online.removeSeat(try #require(online.players("B").first?.seat))
     #expect(online.players("B").isEmpty && !online.anySeat)
-    #expect(online.seatNews?.text == "\(seat.name) is off the team.")
+    #expect(online.seatNews?.text == "\(pro) is off the team.")
     #expect(online.computerRow == .empty)
   }
 
@@ -148,7 +155,7 @@ private func quick() -> PitchClient.Timing {
       #expect(tv.players("A").count == n)
     }
     let names = tv.players("A").compactMap(\.seat).map(\.name)
-    #expect(Set(names).count == 6 && names.allSatisfy { tv.controller.names.valid(.player, $0).ok })
+    #expect(names == ["Club Bot"] + (2...6).map { "Club Bot \($0)" })
     #expect(tv.players("A").compactMap(\.seat).map(\.id) == (1...6).map { "cpu:\($0)" })
     // the seventh: the engine refuses it, and the lobby says the side is full
     try await tv.addComputer("A")
@@ -289,7 +296,8 @@ private func quick() -> PitchClient.Timing {
     #expect(online.players("B").map(\.id) == clubs)
     let shown = try #require(online.players("A").last?.seat)
     #expect(shown.name == host.seatName(pro) && shown.name != Names.computer)
-    #expect(SeatWords.line(shown.name, shown.shownLevel) == "\(shown.name) · bot · Pro")
+    // a bot name says what it is: no "· bot ·" beside it (engine 3.0.3)
+    #expect(shown.name == "Pro Bot" && SeatWords.line(shown.name, shown.shownLevel) == "Pro Bot")
     #expect(online.players("B").compactMap(\.seat).map(\.level) == ["club", "club"])
     #expect(online.computerRow == nil)
     // the phone takes the third place on B, after the two computers
@@ -314,9 +322,10 @@ private func quick() -> PitchClient.Timing {
         #expect(online.controller.mayAct == false)
         let need = try JSONDecoder().decode(MatchNeed.self, from: Data(online.controller.need.text.utf8))
         let level: String? = th?["level"]?.string
-        let tail = " · bot · " + SeatWords.level(level).lowercased()
+        // the thrower's bot name says it all: no " · bot · club" tail
+        #expect(SeatWords.saysBot(name) && name.hasPrefix(SeatWords.level(level)))
         let line = HeaderWords.line(turn: 1, n: 1, of: 6, projectile: "baton", watching: false, thrower: need.setup?.thrower)
-        #expect(line.hasSuffix(tail))
+        #expect(line == "Turn 1 · baton 1 of 6")
         sawComputer = true
         var released = false
         for _ in 0..<2000 {

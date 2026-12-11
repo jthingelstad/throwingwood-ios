@@ -692,22 +692,18 @@ import KubbEngine
   }
   private var seatIds: [String: Bool] = [:]
 
-  /// The host adds a computer player last in `side`'s throwing order at `level`, named
-  /// with a generated player name nobody on the pitch has, from this device's own draw
-  /// (the engine rolls one from `seed` should none be found). The new seat's id, or nil
-  /// when the engine refused it (a full side, a match running, not the host).
+  /// The host adds a computer player last in `side`'s throwing order at `level`, with no
+  /// name (engine 3.0.3: the lineup names it, "Club Bot" when every member takes bot
+  /// names; kubb-engine docs/CLIENTS.md "3.0.3"). The new seat's id, or nil when the
+  /// engine refused it (a full side, a match running, not the host).
   @discardableResult public func addComputer(side: String, level: String = "club") async throws -> String? {
     guard !observing, pitch.isHost else { return nil }
-    let seed = Int.random(in: 0..<2_147_483_648)
     var added: String?
     let landed =
       try await pitch.update { [self] doc in
         added = nil
         guard pitch.isHost else { return nil }
-        var args: [(String, JS)] = [
-          ("doc", .raw(doc)), ("side", .string(side)), ("level", .string(level)), ("seed", .int(seed)),
-        ]
-        if let name = freshSeatName(doc) { args.append(("name", .string(name))) }
+        let args: [(String, JS)] = [("doc", .raw(doc)), ("side", .string(side)), ("level", .string(level))]
         let before = Set(Self.computers(of: try pitchCall("lobbyOf", [("doc", .raw(doc))])).keys)
         let value = try pitchCall("addComputer", args)
         if value.isNull { return nil }
@@ -743,31 +739,44 @@ import KubbEngine
     return out
   }
 
-  /// A seat's name as the lobby shows it: the document's when the engine passes it
-  /// (`names.check`'s `computers.<id>.name`), else "Computer" (the web's seatName).
+  /// A seat's name as the pitch shows it: in a match, the match's own name for it; a
+  /// name the document kept from before 3.0.3 when the engine passes it; else the
+  /// lineup's (engine 3.0.3: "Club Bot" when every member takes bot names, a generated
+  /// name rolled from its seat number otherwise, "Computer" on an older pitch engine).
   public func seatName(_ id: String) -> String {
-    let n = (try? JSONNode.parse(pitch.document))?["computers"]?[id]?["name"]?.string
-    guard let n, !n.isEmpty, !lobbyCheck().refusedFrom.contains("computers.\(id).name") else {
-      return Names.computer
+    if let ps = match?["players"] {
+      for side in ["A", "B"] {
+        if let p = ps[side]?.items.first(where: { $0["id"]?.string == id }), let n = p["name"]?.string,
+          !n.isEmpty, names.passes(.player, n) || names.valid(.player, n).bot
+        {
+          return n
+        }
+      }
     }
-    return n
+    let n = (try? JSONNode.parse(pitch.document))?["computers"]?[id]?["name"]?.string
+    if let n, !n.isEmpty, !lobbyCheck().refusedFrom.contains("computers.\(id).name") { return n }
+    return lobbyLineup()[id] ?? Names.computer
   }
 
-  /// A generated player name nobody on the pitch has (no member, no other seat, not this
-  /// device), or nil after twenty tries (the web's freshSeatName).
-  private func freshSeatName(_ doc: JSONText) -> String? {
-    let lobby = try? pitchCall("lobbyOf", [("doc", .raw(doc))])
-    var taken = Set(shownNames().plain.values)
-    if let lobby { for (_, c) in Self.computers(of: lobby) { if let n = c.name { taken.insert(n) } } }
-    if let mine = pitch.members.first(where: { $0["id"]?.string == pitch.you })?["me"]?["name"]?.string {
-      taken.insert(mine)
+  /// The lineup's names by id as START would build it (`pitch.lineup` with every member,
+  /// watchers too, and the pitch's engine), kept while the document and members are the
+  /// same: where the lobby shows a seat with no kept name.
+  private func lobbyLineup() -> [String: String] {
+    let members = pitch.membersJSON.json
+    if let c = lineupKept, c.doc == pitch.document, c.members == members { return c.names }
+    var out: [String: String] = [:]
+    let mm = try? roomEngine()["engine"]
+    let lu = try? pitchCall(
+      "lineup", [("doc", .raw(pitch.document)), ("members", pitch.membersJSON), ("engine", .raw(mm?.raw ?? .null))])
+    for side in ["A", "B"] {
+      for p in lu?["players"]?[side]?.items ?? [] {
+        if let id = p["id"]?.string, let n = p["name"]?.string { out[id] = n }
+      }
     }
-    for _ in 0..<20 {
-      guard let t = (try? names.roll(.player))??.text else { return nil }
-      if !taken.contains(t) { return t }
-    }
-    return nil
+    lineupKept = (pitch.document, members, out)
+    return out
   }
+  private var lineupKept: (doc: JSONText, members: JSONText, names: [String: String])?
 
   /// Why START was refused for the lineup itself (`startCheck`'s `text`, engine 0.17: no
   /// person plays, a team over six, a seat's level), the engine's own sentence; nil when
@@ -821,9 +830,6 @@ import KubbEngine
   private func build(doc: JSONText, seed: Int, at: JSONText) throws -> Built? {
     // every name the match takes passes the check first, so an honest host never starts
     // a match the pitch server would refuse `bad-name` (docs/ONLINE.md "Names")
-    let raw = try pitchCall("lineup", [("doc", .raw(doc)), ("members", pitch.membersJSON)])
-    if raw.isNull { return nil }
-    var lineup = try JSONNode.parse(checkedLineup(raw).ascii)
     // The pitch's engine now, from this document and presence: the newest that the host
     // and every player carry.
     let chosen = try newestCall(
@@ -845,6 +851,12 @@ import KubbEngine
       state = .versionMismatch
       return nil
     }
+    // who plays, on that engine (3.0.3: with every member, watchers too, so a seat with
+    // no kept name is "Club Bot" only when everyone takes bot names)
+    let raw = try pitchCall(
+      "lineup", [("doc", .raw(doc)), ("members", pitch.membersJSON), ("engine", .string(mm))])
+    if raw.isNull { return nil }
+    var lineup = try JSONNode.parse(checkedLineup(raw).ascii)
     // a match on an engine without the themed words (1.13) takes every name in classic
     // words, whatever a member last sent (the web's classicLineup)
     let themed = Names.themedEngine(mm)
@@ -940,6 +952,8 @@ import KubbEngine
           return Self.with(p, [("name", .string(card))])
         }
         let name = p["name"]?.string
+        // a bot name (3.0.3) only on a computer seat, as the lineup gave it
+        if !person, names.valid(.player, name).bot { return .raw(p.raw) }
         if names.passes(.player, name) || (person && id != nil && name != nil && typed[id!] == name) {
           return .raw(p.raw)
         }

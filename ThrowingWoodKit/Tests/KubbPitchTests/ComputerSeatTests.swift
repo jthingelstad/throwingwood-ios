@@ -32,18 +32,18 @@ import Testing
     try await guest.joinTeam("B")
     try await eventually { host.pitch.version == 2 }
 
-    // added last in the team's order at Club, with a generated player name nobody has
+    // added last in the team's order at Club, with no name kept (engine 3.0.3): the lineup
+    // names it by its level, every member taking bot names
     let first = try #require(try await host.addComputer(side: "A"))
     #expect(host.isSeat(first) && !host.isSeat("Member_H1"))
     #expect(try team(host, "A") == ["Member_H1", first])
     let comps = PitchController.computers(of: try lobby(host))
     #expect(comps[first]?.level == "club")
-    let name = try #require(comps[first]?.name)
-    #expect(host.names.valid(.player, name).ok)
-    #expect(host.seatName(first) == name)
+    #expect(comps[first]?.name == nil)
+    #expect(host.seatName(first) == "Club Bot")
     let second = try #require(try await host.addComputer(side: "A", level: "pro"))
-    let secondName = PitchController.computers(of: try lobby(host))[second]?.name
-    #expect(second != first && secondName != name)
+    #expect(PitchController.computers(of: try lobby(host))[second]?.name == nil)
+    #expect(second != first && host.seatName(second) == "Pro Bot")
     #expect(try team(host, "A") == ["Member_H1", first, second])
     // everyone sees the seats
     try await eventually { (try? self.team(guest, "A")) == ["Member_H1", first, second] }
@@ -72,6 +72,29 @@ import Testing
   }
 
   /// Six a team, people and seats together: the engine refuses a seventh.
+  /// A member that does not take bot names (3.0.0 to 3.0.2, such as TestFlight 696):
+  /// every seat with no kept name gets a generated name from its seat number, the same on
+  /// every client; START carries it. When that member leaves, the seat is "Club Bot" again.
+  @Test func aMemberWithoutBotNamesKeepsSeatsGenerated() async throws {
+    let fake = FakePitch()
+    let host = try await player(fake, "Member_H1")
+    defer { host.close() }
+    try await host.joinTeam("A")
+    let seat = try #require(try await host.addComputer(side: "B"))
+    #expect(host.seatName(seat) == "Club Bot")
+    let old = try makeClient(fake.factory, store: MemoryID("Member_O1"), observing: true)
+    old.setMe([("name", .string("Lucky Larch")), ("engine", .string("3.0.2"))])
+    old.connect()
+    try await old.ready()
+    try await eventually { host.pitch.members.contains { $0["id"]?.string == "Member_O1" } }
+    let rolled = host.seatName(seat)
+    #expect(rolled != "Club Bot" && host.names.valid(.player, rolled).ok)
+    #expect(try await host.start(seed: 7, at: startAt))
+    let meta = try JSONNode.parse(try #require(fake.match).meta)
+    #expect(meta["players"]?["B"]?.items.first?["name"]?.string == rolled)
+    old.close()
+  }
+
   @Test func aTeamHoldsSixPeopleAndComputersTogether() async throws {
     let fake = FakePitch()
     let host = try await player(fake, "Member_H1")
@@ -80,9 +103,11 @@ import Testing
     for _ in 0..<5 { #expect(try await host.addComputer(side: "A") != nil) }
     #expect(try team(host, "A").count == 6)
     #expect(try await host.addComputer(side: "A") == nil)
-    // the engine's names: six seats, six names, none alike
-    let names = PitchController.computers(of: try lobby(host)).values.compactMap(\.name)
-    #expect(Set(names).count == 5)
+    // no names kept; the lineup's, none alike: Club Bot to Club Bot 5
+    let seats = PitchController.computers(of: try lobby(host))
+    #expect(seats.values.allSatisfy { $0.name == nil })
+    let names = seats.keys.map(host.seatName)
+    #expect(Set(names).count == 5 && names.contains("Club Bot") && names.contains("Club Bot 5"))
   }
 
   /// START refused for the lineup itself: computers only (no person plays) gets the

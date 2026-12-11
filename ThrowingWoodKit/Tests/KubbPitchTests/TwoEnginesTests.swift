@@ -37,7 +37,9 @@ import Testing
     defer { p.close() }
     let me = try #require(fake.links[0].sent.first { $0["t"]?.string == "join" }?["me"])
     #expect(me["engines"]?.items.compactMap(\.string) == [Engine.newest, Self.old])
-    #expect(me["engine"]?.string == Engine.newest + "+engines")
+    // engine 3.0.3: the whole version and the botNames mark (kubb-engine docs/CLIENTS.md)
+    #expect(Engine.majorMinor(me["engine"]?.string) == Engine.newest && me["engine"]?.string?.hasSuffix("+engines") == true)
+    #expect(me["features"]?.items.compactMap(\.string) == ["botNames"])
     // only the newest is started until a match asks for the older
     #expect(p.engines.loaded == [Engine.newest])
   }
