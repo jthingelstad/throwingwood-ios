@@ -315,18 +315,9 @@ import SwiftUI
   }
 
   /// A Quick Pitch made by the api (`POST pitches` with `quick: true`, the web's guest
-  /// START A PITCH): its name spun from the scene's words, the TV's newest engine.
+  /// START A PITCH): no name (web #408), so it goes by its tag.
   private func makeQuick(scene: String) async throws -> (PitchLink, PitchMade) {
-    let engine: Engine
-    if let board = ensureAttract()?.board {
-      engine = board.engine
-    } else {
-      if namesBoard == nil { namesBoard = try PitchSession(appVersion: Self.version) }
-      engine = namesBoard!.engine
-    }
-    let making = PitchMaking(
-      name: PitchNaming.spinNew(engine, scene: scene, before: nil, seed: Names.randomSeed), scene: scene,
-      quick: true)
+    let making = PitchMaking(name: nil, scene: scene, quick: true)
     let api = AccountAPI(base: PitchEndpoints.api, appVersion: Self.version, session: MemoryAccountSession())
     let record = try await api.makePitch(making)
     guard let link = PitchLink(record.code) else { throw PitchError("make-failed") }

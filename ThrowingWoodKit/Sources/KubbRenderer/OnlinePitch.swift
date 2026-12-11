@@ -179,15 +179,15 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// nil on any other pitch. A house pitch stays open at its level, and nobody is taken
   /// off it: the lobby offers no TAKE OFF, door or bot level there.
   public private(set) var houseLevel: String?
-  /// The pitch's own name as shown (2.1, `PitchNaming.shown`): a house pitch's fixed
-  /// name, else the document's when the engine takes it.
+  /// The pitch's own name as shown (`PitchNaming.shown`): a house pitch's fixed name,
+  /// else the document's when it is a typed one. With none, the pitch goes by its tag.
   public private(set) var pitchName: String?
-  /// A lasting pitch's tag (3.0; the document's `pitchTag`, which the pitch server writes
-  /// from the record), shown under its name with COPY; nil with no name or no tag (a Quick
-  /// Pitch has none). The web's lobby.js `pitchTagRow`.
+  /// The pitch's tag (3.0; the document's `pitchTag`, which the pitch server or the
+  /// maker writes from the record), a Quick Pitch's too (web #408): shown under its name
+  /// with COPY, or alone in its place when it has no name. The web's `pitchTag`.
   public private(set) var pitchTag: String?
-  /// The host may spin the pitch's name (SPIN AGAIN): in the lobby, never on a house pitch.
-  public private(set) var canSpinName = false
+  /// What the pitch goes by: its name, else its tag (the web's `pitchTitle`).
+  public var pitchTitle: String? { pitchName ?? pitchTag }
   /// Each side's team name as shown (the document's `teamNames` when it passes, else
   /// "Team A" / "Team B"): a side of several plays under it, and the lobby shows PLAYS AS.
   public private(set) var teamNames: [String: String] = ["A": "Team A", "B": "Team B"]
@@ -205,7 +205,7 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// of on engine 1.13 plays on underneath (`series`), its games shown one by one.
   public static let hiddenRows: Set<String> = ["set", "games"]
   /// Whether this lobby names pitches (2.1, versions.json's `social` accounts and names,
-  /// the web's `namesOn`): false shows no pitch name, spins none and offers no SPIN AGAIN.
+  /// the web's `namesOn`): false shows no pitch name and no tag.
   /// Set once, as the pitch is joined.
   public var pitchNames = true
   /// The scene the lobby shows: the room's `settings.scene` on an engine that takes one,
@@ -567,7 +567,7 @@ public enum LobbyEntry: Identifiable, Equatable {
           // else the gate's own words ("A pitch with a PIN", "The host")
           let judged = PinAsk(
             why: ask.why, retry: ask.retry,
-            name: PitchNaming.passes(controller.engines.newest, ask.name) ? ask.name : nil,
+            name: PitchNaming.isShown(controller.engines.newest, ask.name) ? ask.name : nil,
             scene: ask.scene,
             host: controller.names.passes(.player, ask.host) ? ask.host : nil)
           let gate = PinGate(judged)
@@ -646,13 +646,8 @@ public enum LobbyEntry: Identifiable, Equatable {
             do {
               var kept = Self.keptOptions(defaults)
               kept["games"] = nil
-              // the pitch's own name, spun from its scene's words (2.1); SPIN AGAIN in the
-              // lobby turns it again
-              let named =
-                pitchNames
-                ? PitchNaming.spin(controller.engines.newest, scene: kept["scene"] ?? "day", seed: Names.randomSeed())
-                : nil
-              try await controller.prepareLobby(options: kept, name: named?.name)
+              // no name: nothing is spun (web #408), and the pitch goes by its tag
+              try await controller.prepareLobby(options: kept)
             } catch { if !ended && !suspended { note = "Could not prepare the lobby." } }
           }
         }
@@ -680,7 +675,7 @@ public enum LobbyEntry: Identifiable, Equatable {
           case "faded":
             // someone else's words: the name only where the engine takes it
             let said = pitch.faded
-            let name = said?.name.flatMap { PitchNaming.passes(controller.engines.newest, $0) ? $0 : nil }
+            let name = said?.name.flatMap { PitchNaming.isShown(controller.engines.newest, $0) ? $0 : nil }
             let scene = said?.scene.flatMap { s in SceneID.catalogue.contains { $0.id == s } ? s : nil }
             finish(.faded(name: name, scene: scene))
           default: break  // refused for now: the client tries again
@@ -789,8 +784,8 @@ public enum LobbyEntry: Identifiable, Equatable {
     }
     isOpen = l["open"]?.bool == true
     pitchName = reviewedName ?? (pitchNames ? PitchNaming.shown(controller.engines.newest, doc: doc) : nil)
-    canSpinName = pitchNames && isHost && !observing && houseLevel == nil && !pitchFixed
-    pitchTag = pitchName == nil ? nil : Tags.read(l["pitchTag"]?.string)
+    // only a tag in its one form: a document is anyone's to write
+    pitchTag = pitchNames ? Tags.read(l["pitchTag"]?.string).flatMap { $0 == l["pitchTag"]?.string ? $0 : nil } : nil
     // every option, the engine's own (computer, scene) too, on the engine the next
     // match would run on (PitchController.roomOptions)
     options = try controller.roomOptions(pitch.document)
@@ -1077,18 +1072,6 @@ public enum LobbyEntry: Identifiable, Equatable {
     var sent: [(String, JS)] = [(key, .string(value))]
     if key != "scene", controller.lobbyTakesScene() { sent.append(("scene", .string(options["scene"] ?? "day"))) }
     _ = try await controller.reduce("setOptions", fields: [("options", .object(sent))])
-  }
-  /// The host's SPIN AGAIN (2.1): another name from the scene's words, said once.
-  public func spinName() async throws {
-    guard canSpinName else { return }
-    let scene = options["scene"] ?? lobbyScene
-    guard
-      let name = PitchNaming.spinNew(
-        controller.engines.newest, scene: scene, before: pitchName, seed: Names.randomSeed)
-    else { return }
-    if try await controller.setPitchName(name) {
-      seatNews = ((seatNews?.count ?? 0) + 1, PitchNaming.said(name))
-    }
   }
   public func access(open: Bool) async throws {
     // engine 3.0: who can join is the pitch's, fixed when it was made; no setAccess

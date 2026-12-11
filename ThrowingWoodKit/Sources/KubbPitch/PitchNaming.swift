@@ -5,22 +5,20 @@ import KubbEngine
 /// names" and "House pitches"; the engine's docs/PITCH.md "Pitch names", the web's
 /// src/net/pitch-names.js part 2).
 ///
-/// - A pitch's name is spun by its maker from its scene's words (`pitch.name`), kept in
-///   the pitch's document as the top-level key `pitchName` (every engine's `lobbyOf`
-///   keeps an unknown top-level key, so a 1.13 member's writes carry it and the App
-///   Store's 2.0 never shows it), and shown only when the engine's `pitch.checkName` takes
-///   it: a document is anyone's to write, so a typed name there is never shown.
+/// - A pitch's name (3.0, web #408; Jamie, 2026-12-10: "the pitches should either be
+///   known by their tag, or a name given to them. Never the name generator.") is one its
+///   maker typed, which the api judged and the pitch server writes from the record, kept
+///   in the pitch's document as the top-level key `pitchName`. It is shown only when the
+///   engine's `pitch.checkName` says it is typed (`isShown`): a name the game spun (2.1 to
+///   3.0's makers) is never shown, and the pitch goes by its tag (`pitchTag`). Nothing
+///   here spins a name for a pitch to show; `spin` is left only for a place listed from
+///   before 3.0, which the api answers as none.
 /// - A house pitch (the document's `house: { level }`) shows its fixed name
 ///   (`pitch.houseNames`) and is never renamed.
 ///
 /// Every call is the newest engine's (2.1.0 and later); an engine without them gives nil.
 public enum PitchNaming {
   public static let key = "pitchName"
-  /// The lobby's words (the web's lobby.js).
-  public static let spinAgain = "SPIN AGAIN"
-  public static let spinFirst = "SPIN A NAME"
-  public static let spinLabel = "Spin the pitch's name again"
-  public static func said(_ name: String) -> String { "This pitch is \(name)." }
 
   @MainActor static func call(_ engine: Engine, _ name: String, _ args: [(String, JS)]) -> JSONNode? {
     guard let text = try? engine.call("pitch." + name, json: JS.object(args).ascii),
@@ -51,12 +49,20 @@ public enum PitchNaming {
     return call(engine, "checkName", [("name", .string(name))])?["ok"]?.bool == true
   }
 
+  /// A pitch's name to show (3.0, the web's `pitchNameShown`): one the engine's
+  /// `pitch.checkName` takes as typed (3.0.1), never one it makes from a scene's words.
+  @MainActor public static func isShown(_ engine: Engine, _ name: String?) -> Bool {
+    guard let name, !name.isEmpty, let r = call(engine, "checkName", [("name", .string(name))]) else { return false }
+    return r["ok"]?.bool == true && r["typed"]?.bool == true
+  }
+
   /// The name to show for a pitch's document: a house pitch's fixed name, else the
-  /// document's `pitchName` when the engine takes it, else nil.
+  /// document's `pitchName` when it is a typed one (`isShown`), else nil: the pitch goes
+  /// by its tag.
   @MainActor public static func shown(_ engine: Engine, doc: JSONNode?) -> String? {
     if let level = houseLevel(doc), let fixed = houseNames(engine)[level] { return fixed }
     let name = doc?[key]?.string
-    return passes(engine, name) ? name : nil
+    return isShown(engine, name) ? name : nil
   }
 
   /// A name spun from the scene's words: both words open, so a spin again changes both

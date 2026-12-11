@@ -435,8 +435,8 @@ import KubbEngine
   /// (`takenOptions`): a key in its `MATCH_OPTIONS` with one of its values, and `scene`
   /// where it takes a scene. Never a pitch someone else hosts or one that already has a
   /// document. False when it was not this member's to make.
-  /// `name`: the pitch's own name (2.1, `PitchNaming`), spun by its maker from the
-  /// scene's words, written with the options.
+  /// `name`: a pitch's own name on an engine before 3.0 (`PitchNaming.with`); nothing
+  /// passes one since 3.0 spins none (web #408).
   /// `made`: a pitch made through the api (3.0, the pitch record): the pitch server wrote
   /// its lobby from the record, so this writes the game's options and `setPitch` with the
   /// record's own fields (they match, so nothing is refused `fixed`), into the document it
@@ -473,7 +473,9 @@ import KubbEngine
         var fields = [(String, JS)]()
         if let scene { fields.append(("scene", .string(scene))) }
         if let open = made?.open { fields.append(("open", .bool(open))) }
-        if let name = made?.name ?? name { fields.append(("name", .string(name))) }
+        // only the record's typed name: nothing is spun (web #408)
+        if let name = made?.name { fields.append(("name", .string(name))) }
+        if let tag = made?.tag { fields.append(("tag", .string(tag))) }
         if !fields.isEmpty {
           let set = try Self.pitchCall(
             lobbyEngine(), "setPitch", [("doc", .raw(out)), ("pitch", .object(fields))])
@@ -483,18 +485,6 @@ import KubbEngine
         out = named
       }
       return out
-    } != nil
-  }
-
-  /// The host's SPIN AGAIN (2.1): the pitch's name written into the lobby's document,
-  /// never a house pitch's or one whose match runs. False when nothing was written.
-  @discardableResult public func setPitchName(_ name: String) async throws -> Bool {
-    if observing { throw PitchError("observer") }
-    guard pitch.isHost else { throw PitchError("not-host") }
-    return try await pitch.update { [self] doc in
-      guard pitch.isHost else { return nil }
-      let lobby = try pitchCall("lobbyOf", [("doc", .raw(doc))])
-      return PitchNaming.with(engines.newest, lobby: lobby, name: name)
     } != nil
   }
 

@@ -35,16 +35,19 @@ extension AccountCity {
 
 /// A pitch's place as the api answers it.
 public struct PitchPlace: Equatable, Sendable {
-  public let name: String
+  /// Its typed name, or nil (web #408: a spun name is answered as none; the pitch goes by
+  /// its tag).
+  public let name: String?
+  public let tag: String?
   public let scene: String?
   /// Told only to the place's maker.
   public let point: PitchPoint?
   public let listed, mine: Bool
   public let regulars, games: Int
   public static func read(_ node: JSONNode?) -> PitchPlace? {
-    guard let node, node.kind == .object, let name = node["name"]?.string, !name.isEmpty else { return nil }
+    guard let node, node.kind == .object else { return nil }
     return PitchPlace(
-      name: name, scene: node["scene"]?.string, point: PitchPoint.read(node["point"]),
+      name: node["name"]?.string.flatMap { $0.isEmpty ? nil : $0 }, tag: Tags.read(node["tag"]?.string), scene: node["scene"]?.string, point: PitchPoint.read(node["point"]),
       listed: node["listed"]?.bool == true, mine: node["mine"]?.bool == true,
       regulars: node["regulars"]?.int ?? 0, games: node["games"]?.int ?? 0)
   }
@@ -54,15 +57,19 @@ public struct PitchPlace: Equatable, Sendable {
 public struct NearPitch: Equatable, Sendable, Identifiable {
   public let code: String
   public let name: String?
+  /// Its tag (web #408), what it goes by with no name.
+  public var tag: String? = nil
   public let km: Int?
   public let regulars, games: Int
   public var id: String { code }
   public static func read(_ node: JSONNode) -> NearPitch? {
     guard node.kind == .object, let code = node["code"]?.string, OpenGames.isCode(code) else { return nil }
     return NearPitch(
-      code: code, name: node["name"]?.string, km: node["km"]?.double.map { max(1, Int($0.rounded())) },
+      code: code, name: node["name"]?.string, tag: Tags.read(node["tag"]?.string), km: node["km"]?.double.map { max(1, Int($0.rounded())) },
       regulars: node["regulars"]?.int ?? 0, games: node["games"]?.int ?? 0)
   }
+  /// What it goes by: its name, else its tag.
+  public var title: String? { name ?? tag }
 }
 
 /// The words (the web's FIND_WORDS).
@@ -88,13 +95,12 @@ public enum PlaceWords {
 
   public static let title = "About this pitch"
   public static let lead =
-    "Give this pitch a name and set where it is. Open, nearby, it shows in Pitches near me for anyone nearby."
+    "Set where this pitch is. Open, nearby, it shows in Pitches near me for anyone nearby."
   public static let none = "No place yet."
   public static let edit = "SET ITS PLACE"
   public static let save = "SAVE"
   public static let cancel = "CANCEL"
   public static let name = "Name"
-  public static let shuffle = "SHUFFLE"
   public static let whereLabel = "Where"
   public static let useHere = "USE MY LOCATION"
   public static let hereSet = "Your location, to about 1 km"

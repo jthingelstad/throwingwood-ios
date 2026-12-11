@@ -45,7 +45,7 @@ private func quick() -> PitchClient.Timing {
     name: name, appVersion: "0.0-test", store: PinID(id), observerStore: PinID(id), timing: quick(),
     defaults: UserDefaults(suiteName: "pin-\(UUID().uuidString)")!, factory: fake.factory,
     cards: PitchCards(current: { nil }, renew: { nil }),
-    made: madePin.map { _ in PitchMade(scene: "day", open: false, name: "Kelp Cove") }, madePin: madePin)
+    made: madePin.map { _ in PitchMade(scene: "day", open: false, name: "Tuesday Lawn Crew") }, madePin: madePin)
 }
 
 /// 3.0: a pitch made through the api with a PIN (the pitch record): the pitch server holds
@@ -69,7 +69,7 @@ private func quick() -> PitchClient.Timing {
     let host = try maker(fake, "Member_Host1", name: "Mighty Maple")
     defer { host.close() }
     host.connect()
-    try await soon { host.stage == .lobby && host.isHost && host.pinOn && host.pitchName == "Kelp Cove" }
+    try await soon { host.stage == .lobby && host.isHost && host.pinOn && host.pitchName == "Tuesday Lawn Crew" }
     // the maker's row: its digits, behind SHOW
     #expect(host.shownPinDigits == "4071" && host.pinRowNote == PinWords.fixedNoteOn)
 

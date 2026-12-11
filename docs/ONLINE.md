@@ -1184,12 +1184,18 @@ would otherwise come back as a host that never acts, and the pitch would stall
   the next copy, and the app opens it with the same name, counted once and with nothing
   said (the web's `toHouseCopy`). An observer is never sent on. The frame only comes to
   a revision 3 join; a revision 2 one joins and waits.
-- **A pitch's own name** (`PitchNaming`, the web's src/net/pitch-names.js part 2): spun
-  by its maker from the scene's words as the lobby is made (`pitch.name`), kept as the
-  document's top-level `pitchName` (every engine's `lobbyOf` keeps it; the 2.0 app never
-  shows it), and shown only when the newest engine's `pitch.checkName` takes it. The
-  host's SPIN AGAIN (SPIN A NAME on a pitch made before) turns both words and says
-  "This pitch is Kelp Cove." once to VoiceOver. A house pitch is never renamed.
+- **What a pitch goes by** (3.0, web #408; Jamie, 2026-12-10: "the pitches should either
+  be known by their tag, or a name given to them. Never the name generator."): a name its
+  maker typed, else its tag. Nothing spins a pitch's name and there is no SPIN AGAIN. The
+  typed name is kept as the document's top-level `pitchName` (written from the record) and
+  shown only when the newest engine's `pitch.checkName` says it is typed
+  (`PitchNaming.isShown`, the web's `pitchNameShown`): a name spun by a 2.1 to 3.0 maker is
+  never shown. The tag is the document's `pitchTag` (`OnlinePitch.pitchTag`), a Quick
+  Pitch's too. The lobby's title is the name with the tag and COPY under it, or the tag
+  alone (`OnlinePitch.pitchTitle`); the same goes for Your pitches, the pitch card, Pitches
+  near me and the tag page (`PitchRecord.title`). The api answers a spun name as none. A
+  house pitch keeps its fixed name. A place set for a pitch from before 3.0 still sends an
+  unseen spun name, which the api takes as none.
 
 ## Making a pitch (3.0, the pitch record)
 
@@ -1198,20 +1204,22 @@ pitch record"; PROTOCOL.md 4d): a pitch is made before anyone joins it. While ac
 `social.pitches` are on and the newest engine fixes a pitch's own fields
 (`pitch.features().pitchFixed`, `PitchController.fixesPitch`), START A PITCH opens the
 making card (`MakePitchCard`, `GameModel.startPitch`; its words are `MakeWords`, the web's):
-NEW PITCH, "Make your pitch", the scene tiles in their groups, the name spun from the scene's
-words with SHUFFLE, **Who can find it** (Invite only, Open, Open, nearby; nearby asks where:
+NEW PITCH, "Make your pitch", the scene tiles in their groups, for a lasting pitch while
+`social.typedNames` is on an optional typed name ("Leave it empty and the pitch goes by its
+tag."; a refusal said under it with the api's suggestions; nothing is spun, and a Quick
+Pitch has no name), **Who can find it** (Invite only, Open, Open, nearby; nearby asks where:
 USE MY LOCATION or a town), an optional four-number PIN, then MAKE THE PITCH (MAKING…) and
 CANCEL. A guest gets the Quick Pitch instead of Who can find it and the PIN: Invite only, no
 place, no PIN, never listed, ending a day after everyone leaves, with SIGN IN for a lasting
 one. MAKE THE PITCH sends `POST pitches` (`PitchMaking`, the web's `pitchBody`), takes the
 api's code and joins it as its maker (`OnlinePitch(made:madePin:)`): the record's PIN goes
 on every join (`PitchClient.carryPin`), and the first write is the game's options with
-`setPitch` of the record's scene, who can join and name, the same fields the pitch server
+`setPitch` of the record's scene, who can join, typed name and tag, the same fields the pitch server
 wrote, so nothing is refused `fixed`. A refusal is said on the card (`MakeWords.said`, the
 web's `makeError`). The scene picked is kept for the next card.
 
 On such a pitch the lobby changes none of its own fields, for anyone: the scene plate has no
-CHANGE, Who can join and Who can find it are words, there is no SET ITS PLACE or SPIN AGAIN,
+CHANGE, Who can join and Who can find it are words, there is no SET ITS PLACE,
 and the PIN row is None or •••• with SHOW / HIDE only on the device that made it
 (`PinWords.fixedRowNote`). A pitch on the 1.13 engine keeps the 2.1 lobby. A join refused
 `faded` (pulled up, or long unplayed) ends on its own card, `Stage.faded` with the pitch's

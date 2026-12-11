@@ -330,27 +330,21 @@ struct LobbyCard: View {
       .onChange(of: online.seatNews?.count) {
         if let text = online.seatNews?.text { AccessibilityNotification.Announcement(text).post() }
       }
-    // the pitch's own name (2.1): a house pitch's fixed one and its level, or the one its
-    // maker spun from the scene's words, with the host's SPIN AGAIN (the web's lobby.js)
-    if online.pitchName != nil || online.canSpinName || online.houseLevel != nil {
+    // what the pitch goes by (3.0, web #408): a house pitch's fixed name and its level,
+    // a typed name, else its tag; never a spun name (the web's lobby.js)
+    if let title = online.pitchTitle ?? (online.houseLevel != nil ? "" : nil) {
       HStack(spacing: 8) {
-        if let name = online.pitchName {
-          Text(name).font(displayFont(22, relativeTo: .title3))
+        if !title.isEmpty {
+          Text(title).font(displayFont(22, relativeTo: .title3))
+            .accessibilityIdentifier("lobby-pitch-name")
         }
         if let level = online.houseLevel {
           Text(PlayingNow.houseTag(level)).modifier(Tag())
         }
         Spacer(minLength: 4)
-        if online.canSpinName {
-          Button(online.pitchName == nil ? PitchNaming.spinFirst : PitchNaming.spinAgain) {
-            model.runOnline { try await online.spinName() }
-          }
-          .buttonStyle(WoodButton())
-          .accessibilityLabel(PitchNaming.spinLabel)
-        }
       }
-      // a lasting pitch's tag under its name, with COPY (3.0; none on a Quick Pitch)
-      TagLine(tag: online.pitchTag, id: "lobby-pitch-tag")
+      // its tag under its name, with COPY; a pitch with no name shows its tag once, above
+      TagLine(tag: online.pitchName == nil ? nil : online.pitchTag, id: "lobby-pitch-tag")
     }
     // tonight's running score (2.1.2, No Games setting)
     TonightLine(online: online)

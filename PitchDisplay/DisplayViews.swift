@@ -506,12 +506,13 @@ struct DisplayLobby: View {
         VStack(alignment: .leading, spacing: 18) {
           Text(TVLobbyBoardWords.kicker(scene: sceneName, screen: DisplayDevice.word, watching: game.observing))
             .font(bigText(26, .bold)).tracking(1.5).foregroundStyle(Color.displayMuted)
-          Text(game.pitchName ?? (game.observing ? DisplayWords.watching : "The pitch"))
+          // what the pitch goes by: its typed name, else its tag (web #408)
+          Text(game.pitchTitle ?? (game.observing ? DisplayWords.watching : "The pitch"))
             .font(bigDisplay(76)).foregroundStyle(Color.displayInk).lineLimit(1).minimumScaleFactor(0.6)
             .accessibilityIdentifier("pitch-name")
-          // a lasting pitch's tag under its name (3.0; none on a Quick Pitch): read, not
-          // copied, on a TV
-          if let tag = game.pitchTag {
+          // its tag under its name (3.0): read, not copied, on a TV; with no name the tag
+          // is the title above
+          if game.pitchName != nil, let tag = game.pitchTag {
             Text(tag).font(.system(size: 26, weight: .medium, design: .monospaced))
               .foregroundStyle(Color.displayMuted).accessibilityIdentifier("pitch-tag")
           }

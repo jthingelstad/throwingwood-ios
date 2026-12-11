@@ -29,9 +29,13 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
   public let plays: Int
   /// `GET pitch/<code>` only: the regulars its card names, most games first.
   public let players: [Player]
-  /// Its tag (3.0, "#K7QM3RXT"); nil for a Quick Pitch.
+  /// Its tag (3.0, "#K7QM3RXT"), a Quick Pitch's too (web #408); nil only for a pitch
+  /// the api's backfill has not reached.
   public var tag: String? = nil
   public var id: String { code }
+  /// What it goes by (web #408): its typed name, else its tag. The api answers a spun
+  /// name as none.
+  public var title: String? { name ?? tag }
 
   public struct Player: Equatable, Sendable {
     public let name: String
@@ -80,12 +84,19 @@ public struct PitchMade: Equatable, Sendable {
   public let scene: String
   public let open: Bool
   public let name: String?
-  public init(scene: String, open: Bool, name: String?) { (self.scene, self.open, self.name) = (scene, open, name) }
+  /// Its tag (engine 3.0.2 writes `pitchTag` once), as the record has it: the lobby shows
+  /// it at once, before the pitch server's own write.
+  public var tag: String? = nil
+  public init(scene: String, open: Bool, name: String?, tag: String? = nil) {
+    (self.scene, self.open, self.name, self.tag) = (scene, open, name, tag)
+  }
   /// From the record, the maker's choices standing in for what it lacks.
   public init(record: PitchRecord, making: PitchMaking) {
     self.init(
       scene: record.scene ?? making.scene, open: record.open ?? (making.mode != .invite),
-      name: record.name ?? making.name)
+      // only the record's: a pitch goes by its tag or a name given to it, never a spun one
+      // (Jamie, 2026-12-10: "Never the name generator")
+      name: record.name, tag: record.tag)
   }
 }
 
@@ -162,7 +173,8 @@ public enum MakeWords {
   public static let name = "Name"
   public static let mode = "Who can find it"
   public static let pin = "PIN to get in"
-  public static let shuffle = "SHUFFLE"
+  /// Under the typed name (3.0, web #408): an empty one is none.
+  public static let nameNote = "Leave it empty and the pitch goes by its tag."
   public static let pinNote =
     "Leave it empty and anyone with the link gets in. With four numbers here, anyone new needs the link and the PIN."
   public static let badPin = "A PIN is four numbers. Or leave it empty."

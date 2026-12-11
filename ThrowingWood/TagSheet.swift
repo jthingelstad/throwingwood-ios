@@ -159,7 +159,7 @@ struct TagSheet: View {
     Rule()
     Text(TagWords.playedOn).labelStyle()
     if let pitch = g.pitch {
-      let name = pitch.name ?? YourPitchesWords.aPitch
+      let name = pitch.name ?? pitch.tag ?? YourPitchesWords.aPitch
       VStack(alignment: .leading, spacing: 0) {
         if let t = pitch.tag {
           // the pitch's own tag opens its card here
@@ -172,7 +172,7 @@ struct TagSheet: View {
         } else {
           Text(name).font(bodyFont(16, .bold))
         }
-        TagLine(tag: pitch.tag, id: "tag-page-pitch-tag")
+        TagLine(tag: pitch.name == nil ? nil : pitch.tag, id: "tag-page-pitch-tag")
       }
     } else {
       Text(TagWords.sharedMatch).helperText()
