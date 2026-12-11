@@ -312,8 +312,11 @@ with SIGN OUT (this TV only).
 Signed in, the start menu has YOUR PITCHES: the lasting pitches the account made that have
 not faded. SELECT hosts one here: the TV joins first, so it hosts, with the pitch's fields
 fixed and its PIN carried as the maker's (PROTOCOL.md 4d). The TV still joins as a guest
-(no card: it is a screen, not a player), and it makes only Quick Pitches. An iPad's pitch
-display never shows any of this: the iPad app signs in its own way.
+(no card: it is a screen, not a player), and it makes only Quick Pitches. Hosting a Quick
+Pitch signs the TV out first, since a Quick Pitch is anyone's in the room; hosting one of
+YOUR PITCHES keeps it signed in (Jamie, 2026-12-10). One sign-in at a time: a TV signed in
+somewhere else ends this one's session, and its next call (`401 signed-out`) signs it out.
+An iPad's pitch display never shows any of this: the iPad app signs in its own way.
 
 ## Hosting against the protocol as written
 

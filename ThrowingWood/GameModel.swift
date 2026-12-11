@@ -330,7 +330,7 @@ import UIKit
     screen = .settings
   }
   /// The player's name, the device's one value (PlayerName): a generated name, picked
-  /// in the name row (Settings, the solo card, the lobby). A change is kept and, on a
+  /// in Settings (a guest only: signed in, the profile names the player). A change is kept and, on a
   /// pitch, told to the room. Never typed.
   var name = "" {
     didSet {
@@ -338,8 +338,27 @@ import UIKit
       name = PlayerName.store(name, in: .standard, names: names)
       nameRow?.set(name)
       namePicker?.set(name)
+      share?.guestRenamed(name)
       if let online { perform { try online.profile(name: name) } }
     }
+  }
+  /// Signed in with a profile: its name, typed or made (the web's profileName, #395;
+  /// Jamie, 2026-12-10: "All account holders use their username"). Nil for a guest, or
+  /// signed in with no profile yet. With one there is no name picker anywhere: the name
+  /// changes only with EDIT PROFILE.
+  var profileName: String? {
+    guard account.isOn, let n = account.account?.card?.name, !n.trimmingCharacters(in: .whitespaces).isEmpty
+    else { return nil }
+    return n
+  }
+  /// The name a match is played under: the profile's when the engine takes it (a made
+  /// name, or a typed one in the engine's shape), else the device's generated name, as a
+  /// guest plays (the web's playedName).
+  var playedName: String {
+    guard let p = profileName, let names = offline?.names else { return name }
+    if names.passes(.player, p) { return p }
+    let t = names.typed(.player, p)
+    return t.ok && t.text == p ? p : name
   }
   /// The device's name row (NameRowModel), one for every screen that picks the name.
   private(set) var nameRow: NameRowModel?
@@ -862,7 +881,7 @@ import UIKit
     perform {
       // the match plays the scene's set (startSolo), and that is what is kept
       guard let pitch else { return }
-      try pitch.startSolo(name: name, selections: selections, throw: throwLevel, save: save)
+      try pitch.startSolo(name: playedName, selections: selections, throw: throwLevel, save: save)
       countMatchStarted()
       pitch.options.keep(selections, in: .standard)
       selections = pitch.options.starting(selections)

@@ -47,12 +47,13 @@ import Testing
       #expect(!text.contains("model.nameRow"), "\(name) makes the device's name row outside Settings.swift")
     }
     let settings = try body("Settings.swift", "SettingsCard")
-    // the name picker as it is (2.1.2, the Names board); the set-up screens' rows open
-    // it from CHANGE
-    for c in controls + ["NamePickerView(picker: picker", "model.namePicker"] {
+    // the name picker as it is (2.1.2, the Names board), a guest's only (3.0: signed in,
+    // the profile names the player); the set-up screens show the name plain with SETTINGS
+    for c in controls + ["NamePickerView(picker: picker", "model.namePicker", "model.profileName == nil"] {
       #expect(settings.contains(c), "Settings has \(c)")
     }
-    #expect(try body("Settings.swift", "PlayerLine").contains("NameRowView(row: row"))
+    let line = try body("Settings.swift", "PlayerLine")
+    #expect(!line.contains("NameRowView(") && line.contains("model.openSettings") && line.contains("model.profileName"))
     for name in files where name != "Settings.swift" {
       // the player card's name is picked the same way (Account.swift: the web's card)
       // (read first: #expect's || takes its right side as a closure that cannot throw)

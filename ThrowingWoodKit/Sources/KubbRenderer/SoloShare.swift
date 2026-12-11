@@ -89,12 +89,17 @@ extension PitchSession {
   /// The engine's names door: what the reel can take.
   public let names: Names
 
+  /// Signed in with a profile: the name the reel carries (`ShareName.profile`), shown
+  /// plain; `typed` when it is the made stand-in for a typed name. Nil for a guest.
+  public let profile: (name: String, typed: Bool)?
+
   public init(
-    key: String, name: String, names: Names, make: @escaping @MainActor (String) throws -> ShareMade,
-    hooks: Hooks
+    key: String, name: String, names: Names, profile: (name: String, typed: Bool)? = nil,
+    make: @escaping @MainActor (String) throws -> ShareMade, hooks: Hooks
   ) {
     self.key = key
-    self.name = name
+    self.profile = profile
+    self.name = profile?.name ?? name
     self.names = names
     self.make = make
     self.hooks = hooks
@@ -102,7 +107,7 @@ extension PitchSession {
 
   public var view: ShareState.View { state.view }
   /// Why the name will not do (SHARE faded while there is one).
-  public var problem: ShareName.Problem? { ShareName.problem(name, names: names) }
+  public var problem: ShareName.Problem? { ShareName.problem(name, names: names, profile: profile?.name) }
   /// The line under the row: why the name will not do, once SHARE was pressed.
   public var say: String? {
     guard let problem, tried else { return nil }
@@ -111,6 +116,12 @@ extension PitchSession {
 
   /// The name row changed.
   public func set(_ text: String) {
+    name = text
+  }
+  /// A guest's name changed in Settings (SETTINGS by the name): the reel's, while nothing
+  /// is sent yet. A profile's name stays.
+  public func guestRenamed(_ text: String) {
+    guard profile == nil, state.phase == .idle, names.valid(.player, text).ok else { return }
     name = text
   }
 
@@ -135,7 +146,7 @@ extension PitchSession {
   public func send() {
     if state.phase == .idle {
       let name = self.name
-      if ShareName.problem(name, names: names) != nil {
+      if ShareName.problem(name, names: names, profile: profile?.name) != nil {
         tried = true
         return
       }

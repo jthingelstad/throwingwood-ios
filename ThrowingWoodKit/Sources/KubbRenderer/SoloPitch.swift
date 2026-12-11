@@ -51,8 +51,12 @@ extension PitchSession {
   ) throws {
     // the set is the scene's (the card has no Kubbs row): never one kept from before
     let selections = options.starting(chosen)
-    // the device's name, a generated one (PlayerName); anything else is never a name
-    let player = names.valid(.player, name).ok ? name : ((try? names.roll(.player))?.text ?? Names.playerDefault(1))
+    // the device's name, a generated one (PlayerName), or (3.0) a signed-in player's typed
+    // profile name in the engine's shape (the web's playedName); anything else is never a name
+    let typed = names.typed(.player, name)
+    let player =
+      names.valid(.player, name).ok || (typed.ok && typed.text == name)
+      ? name : ((try? names.roll(.player))?.text ?? Names.playerDefault(1))
     let computer = selections["computer"] ?? options.defaults["computer"]!
     // the start on the device's clock with its UTC offset, which every stamp is on
     let start = try JSONSerialization.jsonObject(with: Data(MatchClock.start(clockNow()).ascii.utf8))

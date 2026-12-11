@@ -487,9 +487,6 @@ private struct PitchBoard: UIViewRepresentable {
   let headerBottom: CGFloat?
   func makeUIView(context: Context) -> BoardView { BoardView(pitch: pitch, model: model) }
   func updateUIView(_ view: BoardView, context: Context) {
-    // in a match the drawn controls are read through MatchScreen's readers, in order
-    view.isAccessibilityElement = screen != .match
-    view.accessibilityLabel = screen == .match ? nil : BoardView.practiceWords
     view.setActive(active)
     view.wake()
     view.setNeedsDisplay()

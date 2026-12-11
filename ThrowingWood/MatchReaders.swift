@@ -82,7 +82,7 @@ struct MapReader: View {
           .accessibilityAddTraits(.isImage)
           .accessibilityLabel(
             MeterWords.mapSummary(
-              standing: need.standing, teams: need.teams, metres: pitch.canAim ? pitch.distance : nil,
+              standing: need.standing, teams: SeatWords.shownTeams(need.teams, level: model.botLevel), metres: pitch.canAim ? pitch.distance : nil,
               kidLine: pitch.kidLineOut))
       }
     }

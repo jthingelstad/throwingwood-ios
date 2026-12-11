@@ -238,11 +238,15 @@ Haiku (backend/api/API.md "Typed names"). A refusal (`NameRefusal`) is said unde
 field with the api's suggestions. The device's own name stays generated. A typed card name
 goes on a pitch only from the signed card, and only while every member takes typed names
 (`PitchController.cardName`, `typedSafe`); else the engine's generated stand-in goes
-(docs/ONLINE.md "Names"). Guests, team names and Quick Pitches stay generated. Every other
+(docs/ONLINE.md "Names"). Guests, team names and Quick Pitches stay generated. Signed in with a profile, the
+player is their profile's name everywhere (`GameModel.profileName`, `playedName`; the
+web's profile.js, Jamie, 2026-12-10: "we ONLY use generated names for anonymous users"):
+no picker, CHANGE or SHUFFLE anywhere, the name changes only with EDIT PROFILE. A guest's
+name shows plain with SETTINGS beside it and changes only in Settings (`YouName`). Every other
 player and team name comes from the engine's word lists through `names.*` (`Names`,
-`PlayerName`, `NameRowModel`), the web's behaviour and words: the name and CHANGE, which opens
-the name picker (`NamePickerModel`: a button per word, four names to take, SHUFFLE THESE),
-shown as it is in Settings and the player card. What comes from someone else is judged by the engine, whole:
+`PlayerName`, `NameRowModel`), the web's behaviour and words: the name picker
+(`NamePickerModel`: a button per word, four names to take, SHUFFLE THESE) in a guest's
+Settings and the player card, and CHANGE only on a host's team name. What comes from someone else is judged by the engine, whole:
 snapshots through `restore`'s strict door, replays and shares through `names.check`, the
 lobby through `names.check({ document, members })`. Never read a snapshot's fields to judge
 names, and never show a refusal's text. Every name is measured in the app's fonts

@@ -117,6 +117,8 @@ public enum AccountWords {
     "accounts-off": "Accounts are not open yet.",
   ]
   public static let unreachable = "Could not reach the server. Check the connection and try again."
+  /// One sign-in at a time (API.md): this device was signed out by a sign-in elsewhere.
+  public static let endedElsewhere = "You were signed out because your account signed in on another device."
   public static func of(_ error: Error) -> String {
     (error as? PitchError).flatMap { byCode[$0.code] } ?? unreachable
   }
@@ -245,6 +247,10 @@ public enum AccountCookie {
   public var timeout: TimeInterval = 15
   let session: any AccountSessionStore
   private let fetch: Fetch
+  /// Told when a call this device made with a session answers `signed-out`: the session
+  /// ended on the server (one sign-in at a time, API.md: signing in on another device signs
+  /// this one out; or SIGN OUT EVERYWHERE elsewhere). `AccountStore` goes back to the guest.
+  public var onSignedOut: (@MainActor () -> Void)?
 
   public init(base: URL, appVersion: String, session: any AccountSessionStore, fetch: Fetch? = nil) {
     self.base = base
@@ -264,6 +270,9 @@ public enum AccountCookie {
 
   /// The device holds a session (it may have ended on the server: `me()` says).
   public var holdsSession: Bool { session.load() != nil }
+  /// The kept session as a Cookie header's value, for the one other call that carries it
+  /// (`PitchAPI.share`, so the api vouches for the sharer's own name). Never logged.
+  public var sessionCookie: String? { session.load().map { "\($0.name)=\($0.value)" } }
 
   func request(_ call: String, method: String = "GET", query: [URLQueryItem] = [], body: JS? = nil) -> URLRequest {
     var parts = URLComponents(url: base.appendingPathComponent(call), resolvingAgainstBaseURL: false)!
@@ -323,14 +332,21 @@ public enum AccountCookie {
     if status == 404, let notFound { throw PitchError(notFound) }
     let text = String(decoding: data, as: UTF8.self)
     let node = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : try? JSONNode.parse(text)
+    let sent = request.value(forHTTPHeaderField: "Cookie") != nil
     if let code = node?["error"]?.string {
-      if code == "signed-out" { session.clear() }
+      if code == "signed-out" {
+        session.clear()
+        if sent { onSignedOut?() }
+      }
       // a typed name refused (3.0): its why, suggestions and picker
       if code == "bad-name", let node, let refusal = NameRefusal.read(node) { throw refusal }
       throw PitchError(code, node?["message"]?.string ?? "")
     }
     guard (200..<300).contains(status) else {
-      if status == 401 { session.clear() }
+      if status == 401 {
+        session.clear()
+        if sent { onSignedOut?() }
+      }
       throw PitchError(status == 401 ? "signed-out" : status == 503 ? "unavailable" : status >= 500 ? "failed" : "unexpected-reply")
     }
     if let node {

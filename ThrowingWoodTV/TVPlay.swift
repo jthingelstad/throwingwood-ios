@@ -643,12 +643,18 @@ enum TVPressSource { case controller, window, command }
     return (idle, [TVPlayWords.words(ThrowHud.summonWords, trigger: trigger), distance].compactMap { $0 }, 0.6)
   }
 
+  /// The bot's level in a match against it, for its name ("Club Bot").
+  var botLevel: String? {
+    if case .match(_, let level) = kind { return level }
+    return nil
+  }
+
   /// The words over the pitch: the title, the turn's line, the help.
   var title: String {
     guard let s = session, let kind else { return "" }
     if case .practice = kind { return "Practice" }
     let n = s.need
-    if let w = n?.winner { return "\(w.winnerName) wins" }
+    if let w = n?.winner { return "\(SeatWords.shown(w.winnerName, level: botLevel)) wins" }
     guard let turn = n?.turn else { return "" }
     let setup = n?.setup
     return HeaderWords.line(
@@ -660,8 +666,8 @@ enum TVPressSource { case controller, window, command }
     guard let s = session, kind?.isMatch == true, let n = s.need, let a = n.standing?["A"], let b = n.standing?["B"] else {
       return nil
     }
-    let teams = n.teams ?? [:]
-    return HeaderWords.counts(a: a, b: b, teamA: teams["A"] ?? "You", teamB: teams["B"] ?? "Computer")
+    let teams = SeatWords.shownTeams(n.teams, level: botLevel) ?? [:]
+    return HeaderWords.counts(a: a, b: b, teamA: teams["A"] ?? "You", teamB: teams["B"] ?? SeatWords.botName(botLevel))
   }
 
   var line: String {

@@ -20,6 +20,11 @@ import SwiftUI
 
   init(appVersion: String) {
     api = AccountAPI(base: PitchEndpoints.api, appVersion: appVersion, session: KeychainAccountSession.shared)
+    // the session ended elsewhere (one sign-in at a time: another TV signed in): signed out
+    api.onSignedOut = { [weak self] in
+      self?.account = nil
+      self?.pitches = []
+    }
   }
 
   var signedIn: Bool { account != nil }

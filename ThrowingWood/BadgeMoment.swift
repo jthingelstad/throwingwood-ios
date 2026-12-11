@@ -122,15 +122,16 @@ extension GameModel {
     let inputs = MomentInputs(
       start: found.start, log: zip(found.actions, found.hashes).map { ($0, Optional($1)) })
     let store = account
-    let deviceName = name
+    // the name the match was played under: the profile's for a signed-in player
+    let deviceName = playedName
     let names = pitch?.names
     Task { @MainActor [weak self] in
       // every way out shows the winner card, unless the moment is up
       defer { self?.releaseWinner(key) }
       let signedIn = store.account != nil
-      var mine: MyBadges?
-      if signedIn {
-        mine = try? await BadgeCalls(send: store.api.sendCall).mine()
+      // guest or not from the account state, never from a badges call that failed
+      guard let who = await BadgeCalls(send: store.api.sendCall).momentSelf(signedIn: signedIn) else { return }
+      if !who.guest {
         // the match with the session, before the moment: the api counts it for the account
         await Self.sendSoloMatch(found, through: store.api)
         await store.cards.renew()  // the next join carries the new counts
@@ -138,7 +139,7 @@ extension GameModel {
       let shown = names.map { $0.valid(.player, deviceName).ok } == true ? deviceName : (found.name ?? deviceName)
       let seat = MomentSeat(
         name: shown, king: store.account?.card?.king, me: true,
-        guest: mine == nil, known: mine?.known ?? [:])
+        guest: who.guest, known: who.mine?.known ?? [:])
       let cards = await Self.work(
         engine: found.engine, app: GameModel.version, inputs: inputs, where: "device", players: [seat])
       // still this match's winner card: not a rematch started meanwhile
@@ -178,7 +179,10 @@ extension GameModel {
       let you = controller.pitch.you
       let members = controller.pitch.members
       let players = controller.match?["players"]
-      let mine = store.account == nil ? nil : try? await BadgeCalls(send: store.api.sendCall).mine()
+      guard let who = await BadgeCalls(send: store.api.sendCall).momentSelf(signedIn: store.account != nil) else {
+        return
+      }
+      let mine = who.mine
       var seats: [MomentSeat] = []
       for side in ["A", "B"] {
         for (i, p) in (players?[side]?.items ?? []).enumerated() {
@@ -191,7 +195,7 @@ extension GameModel {
               side: side, seat: i + 1, name: card?["name"]?.string ?? p["name"]?.string ?? "",
               king: card?["king"]?.string ?? (me ? store.account?.card?.king : nil),
               me: me,
-              guest: me ? mine == nil : !hasCard,
+              guest: me ? who.guest : !hasCard,
               known: me && mine != nil ? mine!.known : Badges.known(card?["badges"])))
         }
       }

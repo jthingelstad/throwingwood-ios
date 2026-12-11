@@ -33,7 +33,12 @@ public enum ShareWords {
     "To make a reel, this match goes to throwingwood.com and gets its own link. Anyone with the link can watch the replay and the reel, for a year."
   public static let label = "Name on the reel"
   public static let sides =
-    "Your side is shown by this name. The other side is Computer. Nothing else about you is sent."
+    "Your side is shown by this name. The other side is the bot. Nothing else about you is sent."
+  /// Under a signed-in player's name (the web's fromProfile, #402).
+  public static let fromProfile = "From your profile."
+  /// A typed profile name on an engine before 3.0.1, which takes no typed name: the reel
+  /// carries the engine's made name for it (the web's madeForProfile).
+  public static let madeForProfile = "Reels use names the game makes, so your profile name shows as this one."
   public static let when = "The score sheet shows the day and time the match was played."
   public static let share = "SHARE AND MAKE THE REEL"
   public static let notNow = "NOT NOW"
@@ -93,9 +98,28 @@ public enum ShareWhy: String, Equatable, Sendable, CaseIterable {
 public enum ShareName {
   public enum Problem: String, Equatable, Sendable { case pick }
 
-  /// Nil when it may go on the reel, else why not.
-  @MainActor public static func problem(_ name: String, names: Names) -> Problem? {
-    names.passes(.player, name) ? nil : .pick
+  /// Nil when it may go on the reel, else why not: a generated name or a default, or (engine
+  /// 3.0.1 on) the signed-in player's own typed name, `profile`, in the engine's shape,
+  /// which the reel check takes when the api vouches it is the sharer's (the web's
+  /// nameProblem, #402).
+  @MainActor public static func problem(_ name: String, names: Names, profile: String? = nil) -> Problem? {
+    if names.passes(.player, name) { return nil }
+    guard name == profile else { return .pick }
+    let t = names.typed(.player, name)
+    return t.ok && t.text == name ? nil : .pick
+  }
+
+  /// The name a signed-in player's reel carries (the web's profileShareName): the profile's
+  /// when it is one the game makes or a typed name in the engine's shape; on an older engine
+  /// the engine's made name for it (`typed`: the stand-in, not the profile's own). Nil with
+  /// no profile, or when no made name can be found (the guest's row then).
+  @MainActor public static func profile(_ profile: String?, names: Names) -> (name: String, typed: Bool)? {
+    guard let profile, !profile.isEmpty else { return nil }
+    if names.passes(.player, profile) { return (profile, false) }
+    let own = names.typed(.player, profile)
+    if own.ok && own.text == profile { return (profile, false) }
+    let made = names.classic(.player, profile)
+    return made != profile && names.passes(.player, made) ? (made, true) : nil
   }
 
   /// What the name row starts with: the name the match was played under when it is a

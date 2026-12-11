@@ -836,7 +836,10 @@ struct MatchScreen: View {
           teamNumber(b, fill: Color(skin.teamB), ink: Color(skin.onTeamB))
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(HeaderWords.counts(a: a, b: b, teamA: n.teams?["A"], teamB: n.teams?["B"]))
+        .accessibilityLabel({
+          let t = SeatWords.shownTeams(n.teams, level: model.botLevel)
+          return HeaderWords.counts(a: a, b: b, teamA: t?["A"], teamB: t?["B"])
+        }())
       }
       Button {
         model.screen = .menu

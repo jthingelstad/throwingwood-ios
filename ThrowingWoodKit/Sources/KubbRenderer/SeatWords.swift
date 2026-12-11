@@ -39,6 +39,11 @@ public enum SeatWords {
   public static func shown(_ name: String, level: String?) -> String {
     name == "Computer" ? botName(level) : name
   }
+  /// Every side's name as a screen shows it (`shown`), for the words VoiceOver reads: the
+  /// counts and the map say "Club Bot", never the match's "Computer".
+  public static func shownTeams(_ teams: [String: String]?, level: String?) -> [String: String]? {
+    teams?.mapValues { shown($0, level: level) }
+  }
   /// The levels a seat may have, in the bar's order (the engine's `SEAT_LEVELS`).
   public static let seatLevels = ["beginner", "club", "pro"]
   public static func team(_ side: String) -> String { "Team \(side)" }

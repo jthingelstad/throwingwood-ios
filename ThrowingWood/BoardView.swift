@@ -72,6 +72,24 @@ import UIKit
   static let practiceWords =
     "Practice pitch. " + MeterPlace.howTo
 
+  /// What VoiceOver reads for the pitch: only where the pitch itself is the screen
+  /// (practice). In a match its drawn controls are read through MatchScreen's readers, in
+  /// order; behind home, a card or a lobby it is scenery, and no element at all.
+  override var isAccessibilityElement: Bool {
+    get { Self.spoken(model.screen) != nil }
+    set {}
+  }
+  override var accessibilityLabel: String? {
+    get { Self.spoken(model.screen) }
+    set {}
+  }
+  static func spoken(_ screen: GameModel.Screen) -> String? {
+    switch screen {
+    case .practice: practiceWords
+    default: nil
+    }
+  }
+
   init(pitch: PitchSession, model: GameModel) {
     self.pitch = pitch
     self.model = model
@@ -79,8 +97,6 @@ import UIKit
     isOpaque = true
     backgroundColor = .systemBackground
     contentMode = .redraw
-    accessibilityLabel = Self.practiceWords
-    isAccessibilityElement = true
   }
   required init?(coder: NSCoder) { nil }
 
