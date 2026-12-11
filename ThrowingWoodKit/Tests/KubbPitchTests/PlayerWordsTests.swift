@@ -38,6 +38,10 @@ import Testing
 
   @Test func theTeamLine() {
     #expect(PlayerWords.teamLine(side: "B", levels: 31) == "Team B · 31 levels of badges")
+    // the web's #409: words, not a nought
+    #expect(PlayerWords.teamLine(side: "A", levels: 0) == "Team A · No badges yet")
+    #expect(LobbyWords.noneWatching == "No one watching" && PinWords.noPin == "No PIN")
+    #expect(JoinWords.lead == "The code at the end of the host's link, or paste the whole link.")
     #expect(PlayerWords.teamLine(side: nil, levels: 1) == "1 level of badges")
     #expect(PlayerWords.teamLine(side: "A", levels: nil) == "Team A")
   }

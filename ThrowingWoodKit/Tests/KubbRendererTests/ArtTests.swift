@@ -37,12 +37,14 @@ import Testing
     #expect(Art.avatarName("nowhere") == nil)
   }
 
-  @Test func thePickerIsRowsOfThreeWithTechnosBLast() {
-    let ids = Art.avatarChoices.map(\.id)
-    #expect(ids.count == 28)
-    #expect(Array(ids.prefix(3)) == ["day-king", "day-kubb", "day-baton"])
-    #expect(ids.last == "neon-kubb-b")
-    #expect(ids.contains("neon-kubb") && ids.firstIndex(of: "neon-kubb")! < ids.firstIndex(of: "neon-baton")!)
+  @Test func thePickerIsRowsOfThreeWithTechnoLast() {
+    let all = Art.avatarChoices
+    #expect(all.count == 28)
+    for i in stride(from: 0, to: 24, by: 3) {
+      #expect(all[i..<i + 3].map { $0.id.split(separator: "-")[1] } == ["king", "kubb", "baton"])
+    }
+    // the web's #410: Techno last, its two kubbs side by side
+    #expect(all[24...].map(\.name) == ["Techno king", "Techno kubb A", "Techno kubb B", "Techno baton"])
   }
 
   @Test func theSmallestFileThatCovers() throws {

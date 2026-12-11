@@ -1305,16 +1305,12 @@ struct MatchScreen: View {
         Text(n.short ?? "GAME").labelStyle().foregroundStyle(Color.woodMuted)
         Text("\(SeatWords.shown(w.winnerName, level: model.botLevel)) wins").cardTitle(40)
         if let how = n.how { Text(how).font(bodyFont(17)).fixedSize(horizontal: false, vertical: true) }
-        // the match's figures as chips, on two lines where one does not hold them
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 8) { turns(w); hits(w); minutes(w) }
-          VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) { turns(w); minutes(w) }
-            hits(w)
-          }
-          VStack(alignment: .leading, spacing: 8) { turns(w); hits(w); minutes(w) }
-        }
-        .accessibilityElement(children: .combine)
+        // the match's figures as chips, wrapping where one line does not hold them: one
+        // layout, measured once (a ViewThatFits here measured a hair taller than it drew,
+        // so the card's fade fell on the chips; QA 2026-12-10)
+        FlowRow(spacing: 8) { turns(w); hits(w); minutes(w) }
+          .padding(.bottom, 2)
+          .accessibilityElement(children: .combine)
       }
     } buttons: {
       if let go = leaving {

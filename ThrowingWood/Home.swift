@@ -131,9 +131,10 @@ struct HomeMasthead: View {
   }
 
   @ViewBuilder private var plate: some View {
-    // at the accessibility text sizes the chip takes a row of its own under the title,
-    // so neither SIGN IN nor THROWING WOOD is cut short
-    if typeSize.isAccessibilitySize {
+    // at the accessibility text sizes, and on an upright phone signed in with a profile,
+    // the chip takes a row of its own under the title, so neither SIGN IN, a name of 24
+    // letters nor THROWING WOOD is cut short (QA 2026-12-10: the chip truncated)
+    if typeSize.isAccessibilitySize || (!wide && model.account.signedIn) {
       VStack(alignment: .leading, spacing: 6) {
         HStack(alignment: .top, spacing: 10) {
           title

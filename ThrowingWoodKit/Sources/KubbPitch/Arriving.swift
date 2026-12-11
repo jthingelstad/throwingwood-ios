@@ -35,7 +35,7 @@ public enum WelcomeWords {
 /// Join with a code (the Arriving board's third phone; the web's `JOIN_WORDS`).
 public enum JoinWords {
   public static let title = "Join with a code"
-  public static let lead = "The letters at the end of the host's link, or paste the whole link."
+  public static let lead = "The code at the end of the host's link, or paste the whole link."
   public static let label = "Pitch code or link"
   public static let join = "JOIN"
   public static let cancel = "CANCEL"

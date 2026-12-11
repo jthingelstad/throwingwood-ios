@@ -68,7 +68,11 @@ public enum Art {
   /// any avatar can be picked), a scene's king, kubb and baton to a row of three, and
   /// Techno's B kubb, the one fourth, last so the rows stay whole.
   public static var avatarChoices: [(id: String, name: String)] {
-    let order = avatars.filter { $0.team == nil || $0.team == "A" } + avatars.filter { $0.team != nil && $0.team != "A" }
+    // a scene's king, kubb and baton to a row of three; Techno, the one scene with two
+    // kubbs, last with its kubbs side by side and its baton ending the grid (the web's
+    // #410; QA 2026-12-10: B stood alone after Mars)
+    let four = Set(avatars.filter { $0.team != nil }.map(\.scene))
+    let order = avatars.filter { !four.contains($0.scene) } + avatars.filter { four.contains($0.scene) }
     return order.map { ($0.id, avatarName($0.id) ?? $0.id) }
   }
 
