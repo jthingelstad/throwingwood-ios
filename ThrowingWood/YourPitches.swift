@@ -425,37 +425,44 @@ struct PitchCardSheet: View {
 
 /// PITCHES YOU PLAY ON MOST (3.0; the web's account.js `topPlayed`): on your own profile,
 /// your top three pitches by your games there (`plays` on account/pitches), while pitches
-/// are on. None played on: no row.
+/// are on. None played on: no row. `AccountRows` loads `top` (`PlayedMostRow.load`).
 struct PlayedMostRow: View {
-  let model: GameModel
-  @State private var top: [PitchRecord] = []
+  let top: [PitchRecord]
   var body: some View {
-    Group {
-      if !top.isEmpty {
-        VStack(alignment: .leading, spacing: 0) {
-          Text(YourPitchesWords.mostYours).labelStyle().padding(.bottom, 4)
-          ForEach(Array(top.enumerated()), id: \.element.code) { n, p in
-            HStack {
-              Text(p.name ?? YourPitchesWords.aPitch).font(bodyFont(16, .bold))
-              Spacer(minLength: 4)
-              Text(YourPitchesWords.games(p.plays)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
-            }
-            .accessibilityElement(children: .combine)
-            .hairlineRow(last: n == top.count - 1)
+    if !top.isEmpty {
+      VStack(alignment: .leading, spacing: 0) {
+        Text(YourPitchesWords.mostYours).labelStyle().padding(.bottom, 4)
+        ForEach(Array(top.enumerated()), id: \.element.code) { n, p in
+          HStack {
+            Text(p.name ?? YourPitchesWords.aPitch).font(bodyFont(16, .bold))
+            Spacer(minLength: 4)
+            Text(YourPitchesWords.games(p.plays)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
           }
+          .accessibilityElement(children: .combine)
+          .hairlineRow(last: n == top.count - 1)
         }
-        .accessibilityIdentifier("account-pitches")
       }
+      .accessibilityIdentifier("account-pitches")
     }
-    .task {
-      guard model.socialOn(.pitches) else { return }
-      #if targetEnvironment(simulator)
-        if let review = PitchCardReview.list() {
-          top = YourPitchesWords.topPlayed(review)
-          return
-        }
-      #endif
-      top = YourPitchesWords.topPlayed((try? await model.account.api.accountPitches()) ?? [])
+  }
+
+  /// What the load depends on: the account, and whether pitches are on.
+  struct Load: Equatable {
+    let account: String?
+    let on: Bool
+    @MainActor init(_ model: GameModel) {
+      account = model.account.account?.id
+      on = model.socialOn(.pitches)
     }
+  }
+
+  /// Your top three pitches; none while pitches are off or signed out, and none on a
+  /// failure (the row is only ever extra).
+  @MainActor static func load(_ model: GameModel) async -> [PitchRecord] {
+    guard model.socialOn(.pitches), model.account.account != nil else { return [] }
+    #if targetEnvironment(simulator)
+      if let review = PitchCardReview.list() { return YourPitchesWords.topPlayed(review) }
+    #endif
+    return YourPitchesWords.topPlayed((try? await model.account.api.accountPitches()) ?? [])
   }
 }

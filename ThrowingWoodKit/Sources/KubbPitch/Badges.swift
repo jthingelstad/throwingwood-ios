@@ -173,6 +173,25 @@ public struct BadgeCalls: Sendable {
     }
   }
 
+  /// `mine()` for the profile's BADGES row: a failure (the network, a bad answer) is asked
+  /// again `tries` times in all, `pause(try)` between, so one bad moment never hides the
+  /// row; the last failure is thrown. Signed out or badges off is an answer (nil).
+  public func mine(
+    tries: Int,
+    pause: @Sendable (Int) async -> Void = { try? await Task.sleep(for: .seconds(2 * ($0 + 1))) }
+  ) async throws -> MyBadges? {
+    var tried = 0
+    while true {
+      do {
+        return try await mine()
+      } catch {
+        tried += 1
+        if tried >= max(1, tries) || Task.isCancelled { throw error }
+        await pause(tried - 1)
+      }
+    }
+  }
+
   /// `POST account/claim { pitch, n, proof }`: this seat of match `n` kept for the
   /// account. `not-yet` (the match not kept whole yet) is asked again a few times, at
   /// `pause(try)` between; `claimed` (the seat is the account's already) is an answer.

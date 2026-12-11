@@ -163,6 +163,32 @@ import Testing
     }
   }
 
+  /// The profile's BADGES row asks again after a failure (3.0.0 build 696 showed no row):
+  /// a failure is tried again, three in all; signed out or badges off is an answer at once,
+  /// and an account with no badges yet is a list (the row shows "none yet").
+  @Test func mineIsAskedAgainForTheRow() async throws {
+    let door = Door()
+    door.answers["account/badges"] = .success(#"{"badges":[],"levels":0,"adornment":0}"#)
+    let calls = BadgeCalls(send: door.send)
+    let pause: @Sendable (Int) async -> Void = { _ in }
+
+    door.refusals = [PitchError("network"), PitchError("server")]
+    #expect(try await calls.mine(tries: 3, pause: pause) == MyBadges(known: [:], levels: 0, adornment: 0))
+    #expect(door.sent.filter { $0.path == "account/badges" }.count == 3)
+
+    door.sent = []
+    door.refusals = [PitchError("network"), PitchError("network"), PitchError("network")]
+    await #expect(throws: PitchError("network")) { try await calls.mine(tries: 3, pause: pause) }
+    #expect(door.sent.count == 3)
+
+    for off in ["signed-out", "badges-off"] {
+      door.sent = []
+      door.refusals = [PitchError(off)]
+      #expect(try await calls.mine(tries: 3, pause: pause) == nil)
+      #expect(door.sent.count == 1)
+    }
+  }
+
   /// A match of bots, played on this release's engine as a pitch keeps it (the engine's
   /// tests/node/badges.test.mjs `record`).
   static func botMatch(_ engine: Engine) throws -> MomentInputs {

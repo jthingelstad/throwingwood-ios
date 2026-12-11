@@ -251,10 +251,12 @@ struct BadgeDetail: View {
 }
 
 /// The profile's BADGES row (the web's `badgesRow`): "N of 63 levels", the four newest
-/// coins (each opens its badge), then ALL BADGES. Signed in, while badges are on.
+/// coins (each opens its badge), then ALL BADGES. Signed in, while badges are on, once the
+/// api's answer is in (`BadgesRow.load`, run by `AccountRows`).
 struct BadgesRow: View {
   let model: GameModel
-  @State private var mine: MyBadges?
+  /// The api's `account/badges` answer, once in.
+  let mine: MyBadges?
   @State private var open: Opened?
 
   struct Opened: Identifiable {
@@ -263,20 +265,33 @@ struct BadgesRow: View {
   }
 
   var body: some View {
-    Group {
-      if model.badgesShown, model.account.account != nil, let mine, let list = BadgeDefs.current {
-        let board = BadgeBoard(list: list, known: mine.known, earned: mine.earned)
-        content(board)
-          .fullScreenCover(item: $open) { o in BadgesSheet(board: board, start: o.start) { open = nil } }
-      }
+    if model.badgesShown, model.account.account != nil, let mine, let list = BadgeDefs.current {
+      let board = BadgeBoard(list: list, known: mine.known, earned: mine.earned)
+      content(board)
+        .fullScreenCover(item: $open) { o in BadgesSheet(board: board, start: o.start) { open = nil } }
     }
-    .task(id: model.account.account?.id) {
-      guard model.badgesShown, model.account.account != nil else { return }
-      mine = try? await BadgeCalls(send: model.account.api.sendCall).mine()
-      #if targetEnvironment(simulator)
-        if let review = BadgesReview.mine() { mine = review }
-      #endif
+  }
+
+  /// What the row's load depends on: the account, and whether badges are on (the site's
+  /// `/versions.json` can come in after the profile opens).
+  struct Load: Equatable {
+    let account: String?
+    let on: Bool
+    @MainActor init(_ model: GameModel) {
+      account = model.account.account?.id
+      on = model.badgesShown
     }
+  }
+
+  /// The api's badges for the row: nil signed out or while badges are off. A failure (the
+  /// network, a bad answer) is asked again, three tries in all; one that still fails
+  /// throws, and the caller keeps what it showed.
+  @MainActor static func load(_ model: GameModel) async throws -> MyBadges? {
+    guard model.badgesShown, model.account.account != nil else { return nil }
+    #if targetEnvironment(simulator)
+      if let review = BadgesReview.mine() { return review }
+    #endif
+    return try await BadgeCalls(send: model.account.api.sendCall).mine(tries: 3)
   }
 
   private func content(_ board: BadgeBoard) -> some View {
