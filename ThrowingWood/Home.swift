@@ -1,3 +1,4 @@
+import KubbPitch
 import KubbRenderer
 import SwiftUI
 import UIKit
@@ -114,6 +115,22 @@ struct HomeMasthead: View {
   let wide: Bool
   @Environment(\.dynamicTypeSize) private var typeSize
   var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      plate
+      // one sign-in at a time (API.md): signed out by a sign-in on another device, one
+      // plain line until the next sign-in or the account card
+      if model.account.endedElsewhere {
+        Text(AccountWords.endedElsewhere)
+          .font(bodyFont(14, relativeTo: .footnote)).foregroundStyle(Color.woodInk)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, 10).padding(.vertical, 6)
+          .background(Color.woodPaper, in: RoundedRectangle(cornerRadius: TW.controlRadius))
+          .accessibilityIdentifier("home-signed-out")
+      }
+    }
+  }
+
+  @ViewBuilder private var plate: some View {
     // at the accessibility text sizes the chip takes a row of its own under the title,
     // so neither SIGN IN nor THROWING WOOD is cut short
     if typeSize.isAccessibilitySize {

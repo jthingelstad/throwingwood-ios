@@ -24,6 +24,11 @@ import Observation
   /// Run whenever the card changes (saved, or signed in or out): the pitch's name follows it.
   @ObservationIgnored public var cardChanged: [@MainActor (AccountCard?) -> Void] = []
 
+  /// The account's session ended elsewhere (another device signed in, or SIGN OUT
+  /// EVERYWHERE): the one plain line home and the account card show until the next
+  /// sign-in (`AccountWords.endedElsewhere`).
+  public private(set) var endedElsewhere = false
+
   public init(api: AccountAPI) {
     self.api = api
     cards = CardKeeper(api: api)
@@ -31,7 +36,18 @@ import Observation
       checked = true
       cards.forget()
     }
+    api.onSignedOut = { [weak self] in self?.sessionEnded() }
   }
+
+  /// A call answered `signed-out` while this device was signed in: back to the guest,
+  /// quietly, with one plain line (Jamie, 2026-12-10: one sign-in at a time).
+  func sessionEnded() {
+    guard account != nil else { return }
+    endedElsewhere = true
+    set(nil)
+  }
+  /// The line was read (the account card closed, or a sign-in).
+  public func forgetEnded() { endedElsewhere = false }
 
   public var signedIn: Bool { account != nil }
 
@@ -62,6 +78,7 @@ import Observation
 
   /// A sign-in the sheet finished: kept, the card asked for, the hooks told.
   public func signedIn(_ account: Account) {
+    endedElsewhere = false
     cards.allow()
     set(account)
     checked = true
@@ -86,7 +103,10 @@ import Observation
 
   public func signOut(everywhere: Bool = false) async throws {
     for hook in willSignOut { await hook() }
-    defer { set(nil) }
+    defer {
+      set(nil)
+      endedElsewhere = false  // this device signed out: nothing to tell
+    }
     try await api.signOut(everywhere: everywhere)
   }
 
@@ -94,6 +114,7 @@ import Observation
     for hook in willSignOut { await hook() }
     try await api.remove()
     set(nil)
+    endedElsewhere = false
   }
 
   #if targetEnvironment(simulator)

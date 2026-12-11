@@ -208,7 +208,12 @@ public final class PitchSession {
   /// Seconds since this session began, for the night's twinkling stars.
   public private(set) var lookTime = 0.0
   public let options: SoloOptions
-  public internal(set) var need: MatchNeed?, handoff: MatchNeed.Handoff?, placement: PlacementCheck?
+  public internal(set) var need: MatchNeed? {
+    didSet { if let t = need?.throwers, need?.kind == "togo" { togoThrowers = t } }
+  }
+  public internal(set) var handoff: MatchNeed.Handoff?, placement: PlacementCheck?
+  /// The last throw to go's throwers by side, kept past the need for its verdict.
+  private var togoThrowers: [String: MatchNeed.Setup.Player] = [:]
   /// The hand-off as a status cue (the web's `Cards.cue`, web 1.33.0; the owner,
   /// 2026-12-04: no tap-to-continue cards in play): with `handoffCues` on, a turn's card
   /// is `cue`, never `handoff`, so nothing waits on it. It goes after `Pacing.cueShown`
@@ -1329,7 +1334,11 @@ public final class PitchSession {
   /// names and the viewer's side (TogoWords: "YOU THROW FIRST").
   func shownResult(_ r: ThrowResult?) -> ThrowResult? {
     guard var r, r.togo == true else { return r }
-    r.togoTeams = need?.teams
+    // each side's thrower by their own name, not their team's (a team of several throws
+    // one baton to go each round): "Mighty Maple 0.42 m · Lucky Larch 1.00 m"
+    var names = need?.teams ?? [:]
+    for (side, p) in togoThrowers where !p.name.isEmpty { names[side] = p.name }
+    r.togoTeams = names.isEmpty ? nil : names
     r.togoViewer = watching ? nil : playerSide()
     return r
   }

@@ -72,18 +72,22 @@ import Testing
     #expect(watcher.scene.look == "night")
   }
 
-  /// A match played under a name the game did not make (a typed one from before) starts
-  /// the row from the device's name: a typed name never reaches the reel.
+  /// A match played under a name the game did not make starts the row from the device's
+  /// name. A typed name in the engine's shape plays (3.0: the app gives one only for a
+  /// signed-in profile, `GameModel.playedName`); text out of shape never does.
   @Test func aTypedNameNeverStartsTheRow() throws {
     let dir = folder()
     defer { try? FileManager.default.removeItem(at: dir) }
     let save = MatchSave(file: dir.appending(path: "solo-match.json"))
     let app = try finished(save, name: "Mighty Maple")
     #expect(try #require(app.shareableMatch(save: save, deviceName: "Lucky Larch")).name == "Mighty Maple")
-    // a typed name given for the match is never used: the session plays under a rolled one
-    let typed = try finished(MatchSave(file: dir.appending(path: "typed.json")), name: "Ada")
+    let typed = try finished(MatchSave(file: dir.appending(path: "typed.json")), name: "Marta Lindqvist")
     let start = try JSONNode.parse(typed.engine.call("snapshot"))["opts"]?["teams"]?["A"]?["name"]?.string
-    #expect(start != "Ada" && typed.names.valid(.player, start).ok)
+    #expect(start == "Marta Lindqvist")
+    // out of the engine's shape: the session plays under a rolled one
+    let wild = try finished(MatchSave(file: dir.appending(path: "wild.json")), name: "<b>x</b>")
+    let rolled = try JSONNode.parse(wild.engine.call("snapshot"))["opts"]?["teams"]?["A"]?["name"]?.string
+    #expect(rolled != "<b>x</b>" && wild.names.valid(.player, rolled).ok)
   }
 
   @Test func practiceOnlineAndAMatchStillBeingPlayedHaveNoShare() throws {

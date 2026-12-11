@@ -41,15 +41,19 @@ extension GameModel {
       return
     }
     if share?.key == found.key { return }
+    let store = account
     let share = SoloShare(
       key: found.key, name: found.name, names: pitch.names,
+      profile: ShareName.profile(profileName, names: pitch.names),
       make: { [weak pitch] name in
         guard let pitch else { throw PitchError("closed") }
         return try pitch.shareMessage(found.source, name: name)
       },
       hooks: SoloShare.Hooks(
         send: { message in
-          try await PitchConfiguration.client.share(message)
+          // signed in, the share carries the session: the api vouches for the sharer's own
+          // name on the reel (#402); a guest's carries none
+          try await PitchConfiguration.client.share(message, cookie: store.signedIn ? store.api.sessionCookie : nil)
         },
         reachable: { NetworkPath.shared.reachable }))
     share.onShared = { [weak self, weak share] code in
@@ -213,10 +217,16 @@ struct ShareCard: View {
       VStack(alignment: .leading, spacing: 4) {
         // a row's label in the 1.0 system's face: Inter bold 14 capitals
         Text(ShareWords.label).labelStyle()
-        NameRowView(row: share.row, size: 24)
+        // signed in, the profile's name as it goes on the reel; a guest's name plain, changed
+        // only in Settings (the web's #402 and #407)
+        if let p = share.profile {
+          YouName(text: p.name, note: p.typed ? ShareWords.madeForProfile : ShareWords.fromProfile, size: 24)
+        } else {
+          YouName(text: share.name, note: YouWords.inSettings, size: 24, settings: model.openSettings)
+        }
       }
       Text(ShareWords.sides).fixedSize(horizontal: false, vertical: true)
-      Text(ShareWords.when).font(bodyFont(14, relativeTo: .footnote)).fixedSize(horizontal: false, vertical: true)
+      Text(ShareWords.when).helperText()
       if let say = share.say {
         Text(say).font(.subheadline.bold()).accessibilityAddTraits(.updatesFrequently)
       }

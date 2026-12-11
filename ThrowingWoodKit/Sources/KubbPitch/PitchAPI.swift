@@ -133,11 +133,19 @@ public struct PitchAPI: Sendable {
   /// A finished match against the computer shared (`POST share { g }`): the `g` of the
   /// share message (`ShareMessage.make`, the web's byte for byte). Waits
   /// `ShareLimits.wait`; the same match shared again gets the same code.
-  public func share(_ message: JSONText) async throws -> ShareReply {
+  /// `cookie`: the signed-in account's session (`AccountAPI.sessionCookie`), so the api
+  /// vouches for the sharer's own typed name on the reel (API.md "share", #402); nil for
+  /// a guest.
+  public func share(_ message: JSONText, cookie: String? = nil) async throws -> ShareReply {
     let node = try JSONNode.parse(message)
     guard let g = node["g"], g.kind == .object else { throw PitchError("bad-message") }
     let wait = Double(ShareLimits.wait.components.seconds)
-    let reply = try await call(request("share", body: .object([("g", .raw(g.raw))]), timeout: wait))
+    var made = request("share", body: .object([("g", .raw(g.raw))]), timeout: wait)
+    if let cookie {
+      made.httpShouldHandleCookies = false
+      made.setValue(cookie, forHTTPHeaderField: "Cookie")
+    }
+    let reply = try await call(made)
     return ShareReply.read(reply)
   }
 

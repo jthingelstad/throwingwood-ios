@@ -173,6 +173,28 @@ public struct BadgeCalls: Sendable {
     }
   }
 
+  /// Who the badge moment's person on this device is (the web's momentSelf, #407): the
+  /// account state first, then the api's answer. Signed out on this device: a guest with
+  /// nothing known. Signed in: `account/badges` is asked, and once more if it fails; the
+  /// api saying signed out (another device signed in) is a guest. Badges off on the server,
+  /// or a call that fails twice, is nil, and no moment is shown: a signed-in player is
+  /// never told "Sign in to keep these" because the badges call was slow or failed.
+  public func momentSelf(signedIn: Bool, tries: Int = 2) async -> (guest: Bool, mine: MyBadges?)? {
+    guard signedIn else { return (true, nil) }
+    for _ in 0..<max(1, tries) {
+      do {
+        return (false, MyBadges.read(try await send("account/badges", "GET", nil)))
+      } catch let error as PitchError where error.code == "signed-out" {
+        return (true, nil)
+      } catch let error as PitchError where error.code == "badges-off" {
+        return nil
+      } catch {
+        // asked again, then no moment
+      }
+    }
+    return nil
+  }
+
   /// `mine()` for the profile's BADGES row: a failure (the network, a bad answer) is asked
   /// again `tries` times in all, `pause(try)` between, so one bad moment never hides the
   /// row; the last failure is thrown. Signed out or badges off is an answer (nil).

@@ -848,7 +848,12 @@ import KubbEngine
     // a match on an engine without the themed words (1.13) takes every name in classic
     // words, whatever a member last sent (the web's classicLineup)
     let themed = Names.themedEngine(mm)
-    if !themed { lineup = try JSONNode.parse(classicLineup(lineup).ascii) }
+    if !themed {
+      lineup = try JSONNode.parse(classicLineup(lineup).ascii)
+    } else {
+      // an engine before 3.0 takes no typed name: its stand-in (the web's lineupFor)
+      lineup = try JSONNode.parse(lineupFor(lineup, mm).ascii)
+    }
     let players = lineup["players"]!.raw
     // START on that engine's own calls, with every member that carries it speaking as
     // it (a new announcement may still be on its way).
@@ -909,12 +914,70 @@ import KubbEngine
   /// The lineup with every name checked: a player's presence name that is not a
   /// generated name or a default becomes "Player n" (n their place on the side, as the
   /// engine's lineup numbers a player with no name). The web's checkedLineup.
+  ///
+  /// (3.0, the web's #396 and #401) A signed-in player plays under their card's name
+  /// (`cardNameOf`, "All account holders use their username"), whatever their `me.name`
+  /// says, and a member's typed name stays when the engine's `names.check` passed it on
+  /// that member (the pitch server lets one through only from a signed card). A computer
+  /// seat never takes a member's name.
   func checkedLineup(_ lu: JSONNode) -> JS {
+    let cards = cardNames()
+    var typed = cards
+    let refused = lobbyCheck().refusedFrom
+    for (i, m) in pitch.members.enumerated() {
+      guard let id = m["id"]?.string, typed[id] == nil, let n = m["me"]?["name"]?.string, !n.isEmpty,
+        !refused.contains("members[\(i)].me.name")
+      else { continue }
+      typed[id] = n
+    }
     var sides: [(String, JS)] = []
     for side in ["A", "B"] {
       let list = (lu["players"]?[side]?.items ?? []).enumerated().map { k, p -> JS in
-        names.passes(.player, p["name"]?.string)
-          ? .raw(p.raw) : Self.with(p, [("name", .string(Names.playerDefault(k + 1)))])
+        let person = p["cpu"]?.bool != true
+        let id = p["id"]?.string
+        // a signed-in player by their card's name
+        if person, let id, let card = cards[id], card != p["name"]?.string {
+          return Self.with(p, [("name", .string(card))])
+        }
+        let name = p["name"]?.string
+        if names.passes(.player, name) || (person && id != nil && name != nil && typed[id!] == name) {
+          return .raw(p.raw)
+        }
+        return Self.with(p, [("name", .string(Names.playerDefault(k + 1)))])
+      }
+      sides.append((side, .array(list)))
+    }
+    return Self.replacing(lu, [("players", .object(sides))])
+  }
+
+  /// A member's card name (PROTOCOL.md 3b), when they have a signed card and this
+  /// device's engine takes the name: one the game makes, or (3.0) a typed name in the
+  /// engine's shape. The pitch server let it through from a signed card; the api judged
+  /// it. Else nil. The web's cardNameOf.
+  public func cardNameOf(_ member: JSONNode?) -> String? {
+    guard pitch.speaksCards, let n = MemberCard.of(member)?.name, !n.isEmpty else { return nil }
+    if names.passes(.player, n) { return n }
+    return names.typed(.player, n).ok ? n : nil
+  }
+
+  /// The members' card names (`cardNameOf`), by member id. The web's cardNames.
+  func cardNames() -> [String: String] {
+    var out: [String: String] = [:]
+    for m in pitch.members {
+      if let id = m["id"]?.string, let n = cardNameOf(m) { out[id] = n }
+    }
+    return out
+  }
+
+  /// The lineup for a match on `mm`: an engine before 3.0 takes no typed name, so each
+  /// becomes its stand-in in the engine's words (`names.classic`). The web's lineupFor.
+  func lineupFor(_ lu: JSONNode, _ mm: String) -> JS {
+    if Names.typedEngine(mm) { return .raw(lu.raw) }
+    var sides: [(String, JS)] = []
+    for side in ["A", "B"] {
+      let list = (lu["players"]?[side]?.items ?? []).map { p -> JS in
+        guard let name = p["name"]?.string, !names.passes(.player, name) else { return .raw(p.raw) }
+        return Self.with(p, [("name", .string(names.classic(.player, name)))])
       }
       sides.append((side, .array(list)))
     }
@@ -988,6 +1051,12 @@ import KubbEngine
     var order: [(id: String, name: String)] = []
     for (i, m) in pitch.members.enumerated() {
       guard let id = m["id"]?.string else { continue }
+      // a signed-in member is their card's name (Jamie, 2026-12-10: "All account holders
+      // use their username"), never the classic stand-in their me.name may carry
+      if let own = cardNameOf(m) {
+        order.append((id, own))
+        continue
+      }
       let n = m["me"]?["name"]?.string
       let shown = n?.isEmpty == false && !refused.contains("members[\(i)].me.name")
       order.append((id, shown ? n! : Names.playerDefault(place(id, i))))

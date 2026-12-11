@@ -219,9 +219,17 @@ carry submitted text).
   web's `setTeamName`; the engine's reducers keep a key they do not know). The lobby
   shows it under the side as PLAYS AS: the host's name row, everyone else the name. A
   side of one plays under its player's name (the engine's matchOptions).
-- **START** checks every name first (`checkedLineup`: a player's name that fails is
-  "Player n"; `teamNamed`: a side of several takes the lobby's team name, or one rolled
-  then), so an honest host never starts a match the pitch server would refuse.
+- **A signed-in member** (3.0, the web's #401) is shown by their card's name wherever
+  they are named (`cardNameOf`: a name the engine makes, or a typed one in its shape),
+  never by the classic stand-in their `me.name` may carry.
+- **START** checks every name first (`checkedLineup`, the web's #396 and #401: a
+  signed-in player plays under their card's name, a member's typed name the engine
+  passed on that member stays, any other name that fails is "Player n"; `lineupFor`: on
+  an engine before 3.0 a typed name goes as its stand-in; `teamNamed`: a side of several
+  takes the lobby's team name, or one rolled then), so an honest host never starts a
+  match the pitch server would refuse, and the match header, turn line, verdicts and
+  score sheet name each player as the lobby did. The throw to go's verdict names each
+  side's thrower, not their team ("Mighty Maple 0.42 m · Lucky Larch 1.00 m").
 - **This member** sends only a generated name (`setMe`, `profile`); the pitch server
   drops any other. A write it refuses `bad-name` reads as any refused write: "The pitch
   did not take that. Try again." (the web's words).

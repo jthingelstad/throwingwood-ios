@@ -109,6 +109,7 @@ extension GameModel {
   /// The account cards close; anyone waiting on a sign-in is told how it went.
   func closeAccountSheet() {
     accountSheet = nil
+    account.forgetEnded()
     let waiting = signInWaiters
     signInWaiters.removeAll()
     for w in waiting { w.resume(returning: account.signedIn) }
@@ -350,6 +351,7 @@ struct AccountRows: View {
       } else if let account = store.account {
         signedIn(account)
       } else {
+        if store.endedElsewhere { Text(AccountWords.endedElsewhere).fixedSize(horizontal: false, vertical: true) }
         Text(AccountText.signedOut).helperText()
         Button(AccountText.signIn) { model.accountSheet = .signIn }
           .buttonStyle(WoodButton(accent: true))

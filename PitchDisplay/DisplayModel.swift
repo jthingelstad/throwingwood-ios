@@ -291,6 +291,10 @@ import SwiftUI
     AppCounter.shared.count(.action(.pitchHosted))
     let quick = socialOn(.pitches)
     let scene = pendingScene ?? lastScene
+    // a Quick Pitch the TV hosts is anyone's in the room: the TV signs itself out first
+    // (Jamie, 2026-12-10: "if you enable the Quick Pitch mode where it hosts a pitch... it
+    // should sign you out... if you don't go into quick pitch... it leaves you logged in")
+    if quick, account.signedIn { Task { await account.signOut() } }
     // a Quick Pitch's scene is fixed when it is made: the screensaver's serves only when it
     // is the scene picked
     if !updates.state.blocksOnline, let p = kioskPitch, p.stage == .lobby, p.isHost, Self.people(p) == 0,

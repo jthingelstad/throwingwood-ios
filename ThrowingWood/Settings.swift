@@ -277,15 +277,76 @@ struct NameWordSheet: View {
   }
 }
 
-/// The You row of a set-up screen (the solo card, the lobby): the device's name in a
-/// name row, picked right here (the web's youRow). A change is the device's name, kept
-/// and, on a pitch, told to the room. There is no level for the player to set: from
-/// engine 0.13 every person throws on one meter and a level is the computer's alone.
+/// The words of the You row (the web's SETTINGS_TEXT).
+enum YouWords {
+  /// Under a signed-in player's name, where a guest's would be changed.
+  static let fromProfile = "From your profile."
+  /// Under a guest's name where it is shown, not picked (Jamie, 2026-12-10: a guest
+  /// changes their name only in Settings).
+  static let inSettings = "Change your name in Settings."
+  static let settings = "SETTINGS"
+}
+
+/// The You row of a set-up screen (the solo card, the lobby, the welcome card; the web's
+/// youRow, #395 and #399). Signed in with a profile: the profile's name, plain, and "From
+/// your profile." (it changes only with EDIT PROFILE). A guest: the device's generated
+/// name, plain, with SETTINGS beside it and "Change your name in Settings.": no CHANGE and
+/// no picker here. There is no level for the player to set: from engine 0.13 every person
+/// throws on one meter and a level is the computer's alone.
 struct PlayerLine: View {
   let model: GameModel
   var size: CGFloat = 26
   var body: some View {
-    if let row = model.nameRow { NameRowView(row: row, size: size) }
+    if let profile = model.profileName {
+      YouName(text: profile, note: YouWords.fromProfile, size: size, settings: nil)
+    } else {
+      YouName(text: model.name, note: YouWords.inSettings, size: size, settings: model.openSettings)
+    }
+  }
+}
+
+/// A name as plain text (never picked here), the line under it, and SETTINGS where a guest
+/// changes it.
+struct YouName: View {
+  let text: String
+  let note: String
+  var size: CGFloat = 26
+  var settings: (() -> Void)?
+  @Environment(\.dynamicTypeSize) private var type
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      if type >= .accessibility3 {
+        VStack(alignment: .leading, spacing: 8) { name; button }
+      } else {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 10) {
+            name
+            Spacer(minLength: 4)
+            button
+          }
+          VStack(alignment: .leading, spacing: 8) { name; button }
+        }
+      }
+      Text(note).helperText()
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("Your name")
+  }
+
+  private var name: some View {
+    Text(text).font(displayFont(size, relativeTo: .title2)).foregroundStyle(Color.woodInk)
+      .lineLimit(type >= .accessibility3 ? nil : 1).minimumScaleFactor(0.6)
+      .fixedSize(horizontal: false, vertical: true)
+      .accessibilityIdentifier("you-name")
+  }
+
+  @ViewBuilder private var button: some View {
+    if let settings {
+      Button(YouWords.settings, action: settings).buttonStyle(WoodButton())
+        .lineLimit(1).fixedSize()
+        .accessibilityHint("Change your name in Settings")
+        .accessibilityIdentifier("you-settings")
+    }
   }
 }
 
@@ -348,8 +409,9 @@ struct SettingsCard: View {
   @ViewBuilder private func deviceRows(account: Bool) -> some View {
     // the web's one muted line (its src/ui/settings.js)
     Text("Kept on this device. The match options are on each match's card.").helperText()
-    if let picker = model.namePicker {
-      // the name picker as it is (2.1.2, the Names board; the web's settings-name-row)
+    if model.profileName == nil, let picker = model.namePicker {
+      // the name picker as it is (2.1.2, the Names board; the web's settings-name-row),
+      // for a guest only: signed in with a profile, the name is the profile's (#395)
       Text("Your name").labelStyle().accessibilityHidden(true)
       NamePickerView(picker: picker, size: 30)
     }
