@@ -48,6 +48,11 @@ enum AccountText {
   static let removeLead =
     "This removes your email, your profile and everything kept with them, and takes your address off the newsletter. Matches you played stay, with no link to you. It cannot be undone."
   static let keep = "KEEP IT"
+  // SIGN OUT EVERYWHERE asks first, as DELETE ACCOUNT does (the web's #409)
+  static let everywhereTitle = "Sign out everywhere?"
+  static let everywhereLead =
+    "This signs you out on every phone and browser, this one too. Your account and profile stay. Sign in again with your email."
+  static let stay = "STAY SIGNED IN"
   static let cardTitle = "Your profile"
   static let cardLead =
     "Everyone on a pitch with you sees your profile. Players who are not regulars on your pitches see only your country."
@@ -67,12 +72,12 @@ enum AccountText {
 
 /// The account cards, one at a time, over whatever is on the screen.
 enum AccountSheet: Equatable {
-  /// The account: SIGN IN, or the card with its rows.
-  case account
   case signIn
   /// The player card editor; `first` right after a first sign-in (LATER, not BACK).
   case card(first: Bool)
   case confirmDelete
+  /// SIGN OUT EVERYWHERE's question (the web's #409): STAY SIGNED IN is the default.
+  case confirmSignOutAll
 }
 
 extension GameModel {
@@ -90,11 +95,22 @@ extension GameModel {
     return settings?.socialOn(part) == true
   }
 
-  /// The account card from home's masthead or Settings.
+  /// The account from home's masthead: signed in, the profile (Settings, which holds it:
+  /// Jamie, 2026-12-10); signed out, SIGN IN is the one thing to do, straight to it.
   func openAccount() {
     guard account.isOn else { return }
-    // signed out, SIGN IN is the one thing to do: straight to it
-    accountSheet = account.signedIn || !account.checked ? .account : .signIn
+    if account.signedIn || !account.checked {
+      backToProfile()
+    } else {
+      accountSheet = .signIn
+    }
+  }
+
+  /// Back from an account card (the editor, a question) to the profile: the card closes
+  /// over Settings, which is opened when it is not already the screen.
+  func backToProfile() {
+    closeAccountSheet()
+    if screen != .settings { openSettings() }
   }
 
   /// Sign-in from anywhere (the badge moment's "Sign in to keep these"): shows the sign-in
@@ -244,10 +260,10 @@ struct AccountLayer: View {
   let sheet: AccountSheet
   var body: some View {
     switch sheet {
-    case .account: AccountCardView(model: model)
     case .signIn: SignInCardView(model: model)
     case .card(let first): PlayerCardEditor(model: model, first: first)
     case .confirmDelete: DeleteAccountCard(model: model)
+    case .confirmSignOutAll: SignOutAllCard(model: model)
     }
   }
 }
@@ -302,30 +318,6 @@ struct CheckRow: View {
 
 // MARK: - The account card
 
-struct AccountCardView: View {
-  let model: GameModel
-  @State private var busy = false
-  var body: some View {
-    CardScreen(width: 420) {
-      VStack(alignment: .leading, spacing: 12) {
-        Text(AccountText.section).cardTitle()
-        AccountRows(model: model, busy: $busy)
-      }
-    } buttons: {
-      ButtonRow {
-        EmptyView()
-      } trailing: {
-        Button {
-          model.closeAccountSheet()
-        } label: {
-          Text(AccountText.done).frame(minWidth: 96)
-        }
-        .buttonStyle(WoodButton(accent: !(model.account.isOn && !model.account.signedIn)))
-      }
-    }
-    .disabled(busy)
-  }
-}
 
 /// The account's rows: the account card's, and Settings' right column in a window at
 /// least 1100 by 600 (2.1.2, the Desktop board's profile page): the profile's king, name,
@@ -413,7 +405,10 @@ struct AccountRows: View {
     VStack(spacing: 10) {
       Button(AccountText.signOut) { signOut(false) }.buttonStyle(WoodButton()).frame(maxWidth: .infinity)
         .accessibilityIdentifier("account-signout")
-      Button(AccountText.signOutEverywhere) { signOut(true) }.buttonStyle(WoodButton()).frame(maxWidth: .infinity)
+      // asks first (the web's #409), as DELETE ACCOUNT does
+      Button(AccountText.signOutEverywhere) { model.accountSheet = .confirmSignOutAll }
+        .buttonStyle(WoodButton()).frame(maxWidth: .infinity)
+        .accessibilityIdentifier("account-signout-all")
       Button(AccountText.download) { download() }.buttonStyle(WoodButton()).frame(maxWidth: .infinity)
     }
     QuietButton(AccountText.remove) { model.accountSheet = .confirmDelete }
@@ -493,7 +488,7 @@ struct DeleteAccountCard: View {
         Button(AccountText.remove) { remove() }.buttonStyle(WoodButton())
           .accessibilityIdentifier("account-delete-confirm")
       } trailing: {
-        Button(AccountText.keep) { model.accountSheet = .account }.buttonStyle(WoodButton(accent: true))
+        Button(AccountText.keep) { model.backToProfile() }.buttonStyle(WoodButton(accent: true))
       }
     }
     .disabled(busy)
@@ -504,8 +499,47 @@ struct DeleteAccountCard: View {
       defer { busy = false }
       do {
         try await model.account.remove()
-        model.accountSheet = .account
+        model.backToProfile()
       } catch {
+        said = AccountWords.of(error)
+      }
+    }
+  }
+}
+
+/// SIGN OUT EVERYWHERE's question (the web's confirmSignOutAll, #409): STAY SIGNED IN the
+/// default, SIGN OUT EVERYWHERE the go.
+struct SignOutAllCard: View {
+  let model: GameModel
+  @State private var said = ""
+  @State private var busy = false
+  var body: some View {
+    CardScreen(width: 420) {
+      VStack(alignment: .leading, spacing: 12) {
+        Text(AccountText.everywhereTitle).cardTitle()
+        Text(AccountText.everywhereLead).font(bodyFont(16, relativeTo: .body)).fixedSize(horizontal: false, vertical: true)
+        AccountStatus(text: said)
+      }
+    } buttons: {
+      ButtonRow {
+        Button(AccountText.stay) { model.backToProfile() }.buttonStyle(WoodButton())
+          .accessibilityIdentifier("signout-all-no")
+      } trailing: {
+        Button(AccountText.signOutEverywhere) { signOutAll() }.buttonStyle(WoodButton(accent: true))
+          .accessibilityIdentifier("signout-all-yes")
+      }
+    }
+    .disabled(busy)
+  }
+  private func signOutAll() {
+    busy = true
+    Task { @MainActor in
+      defer { busy = false }
+      do {
+        try await model.account.signOut(everywhere: true)
+        model.backToProfile()
+      } catch {
+        // this device is signed out whatever the api said; the other devices may not be
         said = AccountWords.of(error)
       }
     }
@@ -573,8 +607,8 @@ struct SignInCardView: View {
             stage = .email
             said = ""
           } else {
-            model.accountSheet = model.signInWaiters.isEmpty ? .account : nil
-            if model.accountSheet == nil { model.closeAccountSheet() }
+            // back to whatever was under it: home, Settings or the badge moment
+            model.closeAccountSheet()
           }
         }
       } trailing: {
@@ -679,7 +713,7 @@ struct PlayerCardEditor: View {
     } buttons: {
       ButtonRow {
         QuietButton(first ? AccountText.later : AccountText.back) {
-          if first { model.closeAccountSheet() } else { model.accountSheet = .account }
+          if first { model.closeAccountSheet() } else { model.backToProfile() }
         }
       } trailing: {
         Button(action: save) { Text(AccountText.save).frame(minWidth: 96) }
@@ -821,7 +855,7 @@ struct PlayerCardEditor: View {
       do {
         try await model.account.saveCard(name: name, king: king, city: city)
         said = ""
-        if first { model.closeAccountSheet() } else { model.accountSheet = .account }
+        if first { model.closeAccountSheet() } else { model.backToProfile() }
       } catch let refusal as NameRefusal {
         // a typed name the api refused: said under the field, with its suggestions; when
         // it sends the player back to the picker, said here
