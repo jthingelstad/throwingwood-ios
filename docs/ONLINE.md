@@ -1110,6 +1110,23 @@ PORCH!), shown when an older app sends one and never offered.
   `crowdwatch` (a watcher's screen: the Crowd line, HOLLER and the king's moment row); `REVIEW_LOBBY_HOLLER=<word>` with `ONLINE_REVIEW=share` puts a lobby holler
   on the host's row, and `PLAYER_REVIEW` with `REVIEW_MUTED` a person's sheet muted.
 
+## Faces beside names (3.0)
+
+The web's #403 and #404, while `/versions.json`'s `social.pitches` is on
+(`OnlinePitch.facesOn`). A small picture stands before a player's name wherever they act on a
+pitch: a signed-in member's card avatar, a bot's level avatar (`bot-beginner`, `bot-club`,
+`bot-pro`, vendored with the avatars by `scripts/vendor-art.sh`; `Art.bot`), or a guest's
+grey mark, the Park king greyed (`PitchFace`, `FacePicture`, the web's `faceImg`). It shows
+on the lobby's rows, in place of the "<Scene> king" words, and its bot seats; the watch
+card's teams and watchers; the welcome's people; the header (whoever the turn words name,
+else the throw's owner; `turnFace`, `ownerFace`, the web's `actorFace`); the holler pops,
+taken as the holler arrives; and the winner card (the winning side's, `winnerFaces`). A
+match keeps each player's face from START, by `match.players` id (`takeFaces`), so a player
+who drops keeps theirs. The Apple TV's lobby draws the same with `PlayerKing`, a bot by its
+level and a guest grey. A watcher joins with its card too (#404): the pitch server names it
+by the card and seats nobody for it, and an expired card is renewed as a player's is.
+The Crowd line and the moment row carry no face yet.
+
 ## Observers and open games
 
 The web's docs/OBSERVER.md, its numbers and words. `?observe=1` on a `/p/` link

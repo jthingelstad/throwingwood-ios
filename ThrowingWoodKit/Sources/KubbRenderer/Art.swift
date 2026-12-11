@@ -24,6 +24,8 @@ public enum Art {
     let engine: String
     let sizes: [Int]
     let avatars: [Item]
+    /// (3.0, web #403) the bots' avatars, one per level: `bot-beginner`, `bot-club`, `bot-pro`.
+    let bots: [Item]?
     let badges: [Item]
   }
 
@@ -42,6 +44,8 @@ public enum Art {
     (manifest?.avatars ?? []).map { Avatar(id: $0.id, scene: $0.scene, piece: $0.piece ?? "king", team: $0.team) }
   static let avatarIds = Set(avatars.map(\.id))
   static let avatarScenes = Set(avatars.map(\.scene))
+  /// "bot-club": every bot avatar there is.
+  public static let botIds = Set((manifest?.bots ?? []).map(\.id))
   /// "double-club": every badge icon there is.
   public static let badgeIds = Set((manifest?.badges ?? []).map(\.id))
 
@@ -86,6 +90,23 @@ public enum Art {
     picture("avatars", avatarId(king), px: points * scale)
   }
 
+  /// A bot's avatar at its level (3.0, the web's `botImg`): the club bot's for a level the
+  /// art does not have.
+  public static func bot(_ level: String?, points: CGFloat, scale: CGFloat) -> CGImage? {
+    let id = botIds.contains("bot-\(level ?? "")") ? "bot-\(level!)" : "bot-club"
+    return picture("bots", id, px: points * scale)
+  }
+
+  /// A face's picture (the web's `faceImg`): a card's avatar, a bot's, or for a guest the
+  /// Park king, which the view greys.
+  public static func face(_ face: PitchFace, points: CGFloat, scale: CGFloat) -> CGImage? {
+    switch face {
+    case .card(let king): avatar(king, points: points, scale: scale)
+    case .bot(let level): bot(level, points: points, scale: scale)
+    case .guest: avatar("day-king", points: points, scale: scale)
+    }
+  }
+
   /// A badge's icon at a level (beginner, club, pro), or nil for one the art does not
   /// have (a newer engine's badge).
   public static func badge(_ badge: String, level: String, points: CGFloat, scale: CGFloat) -> CGImage? {
@@ -108,4 +129,13 @@ public enum Art {
     cache["\(group)/\(name)"] = image
     return image
   }
+}
+
+/// The picture beside a name wherever a player acts on a pitch (3.0, web #403, the web's
+/// `faceImg` and `Pitch.faceOf`): a signed-in member's card avatar, a bot's level avatar,
+/// or a guest's grey mark.
+public enum PitchFace: Hashable, Sendable {
+  case card(king: String)
+  case bot(level: String)
+  case guest
 }

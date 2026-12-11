@@ -567,13 +567,19 @@ struct LobbyCard: View {
   private func row(_ m: PitchMember) -> some View {
     // the name and its tags on one line, what else is known under it in the muted
     // colour (the web's .member wraps the same way), so a row fits a team's column
+    // (3.0, web #403) with faces on, the avatar stands before the name in place of the
+    // "<Scene> king" words
+    let face = online.faceOf(m.id)
     let words = (m.card.map { card in
-      [Art.avatarName(card.king), card.country.isEmpty ? nil : card.country].compactMap { $0 }
+      [face == nil ? Art.avatarName(card.king) : nil, card.country.isEmpty ? nil : card.country].compactMap { $0 }
     } ?? []) + (m.throwLevel.map { ["\(ThrowChoice.name($0)) throw"] } ?? []) + (m.connected ? [] : ["Away"])
     let who = HStack(alignment: .center, spacing: 6) {
       Image(systemName: m.connected ? "circle.fill" : "circle").font(.caption2)
         .accessibilityLabel(m.connected ? "Connected" : "Away")
-      if let card = m.card, !card.king.isEmpty {
+      if let face {
+        // a card's avatar, or a guest's grey mark (3.0, the web's faceImg)
+        FacePicture(face: face, size: 24)
+      } else if let card = m.card, !card.king.isEmpty {
         // a signed-in player's card (2.1, revision 3; the web's lobby.js memberRow)
         AvatarPicture(king: card.king, size: 24).accessibilityHidden(true)
       }
@@ -664,6 +670,7 @@ struct SeatRow: View {
       VStack(alignment: .leading, spacing: 6) {
         if top { Rule() }
         HStack(spacing: 0) {
+          face
           name(Text(seat.name).font(bodyFont(16, .bold)))
           Text(SeatWords.computerTag(seat.name)).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)
         }
@@ -696,17 +703,26 @@ struct SeatRow: View {
     } else if open != nil {
       // "Bold Birch · bot · Pro" with the name a button
       HStack(spacing: 0) {
+        face
         name(Text(seat.name).font(bodyFont(16, .semibold)))
         Text(SeatWords.line(seat.name, seat.shownLevel).dropFirst(seat.name.count)).font(bodyFont(16, .semibold))
       }
       .fixedSize(horizontal: false, vertical: true)
       .frame(minHeight: 28, alignment: .leading)
     } else {
-      Text(SeatWords.line(seat.name, seat.shownLevel)).font(bodyFont(16, .semibold))
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(minHeight: 28, alignment: .leading)
-        .accessibilityLabel(seat.spoken)
+      HStack(spacing: 0) {
+        face
+        Text(SeatWords.line(seat.name, seat.shownLevel)).font(bodyFont(16, .semibold))
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .frame(minHeight: 28, alignment: .leading)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(seat.spoken)
     }
+  }
+  /// The bot's level avatar before its name (3.0, web #403), while faces are on.
+  @ViewBuilder private var face: some View {
+    if let f = online.faceOf(seat.id, level: seat.shownLevel) { FacePicture(face: f, size: 24).padding(.trailing, 6) }
   }
   @ViewBuilder private func name(_ text: Text) -> some View {
     if let open {
@@ -904,20 +920,49 @@ struct WatchCard: View {
         case .seat(let seat): seat.name
         }
       }
-      (Text("Team \(side)  ").font(.headline) + Text(names.isEmpty ? "nobody yet" : names.joined(separator: ", ")))
+      if online.facesOn {
+        // (3.0, web #403) each name with its face
+        let faced = online.players(side).map { entry in
+          switch entry {
+          case .member(let m): (id: m.id, name: m.name, face: online.faceOf(m.id))
+          case .seat(let seat): (id: seat.id, name: seat.name, face: online.faceOf(seat.id, level: seat.level))
+          }
+        }
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Team \(side)").font(.headline)
+          if faced.isEmpty { Text("nobody yet") } else { FacedNames(names: faced) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hairlineRow()
+      } else {
+        (Text("Team \(side)  ").font(.headline) + Text(names.isEmpty ? "nobody yet" : names.joined(separator: ", ")))
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .hairlineRow()
+      }
+    }
+    let watching = online.members.filter { $0.side == nil }
+    if online.facesOn {
+      VStack(alignment: .leading, spacing: 4) {
+        Text("Watching").font(.headline)
+        if watching.isEmpty {
+          Text(LobbyWords.noneWatching)
+        } else {
+          FacedNames(names: watching.map { (id: $0.id, name: $0.name + ($0.you ? " (you)" : ""), face: online.faceOf($0.id)) })
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .hairlineRow()
+    } else {
+      (Text("Watching  ").font(.headline)
+        + Text(
+          watching.isEmpty
+            ? LobbyWords.noneWatching
+            : watching.map { $0.name + ($0.you ? " (you)" : "") }.joined(separator: ", ")))
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .hairlineRow()
     }
-    let watching = online.members.filter { $0.side == nil }
-    (Text("Watching  ").font(.headline)
-      + Text(
-        watching.isEmpty
-          ? LobbyWords.noneWatching
-          : watching.map { $0.name + ($0.you ? " (you)" : "") }.joined(separator: ", ")))
-      .fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .hairlineRow()
     PitchGamesButton(online: online)
     if let reason = online.engineLine, reason != online.note { Text(reason).font(.callout.bold()) }
     if !online.note.isEmpty { Text(online.note).font(.callout.bold()) }

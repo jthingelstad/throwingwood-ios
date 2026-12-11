@@ -1274,6 +1274,40 @@ import KubbEngine
   public var playingSide: String? {
     try? pitchCall("playingSide", [("ctx", context()), ("me", .string(pitch.you))]).string
   }
+  /// Who the face beside the whose-turn words is (3.0, the web's `Pitch.actorFace`): a
+  /// member's id (with the thrower's level for a seat), a bot by its level (`bot`, nil for
+  /// the pitch's own), or nil for none (the match over, the throw to go, a side of several
+  /// that acts together). `owner`: the throw's owner even when someone throws for them,
+  /// as the header names the owner.
+  public enum ActorFace: Equatable, Sendable {
+    case member(String, level: String?)
+    case bot(String?)
+  }
+  public func actorFace(owner: Bool = false) -> ActorFace? {
+    guard let n = try? JSONNode.parse(need), let kind = n["kind"]?.string, kind != "over", kind != "togo" else {
+      return nil
+    }
+    let ctx = context()
+    let side = n["side"]?.string
+    let th = kind == "throw" ? n["setup"]?["thrower"] : nil
+    if th?["cpu"]?.bool == true || n["cpu"]?.bool == true || (side != nil && match?["cpu"]?.string == side) {
+      return .bot(th?["level"]?.string)
+    }
+    let shown = { () -> String? in
+      try? self.pitchCall("shownActor", [("need", .raw(self.need)), ("ctx", ctx)]).string
+    }
+    if let key = th?["key"]?.string {
+      let mine = owner || mayAct
+      let actor = mine ? nil : shown()
+      if let actor, actor != "cpu", actor != key { return .member(actor, level: nil) }
+      return .member(key, level: th?["level"]?.string)
+    }
+    guard let actor = shown() else { return nil }
+    if actor == "cpu" { return .bot(nil) }
+    if kind != "throw", let side, (match?["players"]?[side]?.items.count ?? 0) > 1 { return nil }
+    return .member(actor, level: nil)
+  }
+
   public var actorDescription: String {
     guard let n = try? JSONNode.parse(need),
       let actor = try? pitchCall("shownActor", [("need", .raw(need)), ("ctx", context())]).string

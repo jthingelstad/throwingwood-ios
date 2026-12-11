@@ -204,6 +204,69 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// one game, and a best of kept from before is not put on a new pitch). A 2.0 host's best
   /// of on engine 1.13 plays on underneath (`series`), its games shown one by one.
   public static let hiddenRows: Set<String> = ["set", "games"]
+  /// Faces beside names (3.0, web #403, while `social.pitches` is on): set once, as the
+  /// pitch is joined.
+  public var facesOn = false
+  /// Each player's face as the match started, by `match.players` id, so one who drops
+  /// keeps theirs to the winner card (the web's `takeFaces`); and that match's number.
+  private var startFaces: [String: PitchFace] = [:]
+  private var facesMatch: Int?
+
+  /// The face beside a member's or seat's name (the web's `faceOf`): a signed-in member's
+  /// card, a seat's level, else the face kept from the match's START, else a guest's.
+  /// Nil while faces are off.
+  public func faceOf(_ id: String?, level: String? = nil) -> PitchFace? {
+    guard facesOn, let id, !id.isEmpty else { return nil }
+    return liveFace(id, level: level) ?? startFaces[id] ?? .guest
+  }
+  private func liveFace(_ id: String, level: String?) -> PitchFace? {
+    if controller.isSeat(id) {
+      let doc = try? JSONNode.parse(pitch.document)
+      return .bot(level: level ?? doc?["computers"]?[id]?["level"]?.string ?? options["computer"] ?? "club")
+    }
+    // read from the pitch's members as they are now, never the lobby's list, which a
+    // watcher or player joining a started match never fills (Codex on #255)
+    guard pitch.speaksCards, let m = pitch.members.first(where: { $0["id"]?.string == id }),
+      let card = MemberCard.of(m), !card.king.isEmpty
+    else { return nil }
+    return .card(king: card.king)
+    return nil
+  }
+  private func takeFaces(_ match: JSONNode) {
+    startFaces = [:]
+    for side in ["A", "B"] {
+      for p in match["players"]?[side]?.items ?? [] {
+        guard let id = p["id"]?.string else { continue }
+        startFaces[id] = liveFace(id, level: p["level"]?.string) ?? .guest
+      }
+    }
+  }
+  /// The face beside the whose-turn words (the web's `actorFace`); `owner` the throw's
+  /// owner's, which the header names.
+  /// The faces the header shows, kept as the turn words are: whoever `turnLabel` names,
+  /// and the throw's owner.
+  public private(set) var turnFace: PitchFace?
+  public private(set) var ownerFace: PitchFace?
+  public func actorFace(owner: Bool = false) -> PitchFace? {
+    guard facesOn, stage == .match else { return nil }
+    switch controller.actorFace(owner: owner) {
+    case .bot(let level): return .bot(level: level ?? options["computer"] ?? "club")
+    case .member(let id, let level): return faceOf(id, level: level)
+    case nil: return nil
+    }
+  }
+  /// The winning side's faces, by the match's players (the web's `winnerFaces`), or empty.
+  public func winnerFaces(_ side: String?) -> [PitchFace] {
+    guard facesOn, let side, side == "A" || side == "B", let m = controller.match else { return [] }
+    if m["cpu"]?.string == side { return [.bot(level: options["computer"] ?? "club")] }
+    return (m["players"]?[side]?.items ?? []).compactMap { p in
+      if p["cpu"]?.bool == true, p["id"]?.string == nil {
+        return .bot(level: p["level"]?.string ?? options["computer"] ?? "club")
+      }
+      return faceOf(p["id"]?.string, level: p["level"]?.string)
+    }
+  }
+
   /// Whether this lobby names pitches (2.1, versions.json's `social` accounts and names,
   /// the web's `namesOn`): false shows no pitch name and no tag.
   /// Set once, as the pitch is joined.
@@ -442,7 +505,8 @@ public enum LobbyEntry: Identifiable, Equatable {
         guard let client else { return }
         // an expired card: a new one, and the pitch joined again with it, at most once a
         // minute (a device clock far off would otherwise rejoin for ever)
-        guard !taken, why == "expired", !client.observing else { return }
+        // a watcher's too (web #404): it joins with its card
+        guard !taken, why == "expired" else { return }
         if let at = last.at, Date().timeIntervalSince(at) < 60 { return }
         last.at = Date()
         Task { @MainActor [weak client] in
@@ -745,6 +809,12 @@ public enum LobbyEntry: Identifiable, Equatable {
     }
     if let m = controller.match, doc["started"]?.bool == true {
       stage = .match
+      // the faces of the players as the match starts, or as it is joined or reloaded
+      // mid-match (a resync of the same match keeps the ones taken)
+      if facesOn, facesMatch != m["n"]?.int {
+        facesMatch = m["n"]?.int
+        takeFaces(m)
+      }
       if controller.state == .versionMismatch {
         // An incompatible spectator tries the match on the newest engine, as the web
         // does: the controller presents it to the board, and never grants a seat.
@@ -1260,7 +1330,8 @@ public enum LobbyEntry: Identifiable, Equatable {
       return
     }
     popSerial += 1
-    pops.append(ShownHoller(name: controller.nameOf(from), piece: piece, from: from, id: popSerial, at: now))
+    pops.append(
+      ShownHoller(name: controller.nameOf(from), piece: piece, from: from, id: popSerial, at: now, face: faceOf(from)))
     if pops.count > Self.popsMost { pops.removeFirst(pops.count - Self.popsMost) }
   }
 
@@ -1412,7 +1483,12 @@ public enum LobbyEntry: Identifiable, Equatable {
     board.runsComputer = caughtUp && (try? JSONNode.parse(control)["cpu"]?.bool) == true
     // with no side in the match this board watches (the watcher's view and free camera)
     board.watching = stage == .match && (observing || controller.playingSide == nil)
-    if current { turnLabel = controller.actorDescription }
+    if current {
+      turnLabel = controller.actorDescription
+      // (3.0, web #403) the face of whoever the turn line names, and the throw owner's
+      turnFace = actorFace()
+      ownerFace = actorFace(owner: true)
+    }
     // Someone else's turn: its card becomes a banner, so the dial shows under it.
     if seat.banner, let c = board.handoff ?? board.cue {
       watchHandoff = HandoffBanner(handoff: c, until: Self.now() + HandoffBanner.ms)
@@ -1842,7 +1918,10 @@ public struct ShownHoller: Equatable, Sendable, Identifiable {
   public let from: String?
   public let id: Int
   public let at: Int
-  public init(name: String, piece: Holler.Piece, from: String? = nil, id: Int = 0, at: Int = 0) {
+  /// The sender's face as it was sent (3.0, web #403), nil while faces are off.
+  public var face: PitchFace?
+  public init(name: String, piece: Holler.Piece, from: String? = nil, id: Int = 0, at: Int = 0, face: PitchFace? = nil) {
+    self.face = face
     self.name = name
     self.piece = piece
     self.from = from

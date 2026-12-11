@@ -45,11 +45,15 @@ private func quick() -> PitchClient.Timing {
   return p
 }
 
-@MainActor private func phone(_ fake: FakePitch, _ id: String, create: Bool) throws -> OnlinePitch {
-  try OnlinePitch(
-    url: URL(string: "ws://127.0.0.1:1")!, link: try #require(PitchLink(fake.code)), create: create,
+@MainActor private func phone(
+  _ fake: FakePitch, _ id: String, create: Bool, observe: Bool = false, card: String? = nil
+) throws -> OnlinePitch {
+  let link = try #require(PitchLink(fake.code))
+  return try OnlinePitch(
+    url: URL(string: "ws://127.0.0.1:1")!, link: observe ? link.observing(true) : link, create: create,
     name: "Brave Birch", appVersion: "0.0-test", store: SeatID(id), timing: quick(),
-    defaults: UserDefaults(suiteName: "seats-\(UUID().uuidString)")!, factory: fake.factory)
+    defaults: UserDefaults(suiteName: "seats-\(UUID().uuidString)")!, factory: fake.factory,
+    cards: card.map { token in PitchCards(current: { token }, renew: { nil }) })
 }
 
 @Suite @MainActor struct ComputerSeatLobbyTests {
@@ -345,5 +349,55 @@ private func quick() -> PitchClient.Timing {
       #expect(try online.controller.engine.hash() == host.engine.hash())
     }
     #expect(sawComputer)
+  }
+
+  /// Faces beside names (3.0, web #403, the web's `faceOf`, `takeFaces`, `actorFace` and
+  /// `winnerFaces`): a guest's grey mark, a seat's level, kept from START; none while off.
+  @Test func facesFollowTheMembersAndSeatsLevels() async throws {
+    let fake = FakePitch()
+    let host = try await controller(fake, "Tv_Host_Member")
+    defer { host.close() }
+    let mate = try #require(try await host.addComputer(side: "A", level: "beginner"))
+    let b = [
+      try #require(try await host.addComputer(side: "B", level: "pro")),
+      try #require(try await host.addComputer(side: "B")),
+    ]
+    let online = try phone(fake, "Phone_Member", create: false, card: "tw1.Mighty Maple.snow-king.US")
+    defer { online.close() }
+    online.connect()
+    try await soon { online.stage == .lobby && online.players("B").count == 2 }
+    // faces off: nothing beside a name
+    #expect(online.faceOf("Phone_Member") == nil && online.faceOf(mate) == nil)
+    online.facesOn = true
+    try await online.team("A")
+    try await soon { online.players("A").count == 2 }
+    #expect(online.faceOf("Phone_Member") == .card(king: "snow-king"))
+    #expect(online.faceOf("Tv_Host_Member") == .guest)
+    #expect(online.faceOf(mate) == .bot(level: "beginner"))
+    #expect(online.faceOf(b[0]) == .bot(level: "pro") && online.faceOf(b[1]) == .bot(level: "club"))
+    #expect(online.faceOf(nil) == nil && online.faceOf("") == nil)
+    #expect(online.actorFace() == nil, "no face for the turn outside a match")
+    let start = JSONText(#"{"year":2026,"month":12,"day":2,"hour":12,"min":0,"utcOffset":-360}"#)
+    try await soon { host.pitch.members.count == 2 }
+    #expect(try await host.start(seed: 9191, at: start))
+    try await soon { online.stage == .match && online.controller.state == .match }
+    // the winning side's faces, in the match's order
+    #expect(online.winnerFaces("B") == [.bot(level: "pro"), .bot(level: "club")])
+    #expect(Set(online.winnerFaces("A")) == [.card(king: "snow-king"), .bot(level: "beginner")])
+    // a signed-in watcher who comes after START sees the cards too (Codex on #255: the
+    // lobby's list is never filled for a started match), and joins with its own card
+    let watcher = try phone(fake, "Watcher_Member", create: false, observe: true, card: "tw1.Salty Moss.beach-king.US")
+    defer { watcher.close() }
+    watcher.facesOn = true
+    watcher.connect()
+    try await soon { watcher.stage == .match }
+    #expect(watcher.faceOf("Phone_Member") == .card(king: "snow-king"))
+    #expect(watcher.winnerFaces("A").contains(.card(king: "snow-king")))
+    // (a watcher has a member id of its own, never its player's)
+    try await soon { online.faceOf(watcher.pitch.you) == .card(king: "beach-king") }
+    #expect(online.winnerFaces(nil).isEmpty)
+    // whoever acts has a face: a bot by its level, or this guest
+    let face = try #require(online.actorFace(owner: true))
+    #expect([PitchFace.guest, .bot(level: "beginner"), .bot(level: "pro"), .bot(level: "club")].contains(face))
   }
 }

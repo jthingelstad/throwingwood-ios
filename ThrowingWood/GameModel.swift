@@ -642,6 +642,8 @@ import UIKit
       if online != nil { leaveOnline() }
       sealed = nil
       pitch.pitchNames = socialOn(.accounts) && socialOn(.names)
+      // faces beside names (3.0, web #403)
+      pitch.facesOn = socialOn(.pitches)
       #if targetEnvironment(simulator)
         // the host's PIN row with its digits (PIN_REVIEW=host beside ONLINE_REVIEW=host)
         if ProcessInfo.processInfo.environment["PIN_REVIEW"] == "host" { pitch.reviewPin("4071") }

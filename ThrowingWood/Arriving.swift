@@ -61,12 +61,12 @@ struct WelcomeCard: View {
   let model: GameModel, online: OnlinePitch
   private var host: String? { online.members.first { $0.host && !$0.you }?.name }
   /// Who is already on a side, people and bots by name, in throwing order.
-  private var people: [(id: String, name: String, side: String)] {
+  private var people: [(id: String, name: String, side: String, face: PitchFace?)] {
     ["A", "B"].flatMap { side in
-      online.players(side).compactMap { entry -> (id: String, name: String, side: String)? in
+      online.players(side).compactMap { entry -> (id: String, name: String, side: String, face: PitchFace?)? in
         switch entry {
-        case .member(let m): m.you ? nil : (m.id, m.name, side)
-        case .seat(let s): (s.id, s.name, side)
+        case .member(let m): m.you ? nil : (m.id, m.name, side, online.faceOf(m.id))
+        case .seat(let s): (s.id, s.name, side, online.faceOf(s.id, level: s.shownLevel))
         }
       }
     }
@@ -88,8 +88,12 @@ struct WelcomeCard: View {
     if !people.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
         ForEach(people, id: \.id) { p in
-          Text("\(Text(p.name).bold()) · \(WelcomeWords.side(p.side))")
-            .font(bodyFont(15))
+          HStack(spacing: 6) {
+            // each with their face (3.0, web #403)
+            if let face = p.face { FacePicture(face: face, size: 22) }
+            Text("\(Text(p.name).bold()) · \(WelcomeWords.side(p.side))")
+              .font(bodyFont(15))
+          }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 6)
             .overlay(alignment: .bottom) { Rectangle().fill(Color.woodHairline).frame(height: TW.hairline) }
