@@ -130,12 +130,14 @@ extension GameModel {
       defer { self?.releaseWinner(key) }
       let signedIn = store.account != nil
       // guest or not from the account state, never from a badges call that failed
-      guard let who = await BadgeCalls(send: store.api.sendCall).momentSelf(signedIn: signedIn) else { return }
-      if !who.guest {
-        // the match with the session, before the moment: the api counts it for the account
+      let who = await BadgeCalls(send: store.api.sendCall).momentSelf(signedIn: signedIn)
+      // the match with the session, before the moment: the api counts it for the account,
+      // even when the badges call failed and no moment shows (Codex on #250)
+      if signedIn, who?.guest != true {
         await Self.sendSoloMatch(found, through: store.api)
         await store.cards.renew()  // the next join carries the new counts
       }
+      guard let who else { return }
       let shown = names.map { $0.valid(.player, deviceName).ok } == true ? deviceName : (found.name ?? deviceName)
       let seat = MomentSeat(
         name: shown, king: store.account?.card?.king, me: true,
