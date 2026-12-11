@@ -703,7 +703,12 @@ import KubbEngine
       try await pitch.update { [self] doc in
         added = nil
         guard pitch.isHost else { return nil }
-        let args: [(String, JS)] = [("doc", .raw(doc)), ("side", .string(side)), ("level", .string(level))]
+        var args: [(String, JS)] = [("doc", .raw(doc)), ("side", .string(side)), ("level", .string(level))]
+        // the carried 1.13 engine names a new seat only from a seed (it refuses one with
+        // neither seed nor name): a host back in the lobby after a 1.13 match (Codex on #251)
+        if Engine.majorMinor(engine.engineVersion) != Engine.majorMinor(Engine.newest) {
+          args.append(("seed", .int(Int.random(in: 0..<2_147_483_648))))
+        }
         let before = Set(Self.computers(of: try pitchCall("lobbyOf", [("doc", .raw(doc))])).keys)
         let value = try pitchCall("addComputer", args)
         if value.isNull { return nil }
