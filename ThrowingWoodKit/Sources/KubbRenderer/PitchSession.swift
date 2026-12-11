@@ -155,6 +155,16 @@ public final class PitchSession {
   public let catalog: EngineCatalog
   /// The engine's `names.*` door, on the newest engine (names are the newest's words).
   public private(set) lazy var names = Names(engine: engines[catalog.newest] ?? engine)
+  /// The `names.*` door of the engine the match on the pitch plays (a kept match on the
+  /// older engine judges names its own way: a typed name is its made stand-in there).
+  public var matchNames: Names {
+    if engine === engines[catalog.newest] { return names }
+    if let kept = olderNames, kept.engine === engine { return kept.names }
+    let n = Names(engine: engine)
+    olderNames = (engine, n)
+    return n
+  }
+  private var olderNames: (engine: Engine, names: Names)?
   private let decoder = JSONDecoder()
   var input: any ThrowInput
   private var meterGeneration: UInt64 = 0
