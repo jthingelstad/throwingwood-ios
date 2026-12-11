@@ -53,6 +53,9 @@ enum AccountText {
   static let everywhereLead =
     "This signs you out on every phone and browser, this one too. Your account and profile stay. Sign in again with your email."
   static let stay = "STAY SIGNED IN"
+  static func everywhereFailed(_ why: String) -> String {
+    "Signed out here. Your other devices may still be signed in: sign in again and try SIGN OUT EVERYWHERE. \(why)"
+  }
   static let cardTitle = "Your profile"
   static let cardLead =
     "Everyone on a pitch with you sees your profile. Players who are not regulars on your pitches see only your country."
@@ -126,6 +129,7 @@ extension GameModel {
   func closeAccountSheet() {
     accountSheet = nil
     account.forgetEnded()
+    if account.signedIn { signOutAllFailed = nil }
     let waiting = signInWaiters
     signInWaiters.removeAll()
     for w in waiting { w.resume(returning: account.signedIn) }
@@ -344,6 +348,7 @@ struct AccountRows: View {
         signedIn(account)
       } else {
         if store.endedElsewhere { Text(AccountWords.endedElsewhere).fixedSize(horizontal: false, vertical: true) }
+        if let failed = model.signOutAllFailed { Text(failed).fixedSize(horizontal: false, vertical: true) }
         Text(AccountText.signedOut).helperText()
         Button(AccountText.signIn) { model.accountSheet = .signIn }
           .buttonStyle(WoodButton(accent: true))
@@ -537,11 +542,12 @@ struct SignOutAllCard: View {
       defer { busy = false }
       do {
         try await model.account.signOut(everywhere: true)
-        model.backToProfile()
       } catch {
-        // this device is signed out whatever the api said; the other devices may not be
-        said = AccountWords.of(error)
+        // this device is signed out whatever the api said, so the question has nothing
+        // left to do; the other devices may not be: say so on Settings (Codex on #252)
+        model.signOutAllFailed = AccountText.everywhereFailed(AccountWords.of(error))
       }
+      model.backToProfile()
     }
   }
 }
