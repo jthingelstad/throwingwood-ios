@@ -48,6 +48,11 @@ import Testing
     #expect(place.mine && place.listed && place.point == point)
     #expect(PlaceWords.line(place) == "Kelp Cove")
     #expect(PlaceWords.line(nil) == "No place yet.")
+    // a place on a pitch with no typed name goes by its tag, never "No place yet."
+    let unnamed = PitchPlace.read(
+      try JSONNode.parse(##"{"name":null,"tag":"#K7M2QX9P","point":{"lat":46.78,"lon":-92.1},"listed":true}"##))
+    #expect(unnamed != nil)
+    #expect(PlaceWords.line(unnamed) == "#K7M2QX9P")
     let sent = try fake.body(1)
     #expect(sent["point"]?["lat"]?.double == 44.99 && sent["point"]?["lon"]?.double == -93.27)
     #expect(sent["proof"]?.string == "abc" && sent["listed"]?.bool == true && sent["town"] == nil)

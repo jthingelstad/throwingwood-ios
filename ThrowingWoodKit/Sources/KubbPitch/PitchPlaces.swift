@@ -130,7 +130,12 @@ public enum PlaceWords {
   }
   /// The place's line: its name, or "No place yet." (whether it is listed is Who can
   /// find it's).
-  public static func line(_ place: PitchPlace?) -> String { place?.name ?? none }
+  /// A place set says the pitch it is by its name, or (3.0, a pitch with no typed name)
+  /// its tag; "No place yet." only where there is no place.
+  public static func line(_ place: PitchPlace?) -> String {
+    guard let place else { return none }
+    return place.name ?? place.tag ?? none
+  }
 }
 
 /// Who can find it (2.1.2, the web's #340 `VISIBILITY` and `visibilityOf`; the canvas's
