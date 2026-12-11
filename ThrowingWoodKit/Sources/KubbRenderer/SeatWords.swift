@@ -48,15 +48,23 @@ public enum SeatWords {
   public static let seatLevels = ["beginner", "club", "pro"]
   public static func team(_ side: String) -> String { "Team \(side)" }
 
-  /// Everyone else's row: "Bold Birch · bot · Pro".
-  public static func line(_ name: String, _ level: String) -> String {
-    "\(name) · bot · \(Self.level(level))"
+  /// A name that already says it is a bot (engine 3.0.3's "Club Bot", "Club Bot 2"): no
+  /// "· bot ·" beside it, its level is in the name (kubb-engine docs/CLIENTS.md "3.0.3").
+  public static func saysBot(_ name: String) -> Bool {
+    name.range(of: #"^(Beginner|Club|Pro) Bot( [0-9]+)?$"#, options: .regularExpression) != nil
   }
-  /// The host's row's head after the name.
-  public static let computerTag = " · bot"
-  /// The row read as one thing: "Bold Birch, bot, Pro, 2 of 3 in Team A".
+  /// Everyone else's row: "Bold Birch · bot · Pro"; a bot name alone ("Club Bot").
+  public static func line(_ name: String, _ level: String) -> String {
+    saysBot(name) ? name : "\(name) · bot · \(Self.level(level))"
+  }
+  /// The host's row's head after the name ("" after a name that says Bot).
+  public static func computerTag(_ name: String) -> String { saysBot(name) ? "" : " · bot" }
+  /// The row read as one thing: "Bold Birch, bot, Pro, 2 of 3 in Team A"; "Club Bot, 2
+  /// of 3 in Team A".
   public static func spoken(_ name: String, _ level: String, place: Int, of: Int, side: String) -> String {
-    "\(name), bot, \(Self.level(level)), \(place) of \(of) in \(team(side))"
+    saysBot(name)
+      ? "\(name), \(place) of \(of) in \(team(side))"
+      : "\(name), bot, \(Self.level(level)), \(place) of \(of) in \(team(side))"
   }
   /// The host's controls, spoken.
   public static func levelLabel(_ name: String) -> String { "\(name)'s level" }
@@ -72,6 +80,9 @@ public enum SeatWords {
   /// What a change the host makes says, once, to VoiceOver.
   public enum Change: Equatable {
     case add(side: String, level: String), level(String), up, down, across(String), remove
+    /// A bot named by its level took a new level, and with it a new name ("Club Bot is
+    /// now Pro Bot.").
+    case renamed(String)
   }
   public static func says(_ name: String, _ change: Change) -> String {
     switch change {
@@ -81,6 +92,7 @@ public enum SeatWords {
     case .down: "\(name) moves down."
     case .across(let side): "\(name) moves to \(team(side))."
     case .remove: "\(name) is off the team."
+    case .renamed(let to): "\(name) is now \(to)."
     }
   }
 
@@ -117,8 +129,8 @@ public enum SeatWords {
   /// The header line's end while a computer player throws (`need.setup.thrower.cpu` and
   /// `.level`): " · bot · pro", as the web's hud.js writes the line (lower case after
   /// its first word).
-  public static func headerTail(cpu: Bool?, level: String?) -> String? {
-    guard cpu == true else { return nil }
+  public static func headerTail(cpu: Bool?, level: String?, name: String? = nil) -> String? {
+    guard cpu == true, !saysBot(name ?? "") else { return nil }
     return " · bot" + (level.map { " · " + Self.level($0).lowercased() } ?? "")
   }
   /// The thrower's line for a computer player's throw: "Bold Birch throws". (A side the
@@ -128,6 +140,7 @@ public enum SeatWords {
   /// `card.handoff.throwerCpu`, `throwerLevel`): "Bold Birch throws first · bot · Pro".
   public static func handoffFirst(thrower: String?, cpu: Bool?, level: String?) -> String? {
     guard cpu == true, let thrower, !thrower.isEmpty else { return nil }
+    if saysBot(thrower) { return "\(thrower) throws first" }
     let l = level.map(Self.level) ?? ""
     return "\(thrower) throws first · bot" + (l.isEmpty ? "" : " · \(l)")
   }

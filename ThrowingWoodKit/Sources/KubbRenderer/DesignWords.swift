@@ -44,7 +44,7 @@ public enum HeaderWords {
       line += " · \(projectile == "baton" ? "baton" : "kubb") \(n) of \(of)"
     }
     if let at = aimsAt(at) { line += " · " + at }
-    if let tail = SeatWords.headerTail(cpu: thrower?.cpu, level: thrower?.level) { line += tail }
+    if let tail = SeatWords.headerTail(cpu: thrower?.cpu, level: thrower?.level, name: thrower?.name) { line += tail }
     return line
   }
 

@@ -36,6 +36,9 @@ public struct NameCheck: Equatable, Sendable {
   public let ok: Bool
   public let isDefault: Bool
   public let parts: NameParts?
+  /// A bot name ("Club Bot", engine 3.0.3): a computer's only, never a person's (`ok`
+  /// stays false for it).
+  public var bot: Bool = false
   /// What a boundary takes: a generated name or a default.
   public var passes: Bool { ok || isDefault }
 }
@@ -114,7 +117,8 @@ public enum NameKind: String, Sendable { case player, team }
     guard let text else { return NameCheck(ok: false, isDefault: false, parts: nil) }
     if let v = checked[kind]?[text] { return v }
     let r = try? call("valid", [("kind", .string(kind.rawValue)), ("text", .string(text))])
-    let v = NameCheck(ok: r?["ok"]?.bool == true, isDefault: r?["default"]?.bool == true, parts: NameParts(r?["parts"]))
+    var v = NameCheck(ok: r?["ok"]?.bool == true, isDefault: r?["default"]?.bool == true, parts: NameParts(r?["parts"]))
+    v.bot = r?["bot"]?.bool == true
     if (checked[kind]?.count ?? 0) > 512 { checked[kind] = [:] }
     checked[kind, default: [:]][text] = v
     return v
@@ -122,6 +126,12 @@ public enum NameKind: String, Sendable { case player, team }
 
   /// A generated name or a default: what a boundary takes.
   public func passes(_ kind: NameKind, _ text: String?) -> Bool { valid(kind, text).passes }
+
+  /// A computer player's name by its level (engine 3.0.3, `names.botName`): "Club Bot",
+  /// "Club Bot 2". Nil on an engine before 3.0.3, which takes only "Computer".
+  public func botName(level: String, n: Int = 1) -> String? {
+    (try? call("botName", [("level", .string(level)), ("n", .int(n))]))?["name"]?.string
+  }
 
   /// A team's name: a team name, or on a side of one player that player's name.
   public func teamPasses(_ text: String?, players: Int = 2) -> Bool {

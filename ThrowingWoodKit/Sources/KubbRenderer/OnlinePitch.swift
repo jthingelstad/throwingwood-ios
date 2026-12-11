@@ -1030,9 +1030,12 @@ public enum LobbyEntry: Identifiable, Equatable {
   }
   public func seatLevel(_ id: String, _ level: String) async throws {
     guard isHost, !observing else { return }
+    let before = controller.seatName(id)
     if try await controller.setComputerLevel(id, level) {
       try refreshPitch()
-      say(controller.seatName(id), .level(level))
+      let after = controller.seatName(id)
+      // a bot named by its level is renamed with it (engine 3.0.3)
+      say(after != before && SeatWords.saysBot(after) ? before : after, after != before && SeatWords.saysBot(after) ? .renamed(after) : .level(level))
     }
   }
   /// Up or down the team's order (to the document's place of the row beside it), or

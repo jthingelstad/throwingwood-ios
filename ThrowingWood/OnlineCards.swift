@@ -666,7 +666,7 @@ struct SeatRow: View {
         if top { Rule() }
         HStack(spacing: 0) {
           name(Text(seat.name).font(bodyFont(16, .bold)))
-          Text(SeatWords.computerTag).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)
+          Text(SeatWords.computerTag(seat.name)).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)
         }
         .fixedSize(horizontal: false, vertical: true)
         if seat.shownLevel == "kid" || online.houseLevel != nil {

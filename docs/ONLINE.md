@@ -334,9 +334,8 @@ at its own level. The web is the reference for every number and word (its docs/S
 "Computer seats", src/ui/lobby.js); the words are `SeatWords`.
 
 - **The rules are the engine's.** The host's ADD COMPUTER (under each team, plain) calls
-  `pitch.addComputer` with a generated player name nobody on the pitch has, from this
-  device's own draw (`PitchController.addComputer`, the web's freshSeatName), at Club and
-  last in the team's order; a seat's level bar (Beginner | Club | Pro) calls
+  `pitch.addComputer` with no name and no seed (engine 3.0.3, kubb-engine docs/CLIENTS.md
+  "3.0.3"; `PitchController.addComputer`), at Club and last in the team's order; a seat's level bar (Beginner | Club | Pro) calls
   `setComputerLevel`, ↑ and ↓ and TO A / TO B call `moveComputer` (up and down to the
   document's place of the row beside it, across last in the other team's order) and REMOVE
   (quiet) `removeComputer`. Every refusal (a full side, a match running, not the host, a
@@ -345,8 +344,15 @@ at its own level. The web is the reference for every number and word (its docs/S
 - **The rows** (`OnlinePitch.roster`, from `lobbyOf`'s teams, in throwing order): a member
   as before, a seat as `SeatRow`: the host's three lines under a 2 pt ink rule (the name and
   " · computer", the level bar, the moves and REMOVE), everyone else's one line, "Bold Birch
-  · computer · Pro". A seat's name shows only where `names.check({ document, members })`
-  passes its `computers.<id>.name`, else "Computer" (`PitchController.seatName`). VoiceOver
+  · computer · Pro". A seat's name (`PitchController.seatName`): in a match the match's; a
+  name kept from before 3.0.3 where `names.check({ document, members })` passes it; else
+  the lineup's (`pitch.lineup { doc, members, engine }` with every member, watchers too):
+  "Club Bot", "Club Bot 2" by level and throwing order when every member announces
+  `me.features: ["botNames"]` (this build does, through `pitch.announce`), a generated
+  name rolled from the seat number while any member does not (a 3.0.0 to 3.0.2 build),
+  "Computer" on an older pitch engine. A bot name carries its level, so no "· bot ·" mark
+  shows beside it (`SeatWords.saysBot`), and a new level renames it ("Club Bot is now Pro
+  Bot."). VoiceOver
   reads a seat as one group, "Bold Birch, computer, Pro, 2 of 3 in Team A", its controls
   "Bold Birch's level", "Move Bold Birch up", "Move Bold Birch down", "Move Bold Birch to
   Team B" and "Remove Bold Birch", ADD COMPUTER "Add a computer player to Team A", and each
