@@ -1323,6 +1323,10 @@ struct MatchScreen: View {
         winnerButtons
       }
     }
+    // signed out (or in) or a profile renamed while the card shows: an unsent share
+    // takes the new identity (Codex on #250)
+    .onChange(of: model.profileName) { model.prepareShare() }
+    .onChange(of: model.account.signedIn) { model.prepareShare() }
     .onAppear {
       model.prepareShare()
       model.countMatchFinished()

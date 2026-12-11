@@ -40,11 +40,18 @@ extension GameModel {
       share = nil
       return
     }
-    if share?.key == found.key { return }
+    // the reel's name by the match's own engine: a kept 1.13 match takes the made
+    // stand-in for a typed profile name (Codex on #250)
+    let profile = ShareName.profile(profileName, names: pitch.matchNames)
+    // the same match keeps its share, and so its code; an unsent one takes a new identity
+    // (signed out, signed in, the profile renamed while the card shows)
+    if let share, share.key == found.key {
+      if share.state.phase != .idle || share.profile?.name == profile?.name { return }
+    }
     let store = account
     let share = SoloShare(
       key: found.key, name: found.name, names: pitch.names,
-      profile: ShareName.profile(profileName, names: pitch.names),
+      profile: profile,
       make: { [weak pitch] name in
         guard let pitch else { throw PitchError("closed") }
         return try pitch.shareMessage(found.source, name: name)
@@ -53,7 +60,9 @@ extension GameModel {
         send: { message in
           // signed in, the share carries the session: the api vouches for the sharer's own
           // name on the reel (#402); a guest's carries none
-          try await PitchConfiguration.client.share(message, cookie: store.signedIn ? store.api.sessionCookie : nil)
+          // (only a share made for a profile: a guest's never vouches for anything)
+          try await PitchConfiguration.client.share(
+            message, cookie: profile != nil && store.signedIn ? store.api.sessionCookie : nil)
         },
         reachable: { NetworkPath.shared.reachable }))
     share.onShared = { [weak self, weak share] code in
