@@ -309,12 +309,12 @@ n's replay on that link; the api's `GET replay?pitch=&n=`).
   refused claim is skipped without a word, as on the web. Beside them, newest first, are the guest's Backyard
   games of today (`GuestBackyardGames`, the web's `guest-games.js` `device` kind): a solo
   game finished while accounts are on and nobody is signed in is kept on this device
-  only, at most eight, today's only, the same game once (its last hash), with its result
+  only, at most eight, today's only, each game once ever (its last hash, remembered apart from the list, so its end card shown again neither redates it nor brings it back), with its result
   from Team A's side, the bots by name, its scene and the `g` a signed-in player's game
   sends (`soloGame`; over 300 KB it is shown but not kept to send). A Backyard row opens
   nothing. Whenever someone signs in (the account's id appears, or Your games' SIGN IN),
   `sendGuestGames` takes the list, forgets it, and sends each `g` once with the session
-  (`POST game`), one sending at a time, with the pitch games' claims above; a game that fails is
+  (`POST game`), one sending at a time, and only while that account stays signed in, with the pitch games' claims above; a game that fails is
   dropped, as on the web.
 - **WATCH** (the owner, 2026-12-04: the web's replay in the app until the app has a
   replay viewer): the game's replay alone, the web's embed `/e/<code>#<n>` on
