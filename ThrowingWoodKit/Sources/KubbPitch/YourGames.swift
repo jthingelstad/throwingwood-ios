@@ -3,9 +3,9 @@ import Foundation
 /// Your games (the 3.0 polish's Games board, Jamie, 2026-12-11: who you played and where;
 /// the web's src/ui/your-games.js `GAMES_TEXT`, `rowWords`, `gameLine`, word for word):
 /// `GET account/games` (backend/api/API.md "Your games"), newest first, 20 a page.
-public struct PlayedGame: Equatable, Sendable, Identifiable {
+public struct PlayedGame: Hashable, Sendable, Identifiable {
   public enum Kind: String, Sendable { case pitch, device, watched }
-  public struct Person: Equatable, Sendable {
+  public struct Person: Hashable, Sendable {
     public let name: String?
     public let king: String?
     public let tag: String?
@@ -27,7 +27,7 @@ public struct PlayedGame: Equatable, Sendable, Identifiable {
         bot: s("bot").flatMap { Backyard.levels.contains($0) ? $0 : nil }, gone: n["gone"]?.bool == true)
     }
   }
-  public struct Pitch: Equatable, Sendable {
+  public struct Pitch: Hashable, Sendable {
     public let tag: String?
     public let name: String?
     public let scene: String?

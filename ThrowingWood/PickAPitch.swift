@@ -23,6 +23,10 @@ enum HomePage: Hashable {
   case profile
   case settings
   case games
+  /// One game of Your games.
+  case game(PlayedGame)
+  /// Every pitch of yours (your profile's SEE ALL).
+  case yourPitches
   /// Everyone who played on a pitch (the card's SEE ALL).
   case played(PlayedHere)
 }
@@ -282,6 +286,8 @@ struct HomePageView: View {
       case .settings: SettingsPage(model: model)
       case .profile: ProfilePage(model: model)
       case .games: YourGamesPage(model: model)
+      case .game(let g): OneGamePage(model: model, game: g)
+      case .yourPitches: YourPitchesPage(model: model)
       case .pitch(let code): PitchCardSheet(model: model, code: code, page: true) { model.popPage() }
       case .tag(let tag): TagSheet(model: model, start: tag, page: true) { model.popPage() }
       case .played(let of): PlayedHerePage(model: model, of: of)

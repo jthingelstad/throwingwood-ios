@@ -11,7 +11,7 @@ import XCTest
     app.launchEnvironment["SOCIAL"] = "accounts,badges,pitches"
     app.launchEnvironment["REVIEW_ACCOUNT"] = "Pine Otter"
     app.launchEnvironment["BADGES_REVIEW"] = "1"
-    app.launchEnvironment["PITCH_CARD_REVIEW"] = "list"
+    app.launchEnvironment["PITCH_CARD_REVIEW"] = "many"
     for service in ["PITCH_DEV_PORT", "API_DEV_PORT", "REELS_DEV_PORT"] {
       app.launchEnvironment[service] = "1"
     }
@@ -19,20 +19,38 @@ import XCTest
     let chip = app.buttons["home-account"]
     XCTAssertTrue(chip.waitForExistence(timeout: 15), "the signed-in chip shows on home")
     chip.tap()
-    XCTAssertTrue(app.descendants(matching: .any)["account-card"].waitForExistence(timeout: 5), "the profile opens")
-    XCTAssertTrue(app.buttons["badges-all"].waitForExistence(timeout: 5), "the BADGES row shows ALL BADGES")
-    XCTAssertTrue(app.descendants(matching: .any)["account-levels"].exists, "the BADGES row says its levels")
-    XCTAssertTrue(app.descendants(matching: .any)["account-pitches"].exists, "the pitches played on most show")
+    let any = { (id: String) in app.descendants(matching: .any)[id] }
+    XCTAssertTrue(any("account-card").waitForExistence(timeout: 5), "the profile opens")
+    XCTAssertTrue(any("you-badges-all").waitForExistence(timeout: 5), "the badge shelf ends in ALL")
+    XCTAssertTrue(any("account-pitches").exists, "the pitches played on most show")
+    XCTAssertEqual(app.buttons.matching(identifier: "profile-pitch").count, 3, "three pitches, played on most")
     // the profile and Settings are two pages (web 3.0.8): nothing from Settings is here
-    XCTAssertTrue(app.staticTexts["profile-title"].exists, "the face pushes the profile page")
-    XCTAssertFalse(app.descendants(matching: .any)["settings-heading"].exists, "Settings is not on the profile")
-    // SIGN OUT EVERYWHERE asks first; STAY SIGNED IN goes back to the profile
-    let all = app.buttons["account-signout-all"]
-    for _ in 0..<6 where !all.isHittable { app.swipeUp() }
-    XCTAssertTrue(all.isHittable, "SIGN OUT EVERYWHERE is on the profile")
+    XCTAssertTrue(any("profile-page").exists, "the face pushes the profile page")
+    XCTAssertFalse(any("settings-heading").exists, "Settings is not on the profile")
+    // SEE ALL pushes Your pitches: three groups, ten made then SHOW 3 MORE
+    let all = app.buttons["profile-see-all"]
+    for _ in 0..<4 where !all.isHittable { app.swipeUp() }
     all.tap()
+    XCTAssertTrue(any("your-pitches").waitForExistence(timeout: 5), "SEE ALL opens Your pitches")
+    XCTAssertTrue(any("your-pitches-group-made").exists, "Made by you")
+    XCTAssertTrue(app.staticTexts["Fades in 9 days without a game"].exists || app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS 'Fades in 9 days'")).count > 0, "a made pitch near fading says so")
+    XCTAssertTrue(any("your-pitches-more-made").exists, "ten made, then SHOW n MORE")
+    any("your-pitches-more-made").tap()
+    XCTAssertFalse(any("your-pitches-more-made").exists, "SHOW MORE shows the rest")
+    for _ in 0..<6 where !any("your-pitches-group-following").exists { app.swipeUp() }
+    XCTAssertTrue(any("your-pitches-group-following").exists, "Following")
+    if let dir = ProcessInfo.processInfo.environment["TW_SHOTS_DIR"] {
+      try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/your-pitches.png"))
+    }
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    // SIGN OUT EVERYWHERE asks first; STAY SIGNED IN goes back to the profile
+    let everywhere = app.buttons["account-signout-all"]
+    for _ in 0..<8 where !everywhere.isHittable { app.swipeUp() }
+    XCTAssertTrue(everywhere.isHittable, "SIGN OUT EVERYWHERE is on the profile")
+    everywhere.tap()
     XCTAssertTrue(app.buttons["signout-all-no"].waitForExistence(timeout: 5), "it asks first")
     app.buttons["signout-all-no"].tap()
-    XCTAssertTrue(app.staticTexts["profile-title"].waitForExistence(timeout: 5), "STAY SIGNED IN keeps the profile")
+    XCTAssertTrue(any("profile-page").waitForExistence(timeout: 5), "STAY SIGNED IN keeps the profile")
   }
 }

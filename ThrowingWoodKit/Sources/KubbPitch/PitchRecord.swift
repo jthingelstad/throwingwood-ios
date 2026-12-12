@@ -40,6 +40,9 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
   /// `GET pitch/<code>` only: how many are on it now (players and watchers), nil with no
   /// live read.
   public var on: Int? = nil
+  /// `account/pitches` only: when it will fade (epoch ms); nil once it has, and for a
+  /// Quick Pitch.
+  public var fadesAt: Int? = nil
   public var id: String { code }
 
   public struct Maker: Equatable, Sendable {
@@ -73,7 +76,7 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
       code: code, name: name, scene: scene, mode: mode, open: open, quick: quick, listed: listed, pin: pin, mine: mine,
       pinCode: pinCode, point: point, made: made, last: last, faded: faded,
       games: games, regulars: regulars, played: played, followed: followed, plays: plays, players: players,
-      tag: tag, maker: maker, yourGames: yourGames, on: on)
+      tag: tag, maker: maker, yourGames: yourGames, on: on, fadesAt: fadesAt)
   }
 
   /// `needsCode` false: a card that may carry no code (a tag's answer for an Invite only
@@ -102,7 +105,8 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
         return Maker(name: name, king: m["king"]?.string, tag: Tags.read(m["tag"]?.string))
       },
       yourGames: node["you"]?["games"]?.int.map { max(0, $0) },
-      on: (node["on"]?.int ?? node["on"]?["players"]?.int.map { $0 + (node["on"]?["watchers"]?.int ?? 0) }).map { max(0, $0) })
+      on: (node["on"]?.int ?? node["on"]?["players"]?.int.map { $0 + (node["on"]?["watchers"]?.int ?? 0) }).map { max(0, $0) },
+      fadesAt: ms("fadesAt").flatMap { $0 > 0 ? $0 : nil })
   }
 }
 

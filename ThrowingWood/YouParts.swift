@@ -29,12 +29,21 @@ struct SectionHead: View {
 struct PersonRow: View {
   let name: String
   let king: String?
+  /// A face that is not a card's (a bot's, a guest's); else the card's `king`.
+  var face: PitchFace? = nil
   var line: String? = nil
   var note: String? = nil
   var chevron = false
   var body: some View {
     HStack(spacing: 12) {
-      AvatarPicture(king: king?.isEmpty == false ? king : "day", size: 40).accessibilityHidden(true)
+      Group {
+        if let face {
+          FacePicture(face: face, size: 40)
+        } else {
+          AvatarPicture(king: king?.isEmpty == false ? king : "day", size: 40)
+        }
+      }
+      .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 1) {
         Text(name).font(bodyFont(17, .bold)).foregroundStyle(Color.woodInk).lineLimit(1).minimumScaleFactor(0.7)
         if let line, !line.isEmpty { Text(line).font(bodyFont(14)).foregroundStyle(Color.woodMuted) }
@@ -60,6 +69,8 @@ struct YouPitchRow: View {
   let name: String?
   let tag: String?
   let line: String
+  /// The part of the line said in ink (Your pitches' "Fades in 9 days").
+  var fades: String? = nil
   var note: String? = nil
   var chevron = true
   var body: some View {
@@ -78,7 +89,7 @@ struct YouPitchRow: View {
           Spacer(minLength: 4)
           if let note { Text(note).font(bodyFont(14)).foregroundStyle(Color.woodMuted) }
         }
-        Text(line).font(bodyFont(14)).foregroundStyle(Color.woodMuted).fixedSize(horizontal: false, vertical: true)
+        lineText.font(bodyFont(14)).fixedSize(horizontal: false, vertical: true)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if chevron {
@@ -89,6 +100,14 @@ struct YouPitchRow: View {
     .frame(minHeight: TW.touch)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
+  }
+}
+
+extension YouPitchRow {
+  /// The line in muted grey, its `fades` part in bold ink.
+  fileprivate var lineText: Text {
+    guard let fades, let r = line.range(of: fades) else { return Text(line).foregroundStyle(Color.woodMuted) }
+    return Text("\(Text(String(line[..<r.lowerBound])).foregroundStyle(Color.woodMuted))\(Text(fades).bold().foregroundStyle(Color.woodInk))\(Text(String(line[r.upperBound...])).foregroundStyle(Color.woodMuted))")
   }
 }
 

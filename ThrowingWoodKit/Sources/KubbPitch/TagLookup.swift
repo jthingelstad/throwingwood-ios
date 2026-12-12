@@ -50,6 +50,12 @@ public struct TagGame: Equatable, Sendable {
     public let name: String?
     public let tag: String?
     public let bot: Bool
+    /// A bot's level ("beginner", "club", "pro").
+    public var level: String? = nil
+    /// A deleted account: shown by its tag, with no page to open.
+    public var gone = false
+    /// The games the session's account shared with them (signed in only).
+    public var withYou: Int? = nil
   }
   public let tag: String?
   public let n: Int?
@@ -96,7 +102,9 @@ public struct TagGame: Equatable, Sendable {
       return Seat(
         side: side == "A" || side == "B" ? side : nil,
         name: s["name"]?.string.flatMap { $0.isEmpty || $0.count > 80 ? nil : $0 },
-        tag: Tags.read(s["tag"]?.string), bot: s["bot"]?.bool == true)
+        tag: Tags.read(s["tag"]?.string), bot: s["bot"]?.bool == true,
+        level: s["level"]?.string.flatMap { Backyard.levels.contains($0) ? $0 : nil }, gone: s["gone"]?.bool == true,
+        withYou: s["withYou"]?.int.flatMap { $0 > 0 && $0 < 1_000_000 ? $0 : nil })
     }
     var pitch: (tag: String?, name: String?)?
     if let p = g["pitch"], p.kind == .object {

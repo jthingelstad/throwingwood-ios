@@ -577,12 +577,32 @@ extension Int {
     static var now: Int { Int(Date().timeIntervalSince1970 * 1000) }
     static func list() -> [PitchRecord]? {
       guard mode != nil else { return nil }
-      return [
+      let three = [
         fake("k7mpq2rstwxz", "Kelp Cove", "beach", .nearby, mine: true, pin: "4071", last: now - 3_600_000, plays: 9)
           .faded(mode == "faded"),
         fake("b4cdf6ghjk2m", "Frosty Lantern", "snow", .open, last: now - day, plays: 4, followed: true),
         fake("x9rtv3wqpm7n", "Salty Moss", "day", .invite, last: now - 9 * day, plays: 1, followed: true),
       ]
+      return mode == "many" ? three + many : three
+    }
+    /// `many`: a host's long list (the YourPitches board): twelve more made (one fading in
+    /// 9 days, one with no games), five more played on and two only followed.
+    static var many: [PitchRecord] {
+      let scenes = ["night", "court", "mars", "neon", "snow", "beach", "day"]
+      let words = ["Lake Night", "Red Dust", "Grid Garden", "Ink Yard", "Gym Night", "Saturday Six", "Quiet Elm",
+        "Bold Rook", "Sunny Alder", "Calm Heron", "Mighty Maple", "Quick Fern", "Jolly Pine", "Brave Birch",
+        "Pine Otter", "Lucky Wren", "Tall Reed", "Ember Hill", "Glow Pond"]
+      return words.enumerated().map { n, name in
+        // a code of the code alphabet alone (no i, l, o, 0 or 1)
+        let code = String(("q" + name.lowercased().filter { "abcdefghjkmnpqrstuvwxyz".contains($0) } + "2345678923456").prefix(12))
+        let scene = scenes[n % scenes.count]
+        if n < 12 {
+          var r = fake(code, name, scene, n % 3 == 0 ? .open : .invite, mine: true, last: now - (n + 2) * day, plays: n)
+          if n == 1 { r.fadesAt = now + 9 * day - 3_600_000 }
+          return r
+        }
+        return fake(code, name, scene, .open, last: now - (n - 10) * day, plays: n < 17 ? n - 10 : 0, followed: n >= 17)
+      }
     }
     static func record(_ code: String) -> PitchRecord? {
       list()?.first { $0.code == code }
@@ -611,7 +631,7 @@ extension Int {
     static func follows(_ code: String) -> Bool? { record(code)?.followed }
     /// The card the review opens at once: the owner's, or someone else's for `theirs`.
     static var opened: String? {
-      guard let mode, mode != "list", let list = list() else { return nil }
+      guard let mode, mode != "list", mode != "many", let list = list() else { return nil }
       return list[mode == "theirs" ? 1 : 0].code
     }
     static func fake(
@@ -624,7 +644,7 @@ extension Int {
             ("code", .string(code)), ("name", .string(name)), ("scene", .string(scene)), ("mode", .string(mode.rawValue)),
             ("mine", .bool(mine)), ("pin", .bool(pin != nil)), ("pinCode", pin.map(JS.string) ?? .null),
             ("last", .int(last)), ("games", .int(plays * 3)), ("plays", .int(plays)),
-            ("played", .bool(true)), ("followed", .bool(followed)), ("regulars", .int(3)),
+            ("played", .bool(plays > 0)), ("followed", .bool(followed)), ("regulars", .int(3)),
             ("made", .int(now - 40 * day)), ("on", .int(mine ? 2 : 0)),
             ("you", .object([("games", .int(plays))])),
             (
@@ -648,29 +668,10 @@ extension Int {
   }
 #endif
 
-/// PITCHES YOU PLAY ON MOST (3.0; the web's account.js `topPlayed`): on your own profile,
-/// your top three pitches by your games there (`plays` on account/pitches), while pitches
-/// are on. None played on: no row. `AccountRows` loads `top` (`PlayedMostRow.load`).
-struct PlayedMostRow: View {
-  let top: [PitchRecord]
-  var body: some View {
-    if !top.isEmpty {
-      VStack(alignment: .leading, spacing: 0) {
-        Text(YourPitchesWords.mostYours).labelStyle().padding(.bottom, 4)
-        ForEach(Array(top.enumerated()), id: \.element.code) { n, p in
-          HStack {
-            Text(p.title ?? YourPitchesWords.aPitch).font(bodyFont(16, .bold))
-            Spacer(minLength: 4)
-            Text(YourPitchesWords.games(p.plays)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
-          }
-          .accessibilityElement(children: .combine)
-          .hairlineRow(last: n == top.count - 1)
-        }
-      }
-      .accessibilityIdentifier("account-pitches")
-    }
-  }
-
+/// Your pitches from `account/pitches` (made, played on, followed; the web's you.js),
+/// loaded by your profile and Your pitches: none while pitches are off or signed out, and
+/// none on a failure.
+enum AccountPitches {
   /// What the load depends on: the account, and whether pitches are on.
   struct Load: Equatable {
     let account: String?
@@ -681,13 +682,11 @@ struct PlayedMostRow: View {
     }
   }
 
-  /// Your top three pitches; none while pitches are off or signed out, and none on a
-  /// failure (the row is only ever extra).
   @MainActor static func load(_ model: GameModel) async -> [PitchRecord] {
     guard model.socialOn(.pitches), model.account.account != nil else { return [] }
     #if targetEnvironment(simulator)
-      if let review = PitchCardReview.list() { return YourPitchesWords.topPlayed(review) }
+      if let review = PitchCardReview.list() { return review }
     #endif
-    return YourPitchesWords.topPlayed((try? await model.account.api.accountPitches()) ?? [])
+    return (try? await model.account.api.accountPitches()) ?? []
   }
 }

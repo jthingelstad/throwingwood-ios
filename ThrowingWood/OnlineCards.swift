@@ -23,7 +23,9 @@ extension GameModel {
     func beginReview(_ mode: String) {
       switch mode {
       case "entry", "opengames": screen = .onlineEntry
-      case "games": screen = .onlineGames
+      case "games":
+        screen = .home
+        homePath = [.games]
       case "join": screen = .join
       // the making card (3.0): a guest's Quick Pitch, or a lasting pitch's (with
       // REVIEW_ACCOUNT), the second with Open, nearby and a PIN typed
@@ -90,8 +92,6 @@ struct OnlineCards: View {
       case .onlineEntry where model.update.blocksOnline:
         // older than the oldest that plays online (versions.json): one card, why and UPDATE
         UpdateOnlineRows()
-      case .onlineGames:
-        YourGamesSection(model: model)
       case .join:
         JoinCodeRows(model: model)
       case .invalidLink: connection(.notFound)
@@ -120,9 +120,7 @@ struct OnlineCards: View {
       // Join with a code has its own CANCEL, as the board draws it
       if model.screen != .join { QuietButton("HOME", action: model.home) }
     } trailing: {
-      if model.screen == .onlineGames {
-        Button("BACK") { model.screen = .onlineEntry }.buttonStyle(WoodButton())
-      } else if model.screen == .onlineEntry, model.update.blocksOnline {
+      if model.screen == .onlineEntry, model.update.blocksOnline {
         UpdateButton(model: model, accent: true)
       } else if model.screen == .pitch, let online = model.online, online.stage == .lobby,
         VersionWords.asksToUpdate(online.engineLine)

@@ -417,21 +417,6 @@ struct SettingsPage: View {
   }
 }
 
-/// Your profile from the face on Pick a pitch (web 3.0.8): the account's rows alone, a
-/// pushed page. Signing out or deleting closes it.
-struct ProfilePage: View {
-  @Bindable var model: GameModel
-  @State private var busy = false
-  var body: some View {
-    PageScroll(title: SettingsWords.profileTitle, id: "profile-title") {
-      AccountRows(model: model, busy: $busy).disabled(busy)
-    }
-    .onChange(of: model.account.signedIn) { _, now in
-      if !now, model.homePath.last == .profile { model.popPage() }
-    }
-  }
-}
-
 /// A page pushed over Pick a pitch: its title under the system's back, the rows in one
 /// scroll view on the list's paper, as wide as the list.
 struct PageScroll<Content: View>: View {
