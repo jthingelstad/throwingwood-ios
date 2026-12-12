@@ -322,6 +322,10 @@ public enum AccountCookie {
     } catch {
       throw PitchError("closed")
     }
+    // Requests outlive screens and sometimes the entire sign-in. A previous
+    // account's reply must never touch the current cookie or reach the caller.
+    guard request.value(forHTTPHeaderField: "Cookie") == sessionCookie else { throw CancellationError() }
+    try Task.checkCancellation()
     let http = response as? HTTPURLResponse
     let status = http?.statusCode ?? 200
     switch AccountCookie.change(http?.value(forHTTPHeaderField: "Set-Cookie")) {
@@ -430,7 +434,8 @@ public enum AccountCookie {
   /// `POST account/signout`: this device, or with `everywhere` every session. The kept
   /// session goes whatever the api answers.
   public func signOut(everywhere: Bool = false) async throws {
-    defer { session.clear() }
+    let original = sessionCookie
+    defer { if sessionCookie == original { session.clear() } }
     try await call(
       request("account/signout", method: "POST", body: .object(everywhere ? [("everywhere", .bool(true))] : [])))
   }
@@ -442,8 +447,9 @@ public enum AccountCookie {
 
   /// `DELETE account`: the account and everything kept with it.
   public func remove() async throws {
+    let original = sessionCookie
     try await call(request("account", method: "DELETE"))
-    session.clear()
+    if sessionCookie == original { session.clear() }
   }
 
   /// `POST account/card-token`: the card signed for the pitch server, good for an hour.

@@ -210,6 +210,57 @@ let cardedJSON =
     #expect(session.kept == nil)
   }
 
+  @Test(arguments: [200, 401]) func anOldReplyCannotReplaceOrClearANewAccount(_ status: Int) async throws {
+    let fake = FakeAccountAPI()
+    fake.answers["GET /api/account"] = status == 200
+      ? .init(body: cardedJSON)
+      : .init(status: 401, body: #"{"error":"signed-out"}"#, cookie: "tw_session=; Max-Age=0")
+    let session = MemoryAccountSession()
+    session.save(name: "tw_session", value: "AAAAAAAAAAAAAAAA.first")
+    let gate = ReplyGate()
+    let api = AccountAPI(base: base, appVersion: "3.0.0", session: session) { request in
+      if request.url?.path == "/api/account" { await gate.pause() }
+      return try await fake.fetch(request)
+    }
+    let store = AccountStore(api: api)
+    let pending = Task { await store.refresh() }
+    try await eventually { gate.release != nil }
+    let next = try JSONNode.parse(accountJSON.replacingOccurrences(of: "AAAAAAAAAAAAAAAA", with: "BBBBBBBBBBBBBBBB"))
+    session.save(name: "tw_session", value: "BBBBBBBBBBBBBBBB.second")
+    store.signedIn(try #require(Account.read(next["account"])))
+    gate.release?.resume()
+    await pending.value
+    #expect(session.kept?.value == "BBBBBBBBBBBBBBBB.second")
+    #expect(store.account?.id == "BBBBBBBBBBBBBBBB")
+    #expect(!store.endedElsewhere && !store.unreachable)
+  }
+
+  @Test func aLateSignOutCannotClearANewSignIn() async throws {
+    let fake = FakeAccountAPI()
+    fake.answers["POST /api/account/signout"] = .init(status: 204, cookie: "tw_session=; Max-Age=0")
+    let session = MemoryAccountSession()
+    session.save(name: "tw_session", value: "AAAAAAAAAAAAAAAA.first")
+    let gate = ReplyGate()
+    let api = AccountAPI(base: base, appVersion: "3.0.0", session: session) { request in
+      if request.url?.path == "/api/account/signout" { await gate.pause() }
+      return try await fake.fetch(request)
+    }
+    let store = AccountStore(api: api)
+    let pending = Task { try? await store.signOut() }
+    try await eventually { gate.release != nil }
+    session.save(name: "tw_session", value: "AAAAAAAAAAAAAAAA.second")
+    store.signedIn(try #require(Account.read(JSONNode.parse(accountJSON)["account"])))
+    gate.release?.resume()
+    _ = await pending.value
+    #expect(session.kept?.value == "AAAAAAAAAAAAAAAA.second")
+    #expect(store.signedIn)
+  }
+
+  @MainActor private final class ReplyGate {
+    var release: CheckedContinuation<Void, Never>?
+    func pause() async { await withCheckedContinuation { release = $0 } }
+  }
+
   @Test func theStoreRunsItsHooksAroundSignOut() async throws {
     let fake = FakeAccountAPI()
     fake.answers["GET /api/account"] = .init(body: cardedJSON)

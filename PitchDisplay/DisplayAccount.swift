@@ -63,6 +63,7 @@ import SwiftUI
   /// SIGN OUT: this TV only; the session goes whatever the api says.
   func signOut() async {
     try? await api.signOut()
+    guard !api.holdsSession else { return }
     account = nil
     pitches = []
   }
@@ -73,6 +74,8 @@ import SwiftUI
     do {
       pitches = try await api.accountPitches().filter { $0.mine && $0.faded == nil && !$0.quick }
       pitchesState = .shown
+    } catch is CancellationError {
+      return
     } catch {
       if !api.holdsSession { account = nil }
       pitchesState = .failed
