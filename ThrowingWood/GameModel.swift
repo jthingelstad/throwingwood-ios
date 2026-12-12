@@ -100,7 +100,9 @@ import UIKit
   var homePath: [HomePage] = []
   /// Pick a pitch's list, kept while the app runs so going back finds it as it was.
   @ObservationIgnored lazy var pickList: PickList = {
-    let list = PickList(api: { [weak self] in self?.account.api })
+    let list = PickList(
+      api: { [weak self] in self?.account.api }, online: { NetworkPath.shared.reachable },
+      locate: { try await DeviceLocation.shared.locate() })
     #if targetEnvironment(simulator)
       list.review = PickReview.page
     #endif
