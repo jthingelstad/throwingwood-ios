@@ -96,6 +96,17 @@ import UIKit
   /// The device's sign-in (Account.swift; 2.1), shown only while `social.accounts` is on.
   let account = AccountStore(
     api: AccountAPI(base: PitchConfiguration.api, appVersion: GameModel.version, session: KeychainAccountSession.shared))
+  /// The pages pushed over Pick a pitch (3.0 polish; PickAPitch.swift): the pitch card,
+  /// a tag's page, the profile, Settings and Your games, NavigationStack pushes.
+  var homePath: [HomePage] = []
+  /// Pick a pitch's list, kept while the app runs so going back finds it as it was.
+  @ObservationIgnored lazy var pickList: PickList = {
+    let list = PickList(api: { [weak self] in self?.account.api })
+    #if targetEnvironment(simulator)
+      list.review = PickReview.page
+    #endif
+    return list
+  }()
   /// The account card over the screen, nil for none (AccountLayer).
   var accountSheet: AccountSheet?
   /// SIGN OUT EVERYWHERE that failed after this device was signed out: said under SIGN
@@ -125,10 +136,9 @@ import UIKit
         badgeMoment = nil
         winnerHold = nil
       }
-      if screen == .onlineEntry, oldValue != .onlineEntry { checkForUpdate() }
+      if screen == .home || screen == .onlineEntry, oldValue != .home && oldValue != .onlineEntry { checkForUpdate() }
       feedback.onPitch = screen.usesFeedback
       syncNeighbours()
-      syncHome()
       countScreen()
     }
   }
@@ -143,43 +153,6 @@ import UIKit
   /// app is in the background (the board's frames stop, so their clock does), never
   /// started under Reduce Motion.
   @ObservationIgnored let neighbours = TournamentNeighbours()
-  /// The app is in the background (the home match holds still). The Tournament's
-  /// neighbours stay open and hold where they are, as the web's do in a hidden tab: they
-  /// move only on the board's frames, which stop in the background (the phone may lock
-  /// during a match), so they go on from the same moment on return.
-  @ObservationIgnored var inBackground = false {
-    didSet { syncHome() }
-  }
-  /// The match behind home (HomeMatch, Home.swift): its own engine on its own queue,
-  /// playing while home shows, still while the app is in the background on home, let go
-  /// on leaving home, never started under Reduce Motion (the still pitch instead).
-  @ObservationIgnored let homeMatch = HomeMatch(appVersion: GameModel.version, seed: GameModel.homeSeed)
-  /// The home match is wanted on the screen now (its view is there only then).
-  private(set) var homeMoving = false
-  /// Asks the home match for what the screen shows now: on every change of screen, of
-  /// the app's phase and of Reduce Motion.
-  /// The window is at least 1100 by 600 (`WideColumns`): Play online and your online
-  /// games are the home's own right card, so the home's match plays behind them too.
-  var homeSpread = false {
-    didSet { if homeSpread != oldValue { syncHome() } }
-  }
-  /// The home is what the screen shows: home itself, or Play online on the wide home.
-  var showsHome: Bool {
-    screen == .home || (homeSpread && (screen == .onlineEntry || screen == .onlineGames))
-  }
-  func syncHome() {
-    let state = HomeMatch.state(
-      home: showsHome && offline != nil, background: inBackground,
-      reduced: UIAccessibility.isReduceMotionEnabled)
-    homeMatch.want(state)
-    if homeMoving != (state != .off) { homeMoving = state != .off }
-  }
-  private static var homeSeed: Int? {
-    #if targetEnvironment(simulator)
-      if ProcessInfo.processInfo.environment["MATCH_REVIEW"] == "home" { return HomeReview.seed }
-    #endif
-    return nil
-  }
   /// The screens a match, practice or watched match stays open under (its menu, its sheet,
   /// how to throw, settings from inside it, a throw report).
   private var inMatch: Bool {
@@ -327,8 +300,12 @@ import UIKit
   var settingsReturn = Screen.home
   /// Settings opened from home (the web's /settings/ page), not over a match: in a window
   /// at least 1100 by 600 it is the profile page in two columns (SettingsCard).
-  var settingsIsPage: Bool { [.home, .onlineEntry, .onlineGames].contains(settingsReturn) }
   func openSettings() {
+    // from Pick a pitch, a page pushed over the list (web 3.0.9); over a match, the card
+    if screen == .home || screen == .onlineEntry {
+      if homePath.last != .settings { push(.settings) }
+      return
+    }
     settingsReturn = screen
     screen = .settings
   }
@@ -559,7 +536,7 @@ import UIKit
   /// the player told in one sentence (a match in progress "can no longer be continued", a
   /// finished one "replayed": `VersionWords.oldKept`); the caller starts afresh. True when
   /// restored.
-  private func resumeKept(_ snapshot: String, on pitch: PitchSession) throws -> Bool {
+  func resumeKept(_ snapshot: String, on pitch: PitchSession) throws -> Bool {
     do {
       // the device's own match: the plain restore (typed names from before generated
       // names stay, seen only by this device's player; a share checks the whole match)
@@ -750,10 +727,10 @@ import UIKit
     joinReturn = screen == .join ? joinReturn : screen
     screen = .join
   }
-  var joinReturn = Screen.onlineEntry
+  var joinReturn = Screen.home
   /// The making card's choices while it is open, and the screen CANCEL goes back to.
   var making: MakingState?
-  var makingReturn = Screen.onlineEntry
+  var makingReturn = Screen.home
   /// The pitch the welcome is shown for, until JOIN THE GAME (WelcomeCard).
   var welcomeCode: String?
   /// A device that has never thrown (the web's `firstVisit`: no throw of its own kept).
@@ -839,7 +816,7 @@ import UIKit
     guard let d = display else { return }
     display = nil
     d.close()
-    screen = .onlineEntry
+    screen = .home
     refresh()
   }
 

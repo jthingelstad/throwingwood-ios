@@ -90,8 +90,6 @@ struct OnlineCards: View {
       case .onlineEntry where model.update.blocksOnline:
         // older than the oldest that plays online (versions.json): one card, why and UPDATE
         UpdateOnlineRows()
-      case .onlineEntry:
-        OnlineEntryRows(model: model)
       case .onlineGames:
         YourGamesSection(model: model)
       case .join:
@@ -232,50 +230,6 @@ struct OnlineCards: View {
       Text("Connecting").cardTitle()
       Text("Joining the pitch…")
     }
-  }
-}
-
-/// The lobby (the 1.0 design: the one-line name row; every two to four way option a
-/// segmented bar, five or more a plain button that opens its list). START is the host's,
-/// go, in the card's pinned button row (`LobbyStart`).
-/// Play online's rows: START A PITCH, JOIN WITH A CODE, the pitch display, YOUR ONLINE
-/// GAMES and Playing now. Its own card, and on a wide home (a window at least 1100 by 600)
-/// the right of the two cards at the foot (HomeOnline).
-struct OnlineEntryRows: View {
-  let model: GameModel
-  /// The tag Find by tag opened (3.0).
-  @State private var finding: TagOpen?
-  var body: some View {
-    Text("Play online").cardTitle()
-    Button("START A PITCH") { model.startPitch() }.buttonStyle(
-      WoodButton(accent: true))
-    // Join with a code (2.1.2, the Arriving board), under START A PITCH
-    Button(JoinWords.open) { model.openJoinCode() }.buttonStyle(WoodButton())
-    if model.offersDisplay {
-      // the Apple TV's pitch display on a spare iPad (docs/ONLINE.md "An iPad as the pitch display")
-      Button("PITCH DISPLAY") { model.openDisplay() }.buttonStyle(WoodButton())
-        .accessibilityHint(DisplayWords.offer)
-      Text(DisplayWords.offer).fixedSize(horizontal: false, vertical: true)
-    }
-    // Find by tag (3.0; the web's home card, under Join with a code), while accounts are on
-    if model.account.isOn {
-      FindTagForm { finding = TagOpen(tag: $0) }
-        .sheet(item: $finding) { f in
-          TagSheet(model: model, start: f.tag) { finding = nil }
-        }
-        .onAppear {
-          #if targetEnvironment(simulator)
-            // the review pictures' tag page (TAG_REVIEW game or nothing; TagSheet's TagReview)
-            if ProcessInfo.processInfo.environment["TAG_REVIEW"] != nil { finding = TagOpen(tag: "#G4MEZ7WX") }
-          #endif
-        }
-    }
-    // Your online games (YourGamesCard.swift), kept on this device
-    Button(OnlineGameWords.button) { model.screen = .onlineGames }.buttonStyle(WoodButton())
-    // Playing now (2.1: the house pitches, Join, Watch; the older Open games list from a
-    // server without them), unless versions.json's `openGames` switch is off (a link or
-    // code still joins and watches)
-    if model.isOn(.openGames) { PlayingNowSection(model: model) }
   }
 }
 

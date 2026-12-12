@@ -612,7 +612,7 @@ import UIKit
         let ready =
           switch mode {
           // the match behind home signals its own picture (HomeBackdropView)
-          case "home": model.screen == .home && !model.homeMoving
+          case "home": model.screen == .home
           case "options": model.screen == .options
           case "settings", "matchsettings": model.screen == .settings
           case "practicemenu": model.screen == .practiceMenu

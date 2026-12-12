@@ -280,10 +280,17 @@ struct NameWordSheet: View {
 /// The Settings card's words (the web's SETTINGS_TEXT).
 enum SettingsWords {
   static let title = "Settings"
-  /// Signed in, Settings is a section of the profile (the web's profileTitle).
+  /// Your profile's page title (web 3.0.8: a page of its own, from the face).
   static let profileTitle = "Your profile"
-  static let section = "Settings"
-  static let kept = "Kept on this device. The match options are on each match's card."
+  static let kept = "Kept on this device. Game options are in each game's lobby."
+  /// The device's rows' heading (web 3.0.8, the Settings board).
+  static let device = "This device"
+  /// A guest's generated name (the Settings board; the web's guestNameRow).
+  static let nameForNow = "Your name for now"
+  static let shuffle = "SHUFFLE"
+  static let nameNote = "A name we picked for you. Players see it on the pitch."
+  /// Under the Throw row (the web's THROW_NOTE).
+  static let throwNote = "Easy has wider bars on the meter. Hard has narrow ones."
 }
 
 /// The words of the You row (the web's SETTINGS_TEXT).
@@ -368,120 +375,185 @@ struct YouName: View {
 /// rows went with the timed throw, the one throw (the owner, 2026-12-03).
 /// App icon follows them: the home screen's icon, a tile per scene's king (the owner's
 /// direction, 2026-11-22).
+/// Settings over a match or a menu (the card): the device's rows alone. From Pick a pitch
+/// it is a page of its own (SettingsPage). Your profile is apart from it (web 3.0.8: "your
+/// profile and the game settings should be two diff things"), on its own page.
 struct SettingsCard: View {
   @Bindable var model: GameModel
-  @State private var icon = AppIconChoice()
-  /// The account's rows are busy (the page's right column).
-  @State private var busy = false
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.screenGeometry) private var screen
   var body: some View {
-    if screen.columns, model.account.isOn, model.settingsIsPage {
-      page
-    } else {
-      card
-    }
-  }
-
-  /// Signed in (Jamie, 2026-12-10: "settings probably should just be a section inside of
-  /// your profile"; the web's settingsCard): the card is "Your profile", the account's rows
-  /// first, then a "Settings" heading over the device's rows, with no name row. Signed
-  /// out: "Settings", the device's rows with the guest's name, then the account's rows
-  /// (SIGN IN) under a rule.
-  private var profiled: Bool { model.account.isOn && model.account.signedIn }
-  private var title: String { profiled ? SettingsWords.profileTitle : SettingsWords.title }
-
-  private var card: some View {
     let footInRows = FootInRows.at(type, wide: screen.wide)
-    return CardScreen(width: 420) {
+    CardScreen(width: 420) {
       VStack(alignment: .leading, spacing: 10) {
-        Text(title).cardTitle().accessibilityIdentifier("settings-title")
-        if profiled {
-          AccountRows(model: model, busy: $busy).disabled(busy)
-          Rule().padding(.top, 4)
-          section
-          deviceRows()
-        } else {
-          deviceRows()
-          if model.account.isOn {
-            Rule().padding(.top, 4)
-            AccountRows(model: model, busy: $busy).disabled(busy)
-          }
-        }
+        Text(SettingsWords.title).cardTitle().accessibilityIdentifier("settings-title")
+        DeviceRows(model: model)
         if footInRows, let label = model.pitch?.versionLabel { VersionFooter(label: label) }
       }
     } buttons: {
-      footer(versionInRow: !footInRows)
+      ButtonRow {
+        if !footInRows, let label = model.pitch?.versionLabel { VersionFooter(label: label) }
+      } trailing: {
+        Button {
+          model.screen = model.settingsReturn
+        } label: {
+          Text("DONE").frame(minWidth: 96)
+        }
+        .buttonStyle(WoodButton(accent: true))
+      }
     }
   }
+}
 
-  /// Settings from home in a window at least 1100 by 600, with accounts on (2.1.2, the
-  /// Desktop board's profile page; the web's `.settings-cols`): a guest's device rows at
-  /// the left and the account at the right; signed in, the profile at the left and its
-  /// Settings at the right. DONE at the foot. Over a match it stays the card, as the web's
-  /// does.
-  private var page: some View {
-    ColumnsCard(split: .settings, title: title) {
-      if profiled {
-        AccountRows(model: model, busy: $busy).disabled(busy)
-      } else {
-        deviceRows()
-      }
-    } side: {
-      if profiled {
-        section
-        deviceRows()
-      } else {
-        Text(AccountText.section).font(displayFont(26, relativeTo: .title2)).foregroundStyle(Color.woodInk)
-          .accessibilityAddTraits(.isHeader)
-        AccountRows(model: model, busy: $busy).disabled(busy)
-      }
-    } buttons: {
-      footer(versionInRow: true)
+/// Settings from Pick a pitch's gear, for every player (web 3.0.8): a pushed page of the
+/// device's rows, back to the list.
+struct SettingsPage: View {
+  @Bindable var model: GameModel
+  var body: some View {
+    PageScroll(title: SettingsWords.title, id: "settings-title") {
+      DeviceRows(model: model)
+      if let label = model.pitch?.versionLabel { VersionFooter(label: label).padding(.top, 8) }
     }
   }
+}
 
-  /// The "Settings" heading inside the profile.
-  private var section: some View {
-    Text(SettingsWords.section).font(displayFont(26, relativeTo: .title2)).foregroundStyle(Color.woodInk)
+/// Your profile from the face on Pick a pitch (web 3.0.8): the account's rows alone, a
+/// pushed page. Signing out or deleting closes it.
+struct ProfilePage: View {
+  @Bindable var model: GameModel
+  @State private var busy = false
+  var body: some View {
+    PageScroll(title: SettingsWords.profileTitle, id: "profile-title") {
+      AccountRows(model: model, busy: $busy).disabled(busy)
+    }
+    .onChange(of: model.account.signedIn) { _, now in
+      if !now, model.homePath.last == .profile { model.popPage() }
+    }
+  }
+}
+
+/// A page pushed over Pick a pitch: its title under the system's back, the rows in one
+/// scroll view on the list's paper, as wide as the list.
+struct PageScroll<Content: View>: View {
+  let title: String
+  var id: String
+  @ViewBuilder var content: Content
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 10) {
+        Text(title).cardTitle().accessibilityIdentifier(id)
+        content
+      }
+      .padding(.horizontal, PickLayout.side)
+      .padding(.vertical, 12)
+      .frame(maxWidth: PickLayout.width, alignment: .leading)
+      .frame(maxWidth: .infinity)
+    }
+    .background(Color.woodPaper.ignoresSafeArea())
+  }
+}
+
+/// Settings' rows (web 3.0.8, the Settings board; the web's settingsCard): the muted line,
+/// a guest's "Your name for now" with SHUFFLE (signed in, the name is the profile's), then
+/// "This device": Sound, Haptics, Hollers, Throw and the app icon.
+struct DeviceRows: View {
+  @Bindable var model: GameModel
+  @State private var icon = AppIconChoice()
+  @State private var icons = false
+  var body: some View {
+    Text(SettingsWords.kept).helperText().accessibilityIdentifier("settings-kept")
+    if model.profileName == nil {
+      GuestNameRow(model: model)
+      Rule().padding(.top, 4)
+    }
+    Text(SettingsWords.device).font(displayFont(24, relativeTo: .title2)).foregroundStyle(Color.woodInk)
       .accessibilityAddTraits(.isHeader).accessibilityIdentifier("settings-heading")
-  }
-
-  /// The device's own rows: the muted line, a guest's name, Sound, Haptics, Hollers and
-  /// the app icon.
-  @ViewBuilder private func deviceRows() -> some View {
-    // the web's one muted line (its src/ui/settings.js)
-    Text(SettingsWords.kept).helperText()
-    if model.profileName == nil, let picker = model.namePicker {
-      // the name picker as it is (2.1.2, the Names board; the web's settings-name-row),
-      // for a guest only: signed in with a profile, the name is the profile's (#395)
-      Text("Your name").labelStyle().accessibilityHidden(true)
-      NamePickerView(picker: picker, size: 30)
-    }
-    Rule().padding(.top, 4)
+      .padding(.top, 4)
     FeedbackSettings(feedback: model.feedback)
     // Hollers on a shared pitch (the Hollers board; the web's settings.js): off, none
     // sent or shown on this device
     FormRow(HollerWords.setting) { full in
       Segmented(onOff: HollerWords.setting, value: $model.hollers, full: full)
     }
+    // the throw a person starts each game with (the web's Throw row); a lobby changes it
+    // for one game
+    ThrowRow(model: model)
+    Text(SettingsWords.throwNote).helperText()
     if icon.available {
-      Rule()
-      AppIconSettings(choice: icon)
+      // one row, the picker in a short sheet (the Settings board)
+      FormRow("App icon") { _ in
+        Button {
+          icons = true
+        } label: {
+          HStack(spacing: 6) {
+            Text(SceneID.entry(icon.icon.scene).name.uppercased())
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+          }
+          .frame(minWidth: 120)
+        }
+        .buttonStyle(WoodButton(side: 10))
+        .accessibilityLabel("App icon, \(SceneID.entry(icon.icon.scene).name)")
+        .accessibilityIdentifier("settings-icon")
+      }
+      .sheet(isPresented: $icons) {
+        VStack(alignment: .leading, spacing: 12) {
+          AppIconSettings(choice: icon)
+          HStack {
+            Spacer()
+            QuietButton("DONE") { icons = false }
+          }
+        }
+        .padding(20)
+        .presentationDetents([.medium])
+        .presentationBackground(Color.woodPaper)
+      }
     }
   }
+}
 
-  private func footer(versionInRow: Bool) -> some View {
-    ButtonRow {
-      if versionInRow, let label = model.pitch?.versionLabel { VersionFooter(label: label) }
-    } trailing: {
-      Button {
-        model.screen = model.settingsReturn
-      } label: {
-        Text("DONE").frame(minWidth: 96)
+/// A guest's name on Settings (the Settings board; the web's guestNameRow): the guest
+/// face, the name and SHUFFLE, which spins a new one from the engine's words.
+struct GuestNameRow: View {
+  @Bindable var model: GameModel
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(SettingsWords.nameForNow).font(bodyFont(15, .semibold, relativeTo: .subheadline))
+        .foregroundStyle(Color.woodMuted)
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 10) {
+          face
+          name
+          Spacer(minLength: 8)
+          shuffle.fixedSize()
+        }
+        VStack(alignment: .leading, spacing: 8) {
+          HStack(spacing: 10) {
+            face
+            name
+          }
+          shuffle
+        }
       }
-      .buttonStyle(WoodButton(accent: true))
+      Text(SettingsWords.nameNote).helperText()
     }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("settings-name-row")
+  }
+  private var face: some View { AvatarPicture(king: nil, size: 40).accessibilityHidden(true) }
+  private var name: some View {
+    Text(model.name).font(displayFont(26, relativeTo: .title2)).foregroundStyle(Color.woodInk)
+      .fixedSize(horizontal: false, vertical: true)
+      .accessibilityIdentifier("settings-name-text")
+  }
+  private var shuffle: some View {
+    Button(SettingsWords.shuffle) {
+      if let names = model.offline?.names, let next = (try? names.roll(.player))?.text, !next.isEmpty {
+        model.name = next
+      }
+    }
+    .buttonStyle(WoodButton(side: 10))
+    .accessibilityLabel("Shuffle your name")
+    .accessibilityIdentifier("settings-name-shuffle")
   }
 }
 

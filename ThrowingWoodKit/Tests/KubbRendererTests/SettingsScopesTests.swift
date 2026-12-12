@@ -46,12 +46,18 @@ import Testing
       #expect(!text.contains("$model.name"), "\(name) binds the name")
       #expect(!text.contains("model.nameRow"), "\(name) makes the device's name row outside Settings.swift")
     }
-    let settings = try body("Settings.swift", "SettingsCard")
-    // the name picker as it is (2.1.2, the Names board), a guest's only (3.0: signed in,
-    // the profile names the player); the set-up screens show the name plain with SETTINGS
-    for c in controls + ["NamePickerView(picker: picker", "model.namePicker", "model.profileName == nil"] {
+    // Settings' rows (web 3.0.8, the Settings board): a guest's "Your name for now" with
+    // SHUFFLE (signed in, the profile names the player), then "This device"
+    let settings = try body("Settings.swift", "DeviceRows")
+    for c in controls + ["GuestNameRow(model: model)", "model.profileName == nil", "ThrowRow(model: model)"] {
       #expect(settings.contains(c), "Settings has \(c)")
     }
+    // the card over a match and the page from Pick a pitch draw the same rows
+    #expect(try body("Settings.swift", "SettingsCard").contains("DeviceRows(model: model)"))
+    #expect(try body("Settings.swift", "SettingsPage").contains("DeviceRows(model: model)"))
+    // Your profile is a page of its own, with nothing from Settings on it (web 3.0.8)
+    let profile = try body("Settings.swift", "ProfilePage")
+    #expect(profile.contains("AccountRows(") && !profile.contains("DeviceRows("))
     let line = try body("Settings.swift", "PlayerLine")
     #expect(!line.contains("NameRowView(") && line.contains("model.openSettings") && line.contains("model.profileName"))
     for name in files where name != "Settings.swift" {
@@ -88,7 +94,7 @@ import Testing
       fields.sorted()
         == [
           #""""#, "AccountText.cityPrompt", "AccountText.code", "AccountText.email", "JoinWords.label",
-          "PinWords.none", "PinWords.none", "PlaceWords.townPrompt", "PlaceWords.townPrompt",
+          "PickWords.field", "PinWords.none", "PinWords.none", "PlaceWords.townPrompt", "PlaceWords.townPrompt",
           "TagWords.findPlaceholder", "TypedWords.placeholder(model.kind)",
         ])
     #expect(try file("ThrowReport.swift").contains(#"TextField("", text: $value"#))
@@ -97,21 +103,12 @@ import Testing
   /// Settings is reached from home and from inside a match: the match and pitch
   /// menus and the practice menu.
   @Test func settingsIsReachedFromHomeAndEveryMatch() throws {
-    // home: the settings gear in the masthead's top right corner (Home.swift), off the way
-    // to play, and quiet (the owner, 2026-11-27: "The settings button is way too prominent
-    // and notable in the top."): the gear alone in the muted colour, no word, border,
-    // plate or shadow, its touch target the whole 48 pt square
-    #expect(try body("Home.swift", "HomeCard").contains("HomeMasthead(model: model"))
-    let masthead = try body("Home.swift", "HomeMasthead")
-    #expect(masthead.contains("HomeSettingsButton(action: model.openSettings)"))
-    #expect(masthead.contains("HStack(alignment: .top"))
-    let gear = try body("Home.swift", "HomeSettingsButton")
-    #expect(gear.contains(#".accessibilityLabel("Settings")"#))
-    #expect(gear.contains("gearshape.fill") && gear.contains(".foregroundStyle(Color.woodMuted)"))
-    #expect(gear.contains(".frame(width: TW.touch, height: TW.touch)") && gear.contains(".contentShape(Rectangle())"))
-    for loud in [#"Text("SETTINGS")"#, "strokeBorder", ".background(", "Plate(", ".shadow(", "WoodButton"] {
-      #expect(!gear.contains(loud), "the gear keeps \(loud)")
-    }
+    // home: Pick a pitch's head, the gear beside NEW PITCH for every player (web 3.0.8),
+    // pushing Settings as a page (3.0.9)
+    let head = try file("PickAPitch.swift")
+    #expect(head.contains("Button(action: model.openSettings)") && head.contains("gearshape.fill"))
+    #expect(head.contains(".accessibilityLabel(SettingsWords.title)"))
+    #expect(head.contains("case .settings: SettingsPage(model: model)"))
     // the menus' two by two grid (the 1.0 design) holds SETTINGS
     #expect(try body("MatchCards.swift", "MenuGrid").contains("SettingsButton(model: model)"))
     #expect(try body("MatchCards.swift", "MatchMenu").contains("MenuGrid(model: model)"))
@@ -137,7 +134,7 @@ import Testing
   /// No game setting hides in Settings: the options rows, the scene, the surface and
   /// Raising are the game's.
   @Test func noGameSettingIsInSettings() throws {
-    let settings = try body("Settings.swift", "SettingsCard")
+    let settings = try body("Settings.swift", "DeviceRows")
     for game in ["selections", "optionRows", "Surface", "practiceScene", "RaisingSetting", "raiseAutomatically", "online.option"] {
       #expect(!settings.contains(game), "Settings holds \(game)")
     }

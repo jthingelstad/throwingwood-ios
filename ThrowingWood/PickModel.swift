@@ -1,0 +1,52 @@
+import Foundation
+import KubbPitch
+import KubbRenderer
+
+/// What Pick a pitch asks of the model (3.0 polish; PickAPitch.swift).
+extension GameModel {
+  /// A page over Pick a pitch: pushed when the list is the screen, else the list first.
+  func push(_ page: HomePage) {
+    if screen != .home { screen = .home }
+    homePath.append(page)
+  }
+  func popPage() {
+    if !homePath.isEmpty { homePath.removeLast() }
+  }
+
+  /// The house pitches' names, the newest engine's (`pitch.houseNames`).
+  var houseNames: [String: String] {
+    guard let engine = pitch?.names.engine else { return [:] }
+    return PitchNaming.houseNames(engine)
+  }
+
+  /// A tag typed in the field: its page (a player, a pitch's card or a game).
+  func openTag(_ tag: String) { push(.tag(tag)) }
+
+  /// JOIN or WATCH on a row (a house pitch's row joins at once): the pitch by its code.
+  func joinRow(_ row: PitchRow, watch: Bool) {
+    guard let link = PitchLink(row.code) else {
+      screen = .invalidLink
+      return
+    }
+    homePath = []
+    join(watch ? link.observing(true) : link)
+  }
+
+  /// The Backyard row: its options (the scene first, then the bots).
+  func openBackyard() {
+    homePath = []
+    sceneFirst = true
+    screen = .options
+  }
+  /// PLAY on the Backyard row: the kept match carried on, else a new one as chosen.
+  func playBackyard() {
+    homePath = []
+    perform {
+      if let pitch, let text = try save.read(), !PitchSession.isKidMatch(text), try resumeKept(text, on: pitch) {
+        screen = .match
+      } else {
+        start()
+      }
+    }
+  }
+}

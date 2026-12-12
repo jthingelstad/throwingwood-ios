@@ -37,3 +37,18 @@ extension Int {
       .dateTime.month(.abbreviated).day().hour().minute())
   }
 }
+
+/// Your games from Pick a pitch's foot (web 3.0.4, 3.0.9): a pushed page, back to the list.
+struct YourGamesPage: View {
+  let model: GameModel
+  var body: some View {
+    ScrollView {
+      YourGamesSection(model: model)
+        .padding(.horizontal, PickLayout.side)
+        .padding(.vertical, 12)
+        .frame(maxWidth: PickLayout.width, alignment: .leading)
+        .frame(maxWidth: .infinity)
+    }
+    .background(Color.woodPaper.ignoresSafeArea())
+  }
+}

@@ -2,13 +2,8 @@ import KubbPitch
 import KubbRenderer
 import SwiftUI
 
-// Your pitches and a pitch's card (Throwing Wood 3.0; the web's src/ui/playing-now.js
-// "Your pitches" and src/ui/pitch-card.js, docs/MULTIPLAYER.md "Your pitches"): one list
-// in Playing now of the pitches a signed-in player made, plays on and follows
-// (`GET account/pitches`, the latest game first; faded pitches leave it), in place of
-// 2.1's "Pitches you follow". Each row: the scene's picture, the name (a button that
-// opens the pitch's card), YOURS on the ones the player made, "Last game <day> · you
-// played <n>", OPEN, and UNFOLLOW on a followed pitch the player did not make.
+// A pitch's card (Throwing Wood 3.0; the web's src/ui/pitch-card.js): a sheet over a
+// match's screens, and a page pushed over Pick a pitch (3.0 polish, `page`).
 
 /// A pitch's card to open, by its code.
 struct PitchCardCode: Identifiable, Equatable {
@@ -16,128 +11,6 @@ struct PitchCardCode: Identifiable, Equatable {
   var id: String { code }
 }
 
-struct YourPitchesSection: View {
-  @Bindable var model: GameModel
-  @State private var list: [PitchRecord]?
-  @State private var failed = false
-  @State private var card: PitchCardCode?
-
-  var body: some View {
-    if model.account.account != nil {
-      VStack(alignment: .leading, spacing: 8) {
-        Text(YourPitchesWords.title).labelStyle().accessibilityAddTraits(.isHeader)
-        Text(YourPitchesWords.lead).helperText()
-        let rows = list ?? []
-        ForEach(Array(rows.enumerated()), id: \.element.code) { n, p in
-          row(p, last: n == rows.count - 1)
-        }
-        if failed {
-          Text(YourPitchesWords.offline).helperText()
-        } else if list?.isEmpty == true {
-          Text(YourPitchesWords.none).helperText()
-        }
-      }
-      .accessibilityIdentifier("your-pitches")
-      .task { await load() }
-      .sheet(item: $card) { c in
-        PitchCardSheet(model: model, code: c.code, faded: { gone in list?.removeAll { $0.code == gone } }) {
-          card = nil
-        }
-      }
-    }
-  }
-
-  /// One pitch: its picture, name, YOURS and line, then its buttons on a line of their
-  /// own at the right (a phone's width does not hold all of it on one).
-  private func row(_ p: PitchRecord, last: Bool) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      HStack(alignment: .top, spacing: 10) {
-        if let scene = p.scene, SceneWords.info[scene] != nil, let scenery = model.pitch?.scene.scenery {
-          ScenePostcard(scenery: scenery, id: scene)
-            .frame(width: 64, height: 37)
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            .padding(.top, 4)
-            .accessibilityHidden(true)
-        }
-        VStack(alignment: .leading, spacing: 2) {
-          HStack(spacing: 6) {
-            Button { card = PitchCardCode(code: p.code) } label: {
-              Text(p.title ?? YourPitchesWords.aPitch).font(bodyFont(17, .bold)).underline()
-                .multilineTextAlignment(.leading)
-                .frame(minHeight: TW.touch, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).foregroundStyle(Color.woodInk)
-            .accessibilityHint(PitchCardWords.kicker)
-            .accessibilityIdentifier("your-pitch-card")
-            if p.mine {
-              Text(YourPitchesWords.made).modifier(Chip()).fixedSize().accessibilityIdentifier("your-pitch-mine")
-            }
-            if p.pin {
-              Image(systemName: "lock.fill").font(.system(size: 13, weight: .bold))
-                .accessibilityLabel(PinWords.playingNow)
-            }
-          }
-          Text(YourPitchesWords.line(p)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      HStack(spacing: 10) {
-        Spacer(minLength: 0)
-        if p.followed && !p.mine {
-          Button { unfollow(p.code) } label: { Text(YourPitchesWords.unfollow).lineLimit(1).fixedSize() }
-            .buttonStyle(WoodButton())
-            .accessibilityIdentifier("your-pitch-unfollow")
-        }
-        Button { open(p.code) } label: { Text(YourPitchesWords.open).lineLimit(1).fixedSize() }
-          .buttonStyle(WoodButton())
-          .accessibilityIdentifier("your-pitch-open")
-      }
-    }
-    .accessibilityElement(children: .contain)
-    .hairlineRow(last: last)
-  }
-
-  private func load() async {
-    #if targetEnvironment(simulator)
-      if let review = PitchCardReview.list() {
-        list = review
-        card = PitchCardReview.opened.map(PitchCardCode.init)
-        return
-      }
-    #endif
-    do {
-      list = try await model.account.api.accountPitches()
-      failed = false
-    } catch {
-      failed = true
-    }
-  }
-
-  private func unfollow(_ code: String) {
-    Task {
-      do {
-        try await WatchCalls(send: model.account.api.sendCall).unwatch(code)
-        await load()
-      } catch {
-        failed = true
-      }
-    }
-  }
-
-  private func open(_ code: String) {
-    guard let link = PitchLink(code) else { return }
-    model.join(link)
-  }
-}
-
-/// A pitch's card (the web's `openPitchCard`): a sheet built from `GET pitch/<code>`: the
-/// scene's picture, the name, "<Scene> · <Mode>", "<n> games played here", REGULARS (up
-/// to 12; none for a Quick Pitch) and OPEN. The owner alone (`mine`) sees the PIN's digits
-/// and PULL UP STAKES, which asks first (KEEP IT the go button), then
-/// `DELETE pitch/<code>`: the pitch fades at once and the list lets it go. A 404 is no
-/// record, whatever its body.
 struct PitchCardSheet: View {
   @Bindable var model: GameModel
   let code: String
@@ -145,6 +18,8 @@ struct PitchCardSheet: View {
   /// JOIN for `joinCode` (an Open pitch that has not faded), else nothing.
   var given: PitchRecord? = nil
   var joinCode: String? = nil
+  /// Pushed as a page over Pick a pitch (3.0 polish): the page's back closes it, no DONE.
+  var page = false
   /// The pitch has faded (pulled up here): the list lets it go.
   var faded: (String) -> Void = { _ in }
   let close: () -> Void
@@ -164,7 +39,7 @@ struct PitchCardSheet: View {
         HStack {
           Text(PitchCardWords.kicker).labelStyle()
           Spacer()
-          QuietButton(PitchCardWords.done, action: close).accessibilityIdentifier("pitch-card-done")
+          if !page { QuietButton(PitchCardWords.done, action: close).accessibilityIdentifier("pitch-card-done") }
         }
         switch stage {
         case .loading:

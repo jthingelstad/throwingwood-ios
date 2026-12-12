@@ -113,7 +113,8 @@ extension GameModel {
   /// over Settings, which is opened when it is not already the screen.
   func backToProfile() {
     closeAccountSheet()
-    if screen != .settings { openSettings() }
+    guard account.signedIn else { return }
+    if homePath.last != .profile { push(.profile) }
   }
 
   /// Sign-in from anywhere (the badge moment's "Sign in to keep these"): shows the sign-in
@@ -164,53 +165,6 @@ extension GameModel {
 
 // MARK: - Home
 
-/// The sign-in state on home's masthead, beside the settings gear: SIGN IN as a small
-/// plain button when signed out; signed in, the card's king and name (or "Make your card"),
-/// which opens the account. Nothing while accounts are off.
-struct HomeAccountChip: View {
-  let model: GameModel
-  var body: some View {
-    let store = model.account
-    if store.isOn, store.checked || store.signedIn {
-      Button(action: model.openAccount) {
-        HStack(spacing: 6) {
-          if let card = store.account?.card {
-            AvatarPicture(king: card.king, size: 32)
-            // never under 14 pt (the design's floor); a long name takes a second line
-            Text(card.name).lineLimit(2).minimumScaleFactor(14 / 15).fixedSize(horizontal: false, vertical: true)
-          } else if store.signedIn {
-            Image(systemName: "person.crop.circle.badge.checkmark").font(.system(size: 18, weight: .semibold))
-            Text(AccountText.makeCard).lineLimit(2).minimumScaleFactor(14 / 15).fixedSize(horizontal: false, vertical: true)
-          } else {
-            Image(systemName: "person.crop.circle").font(.system(size: 18, weight: .semibold))
-            Text(AccountText.signIn).lineLimit(1).minimumScaleFactor(14 / 15)
-          }
-        }
-        .font(bodyFont(15, .bold, relativeTo: .subheadline))
-        .foregroundStyle(Color.woodInk)
-        .padding(.horizontal, 10)
-        .frame(minHeight: TW.touch - 8)
-        .background(Color.woodPaper, in: RoundedRectangle(cornerRadius: TW.controlRadius))
-        .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.chipLine))
-        .frame(minHeight: TW.touch)
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(label(store))
-      .accessibilityHint(store.signedIn ? "Your account and profile" : "Optional. Keeps your profile.")
-      .accessibilityIdentifier("home-account")
-    }
-  }
-  private func label(_ store: AccountStore) -> String {
-    if let card = store.account?.card { return "Signed in as \(card.name)" }
-    return store.signedIn ? "Signed in. Make your profile" : "Sign in"
-  }
-}
-
-/// A card's avatar (2.1.2): the engine's own piece in its scene, round with its ring
-/// built in (`Art`, the web's avatarImg). No adornment is drawn over it (Jamie,
-/// 2026-12-09: "Approved: drop the king adornment (crown, cape, gold crown) from avatars
-/// in 2.1.2").
 struct AvatarPicture: View {
   let king: String?
   var size: CGFloat = 44
