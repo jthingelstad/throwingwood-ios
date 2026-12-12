@@ -56,7 +56,7 @@ import Testing
     #expect(try body("Settings.swift", "SettingsCard").contains("DeviceRows(model: model)"))
     #expect(try body("Settings.swift", "SettingsPage").contains("DeviceRows(model: model)"))
     // Your profile is a page of its own, with nothing from Settings on it (web 3.0.8)
-    let profile = try body("Settings.swift", "ProfilePage")
+    let profile = try body("ProfilePage.swift", "ProfilePage")
     #expect(profile.contains("AccountRows(") && !profile.contains("DeviceRows("))
     let line = try body("Settings.swift", "PlayerLine")
     #expect(!line.contains("NameRowView(") && line.contains("model.openSettings") && line.contains("model.profileName"))

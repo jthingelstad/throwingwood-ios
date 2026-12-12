@@ -195,6 +195,98 @@ public enum YouWords {
   /// The newest badges a profile's shelf shows, and the pitches before SEE ALL.
   public static let shelfShows = 8
   public static let profilePitches = 3
+  /// Rows a group of Your pitches shows before SHOW n MORE, and how close (days) a made
+  /// pitch's fading is said.
+  public static let groupShows = 10
+  public static let fadesSoonDays = 14
+
+  // Your pitches, the full list
+  public static let yourTitle = "Your pitches"
+  public static func yourLead(_ n: Int) -> String {
+    n == 1 ? "1 pitch. The ones you made come first." : "\(n) pitches. The ones you made come first."
+  }
+  public static let madeByYou = "Made by you"
+  public static let playedOn = "Played on"
+  public static let followingGroup = "Following"
+  public static func showMore(_ n: Int) -> String { "SHOW \(n) MORE" }
+  public static func youPlayedCap(_ n: Int) -> String { "You played \(n)" }
+  public static func lastGameCap(_ when: String) -> String { "Last game \(when)" }
+  public static let noGamesCap = "No games yet"
+  public static func fadesIn(_ d: Int) -> String { d <= 1 ? "Fades in 1 day" : "Fades in \(d) days" }
+  public static let withoutGame = "without a game"
+  public static let faded = "Faded"
+  public static let pin = "PIN"
+  public static let shared = "LINK COPIED"
+  public static let profile = "Profile"
+  public static let account = "Account"
+
+  /// The three groups of `account/pitches` (the web's `groupPitches`): a pitch is in one
+  /// only, made beats played and played beats following.
+  public static func group(_ list: [PitchRecord]) -> (made: [PitchRecord], played: [PitchRecord], following: [PitchRecord]) {
+    var made: [PitchRecord] = [], played: [PitchRecord] = [], following: [PitchRecord] = []
+    for p in list {
+      if p.mine {
+        made.append(p)
+      } else if p.played || p.plays > 0 {
+        played.append(p)
+      } else if p.followed {
+        following.append(p)
+      }
+    }
+    return (made, played, following)
+  }
+
+  public enum Group: String, Sendable { case made, played, following }
+
+  /// A pitch's line in Your pitches (the web's `yourLine`). `fades` is set when a made
+  /// pitch fades soon: "Fades in 9 days", drawn in ink before " without a game".
+  public static func yourLine(
+    _ p: PitchRecord, group: Group, sceneName: String?, now: Date = Date(), calendar: Calendar = .current
+  ) -> (text: String, fades: String?) {
+    let nowMs = Int(now.timeIntervalSince1970 * 1000)
+    let last = p.last.map { ago(ms: $0, now: now, calendar: calendar) }.flatMap { $0.isEmpty ? nil : $0 }
+    let join = { (parts: [String?]) in parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    switch group {
+    case .made:
+      if p.faded != nil { return (join([sceneName, faded]), nil) }
+      if let at = p.fadesAt {
+        let days = Int((Double(at - nowMs) / 86_400_000).rounded(.up))
+        if days <= fadesSoonDays {
+          let f = fadesIn(max(1, days))
+          return (join([sceneName, "\(f) \(withoutGame)"]), f)
+        }
+      }
+      let mode: String? =
+        switch p.mode {
+        case .invite: "Invite"
+        case .open: "Open"
+        case .nearby: "Open, nearby"
+        case nil: nil
+        }
+      return (join([sceneName, last.map(lastGameCap) ?? noGamesCap, mode, p.pin ? pin : nil]), nil)
+    case .played:
+      return (join([sceneName, youPlayedCap(p.plays), last]), nil)
+    case .following:
+      return (join([sceneName, last.map(lastGameCap) ?? noGamesCap]), nil)
+    }
+  }
+
+  /// The pitches you play on most, for your profile (the web's `playedMost`): your games
+  /// there first, then the newest game.
+  public static func playedMost(_ list: [PitchRecord], _ n: Int = profilePitches) -> [PitchRecord] {
+    Array(list.sorted { a, b in a.plays != b.plays ? a.plays > b.plays : (a.last ?? 0) > (b.last ?? 0) }.prefix(n))
+  }
+  /// Your games on a pitch, at its row's right on your profile.
+  public static func profileNote(_ p: PitchRecord) -> String? { p.plays > 0 ? games(p.plays) : nil }
+  /// A pitch's line on your profile: "Beach · made it · last game today".
+  public static func profileLine(_ p: PitchRecord, sceneName: String?, now: Date = Date(), calendar: Calendar = .current)
+    -> String
+  {
+    let when = p.last.map { ago(ms: $0, now: now, calendar: calendar) }
+    let last = when == nil ? noGames : p.mine ? lastGame(when!) : when!
+    let role = p.mine ? madeIt : !(p.plays > 0) && p.followed ? following : nil
+    return [sceneName, role, last].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+  }
 
   /// When something was, in a few words (the web's `agoWords`): "today", "yesterday", a
   /// weekday within the week, "last week", else "in October" (and the year when it was
