@@ -105,8 +105,13 @@ struct WelcomeCard: View {
       Button {
         signing = true
         Task {
-          // back here, signed in: the pitch hears the card at once
-          if await model.signIn() { online.joinSignedIn() }
+          // back here, signed in: the pitch hears the card at once, once the card is in
+          // hand (a join before it would go as a guest, and nothing joins again when it
+          // lands: Codex on #262)
+          if await model.signIn() {
+            _ = await model.account.cards.ensure()
+            online.joinSignedIn()
+          }
           signing = false
         }
       } label: {
