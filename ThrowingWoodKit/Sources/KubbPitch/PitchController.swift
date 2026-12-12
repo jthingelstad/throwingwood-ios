@@ -916,8 +916,7 @@ import KubbEngine
     }
     let args = JS.object(opts.members.map { ($0.key, JS.raw($0.value.raw)) } + [("mode", .string("match"))])
     _ = try call("new", args)
-    let snap = try engine.call("snapshot")
-    let hash = try engine.hash()
+    let (snap, hash) = try engine.snapshotWithHash()
     // The match number is the pitch's next, whatever the lobby counted.
     let lobby = try pitchCall("lobbyOf", [("doc", .raw(doc))])
     let counted = max(lobby["n"]?.int ?? 0, lastN)
@@ -2293,8 +2292,7 @@ import KubbEngine
   private func commit(_ action: JSONText) throws {
     guard !observing, let n = matchNumber else { return }
     let seq = sequence + 1
-    let snap = try engine.call("snapshot")
-    let hash = try engine.hash()
+    let (snap, hash) = try engine.snapshotWithHash()
     let over = try call("need")["kind"]?.string == "over"
     let id = PitchClient.randomID(12) + "-" + String(seq)
     outstanding.append(Outstanding(id: id, n: n, seq: seq, a: action, h: hash, snap: snap, over: over))

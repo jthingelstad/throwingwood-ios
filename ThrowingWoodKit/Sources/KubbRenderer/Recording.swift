@@ -45,8 +45,8 @@ public struct ThrowResult: Decodable, Equatable, Sendable {
   public var shownRest: String? {
     togo == true ? TogoWords.rest(self) : restText
   }
-  /// The flag over the pitch after the throw (the web's rulings.js flagFor): the
-  /// recording's `flag`, except where a Kid match's ruling says what happened better. A
+  /// An inkast has no physical flag. Use the ruling so the player can see and hear
+  /// whether to throw again, as in the web's rulings.js flagFor. A
   /// Kid match has no punishments and no losing throws, so the flag never says one: a king
   /// knocked down early is stood back up ("KING BACK UP", `kingUp`), a kubb out twice is
   /// placed by the engine ("OUT TWICE: PLACED", `placed`), and a helicopter counts
@@ -57,8 +57,12 @@ public struct ThrowResult: Decodable, Equatable, Sendable {
     let short = ruling?.short.flatMap { $0.isEmpty ? nil : $0 }
     if codes.contains("kingUp") || codes.contains("placed"), let short { return short }
     if codes.contains("helicopterCounts") { return flag == "HELICOPTER" ? short : flag }
+    if flag == nil && codes.contains(where: Self.inkastCodes.contains) { return short }
     return flag
   }
+  private static let inkastCodes: Set<String> = [
+    "outForNow", "inForNow", "in", "rethrow", "punish", "lowered", "rescue", "ownHalf", "ownHalfOut",
+  ]
   public struct Verdict: Equatable {
     public let text: String, offTarget: Bool
   }
