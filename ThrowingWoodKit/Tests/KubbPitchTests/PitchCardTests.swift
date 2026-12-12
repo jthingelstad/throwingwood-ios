@@ -12,14 +12,76 @@ import Testing
 
   @Test func theWordsAreTheWebs() throws {
     #expect(YourPitchesWords.title == "Your pitches" && YourPitchesWords.made == "YOURS")
-    #expect(PitchCardWords.stakesTitle("Kelp Cove") == "Pull up stakes on Kelp Cove?")
-    #expect(PitchCardWords.keep == "KEEP IT" && PitchCardWords.stakes == "PULL UP STAKES")
-    #expect(PitchCardWords.games(0) == "No games played here yet")
-    #expect(PitchCardWords.games(1) == "1 game played here" && PitchCardWords.games(7) == "7 games played here")
+    #expect(PitchCardWords.stakesTitle("Kelp Cove") == "Pull up stakes at Kelp Cove?")
+    #expect(PitchCardWords.cancel == "CANCEL" && PitchCardWords.stakes == "PULL UP STAKES")
+    #expect(PitchCardWords.games(1) == "1 game" && PitchCardWords.games(7) == "7 games")
+    #expect(PitchCardWords.stakesStays(0) == "Nothing is lost from anyone's game log.")
+    #expect(PitchCardWords.stakesStays(1) == "The 1 game played here stays in each player's game log.")
+    #expect(PitchCardWords.stakesStays(27) == "The 27 games played here stay in each player's game log.")
+    #expect(PitchCardWords.playedFacts(players: 1, games: 27) == "1 player · 27 games")
     let nearby = try Self.record(#""mode":"nearby""#)
-    #expect(PitchCardWords.line(nearby, sceneName: "Beach") == "Beach · Open, nearby")
+    #expect(PitchCardWords.line(nearby, sceneName: "Beach") == "Beach · Nearby")
     #expect(PitchCardWords.line(try Self.record(#""quick":true"#), sceneName: nil) == "Quick Pitch")
     #expect(PitchCardWords.line(try Self.record(#""mode":"x""#), sceneName: nil) == "")
+  }
+
+  static var chicago: Calendar {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "America/Chicago")!
+    return cal
+  }
+  /// Thursday 10 December 2026, noon in Chicago, and a day and hour that month.
+  static let now = chicago.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 12))!
+  static func ms(_ d: Int, _ h: Int = 12, month: Int = 12, year: Int = 2026) -> Int {
+    Int(chicago.date(from: DateComponents(year: year, month: month, day: d, hour: h))!.timeIntervalSince1970 * 1000)
+  }
+
+  @Test func agoIsTheWebsAgoWords() {
+    let ago = { (ms: Int) in YouWords.ago(ms: ms, now: Self.now, calendar: Self.chicago) }
+    #expect(ago(Self.ms(10, 1)) == "today" && ago(Self.ms(9, 23)) == "yesterday")
+    #expect(ago(Self.ms(6)) == "Sunday" && ago(Self.ms(1)) == "last week")
+    #expect(ago(Self.ms(3, month: 10)) == "in October" && ago(Self.ms(3, month: 10, year: 2025)) == "in October 2025")
+    #expect(ago(0) == "")
+  }
+
+  @Test func theFactsSayTheGamesThenTheLastOneOrYourGamesThenWhoIsOn() throws {
+    let facts = { (r: PitchRecord) in PitchCardWords.facts(r, now: Self.now, calendar: Self.chicago) }
+    let theirs = try Self.record(#""games":27,"last":\#(Self.ms(10)),"on":2"#)
+    #expect(facts(theirs).games == "27 games" && facts(theirs).rest == ["last one today", "2 on now"])
+    let played = try Self.record(#""games":27,"last":\#(Self.ms(10)),"you":{"games":4},"on":0"#)
+    #expect(facts(played).rest == ["you played 4", "nobody on now"])
+    let mine = try Self.record(#""mine":true,"games":1,"last":\#(Self.ms(9)),"you":{"games":4}"#)
+    #expect(facts(mine).games == "1 game" && facts(mine).rest == ["last one yesterday"])
+    let faded = try Self.record(#""games":3,"faded":5,"on":2"#)
+    #expect(facts(faded).rest.isEmpty, "a faded pitch says nobody on")
+  }
+
+  @Test func aPlayedHereRowSaysMadeItGamesAndWhen() {
+    let row = { (games: Int, maker: Bool) in
+      PitchPlayersPage.Row(name: "Jolly Pine", king: nil, tag: nil, games: games, last: Self.ms(10), maker: maker, you: false)
+    }
+    let line = { (r: PitchPlayersPage.Row) in PitchCardWords.playerLine(r, now: Self.now, calendar: Self.chicago) }
+    #expect(line(row(19, true)) == "Made it · 19 games · today")
+    #expect(line(row(1, false)) == "1 game · today")
+    #expect(line(row(0, true)) == "Made it · 0 games", "a maker with no games has no last game")
+  }
+
+  @Test func aPlayersPageIsReadAsStrictlyAsTheWeb() throws {
+    let long = String(repeating: "x", count: 81)
+    let answer = try JSONNode.parse(
+      ##"{"kind":"player","tag":"#QJ7MYP23","player":{"name":"Jolly Pine","king":"snow","city":{"name":"Bemidji","region":"MN"},"earned":{"double":1765000000000,"bad":"x"},"withYou":14,"pitchesTotal":2,"pitchList":[{"code":"abcdefghjkmn","name":"Kelp Cove","scene":"beach","games":14,"made":true},{"name":""},{"name":"\##(long)"},{"tag":"#P2345678"},{"name":"A"},{"name":"B"}]}}"##)
+    guard case .player(let card)? = TagAnswer.read(answer) else {
+      Issue.record("not a player")
+      return
+    }
+    #expect(card.cityLine == "Bemidji, MN" && card.withYou == 14)
+    #expect(card.earned == ["double": 1_765_000_000_000])
+    #expect(card.pitchList.map(\.id) == ["abcdefghjkmn", "#P2345678", "A"], "three at most, each with a name, tag or code")
+    #expect(card.pitchList[0].made && card.pitchList[0].games == 14 && card.pitchesTotal == 3)
+    #expect(YouWords.playerPitchLine(card.pitchList[0], sceneName: "Beach", youPlay: true)
+      == "Beach · made it · 14 games · you play here too")
+    #expect(YouWords.kingLine(avatar: "Snow king", city: card.cityLine) == "Snow king · Bemidji, MN")
+    #expect(YouWords.kingLine(avatar: "Snow king", city: nil) == "Snow king")
   }
 
   @Test func theDayIsSaidAsTheWebSaysIt() {
@@ -67,5 +129,9 @@ import Testing
     let p = try Self.record(#""name":"Kelp Cove","mine":true,"games":3"#)
     let gone = p.fadedNow(Date(timeIntervalSince1970: 2))
     #expect(gone.faded == 2000 && gone.name == "Kelp Cove" && gone.mine && gone.games == 3)
+    let again = gone.openedAgain()
+    #expect(again.faded == nil && again.name == "Kelp Cove" && again.mine)
+    let beach = p.withScene("beach")
+    #expect(beach.scene == "beach" && beach.name == "Kelp Cove" && beach.faded == nil)
   }
 }

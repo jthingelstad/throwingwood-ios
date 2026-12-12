@@ -92,8 +92,8 @@ public enum AccountInput {
     let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
     return t.count <= 254 && t.wholeMatch(of: /[^\s@]{1,64}@[^\s@]+\.[^\s@.]{2,}/) != nil
   }
-  /// SEND is on only when the address looks right and "I'm 13 or older" is ticked.
-  public static func canSend(email: String, over13: Bool) -> Bool { validEmail(email) && over13 }
+  /// SEND is on only when the address looks right.
+  public static func canSend(email: String) -> Bool { validEmail(email) }
   /// Six digits, as the mail shows them; spaces and dashes typed between are dropped.
   public static func cleanCode(_ text: String) -> String { text.filter { $0 != " " && $0 != "-" } }
   public static func validCode(_ text: String) -> Bool {
@@ -363,12 +363,12 @@ public enum AccountCookie {
 
   /// `POST account/start`: mail a link and a six-digit code. `turnstile` is Cloudflare's
   /// token where the app has one; the api checks it (observe mode refuses nothing).
-  public func start(email: String, over13: Bool, newsletter: Bool, turnstile: String? = nil) async throws {
+  public func start(email: String, newsletter: Bool, turnstile: String? = nil) async throws {
     var fields: [(String, JS)] = [
       ("email", .string(email.trimmingCharacters(in: .whitespacesAndNewlines))),
     ]
     if let turnstile, !turnstile.isEmpty { fields.append(("turnstile", .string(turnstile))) }
-    fields += [("over13", .bool(over13)), ("newsletter", .bool(newsletter))]
+    fields.append(("newsletter", .bool(newsletter)))
     try await call(request("account/start", method: "POST", body: .object(fields)))
   }
 
@@ -576,6 +576,19 @@ public struct MemberCard: Equatable, Sendable {
   public var pitches: [String] = []
   /// Their tag (3.0, pitch server: the signed card's `t`), or nil when the card has none.
   public var tag: String? = nil
+  /// From `tag/<TAG>` only (the 3.0 polish): the city's region ("MN"), when the card
+  /// has one; when each badge reached its level (epoch ms); the Open pitches they play
+  /// on (at most 3) and how many there are; the games the session shared with them.
+  public var region: String? = nil
+  public var earned: [String: Int] = [:]
+  public var pitchList: [PlayerPitch] = []
+  public var pitchesTotal: Int = 0
+  public var withYou: Int = 0
+  /// "Bemidji, MN": the city as a profile line says it (the web's `cityWords`).
+  public var cityLine: String? {
+    guard let city else { return nil }
+    return [city, region].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+  }
 
   public init(
     name: String, king: String, country: String, city: String? = nil, badges: [String: BadgeCount]? = nil,

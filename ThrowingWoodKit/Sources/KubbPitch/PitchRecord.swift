@@ -61,9 +61,17 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
 
   /// The same record, faded now (pulled up from its card: the api answers no record).
   public func fadedNow(_ at: Date = Date()) -> PitchRecord {
+    copy(scene: scene, faded: Int(at.timeIntervalSince1970 * 1000))
+  }
+  /// The same record, open again (OPEN AGAIN when the api answers no record).
+  public func openedAgain() -> PitchRecord { copy(scene: scene, faded: nil) }
+  /// The same record with another scene (CHANGE SCENE when the api answers no record).
+  public func withScene(_ id: String) -> PitchRecord { copy(scene: id, faded: faded) }
+
+  private func copy(scene: String?, faded: Int?) -> PitchRecord {
     PitchRecord(
       code: code, name: name, scene: scene, mode: mode, open: open, quick: quick, listed: listed, pin: pin, mine: mine,
-      pinCode: pinCode, point: point, made: made, last: last, faded: Int(at.timeIntervalSince1970 * 1000),
+      pinCode: pinCode, point: point, made: made, last: last, faded: faded,
       games: games, regulars: regulars, played: played, followed: followed, plays: plays, players: players,
       tag: tag, maker: maker, yourGames: yourGames, on: on)
   }
@@ -189,6 +197,13 @@ extension AccountAPI {
     guard OpenGames.isCode(code) else { throw PitchError("bad-pitch") }
     return PitchRecord.read(try await send("pitch/\(code)/open-again", method: "POST", body: .object([]))["pitch"])
   }
+  /// `PUT pitch/<code>/scene { scene }` (web 1.89.0): the owner changes the scene; the
+  /// next game uses it. The record as it is now.
+  public func setScene(code: String, scene: String) async throws -> PitchRecord? {
+    guard OpenGames.isCode(code) else { throw PitchError("bad-pitch") }
+    return PitchRecord.read(
+      try await send("pitch/\(code)/scene", method: "PUT", body: .object([("scene", .string(scene))]))["pitch"])
+  }
   /// `DELETE pitch/<code>`: the owner pulls up stakes; the pitch fades at once and its
   /// games stay.
   public func pullUpStakes(code: String) async throws {
@@ -209,6 +224,10 @@ public struct PitchPlayersPage: Equatable, Sendable {
     public let maker: Bool
     public let you: Bool
     public var id: String { tag ?? name }
+    public init(name: String, king: String?, tag: String?, games: Int, last: Int?, maker: Bool, you: Bool) {
+      (self.name, self.king, self.tag, self.games, self.last, self.maker, self.you) =
+        (name, king, tag, games, last, maker, you)
+    }
   }
   public var players: [Row]
   public var total: Int
