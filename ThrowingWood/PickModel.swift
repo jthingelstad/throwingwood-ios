@@ -34,11 +34,13 @@ extension GameModel {
 
   /// The Backyard row: its lobby (you and the bots, the scene at the top).
   func openBackyard() {
+    leaveOnline()  // a dead link's row: off the pitch first
     homePath = []
     screen = .options
   }
   /// PLAY on the Backyard row: the kept match carried on, else a new one as chosen.
   func playBackyard() {
+    leaveOnline()
     homePath = []
     perform {
       if let pitch, let text = try save.read(), !PitchSession.isKidMatch(text), try resumeKept(text, on: pitch) {

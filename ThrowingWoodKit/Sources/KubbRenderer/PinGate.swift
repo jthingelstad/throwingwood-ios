@@ -2,9 +2,10 @@ import Foundation
 import KubbPitch
 import Observation
 
-/// The arriving card at a pitch with a PIN (2.1.2, the Pin board; the web's src/ui/pin.js
-/// `pinGate`): the pitch's scene, "YOU'RE INVITED · PARK", its name, "<host>'s pitch has
-/// a PIN. Ask them for it.", four boxes, JOIN, a number pad, JUST WATCH and CANCEL. It
+/// The arriving card at a pitch with a PIN (the 3.0 polish's Join board, "The PIN, when
+/// the link has none"; the web's src/ui/pin.js `pinGate`): BACK, the pitch (its scene's
+/// picture, its name, "Beach · PIN · Sam playing"), PIN over four boxes, "Ask Sam for
+/// it.", a number pad, JOIN and JUST WATCH. A wrong PIN shakes the boxes: "That is not it." It
 /// stands over the screen from the pitch's first `pin` refusal until a join is taken.
 /// The digits are kept here, in memory, while it stands; never stored.
 @Observable @MainActor public final class PinGate {
@@ -35,7 +36,10 @@ import Observation
 
   /// The scene's name for the kicker ("Park" for the day).
   public var sceneName: String { SceneID.entry(scene).name }
-  public var kicker: String { PinWords.kicker(sceneName) }
+  /// "Park · PIN · Sam playing" (the Join board).
+  public var line: String { PinWords.line(sceneName, host: host) }
+  /// A wrong PIN, counted: the boxes shake each time it moves.
+  public private(set) var wrongs = 0
   public var title: String { name ?? PinWords.title }
   public var has: String { PinWords.has(host) }
   /// JOIN can be pressed: four digits, no answer awaited, no wait to sit out.
@@ -69,7 +73,9 @@ import Observation
     waiting = false
     switch ask.why {
     case .needed: break
-    case .wrong: said = PinWords.wrong(host)
+    case .wrong:
+      said = PinWords.wrong(host)
+      wrongs += 1
     case .wait:
       let ms = ask.retry ?? 600_000
       let until = now.addingTimeInterval(Double(ms) / 1000)

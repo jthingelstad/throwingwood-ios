@@ -78,10 +78,10 @@ private func quick() -> PitchClient.Timing {
     guest.connect()
     try await soon { guest.pinGate != nil }
     let gate = try #require(guest.pinGate)
-    #expect(gate.kicker == "YOU'RE INVITED · PARK")
+    #expect(gate.line == "Park · PIN · Mighty Maple playing")
     // the pitch's name as its lobby shows it (the record's), from the refusal
     #expect(host.pitchName != nil && gate.title == host.pitchName)
-    #expect(gate.has == "Mighty Maple's pitch has a PIN. Ask them for it.")
+    #expect(gate.has == "Ask Mighty Maple for it.")
     #expect(!gate.canJoin() && gate.said == nil)
     #expect(guest.stage == .connecting && fake.members[guest.pitch.you] == nil)
     // 1111: wrong, the digits kept
@@ -92,7 +92,7 @@ private func quick() -> PitchClient.Timing {
     gate.join()
     #expect(!gate.canJoin(), "JOIN off while the pitch answers")
     try await soon { gate.said != nil }
-    #expect(gate.said == "That's not the PIN. Check with Mighty Maple." && gate.digits == "1111")
+    #expect(gate.said == "That is not it." && gate.digits == "1111")
     #expect(guest.pinGate === gate, "the same card")
     // 4071: in, and the gate goes
     for _ in 0..<4 { gate.press(.delete) }
@@ -153,8 +153,8 @@ private func quick() -> PitchClient.Timing {
     guest.connect()
     try await soon { guest.pinGate != nil }
     let gate = try #require(guest.pinGate)
-    #expect(gate.has == "This pitch has a PIN. Ask the host.")
-    #expect(PinWords.wrong(gate.host) == "That's not the PIN. Check with the host.")
+    #expect(gate.has == "Ask the host for it.")
+    #expect(PinWords.wrong(gate.host) == "That is not it.")
   }
 
   /// The maker's digits stay through a reconnect (the record's PIN does not change), and
@@ -216,19 +216,19 @@ private func quick() -> PitchClient.Timing {
     defer { guest.close() }
     guest.connect()
     try await soon { guest.pinGate != nil }
-    #expect(guest.pinGate?.kicker == "YOU'RE INVITED · PARK" && guest.pinGate?.has == PinWords.has(nil))
+    #expect(guest.pinGate?.line == "Park · PIN" && guest.pinGate?.has == PinWords.has(nil))
     fake.live.first?.push(#"{"t":"error","code":"full","message":"full","re":"join"}"#)
     try await soon { guest.stage == .full }
     #expect(guest.pinGate == nil)
   }
 
-  /// The gate's own rules: the scene's name in the kicker, the pitch's name, wait keeps
+  /// The gate's own rules: the scene's name in the line, the pitch's name, wait keeps
   /// JOIN off until the retry passes, and a digit after a wrong answer brings JOIN back.
   @Test func theGateWaitsAndKeepsItsDigits() async throws {
     let now = Date()
     let gate = PinGate(PinAsk(why: .needed, name: "Frosty Lantern", scene: "snow", host: "Brave Birch"), now: now)
-    #expect(gate.kicker == "YOU'RE INVITED · SNOW" && gate.title == "Frosty Lantern")
-    #expect(PinGate(PinAsk(why: .needed, scene: "nowhere")).kicker == "YOU'RE INVITED · PARK")
+    #expect(gate.line == "Snow · PIN · Brave Birch playing" && gate.title == "Frosty Lantern")
+    #expect(PinGate(PinAsk(why: .needed, scene: "nowhere")).line == "Park · PIN")
     var sent: [String] = []
     gate.onJoin = { sent.append($0) }
     type(gate, "4872")

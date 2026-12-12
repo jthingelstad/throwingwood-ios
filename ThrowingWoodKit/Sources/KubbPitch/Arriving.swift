@@ -4,31 +4,33 @@ import Foundation
 /// welcome a device that has never played sees before the lobby, the pitch first, in the
 /// web's `WELCOME_WORDS`.
 public enum WelcomeWords {
-  public static func invitedKicker(_ scene: String?) -> String {
-    guard let scene, !scene.isEmpty else { return "YOU'RE INVITED" }
-    return "YOU'RE INVITED · \(scene.uppercased())"
+  public static let back = "BACK"
+  public static let title = "Jump in as a guest?"
+  public static let titleSignedIn = "Jump in?"
+  public static let picked = "A name we picked for you."
+  public static let yours = "Your profile's name."
+  public static let join = "PLAY AS GUEST"
+  public static let joinSignedIn = "PLAY"
+  public static let signIn = "SIGN IN"
+  public static func why(_ pitch: String?) -> String {
+    pitch.map { "Sign in to keep this game, earn badges and follow \($0)." }
+      ?? "Sign in to keep this game and earn badges."
   }
-  public static func invited(_ host: String) -> String { "\(host) invited you to a game of kubb" }
-  public static let invitedNobody = "You’re invited to a game of kubb"
-  public static func asked(_ host: String) -> String { "\(host) asked you to throw wood on their pitch." }
-  /// The landing page's two sentences on kubb.
-  public static let kubb =
-    "Throw batons at the other team’s kubbs. Knock them all down, then topple the king."
-  public static func side(_ side: String) -> String { "Team \(side)" }
-  public static let youWillBe = "You'll play as"
-  public static let join = "JOIN THE GAME"
+  public static let pin = "PIN"
+  public static func playing(_ names: [String]) -> String {
+    names.count > 2 ? "\(names[0]) and \(names.count - 1) more playing" : "\(names.joined(separator: " and ")) playing"
+  }
+  public static func hosting(_ host: String) -> String { "\(host)'s pitch" }
   public static let watch = "JUST WATCH"
   public static let howto = "HOW TO THROW"
-  /// The card's title: the pitch's name first; until it has one, who invited them.
-  public static func title(pitch: String?, host: String?) -> String {
-    if let pitch { return pitch }
-    if let host { return invited(host) }
-    return invitedNobody
-  }
-  /// The line under a named pitch's title, once the host is known.
-  public static func askedLine(pitch: String?, host: String?) -> String? {
-    guard pitch != nil, let host else { return nil }
-    return asked(host)
+  /// "Beach · PIN · Sam playing" (the web's `arrivingLine`): the scene, PIN when it has
+  /// one, then who is on a side, else whose pitch it is.
+  public static func line(scene: String?, pin: Bool, people: [String], host: String?) -> String {
+    let names = people.filter { !$0.isEmpty }
+    return [
+      scene, pin ? Self.pin : nil,
+      names.isEmpty ? host.map(hosting) : playing(names),
+    ].compactMap { $0 }.joined(separator: " · ")
   }
 }
 

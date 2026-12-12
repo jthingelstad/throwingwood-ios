@@ -407,6 +407,10 @@ import UIKit
     namePicker = picker
     perform {
       #if targetEnvironment(simulator)
+        if let mode = ProcessInfo.processInfo.environment["GONE_REVIEW"] {
+          beginGoneReview(mode)
+          return
+        }
         if let mode = ProcessInfo.processInfo.environment["PIN_REVIEW"], mode != "host" {
           beginPinReview(mode)
           return
@@ -603,7 +607,10 @@ import UIKit
     if kingWarning != pitch.kingWarning { kingWarning = pitch.kingWarning }
     if revision != pitch.revision { revision = pitch.revision }
   }
-  func enter(_ link: PitchLink, create: Bool, counted: Bool = true, made: PitchMade? = nil, madePin: String? = nil) {
+  func enter(
+    _ link: PitchLink, create: Bool, counted: Bool = true, made: PitchMade? = nil, madePin: String? = nil,
+    linkPin: String? = nil
+  ) {
     // a build too old to play online (versions.json's onlinePlay) joins nothing: PLAY
     // ONLINE's card says why, with UPDATE (UpdateCards.swift)
     guard !update.blocksOnline else {
@@ -616,7 +623,7 @@ import UIKit
         url: PitchConfiguration.server(from: settings), link: link, create: create,
         name: name, throw: throwLevel, appVersion: Self.version, api: PitchConfiguration.client,
         identities: KeychainPitchIdentities.shared, reveals: KeychainPitchReveals.shared,
-        cards: pitchCards, made: made, madePin: madePin)
+        cards: pitchCards, made: made, madePin: madePin, linkPin: linkPin)
       if online != nil { leaveOnline() }
       sealed = nil
       pitch.pitchNames = socialOn(.accounts) && socialOn(.names)
@@ -706,11 +713,13 @@ import UIKit
       openGame(code: link.code, n: n)
       return
     }
-    join(link)
+    // the owner's link may carry its PIN (`#pin=4821`, the Join board): used once, for
+    // this join, and never kept or shown
+    join(link, linkPin: SharePitch.pin(in: text))
   }
   /// A pitch by its link: the one open already if it is the same (watching or
   /// playing alike), else a new join. `link.observe` joins as an observer.
-  func join(_ link: PitchLink) {
+  func join(_ link: PitchLink, linkPin: String? = nil) {
     if let online, online.link == link {
       switch online.stage {
       case .connecting, .reconnecting, .lobby, .match:
@@ -719,7 +728,7 @@ import UIKit
       default: break
       }
     }
-    enter(link, create: false)
+    enter(link, create: false, linkPin: linkPin)
   }
   /// Join with a code over where it was opened (Play online, a pitch not found); CANCEL
   /// goes back there.
@@ -779,6 +788,14 @@ import UIKit
   #if targetEnvironment(simulator)
     /// PIN_REVIEW's gate, with invented names and no pitch behind it (OnlineCards.swift).
     var reviewPinGate: PinGate?
+    /// GONE_REVIEW's dead link (OnlineCards.swift).
+    struct ReviewGone {
+      let closed: Bool
+      let scene: String?
+      let record: PitchRecord?
+      let rows: [PitchRow]
+    }
+    var reviewGone: ReviewGone?
   #endif
   func leaveOnline() {
     guard let online else { return }
@@ -825,6 +842,7 @@ import UIKit
     feedback.silence()
     #if targetEnvironment(simulator)
       reviewPinGate = nil
+      reviewGone = nil
     #endif
     if sealed != nil {
       // the solo match behind it, if any, stays as it was

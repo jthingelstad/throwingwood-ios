@@ -298,8 +298,24 @@ public enum MakeWords {
 }
 
 /// A faded pitch's card (PROTOCOL.md 4d; the web's `FADED_WORDS`).
-public enum FadedWords {
-  public static let title = "This pitch has faded."
-  public static let text =
-    "Nobody has played here in a long time. Its games are kept, but no new game starts here. Start a pitch of your own."
+/// A dead link (the 3.0 polish's Join board, "A dead link"; the web's GONE_TEXT): a pitch
+/// the pitch server closed (30 days with no game), one whose record faded (90 days, or
+/// its maker pulled up stakes) or a Quick Pitch from yesterday.
+public enum GoneWords {
+  public enum Why: String, Sendable { case closed, faded, quick }
+  public static let back = "BACK"
+  public static let title = "This pitch is gone."
+  public static func why(_ why: Why) -> String {
+    switch why {
+    case .closed: "Nobody played on it for 30 days, so its stakes came up."
+    case .faded: "No games here for 90 days, so its stakes came up."
+    case .quick: "A Quick Pitch lasts a day, so its stakes came up."
+    }
+  }
+  public static let more = "Here are pitches with a game on."
+  /// The line under the title: why, and (anyone but its maker) where to go instead.
+  public static func line(_ why: Why, mine: Bool) -> String { mine ? Self.why(why) : "\(Self.why(why)) \(more)" }
+  public static let pick = "PICK A PITCH"
+  public static let openAgain = "OPEN AGAIN"
+  public static let failed = "It did not open. Try again in a moment."
 }
