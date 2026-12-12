@@ -22,6 +22,8 @@ MODES = {
     "raiseauto": "raise-many", "raiserest": "raise-many", "raisedrag": "raise",
     "raiserefused": "raise-refused", "punish": "punish", "computer": "computer",
     "winner": "over", "sheet": "over",
+    # the end card with its badge row (MOMENT_GUEST=1: a guest's strip; the MatchEnd board)
+    "moment": "over",
     # Settings opened from a match's menu, in the match's scene (--scene)
     "matchsettings": "aim",
     # Techno's ring part way grown (--scene neon); a kubb drilled at SPIN's most
@@ -48,7 +50,7 @@ SCENE_OWN = {
 }
 ON_REQUEST = {s for shots in SCENE_OWN.values() for s in shots}
 # one moment of a watched raise, and the verdict over the next aim: asked for by name
-ON_REQUEST |= {"raisetip", "verdictaim", "report", "feedback", "painted", "holler", "hollered", "hollermoment", "hollerquiet", "crowdaim", "crowdwatch"}
+ON_REQUEST |= {"moment", "raisetip", "verdictaim", "report", "feedback", "painted", "holler", "hollered", "hollermoment", "hollerquiet", "crowdaim", "crowdwatch"}
 # A run in a scene (--scene, no --only) takes the screens a scene changes, not every
 # fixture: its tile chosen, its skin on the cards and plates, its world in play.
 SCENE_SHOTS = [

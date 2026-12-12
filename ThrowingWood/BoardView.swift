@@ -647,7 +647,7 @@ import UIKit
           case "raise", "punish": pitch.need?.kind == mode
           case "punishwhy": pitch.need?.kind == "punish" && pitch.placement?.ok == false
           case "computer": reviewReady && pitch.need?.cpu == true
-          case "winner": pitch.need?.winner != nil && model.screen == .match
+          case "winner", "moment": pitch.need?.winner != nil && model.screen == .match
           case "neighbours", "neighbourswide", "neighboursflight": reviewReady && model.neighbours.live
           case "sheet": model.sheet?.done == true && model.screen == .sheet
           default: false

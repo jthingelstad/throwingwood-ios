@@ -96,11 +96,20 @@ play again"). Since 2.1.2 there is no Games setting (the web's #336, docs/MULTIP
   (`OnlinePitch.hiddenRows`) and never puts a kept length on a pitch it makes. A 2.0 host's
   best of on a 1.13 pitch still plays on: its standing comes from `series(win:)` and is
   kept on the record of a match (`OnlineGamesKeep`), but no card says it.
-- **The winner card.** Every player, not only the host, has the go: PLAY AGAIN, NEXT GAME
-  online, and LOBBY plain beside SCORE SHEET and SHARE (back to the lobby without
-  starting). Both write `backToLobby` with the side this device's engine saw win; the go
-  adds `again: true` (`OnlinePitch.playAgain`). A watcher reads "The players start the
-  next game."
+- **The end card** (3.0 polish, the web's `src/ui/end-card.js`; `EndCard`, `EndWords`,
+  `OnlinePitch.endSides`): one card at the foot of the pitch, which stays undimmed, with
+  MENU (HOME, the score sheet) above it. The head is the pitch's name ("Quick Pitch · today
+  only", "Backyard" for a game against bots) with FOLLOW for a signed-in player on a
+  lasting pitch they do not follow (not a house, Quick or faded pitch). Then "You win!" or
+  "<name> wins", one sentence of how (`EndWords.sentence`, the web's `endSentence`), the two
+  sides' faces and names with "vs", yours first (each opens that player's sheet), the
+  badge levels this game earned in one row (a tap opens the badge), or for a guest one
+  wood strip with SIGN IN that keeps the game (`keepMomentMatch`). The foot: SHARE and
+  LOBBY quiet, PLAY AGAIN the go. Every player, not only the host, has the go; LOBBY goes
+  back without starting. Both write `backToLobby` with the side this device's engine saw
+  win; the go adds `again: true` (`OnlinePitch.playAgain`). A watcher reads "The players
+  start the next game." There is no REPLAY: the app has no replay player. A phone on its
+  side puts the card at the top right beside a narrower header (`EndPlace`).
 - **The host starts on `again`.** A host that sees `lobbyOf(doc).again` between matches
   starts the next match as START does, once a match number, and only when START could
   (`canStart`); otherwise the lobby waits for START. The TV answers through its own

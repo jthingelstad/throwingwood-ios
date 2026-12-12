@@ -4,37 +4,35 @@ import KubbRenderer
 import Observation
 import SwiftUI
 
-// The badge moment (Throwing Wood 2.1; the plan's "The badge moment at the end of a
-// match", Jamie, 2026-12-08), the web's src/ui/badge-moment.js and src/game/badge-flow.js:
-// at a match's end, before the winner card (2.1.2, the MatchEnd board: the web's
-// `momentThenWinner`), each player's card turns over in turn, yours first, and the badges
-// this match made new flip in on it, "Triple, Club". Bots sit out. It waits for a tap:
-// NEXT (the one go button) goes to the next card and then the winner card, SKIP straight
-// to it; nothing moves on by itself. The winner card shows at once when the match made
-// nothing new or the facts failed, and after 8 s when they are slow (a moment ready later
-// is not shown). Another guest's card shows what the match would have given them, faded;
-// your own guest card is plain, with "Sign in to keep these" across it, which opens the
-// sign-in sheet and keeps the match (a pitch's by claiming its seat, a solo match by
-// sending it with the session).
+// The badge levels at the end of a game (the MatchEnd board, the 3.0 polish: "one card in
+// place of three"; the web's src/game/badge-flow.js `badgesOnCard`): the end card shows at
+// once, and the badge levels this game earned you fill its row when the facts are in; no
+// moment over it. A guest sees one wood strip instead, "Sign in and games like this earn
+// badges.", whose SIGN IN opens the sign-in sheet and keeps the game (a pitch's by claiming
+// its seat, a solo game by sending it with the session).
 //
-// Shown only while versions.json's `social` names `accounts` and `badges`, for a match on an
-// engine with badges (2.1 and later), never for a Kid match, a sealed pitch or a watcher.
+// Only while versions.json's `social` names `accounts` and `badges`, for a game on an
+// engine with badges (2.1 and later), never a Kid match, a sealed pitch or a watcher.
 
-/// The moment on the screen: its cards (only those with something new) and where it is.
-@MainActor @Observable final class BadgeMomentState {
-  var cards: [MomentCard]
-  var index = 0
-  /// What keeping the match said ("Kept. These are yours."), on the card it was kept from.
+/// The end card's badge row, or a guest's strip, for one game.
+@MainActor @Observable final class EndBadges {
+  /// Which game it is of: a pitch's code and match number, or a solo match's final hash.
+  let key: String
+  /// The badge levels the game made new for you (empty: no row).
+  var changes: [BadgeChange]
+  /// What you have with this game counted (a badge's sheet opened from the row).
+  var after: [String: BadgeCount]
+  /// A guest: the strip in place of the row.
+  var guest: Bool
+  /// What keeping the game said ("Kept. These are yours."), in the strip's place.
   var said: String?
   var keeping = false
-  /// Which match it is of: a pitch's code and match number, or a solo match's final hash.
-  let key: String
-  init(cards: [MomentCard], key: String) {
-    self.cards = cards
+  init(key: String, changes: [BadgeChange] = [], after: [String: BadgeCount] = [:], guest: Bool) {
     self.key = key
+    self.changes = changes
+    self.after = after
+    self.guest = guest
   }
-  var card: MomentCard { cards[index] }
-  var last: Bool { index >= cards.count - 1 }
 }
 
 extension GameModel {
@@ -72,46 +70,32 @@ extension GameModel {
     return nil
   }
 
-  /// How long the winner card waits for slow facts (the web's MOMENT_WAIT_MS).
-  static let momentWait = Duration.seconds(8)
-
-  /// The match is over (the winner is known): the badge moment first, then the winner card
-  /// (the MatchEnd board, the web's `momentThenWinner`). The winner card is held while the
-  /// moment is worked out, once a match, and shows when it closes, at once when nothing is
-  /// new or anything failed, and after 8 s when the facts are slow. A signed-in player's
-  /// solo match is sent with the session first (`POST game`), so it earns Throws and Matches.
+  /// The match is over (the winner is known): the end card shows at once, and its badge
+  /// row is worked out, once a match (the web's `badgesOnCard`). A signed-out player sees
+  /// the guest strip at once. A signed-in player's solo match is sent with the session
+  /// first (`POST game`), so it earns Throws and Matches.
   func matchEnded() {
     countMatchFinished()
     if let w = pitch?.need?.winner?.winner { endOnlineGame(winner: w) }
-    guard let key = startBadgeMoment() else { return }
-    winnerHold = key
-    Task { @MainActor [weak self] in
-      try? await Task.sleep(for: Self.momentWait)
-      self?.releaseWinner(key)
-    }
+    startBadgeMoment()
   }
 
-  /// The match moved on under the moment (a new match, the lobby): it goes quietly, with
-  /// no winner card after.
+  /// The match moved on (a new match, the lobby): its row goes with it.
   func dropMoment() {
-    badgeMoment = nil
-    winnerHold = nil
+    endBadges = nil
   }
 
-  /// The winner card of match `key`, unless its moment is on the screen.
-  private func releaseWinner(_ key: String) {
-    guard winnerHold == key, badgeMoment?.key != key else { return }
-    winnerHold = nil
-  }
-
-  /// Starts working the moment out; its key, or nil when there is none to wait for.
-  private func startBadgeMoment() -> String? {
-    guard badgesShown, sealed == nil, pitch?.need?.kid != true, pitch?.need?.kind == "over" else { return nil }
+  /// Starts working the row out.
+  private func startBadgeMoment() {
+    guard badgesShown, sealed == nil, pitch?.need?.kid != true, pitch?.need?.kind == "over" else { return }
+    let key: String?
     if let online {
-      return startPitchMoment(online)
+      key = startPitchMoment(online)
     } else {
-      return startSoloMoment()
+      key = startSoloMoment()
     }
+    // a guest: the strip at once (the web's `strip()` when the account is known)
+    if let key, account.account == nil, endBadges?.key != key { endBadges = EndBadges(key: key, guest: true) }
   }
 
   private func startSoloMoment() -> String? {
@@ -126,8 +110,6 @@ extension GameModel {
     let deviceName = playedName
     let names = pitch?.names
     Task { @MainActor [weak self] in
-      // every way out shows the winner card, unless the moment is up
-      defer { self?.releaseWinner(key) }
       let signedIn = store.account != nil
       // guest or not from the account state, never from a badges call that failed
       let who = await BadgeCalls(send: store.api.sendCall).momentSelf(signedIn: signedIn)
@@ -165,7 +147,6 @@ extension GameModel {
     let engine = controller.engine.engineVersion
     let store = account
     Task { @MainActor [weak self] in
-      defer { self?.releaseWinner(key) }
       // the winner card can show before the pitch confirms the last action (a slow
       // connection): wait for it, up to 20 seconds, while this match is still on the screen
       var ready = controller.finishedInputs
@@ -217,12 +198,14 @@ extension GameModel {
     return key
   }
 
-  /// The moment, while the winner card still waits for it (a moment ready after the wait
-  /// is not shown, so it never comes over the winner card).
+  /// Your own card of the facts on the end card: its row, or a guest's strip.
   private func show(_ cards: [MomentCard], key: String) {
-    let news = cards.filter(\.hasNews)
-    guard !news.isEmpty, winnerHold == key else { return }
-    badgeMoment = BadgeMomentState(cards: news, key: key)
+    guard let mine = cards.first(where: \.me) else { return }
+    if mine.guest {
+      if endBadges?.key != key { endBadges = EndBadges(key: key, guest: true) }
+    } else if mine.hasNews {
+      endBadges = EndBadges(key: key, changes: mine.changes, after: mine.after, guest: false)
+    }
   }
 
   /// The facts on a fresh engine of the match's own release, off the main thread (the
@@ -280,192 +263,11 @@ extension GameModel {
     return MomentWords.keptLater
   }
 
-  /// NEXT past the last card, or SKIP: the winner card.
-  func closeBadgeMoment() {
-    badgeMoment = nil
-    winnerHold = nil
-  }
 }
 
 extension AccountAPI {
   /// The account's door as Watch and Badges take it.
   var sendCall: WatchCalls.Send {
     { [self] path, method, body in try await self.send(path, method: method, body: body) }
-  }
-}
-
-/// The badge moment's card, before the winner card (the web's `openBadgeMoment`, the
-/// MatchEnd board): NEW LEVEL, who (avatar and name), the lead badge's coin, "Double ·
-/// Club", the line under it and the way to the next level, the rest of the changes with
-/// their icons, ALSO CLOSER on your own card, then ALL BADGES, SKIP and NEXT, the one go
-/// button (on the last card it goes to the winner card).
-struct BadgeMomentCard: View {
-  @Bindable var model: GameModel
-  let moment: BadgeMomentState
-  @State private var turned = 0.0
-  @State private var board: BadgesOpen?
-
-  struct BadgesOpen: Identifiable {
-    let board: BadgeBoard
-    let start: String?
-    var id: String { start ?? "" }
-  }
-
-  var body: some View {
-    let card = moment.card
-    // the moment is the engine's own (docs/ONLINE.md "Badges from the server"; Codex on
-    // #239): its changes and the way to the next level from one list
-    let list = BadgeDefs.engine
-    let after = list.map { BadgeBoard(list: $0, known: card.after) }
-    let top = BadgeBoard.topChange(card.changes)
-    let lead = top.flatMap { after?.badge($0.id) }
-    let rest = card.changes.filter { $0 != top || lead == nil }
-    let mine = card.me && !card.guest
-    CardScreen(width: 400) {
-      VStack(spacing: 12) {
-        Text(MomentWords.kicker(card)).labelStyle().foregroundStyle(Color.woodMuted)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .accessibilityIdentifier("badge-kicker")
-        VStack(spacing: 12) {
-          HStack(spacing: 8) {
-            AvatarPicture(king: card.king ?? "day", size: 32)
-            Text(card.name).font(bodyFont(16, .bold)).lineLimit(1).minimumScaleFactor(0.7)
-          }
-          .accessibilityElement(children: .combine)
-          if card.guest {
-            Text(card.me ? MomentWords.wouldHave : MomentWords.theyWouldHave).helperText()
-              .multilineTextAlignment(.center)
-          }
-          if let top, let lead { leadView(card, top: top, lead: lead) }
-          if !rest.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-              ForEach(rest) { c in
-                HStack(spacing: 10) {
-                  BadgeIcon(badge: c.id, level: c.to, size: 52)
-                  Text(Badges.changeWords(c)).font(bodyFont(16, .bold))
-                  Spacer(minLength: 0)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Badges.changeWords(c))
-              }
-            }
-          }
-          if card.me, let after {
-            let closer = after.alsoCloser(card.changes)
-            if !closer.isEmpty {
-              VStack(alignment: .leading, spacing: 8) {
-                Text(MomentWords.closer).labelStyle().foregroundStyle(Color.woodInk)
-                ForEach(closer, id: \.badge.id) { x in
-                  VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                      Text(x.badge.name).font(bodyFont(15, .bold))
-                      Spacer(minLength: 8)
-                      Text(x.way.toNext ?? "").font(bodyFont(14)).foregroundStyle(Color.woodMuted)
-                    }
-                    BadgeBar(pct: x.way.pct)
-                  }
-                  .accessibilityElement(children: .combine)
-                }
-              }
-              .padding(.top, 6)
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .accessibilityIdentifier("badge-closer")
-            }
-          }
-        }
-        .opacity(card.guest && !card.me ? 0.55 : 1)
-        .rotation3DEffect(.degrees(turned), axis: (x: 0, y: 1, z: 0))
-        if card.me && card.guest {
-          Button {
-            keep()
-          } label: {
-            Text(MomentWords.signIn).frame(maxWidth: .infinity)
-          }
-          .buttonStyle(WoodButton()).disabled(moment.keeping)
-          .accessibilityIdentifier("badge-signin")
-        }
-        if let said = moment.said {
-          Text(said).font(bodyFont(15)).accessibilityAddTraits(.updatesFrequently)
-        }
-        if moment.cards.count > 1 {
-          Text("\(moment.index + 1) of \(moment.cards.count)").helperText()
-        }
-      }
-      .frame(maxWidth: .infinity)
-      .contentShape(Rectangle())
-      .onTapGesture { if !moment.last { go(moment.index + 1) } }
-    } buttons: {
-      HStack(spacing: 12) {
-        if mine, let after {
-          QuietButton(MomentWords.all) {
-            // every badge, the served list's, with this match counted
-            let all = BadgeDefs.current.map { BadgeBoard(list: $0, known: card.after) } ?? after
-            board = BadgesOpen(board: all, start: top?.id)
-          }
-            .accessibilityIdentifier("badge-all")
-        }
-        QuietButton(MomentWords.skip) { model.closeBadgeMoment() }
-          .accessibilityIdentifier("badge-skip")
-        // NEXT: the next card, then the winner card; it waits for the tap
-        Button { go(moment.index + 1) } label: { Text(MomentWords.next).frame(maxWidth: .infinity) }
-          .buttonStyle(WoodButton(accent: true))
-          .accessibilityIdentifier("badge-next")
-      }
-      .lineLimit(1).minimumScaleFactor(0.7)
-    }
-    .fullScreenCover(item: $board) { o in BadgesSheet(board: o.board, start: o.start) { board = nil } }
-    .onAppear {
-      // the review pictures' Badges sheet, and one badge (simulator only)
-      #if targetEnvironment(simulator)
-        let review = ProcessInfo.processInfo.environment["BADGES_REVIEW"]
-        if let review, let mine = BadgesReview.mine(), let list = BadgeDefs.current {
-          let full = BadgeBoard(list: list, known: mine.known, earned: mine.earned)
-          let start = review == "detail" ? "double" : review == "served-detail" ? "tester" : nil
-          board = BadgesOpen(board: full, start: start)
-        }
-      #endif
-    }
-  }
-
-  /// The lead: its coin at 120, "Double · Club", the line, and the way to the next level.
-  private func leadView(_ card: MomentCard, top: BadgeChange, lead: BoardBadge) -> some View {
-    let way = BadgeBoard.progress(lead)
-    let level = (Badges.levels.firstIndex(of: top.to) ?? 0) + 1
-    return VStack(spacing: 10) {
-      BadgeCoin(badge: lead.id, level: level, size: 120)
-      Text(BadgeWords.title(lead.name, top.to)).font(displayFont(30, relativeTo: .title))
-        .foregroundStyle(Color.woodInk).multilineTextAlignment(.center)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("badge-title")
-      Text(MomentWords.said(card, lead: lead)).font(bodyFont(15)).multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-      if let toNext = way.toNext {
-        VStack(alignment: .leading, spacing: 4) {
-          BadgeBar(pct: way.pct)
-          Text(toNext).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-      }
-    }
-  }
-
-  private func go(_ n: Int) {
-    guard n < moment.cards.count else { return model.closeBadgeMoment() }
-    turned = 90
-    moment.index = n
-    withAnimation(.easeOut(duration: 0.35)) { turned = 0 }
-  }
-
-  private func keep() {
-    moment.keeping = true
-    Task {
-      let words = await model.keepMomentMatch()
-      moment.keeping = false
-      if let words {
-        moment.cards[moment.index].guest = false
-        moment.said = words
-      }
-    }
   }
 }

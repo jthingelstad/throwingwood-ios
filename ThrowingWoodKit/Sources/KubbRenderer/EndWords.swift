@@ -1,0 +1,139 @@
+import Foundation
+import KubbEngine
+import KubbPitch
+
+/// The end of a game since the 3.0 polish (the MatchEnd board, Jamie, 2026-12-11: "one
+/// card in place of three"), the web's src/ui/end-card.js and src/game/end-sides.js: the
+/// head (the pitch's name, "Quick Pitch · today only", "Backyard"), the result ("You
+/// win!", "Kai wins"), one sentence of how, and the two sides with "vs", yours first.
+public enum EndWords {
+  public static let youWin = "You win!"
+  public static func wins(_ name: String) -> String { "\(name) wins" }
+  public static let vs = "vs"
+  public static let quick = "Quick Pitch · today only"
+  public static let backyard = "Backyard"
+  public static let follow = "FOLLOW"
+  public static let following = "FOLLOWING"
+  public static let newLevels = "New badge levels"
+  public static let guest = "Sign in and games like this earn badges."
+  public static let signIn = "SIGN IN"
+  public static let share = "SHARE"
+  public static let again = "PLAY AGAIN"
+  public static let you = "You"
+  public static func onTurn(_ t: Int) -> String { " on turn \(t)." }
+  public static func left(_ who: String, _ n: Int) -> String { "\(who) had \(n) \(n == 1 ? "kubb" : "kubbs") left." }
+
+  /// How a game ended as the engine says it: the words after a side's name, longest
+  /// first, and whose they are ("toppled the king with a kubb" is the loser's).
+  static let how: [(String, winner: Bool)] = [
+    (" toppled the king with a kubb", false),
+    (" hit the king too soon", false),
+    (" resigned", false),
+    (" toppled the king", true),
+  ]
+
+  /// The sentence under the result (the web's `endSentence`): "You toppled the king on
+  /// turn 9. Club Bot had 2 kubbs left." `names` are the sides as the card shows them;
+  /// `me` the side that reads "You".
+  public static func sentence(
+    winner: String?, turns: Int?, how: String?, standing: [String: Int]?, names: [String: String], me: String?
+  ) -> String {
+    let said = how ?? ""
+    guard let win = winner, win == "A" || win == "B" else { return said }
+    let lose = win == "A" ? "B" : "A"
+    func who(_ s: String) -> String { s == me ? you : names[s] ?? SeatWords.team(s) }
+    let turn = turns.flatMap { $0 > 0 ? $0 : nil }
+    let tail = turn.map(onTurn) ?? "."
+    guard let hit = Self.how.first(where: { said.hasSuffix($0.0) }) else {
+      return said.isEmpty ? "" : said + tail
+    }
+    var text = who(hit.winner ? win : lose) + hit.0 + tail
+    if hit.winner, hit.0 == " toppled the king", let left = standing?[win], left > 0 {
+      text += " " + Self.left(who(lose), left)
+    }
+    return text
+  }
+
+  /// The headline (the web's `endTitle`): "You win!" for this device's side, else the
+  /// winner's short name (an account's first name, a made name or a bot's whole), or the
+  /// side's name when several played it.
+  public static func title(winner: String?, me: String?, sides: [String: [EndPerson]], names: [String: String])
+    -> String
+  {
+    guard let win = winner else { return wins("") }
+    if win == me { return youWin }
+    let ps = sides[win] ?? []
+    return wins(ps.count == 1 ? ps[0].short : names[win] ?? SeatWords.team(win))
+  }
+}
+
+/// One player on the end card: name, the headline's short name, face, and who they are
+/// for the profile a tap opens.
+public struct EndPerson: Equatable, Sendable {
+  public enum Kind: Equatable, Sendable {
+    case me
+    case bot(level: String)
+    /// Another member of a pitch, by their id there, with their card when signed in.
+    case member(id: String, card: MemberCard?)
+  }
+  public let name: String
+  public let short: String
+  public let face: PitchFace
+  public let kind: Kind
+  public init(name: String, short: String? = nil, face: PitchFace, kind: Kind) {
+    self.name = name
+    self.short = short ?? name
+    self.face = face
+    self.kind = kind
+  }
+}
+
+/// Who played a game, as the end card shows them.
+public struct EndSides: Equatable, Sendable {
+  public var people: [String: [EndPerson]] = ["A": [], "B": []]
+  public var names: [String: String] = [:]
+  /// The side this device played; nil for a watcher.
+  public var me: String?
+  public init() {}
+
+  /// The two sides in the card's order: yours first.
+  public var order: [String] { me == "B" ? ["B", "A"] : ["A", "B"] }
+
+  /// The sides of a match on this device (the web's `soloSides`): from the match's first
+  /// snapshot (its `opts.teams` and `opts.cpu`), the person by the name they played
+  /// under, each bot "<Level> Bot" with its level's face. A side of several under the
+  /// engine's default name goes by its players, "Marta & Club Bot".
+  public static func solo(start: String, name: String, face: PitchFace) -> EndSides {
+    var out = EndSides()
+    let s = try? JSONNode.parse(start)
+    let o = s?["opts"]?.kind == .object ? s?["opts"] : s
+    let cpu = Set((o?["cpu"]?.items ?? []).compactMap(\.string))
+    for side in ["A", "B"] {
+      let t = o?["teams"]?[side]
+      let ps = t?["players"]?.items ?? []
+      for p in ps {
+        let pname = p["name"]?.string ?? ""
+        let bot = cpu.contains(side) || p["cpu"]?.bool == true || pname == "Computer" || SeatWords.saysBot(pname)
+        if bot {
+          let lvl = p["level"]?.string
+          let level = ["beginner", "club", "pro"].contains(lvl ?? "") ? lvl! : "club"
+          let n = SeatWords.saysBot(pname) ? pname : SeatWords.botName(level)
+          out.people[side, default: []].append(EndPerson(name: n, face: .bot(level: level), kind: .bot(level: level)))
+        } else {
+          if out.me == nil { out.me = side }
+          out.people[side, default: []].append(EndPerson(name: name, face: face, kind: .me))
+        }
+      }
+      let tname = t?["name"]?.string ?? ""
+      out.names[side] =
+        tname == "Computer"
+        ? SeatWords.botName(ps.first?["level"]?.string)
+        : tname.isEmpty ? SeatWords.team(side) : tname
+    }
+    for side in ["A", "B"] where out.names[side] == SeatWords.team(side) {
+      let ps = out.people[side] ?? []
+      if ps.count > 1 { out.names[side] = ps.map(\.name).joined(separator: " & ") }
+    }
+    return out
+  }
+}

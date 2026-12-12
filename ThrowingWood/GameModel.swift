@@ -42,12 +42,9 @@ import UIKit
     }
   }
   var hollerOpen = false
-  /// The badge moment over the winner card (BadgeMoment.swift), and the match it was last
-  /// worked out for (a pitch's `code#n`, a solo match's final hash): once a match.
-  var badgeMoment: BadgeMomentState?
-  /// The match end whose winner card waits for its badge moment (the MatchEnd board): its
-  /// key while the facts are worked out or the moment is up; nil shows the winner card.
-  var winnerHold: String?
+  /// The end card's badge row or guest strip (BadgeMoment.swift), and the match it was
+  /// last worked out for (a pitch's `code#n`, a solo match's final hash): once a match.
+  var endBadges: EndBadges?
   @ObservationIgnored var momentFor: String?
   #if targetEnvironment(simulator)
     /// The review pictures' hollers over a solo match (MATCH_REVIEW holler, hollered,
@@ -133,8 +130,7 @@ import UIKit
     didSet {
       if screen != .match {
         hollerOpen = false
-        badgeMoment = nil
-        winnerHold = nil
+        endBadges = nil
       }
       if screen == .home || screen == .onlineEntry, oldValue != .home && oldValue != .onlineEntry { checkForUpdate() }
       feedback.onPitch = screen.usesFeedback
@@ -486,23 +482,20 @@ import UIKit
           if mode == "raiserest" { pitch.raiseRest() }
           if mode == "menu" { screen = .menu }
           if mode == "moment" {
-            // the badge moment before the winner card, with its pictures (2.1.2 art; a guest
-            // own card with MOMENT_GUEST, the MatchEnd board)
-            badgeMoment = BadgeMomentState(
-              cards: [
-                MomentCard(
-                  side: "A", seat: nil, name: name, king: "mars-kubb", me: true,
-                  guest: ProcessInfo.processInfo.environment["MOMENT_GUEST"] != nil,
-                  changes: [
-                    BadgeChange(id: "double", family: "throws", name: "Double", from: "beginner", to: "club"),
-                    BadgeChange(id: "played", family: "matches", name: "Played", from: nil, to: "beginner"),
-                  ],
-                  // the board's example player with this match counted: the 20th double
-                  after: [
-                    "double": BadgeCount(20, 2), "played": BadgeCount(1, 1), "triple": BadgeCount(3, 1),
-                    "winner": BadgeCount(4, 1), "winStreak": BadgeCount(2, 0),
-                  ])
-              ], key: "review")
+            // the end card with its badge row (a guest's strip with MOMENT_GUEST, the
+            // MatchEnd board)
+            let guest = ProcessInfo.processInfo.environment["MOMENT_GUEST"] != nil
+            endBadges = EndBadges(
+              key: "review",
+              changes: guest
+                ? []
+                : [
+                  BadgeChange(id: "kingsEnd", family: "throws", name: "King's end", from: "beginner", to: "club"),
+                  BadgeChange(id: "played", family: "matches", name: "Played", from: nil, to: "beginner"),
+                ],
+              // the board's example player with this match counted
+              after: ["kingsEnd": BadgeCount(3, 2), "played": BadgeCount(1, 1), "winner": BadgeCount(1, 1)],
+              guest: guest)
           }
           if ["holler", "hollered", "hollermoment", "hollerquiet", "crowdaim", "crowdwatch"].contains(mode) {
             reviewHoller = ReviewHoller(mode: mode)
