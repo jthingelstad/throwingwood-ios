@@ -720,7 +720,9 @@ import UIKit
   /// A pitch by its link: the one open already if it is the same (watching or
   /// playing alike), else a new join. `link.observe` joins as an observer.
   func join(_ link: PitchLink, linkPin: String? = nil) {
-    if let online, online.link == link {
+    // a PIN link opened while this pitch's PIN card is up: the join starts again with it,
+    // so the link lets them in (Codex on #262)
+    if let online, online.link == link, !(linkPin != nil && online.pinGate != nil) {
       switch online.stage {
       case .connecting, .reconnecting, .lobby, .match:
         screen = online.stage == .match ? .match : .pitch
