@@ -41,17 +41,18 @@ public struct PinAsk: Equatable, Sendable {
 
 /// The PIN's words, the web's `PIN_WORDS`, word for word.
 public enum PinWords {
-  /// "YOU'RE INVITED · SNOW", or alone when the scene has no name.
-  public static func kicker(_ scene: String?) -> String {
-    scene.map { "YOU'RE INVITED · \($0.uppercased())" } ?? "YOU'RE INVITED"
-  }
+  public static let back = "BACK"
+  public static let label = "PIN"
   public static let title = "A pitch with a PIN"
+  /// The pitch's line under its name (the Join board): "Beach · PIN · Sam playing".
+  public static func line(_ scene: String?, host: String?) -> String {
+    [scene, "PIN", host.map { "\($0) playing" }].compactMap { $0 }.joined(separator: " · ")
+  }
   public static func has(_ host: String?) -> String {
-    host.map { "\($0)'s pitch has a PIN. Ask them for it." } ?? "This pitch has a PIN. Ask the host."
+    host.map { "Ask \($0) for it." } ?? "Ask the host for it."
   }
-  public static func wrong(_ host: String?) -> String {
-    host.map { "That's not the PIN. Check with \($0)." } ?? "That's not the PIN. Check with the host."
-  }
+  /// A wrong PIN (the boxes shake): the same words whoever's pitch it is.
+  public static func wrong(_ host: String? = nil) -> String { "That is not it." }
   public static func wait(_ minutes: Int) -> String {
     "Too many tries. Try again in \(minutes) minute\(minutes == 1 ? "" : "s")."
   }
@@ -63,6 +64,8 @@ public enum PinWords {
   /// The four boxes, to VoiceOver.
   public static let boxes = "PIN, four numbers"
   public static let delete = "Delete"
+  /// The pad's delete key, as drawn.
+  public static let deleteKey = "DELETE"
   public static let rowTitle = "PIN to get in"
   public static let optional = "(optional)"
   public static let none = "None"

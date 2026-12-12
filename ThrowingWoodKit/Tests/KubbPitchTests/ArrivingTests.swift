@@ -27,11 +27,16 @@ import Testing
   @Test func theWords() {
     #expect(JoinWords.title == "Join with a code")
     #expect(JoinWords.found("k7q2xbm49hft") == "Pitch K7Q2XBM49HFT")
-    #expect(WelcomeWords.invitedKicker("Snow") == "YOU'RE INVITED · SNOW")
-    #expect(WelcomeWords.asked("Brave Birch") == "Brave Birch asked you to throw wood on their pitch.")
-    #expect(WelcomeWords.title(pitch: "Frosty Lantern", host: "Brave Birch") == "Frosty Lantern")
-    #expect(WelcomeWords.title(pitch: nil, host: "Brave Birch") == "Brave Birch invited you to a game of kubb")
-    #expect(WelcomeWords.title(pitch: nil, host: nil) == "You’re invited to a game of kubb")
-    #expect(WelcomeWords.askedLine(pitch: nil, host: "Brave Birch") == nil)
+    // the web's WELCOME_WORDS and arrivingLine (the Join board)
+    #expect(WelcomeWords.title == "Jump in as a guest?" && WelcomeWords.titleSignedIn == "Jump in?")
+    #expect(WelcomeWords.join == "PLAY AS GUEST" && WelcomeWords.joinSignedIn == "PLAY")
+    #expect(WelcomeWords.why("Kelp Cove") == "Sign in to keep this game, earn badges and follow Kelp Cove.")
+    #expect(WelcomeWords.why(nil) == "Sign in to keep this game and earn badges.")
+    #expect(WelcomeWords.line(scene: "Beach", pin: true, people: ["Sam"], host: nil) == "Beach · PIN · Sam playing")
+    #expect(WelcomeWords.line(scene: "Beach", pin: false, people: [], host: "Sam") == "Beach · Sam's pitch")
+    #expect(
+      WelcomeWords.line(scene: "Park", pin: false, people: ["Sam", "Kai", "Ola"], host: "Sam")
+        == "Park · Sam and 2 more playing")
+    #expect(WelcomeWords.line(scene: "Park", pin: false, people: ["Sam", "Kai"], host: nil) == "Park · Sam and Kai playing")
   }
 }

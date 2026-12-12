@@ -550,7 +550,7 @@ struct PickAPitch: View {
 
   @ViewBuilder private var rowsAndStates: some View {
     VStack(alignment: .leading, spacing: 0) {
-      if list.showsBackyard { backyardRow; PickRule() }
+      if list.showsBackyard { BackyardPickRow(model: model); PickRule() }
       switch list.state {
       case .loading:
         Text(PickWords.loading).helperText().padding(.vertical, 14).accessibilityIdentifier("pick-loading")
@@ -615,35 +615,6 @@ struct PickAPitch: View {
 
   private func sceneName(_ id: String) -> String { SceneWords.info[id] != nil ? SceneID.entry(id).name : id }
 
-  /// Your Backyard (the device's own pitch, no signal needed): the scene's picture,
-  /// "Backyard", "<Scene> · you vs Club Bot", PLAY starting at once with the last lineup;
-  /// the rest of the row opens the Backyard.
-  private var backyardRow: some View {
-    let scene = SceneID.shown(model.selections["scene"])
-    let yard = model.lineup
-    return HStack(spacing: 12) {
-      Button(action: model.openBackyard) {
-        PickRowLayout.of(type).callAsFunction {
-          PitchPicture(model: model, scene: scene)
-          VStack(alignment: .leading, spacing: 2) {
-            Text(PickWords.backyard).font(displayFont(22, relativeTo: .title3)).foregroundStyle(Color.woodInk)
-              .lineLimit(1).minimumScaleFactor(0.5)
-            Text(yard.line(sceneName: sceneName(scene))).font(bodyFont(14, relativeTo: .subheadline))
-              .foregroundStyle(Color.woodInk).fixedSize(horizontal: false, vertical: true)
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityIdentifier("pick-backyard-open")
-      PickAct(words: PickWords.play, label: "\(PickWords.play), \(PickWords.backyard)", action: model.playBackyard)
-        .accessibilityIdentifier("pick-backyard-play")
-    }
-    .padding(.vertical, 10)
-    .accessibilityIdentifier("pick-backyard")
-  }
-
   // MARK: the foot
 
   private var foot: some View {
@@ -702,6 +673,39 @@ enum PickLayout {
   /// The list's width at most (an iPad, a phone on its side): the board's phone column.
   static let width: CGFloat = 640
   static let picture = CGSize(width: 86, height: 50)
+}
+
+/// Your Backyard (the device's own pitch, no signal needed): the scene's picture,
+/// "Backyard", "<Scene> · you vs Club Bot", PLAY starting at once with the last lineup;
+/// the rest of the row opens the Backyard. Pick a pitch's first row, and a dead link's.
+struct BackyardPickRow: View {
+  let model: GameModel
+  @Environment(\.dynamicTypeSize) private var type
+  var body: some View {
+    let scene = SceneID.shown(model.selections["scene"])
+    let yard = model.lineup
+    return HStack(spacing: 12) {
+      Button(action: model.openBackyard) {
+        PickRowLayout.of(type).callAsFunction {
+          PitchPicture(model: model, scene: scene)
+          VStack(alignment: .leading, spacing: 2) {
+            Text(PickWords.backyard).font(displayFont(22, relativeTo: .title3)).foregroundStyle(Color.woodInk)
+              .lineLimit(1).minimumScaleFactor(0.5)
+            Text(yard.line(sceneName: SceneWords.info[scene] != nil ? SceneID.entry(scene).name : scene)).font(bodyFont(14, relativeTo: .subheadline))
+              .foregroundStyle(Color.woodInk).fixedSize(horizontal: false, vertical: true)
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("pick-backyard-open")
+      PickAct(words: PickWords.play, label: "\(PickWords.play), \(PickWords.backyard)", action: model.playBackyard)
+        .accessibilityIdentifier("pick-backyard-play")
+    }
+    .padding(.vertical, 10)
+    .accessibilityIdentifier("pick-backyard")
+  }
 }
 
 /// A scene's picture on a row, framed in ink.

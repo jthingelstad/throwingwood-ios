@@ -204,13 +204,14 @@ import Testing
 
   /// The web's PIN_WORDS, word for word, and the row's note as pinRow.update() picks it.
   @Test func theWordsAreTheWebs() {
-    #expect(PinWords.kicker("Park") == "YOU'RE INVITED · PARK")
-    #expect(PinWords.kicker(nil) == "YOU'RE INVITED")
+    #expect(PinWords.line("Beach", host: "Mighty Maple") == "Beach · PIN · Mighty Maple playing")
+    #expect(PinWords.line("Beach", host: nil) == "Beach · PIN")
+    #expect(PinWords.back == "BACK" && PinWords.label == "PIN")
     #expect(PinWords.title == "A pitch with a PIN")
-    #expect(PinWords.has("Mighty Maple") == "Mighty Maple's pitch has a PIN. Ask them for it.")
-    #expect(PinWords.has(nil) == "This pitch has a PIN. Ask the host.")
-    #expect(PinWords.wrong("Mighty Maple") == "That's not the PIN. Check with Mighty Maple.")
-    #expect(PinWords.wrong(nil) == "That's not the PIN. Check with the host.")
+    #expect(PinWords.has("Mighty Maple") == "Ask Mighty Maple for it.")
+    #expect(PinWords.has(nil) == "Ask the host for it.")
+    #expect(PinWords.wrong("Mighty Maple") == "That is not it.")
+    #expect(PinWords.wrong(nil) == "That is not it.")
     #expect(PinWords.wait(10) == "Too many tries. Try again in 10 minutes.")
     #expect(PinWords.wait(1) == "Too many tries. Try again in 1 minute.")
     #expect(PinWords.join == "JOIN" && PinWords.watch == "JUST WATCH" && PinWords.cancel == "CANCEL")

@@ -94,80 +94,117 @@ private struct FixedPinValue: View {
   }
 }
 
-/// The card someone new meets at a pitch with a PIN (the web's `pinGate`): the scene's
-/// picture, "YOU'RE INVITED · SNOW", the pitch's name, the lock and whose pitch it is,
-/// four boxes, the wrong or wait line, JOIN (the go, on with four numbers), a number pad,
-/// and JUST WATCH (not for a watcher, who is asked too) and CANCEL. It stands until the
-/// pitch takes a join; a later refusal (full, gone) closes it onto that card.
+/// The head of a card someone arriving at a pitch meets (the Join board's PIN and
+/// welcome phones): BACK, then the pitch, its scene's picture, its name and its line
+/// ("Beach · PIN · Sam playing", the lock before PIN).
+struct ArrivingHead: View {
+  let model: GameModel
+  let scene: String
+  let name: String
+  let line: String
+  let back: () -> Void
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      QuietButton(PinWords.back, action: back)
+        .padding(.leading, -8)
+        .accessibilityIdentifier("arriving-back")
+      HStack(spacing: 12) {
+        if let scenery = model.pitch?.scene.scenery {
+          ScenePostcard(scenery: scenery, id: scene)
+            .frame(width: 88, height: 56)
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.woodInk, lineWidth: TW.chipLine))
+        }
+        VStack(alignment: .leading, spacing: 0) {
+          Text(name).cardTitle().lineLimit(2).minimumScaleFactor(0.7)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("arriving-name")
+          LockedLine(text: line)
+            .accessibilityIdentifier("arriving-line")
+        }
+      }
+    }
+  }
+}
+
+/// A pitch's line with the lock before its "PIN" (the web's `withLock`).
+struct LockedLine: View {
+  let text: String
+  var body: some View {
+    let parts = text.components(separatedBy: " · ")
+    parts.enumerated().reduce(Text("")) { out, p in
+      let sep = p.offset == 0 ? Text("") : Text(" · ")
+      let part = p.element == PinWords.label
+        ? Text(Image(systemName: "lock.fill")).font(.system(size: 12, weight: .bold)) + Text(" " + p.element)
+        : Text(p.element)
+      return out + sep + part
+    }
+    .font(bodyFont(15, relativeTo: .subheadline)).foregroundStyle(Color.woodInk)
+    .fixedSize(horizontal: false, vertical: true)
+    .accessibilityLabel(text)
+  }
+}
+
+/// The card someone new meets at a pitch with a PIN (the 3.0 polish's Join board, "The
+/// PIN, when the link has none"; the web's `pinGate`): BACK and the pitch, PIN over four
+/// boxes, "Ask Sam for it.", the number pad, JOIN (lit with all four in) and JUST WATCH
+/// (not for a watcher, who is asked too). A wrong PIN shakes the boxes: "That is not it."
+/// It stands until the pitch takes a join; a later refusal (full, gone) closes it onto
+/// that card.
 struct PinGateCard: View {
   let model: GameModel
   let gate: PinGate
   /// JUST WATCH: someone joining to play may watch instead (asked for the PIN too).
   var watch: (() -> Void)?
 
-  @Environment(\.screenGeometry) private var screen
-  /// The rows under the picture, measured: the picture takes only the height they leave.
-  @State private var restHeight: CGFloat = 0
-
-  /// The scene picture's height: 16:7 of the card's width where the screen has the room,
-  /// shorter where it has less, and none under 44 pt, so the pad is always whole in view
-  /// (a 16e upright would otherwise scroll its last row away).
-  private var pictureHeight: CGFloat {
-    let width = min(screen.size.width - 2 * TW.cardSide, 400) - 2 * TW.cardPadding
-    let full = max(0, width) * 7 / 16
-    guard screen.size.height > 0, !screen.wide else { return full }
-    // the card's top edge, its padding, the pinned button row and the gaps between rows
-    let room = screen.size.height - screen.safe.top - screen.safe.bottom
-      - TW.cardTop - TW.cardSide - 2 * TW.cardPadding - (TW.touch + 14) - 12
-    let spare = room - restHeight
-    return spare >= 44 ? min(full, spare) : 0
-  }
-
   var body: some View {
     CardScreen(width: 400) {
-      VStack(alignment: .leading, spacing: 12) {
-        if let scenery = model.pitch?.scene.scenery, pictureHeight > 0 {
-          ScenePostcard(scenery: scenery, id: gate.scene)
-            .frame(maxWidth: .infinity)
-            .frame(height: pictureHeight)
-            .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
-            .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.line))
-        }
-        VStack(alignment: .leading, spacing: 12) {
-          Text(gate.kicker).labelStyle().foregroundStyle(Color.woodMuted)
-          Text(gate.title).cardTitle()
-          HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "lock.fill").font(.system(size: 16, weight: .bold)).accessibilityHidden(true)
-            Text(gate.has).font(bodyFont(16, .semibold)).fixedSize(horizontal: false, vertical: true)
-          }
-          .accessibilityElement(children: .combine)
+      VStack(alignment: .leading, spacing: 14) {
+        ArrivingHead(model: model, scene: gate.scene, name: gate.title, line: gate.line, back: model.home)
+        VStack(alignment: .leading, spacing: 8) {
+          Text(PinWords.label).labelStyle().foregroundStyle(Color.woodMuted)
           PinBoxes(digits: gate.digits, spoken: gate.spokenValue)
-          if let said = gate.said {
-            Text(said).font(bodyFont(15, .bold)).fixedSize(horizontal: false, vertical: true)
-              .accessibilityIdentifier("pin-said")
-          }
-          TimelineView(.periodic(from: .now, by: 1)) { context in
-            Button(PinWords.join) { gate.join() }
-              .buttonStyle(WoodButton(accent: true))
-              .frame(maxWidth: .infinity)
-              .disabled(!gate.canJoin(now: context.date))
-              .accessibilityIdentifier("pin-join")
-          }
-          PinPad(press: gate.press)
+            .modifier(Shake(times: CGFloat(gate.wrongs)))
+            .animation(.linear(duration: 0.4), value: gate.wrongs)
+          Text(gate.said ?? gate.has)
+            .font(bodyFont(15, gate.said == nil ? .regular : .bold))
+            .foregroundStyle(gate.said == nil ? Color.woodMuted : Color.woodInk)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(gate.said == nil ? "pin-has" : "pin-said")
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { restHeight = $0 }
+        PinPad(press: gate.press)
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+          Button { gate.join() } label: { Text(PinWords.join).frame(maxWidth: .infinity) }
+            .buttonStyle(WoodButton(accent: true))
+            .disabled(!gate.canJoin(now: context.date))
+            .accessibilityIdentifier("pin-join")
+        }
       }
     } buttons: {
-      ButtonRow {
-        QuietButton(PinWords.cancel, action: model.home)
-      } trailing: {
-        if let watch { QuietButton(PinWords.watch, action: watch) }
+      if let watch {
+        ButtonRow {
+          QuietButton(PinWords.watch, action: watch).accessibilityIdentifier("pin-watch")
+        } trailing: {
+          EmptyView()
+        }
       }
     }
     .onChange(of: gate.said) { _, said in
       guard let said, UIAccessibility.isVoiceOverRunning else { return }
       AccessibilityNotification.Announcement(said).post()
     }
+  }
+}
+
+/// The boxes' shake on a wrong PIN: three swings, once per wrong.
+struct Shake: GeometryEffect {
+  var times: CGFloat
+  var animatableData: CGFloat {
+    get { times }
+    set { times = newValue }
+  }
+  func effectValue(size: CGSize) -> ProjectionTransform {
+    ProjectionTransform(CGAffineTransform(translationX: 8 * sin(times * .pi * 6), y: 0))
   }
 }
 
@@ -189,7 +226,7 @@ struct PinBoxes: View {
               .strokeBorder(i == typed.count ? Color.woodInk : Color.woodInk.opacity(0.6), lineWidth: TW.line))
       }
     }
-    .frame(maxWidth: .infinity)
+    .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(PinWords.boxes)
     .accessibilityValue(spoken)
@@ -223,7 +260,6 @@ struct PinPad: View {
         }
       }
     }
-    .frame(maxWidth: 300)
     .frame(maxWidth: .infinity)
     .accessibilityIdentifier("pin-pad")
   }
@@ -232,7 +268,7 @@ struct PinPad: View {
       if case .digit(let d) = key {
         Text(String(d))
       } else {
-        Image(systemName: "delete.left").font(.system(size: 20, weight: .bold))
+        Text(PinWords.deleteKey)
       }
     }
     .frame(maxWidth: .infinity, minHeight: TW.touch - 8)

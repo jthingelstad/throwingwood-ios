@@ -49,6 +49,22 @@ extension GameModel {
         enter(link.observing(observe), create: mode == "host" || mode == "share")
       }
     }
+    /// GONE_REVIEW: a dead link with invented pitches and no pitch behind it: `closed`
+    /// (anyone, the list), `quick` (yesterday's Quick Pitch) or `mine` (its maker, OPEN
+    /// AGAIN).
+    func beginGoneReview(_ mode: String) {
+      let now = Int(Date().timeIntervalSince1970 * 1000)
+      let record = PitchRecord.read(
+        try? JSONNode.parse(
+          #"{"code":"k7m2q4rstwx3","scene":"beach","name":"Kelp Cove","quick":\#(mode == "quick"),"mine":\#(mode == "mine"),"faded":\#(now)}"#))
+      let rows = """
+        [{"code":"kc7gr2pmw4xq","scene":"day","name":"Clubhouse Green","players":1,"free":3,"open":true},
+         {"code":"rd5stm8rsq2k","scene":"mars","name":"Red Dust Club","players":1,"free":1,"open":true}]
+        """
+      let page = (try? JSONNode.parse("{\"pitches\":\(rows)}")).map(PitchListPage.read) ?? PitchListPage()
+      reviewGone = ReviewGone(closed: mode == "closed", scene: "beach", record: record, rows: page.pitches)
+      screen = .pitch
+    }
     /// PIN_REVIEW: the card a pitch with a PIN shows someone new, with invented names and
     /// no pitch behind it. `gate`: asked, two numbers typed; `wrong`: four typed and
     /// refused; `wait`: five wrong tries. (`host` is the lobby's row: ONLINE_REVIEW=host.)
@@ -85,6 +101,21 @@ struct OnlineCards: View {
     }
   }
 
+  /// A card with its own BACK is up (a dead link's, GoneCard.swift; the welcome).
+  private var goneShown: Bool {
+    #if targetEnvironment(simulator)
+      if model.reviewGone != nil { return true }
+    #endif
+    guard model.screen == .pitch, let online = model.online else { return false }
+    // the welcome has BACK at its top too (WelcomeCard)
+    if online.stage == .lobby, model.welcomeCode == online.link.code, !online.isHost { return true }
+    switch online.stage {
+    case .faded: return true
+    case .notFound: return true
+    default: return false
+    }
+  }
+
   private var card: some View {
     CardScreen(width: 400) {
      VStack(alignment: .leading, spacing: 12) {
@@ -96,6 +127,9 @@ struct OnlineCards: View {
         JoinCodeRows(model: model)
       case .invalidLink: connection(.notFound)
       default:
+        #if targetEnvironment(simulator)
+          if let g = model.reviewGone { GoneCard(model: model, code: "k7m2q4rstwx3", closed: g.closed, scene: g.scene) }
+        #endif
         if let online = model.online {
           if online.stage == .lobby && online.observing {
             WatchCard(model: model, online: online)
@@ -118,7 +152,8 @@ struct OnlineCards: View {
   private var buttons: some View {
     ButtonRow {
       // Join with a code has its own CANCEL, as the board draws it
-      if model.screen != .join { QuietButton("HOME", action: model.home) }
+      // a dead link has BACK at its top (GoneCard), as the board draws it
+      if model.screen != .join, !goneShown { QuietButton("HOME", action: model.home) }
     } trailing: {
       if model.screen == .onlineEntry, model.update.blocksOnline {
         UpdateButton(model: model, accent: true)
@@ -138,8 +173,11 @@ struct OnlineCards: View {
 
   @ViewBuilder private func connection(_ stage: OnlinePitch.Stage) -> some View {
     switch stage {
+    case .notFound where model.online != nil:
+      // a pitch the pitch server closed (the Join board, "A dead link")
+      if let online = model.online { GoneCard(model: model, code: online.link.code, closed: true, scene: nil) }
     case .notFound:
-      // the States board: what happened, and the way on
+      // not a pitch's link (the States board): what happened, and the way on
       Text(TrustWords.noPitchTitle).cardTitle()
       Text(TrustWords.noPitch).fixedSize(horizontal: false, vertical: true)
       // JOIN ANOTHER, Join with a code (2.1.2, the web's #342)
@@ -185,17 +223,9 @@ struct OnlineCards: View {
         Button(TrustWords.newMatch) { model.runOnline { try await online.rematch() } }
           .buttonStyle(WoodButton(accent: true))
       }
-    case .faded(let name, let scene):
-      // 3.0 (PROTOCOL.md 4d): pulled up, or long unplayed; its games are kept
-      if let scene, let row = model.offline?.options.cardRows([:]).first(where: { $0.id == "scene" }),
-        let scenery = model.offline?.scene.scenery
-      {
-        ScenePlate(scenery: scenery, id: scene, name: row.choices.first { $0.first == scene }?.last ?? scene)
-      }
-      if let name { Text(name).labelStyle() }
-      Text(FadedWords.title).cardTitle()
-      Text(FadedWords.text).fixedSize(horizontal: false, vertical: true)
-      Button("START A PITCH") { model.startPitch() }.buttonStyle(WoodButton(accent: true))
+    case .faded(_, let scene):
+      // 3.0 (PROTOCOL.md 4d): pulled up, or long unplayed (the Join board, "A dead link")
+      if let online = model.online { GoneCard(model: model, code: online.link.code, closed: false, scene: scene) }
     case .namesRefused:
       // a match holding a name the game did not make (a forged start): not shown
       if let online = model.online { Text("PITCH \(online.link.code)").labelStyle() }
@@ -234,6 +264,8 @@ struct OnlineCards: View {
 struct LobbyCard: View {
   let model: GameModel, online: OnlinePitch
   @State private var copied = false
+  /// The share sheet is up (SharePitchSheet.swift).
+  @State private var sharing = false
   /// The member the host is asked about taking off this pitch.
   @State private var takingOff: PitchMember?
   /// The player whose sheet is up (2.1.2, the Player board).
@@ -268,8 +300,14 @@ struct LobbyCard: View {
     Text("Pitch lobby").cardTitle()
       // a name opens that player's sheet (PlayerSheet.swift)
       .sheet(item: $player) { who in PlayerSheet(model: model, who: who, mute: muteHollers(who)) { player = nil } }
+      .sheet(isPresented: $sharing) {
+        SharePitchSheet(model: model, online: online) { sharing = false }
+          .presentationDetents([.medium, .large])
+          .presentationBackground(Color.woodPaper)
+      }
       .onAppear {
         #if targetEnvironment(simulator)
+          if ProcessInfo.processInfo.environment["SHARE_REVIEW"] != nil { sharing = true }
           // the review pictures' sheets (the Player board), invented players
           if let kind = ProcessInfo.processInfo.environment["PLAYER_REVIEW"] {
             // REVIEW_MUTED: the person's hollers muted (the Hollers board's frame 6)
@@ -302,7 +340,9 @@ struct LobbyCard: View {
     TonightLine(online: online)
     Text(online.link.url.absoluteString).font(.system(size: 14, design: .monospaced)).textSelection(.enabled)
     HStack {
-      ShareLink(item: online.link.url) { Label("SHARE", systemImage: "square.and.arrow.up") }
+      // the Join board's share sheet: the message, and the owner's "Let the link skip the PIN"
+      Button { sharing = true } label: { Label(SharePitch.share, systemImage: "square.and.arrow.up") }
+        .accessibilityIdentifier("lobby-share")
       Button(copied ? "COPIED" : "COPY") {
         UIPasteboard.general.string = online.link.url.absoluteString
         copied = true

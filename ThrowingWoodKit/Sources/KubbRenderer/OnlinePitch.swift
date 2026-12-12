@@ -137,7 +137,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     /// and the host a new match (`rematch`).
     case outOfStep
     /// 3.0 (PROTOCOL.md 4d): the pitch has faded (pulled up, or long unplayed): its name
-    /// and scene when the engine takes them, FadedWords, and no new game.
+    /// and scene when the engine takes them, GoneWords, and no new game.
     case faded(name: String?, scene: String?)
   }
   public enum VersionCard: String { case newer, older }
@@ -370,6 +370,10 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// pitch's first `pin` refusal until a join is taken; nil once a later refusal (full,
   /// no pitch) or anything else ends the pitch.
   public private(set) var pinGate: PinGate?
+  /// The PIN the link carried (`#pin=4821`, the owner's "Let the link skip the PIN"):
+  /// answers the pitch's first `pin` refusal, once; the gate asks only if it was not it.
+  /// Memory only, never shown.
+  private var linkPin: String?
   /// The lobby's PIN row's note (`PinWords.rowNote`), nil when the row is not shown:
   /// revision 3 only, never on a house pitch or for a watcher.
   public var pinRowNote: String? {
@@ -515,9 +519,10 @@ public enum LobbyEntry: Identifiable, Equatable {
     timing: PitchClient.Timing = .init(), defaults: UserDefaults = .standard,
     api: PitchAPI? = nil, identities: (any PitchIdentityStore)? = nil, reveals: (any PitchRevealStore)? = nil,
     factory: PitchClient.Factory? = nil, catalog: EngineCatalog = .bundled,
-    cards: PitchCards? = nil, made: PitchMade? = nil, madePin: String? = nil
+    cards: PitchCards? = nil, made: PitchMade? = nil, madePin: String? = nil, linkPin: String? = nil
   ) throws {
     self.link = link
+    self.linkPin = linkPin.flatMap { PinWords.isPin($0) ? $0 : nil }
     self.made = made
     let carried = made != nil && PinWords.isPin(madePin ?? "") ? madePin : nil
     self.madePin = carried
@@ -645,6 +650,13 @@ public enum LobbyEntry: Identifiable, Equatable {
     controller.close()
     board.onlineAction = nil
   }
+  /// Signed in on the welcome (the Join board): the pitch joined again with the card,
+  /// the member and its seat kept (the web's `joinSignedIn`).
+  public func joinSignedIn() {
+    // every join reads the newest card and follows its name (`client.card`)
+    guard !ended, !link.observe else { return }
+    pitch.rejoin()
+  }
   public func leave() async {
     // HOME with this device's throw still being computed (the menu stops the board's frames):
     // it is completed and handed to the pitch, which takes it before the leave (Codex on PR #76)
@@ -676,6 +688,10 @@ public enum LobbyEntry: Identifiable, Equatable {
         timeout?.cancel()
         if let gate = pinGate {
           gate.ask(ask)
+        } else if ask.why == .needed, let pin = linkPin {
+          // the link carried it: join with it once (the web's askPin)
+          linkPin = nil
+          pitch.joinWithPin(pin)
         } else {
           // the refusal's names are someone else's words: shown only where the engine
           // takes them (a pitch's name by `checkName`, the host's as a player's name),

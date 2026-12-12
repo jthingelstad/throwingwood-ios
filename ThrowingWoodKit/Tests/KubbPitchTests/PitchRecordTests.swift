@@ -66,7 +66,12 @@ import Testing
     #expect(MakeWords.said(PitchError("slow-down")) == "Lots of new pitches from here just now. Wait a while and try again.")
     #expect(MakeWords.said(PitchError("make-failed")) == "Couldn't make the pitch. Try again.")
     #expect(MakeWords.said(URLError(.notConnectedToInternet)) == MakeWords.failed)
-    #expect(FadedWords.title == "This pitch has faded.")
+    #expect(GoneWords.title == "This pitch is gone.")
+    #expect(
+      GoneWords.line(.closed, mine: false)
+        == "Nobody played on it for 30 days, so its stakes came up. Here are pitches with a game on.")
+    #expect(GoneWords.line(.faded, mine: true) == "No games here for 90 days, so its stakes came up.")
+    #expect(GoneWords.why(.quick) == "A Quick Pitch lasts a day, so its stakes came up.")
   }
 
   @Test func theApiMakesReadsListsAndPullsUp() async throws {

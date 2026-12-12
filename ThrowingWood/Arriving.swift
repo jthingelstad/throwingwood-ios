@@ -52,59 +52,72 @@ struct JoinCodeRows: View {
   }
 }
 
-/// The welcome (the 1.0 design's "Pitch link welcome", 2.1.2's Arriving board; the web's
-/// `welcomeCard`, #342): a device that has never thrown, arriving on someone else's pitch,
-/// sees the pitch first: its scene's picture, "YOU'RE INVITED · SNOW", the pitch's name,
-/// who invited them and who is already on a side, two sentences on kubb, their generated
-/// name with CHANGE, JOIN THE GAME, and the quiet JUST WATCH and HOW TO THROW.
+/// The welcome (the 3.0 polish's Join board, "Signed out: play as a guest"; the web's
+/// `welcomeCard`): a device that has never thrown, arriving on someone else's pitch, sees
+/// BACK and the pitch first (its scene's picture, its name, "Beach · PIN · Sam playing"),
+/// then "Jump in as a guest?" over the name the game picked ("A name we picked for you."),
+/// PLAY AS GUEST (the one go), SIGN IN (back here, signed in, and the pitch joined again
+/// with the card) and one line on what signing in does; JUST WATCH and HOW TO THROW stay
+/// quiet at its foot. Signed in it says "Jump in?" over the profile's name and PLAY.
 struct WelcomeCard: View {
   let model: GameModel, online: OnlinePitch
+  @State private var signing = false
   private var host: String? { online.members.first { $0.host && !$0.you }?.name }
   /// Who is already on a side, people and bots by name, in throwing order.
-  private var people: [(id: String, name: String, side: String, face: PitchFace?)] {
+  private var people: [String] {
     ["A", "B"].flatMap { side in
-      online.players(side).compactMap { entry -> (id: String, name: String, side: String, face: PitchFace?)? in
+      online.players(side).compactMap { entry -> String? in
         switch entry {
-        case .member(let m): m.you ? nil : (m.id, m.name, side, online.faceOf(m.id))
-        case .seat(let s): (s.id, s.name, side, online.faceOf(s.id, level: s.shownLevel))
+        case .member(let m): m.you ? nil : m.name
+        case .seat(let s): s.name
         }
       }
     }
   }
+  private var line: String {
+    WelcomeWords.line(scene: online.lobbySceneName, pin: online.pinOn, people: people, host: host)
+  }
   var body: some View {
-    ScenePostcard(scenery: online.board.scene.scenery, id: online.lobbyScene)
-      // the card's width, cropped to a height that leaves JOIN THE GAME on a phone's first look
-      .frame(maxWidth: .infinity).frame(height: 140)
-      .clipped()
-      .clipShape(RoundedRectangle(cornerRadius: 4))
-      .accessibilityHidden(true)
-    Text(WelcomeWords.invitedKicker(online.lobbySceneName)).labelStyle()
-    Text(WelcomeWords.title(pitch: online.pitchName, host: host)).cardTitle()
+    let mine = model.profileName
+    ArrivingHead(
+      model: model, scene: online.lobbyScene, name: online.pitchTitle ?? online.pitchName ?? "",
+      line: line, back: model.home)
+    Text(mine == nil ? WelcomeWords.title : WelcomeWords.titleSignedIn).cardTitle()
       .fixedSize(horizontal: false, vertical: true)
       .accessibilityAddTraits(.isHeader)
-    if let asked = WelcomeWords.askedLine(pitch: online.pitchName, host: host) {
-      Text(asked).font(bodyFont(16)).fixedSize(horizontal: false, vertical: true)
-    }
-    if !people.isEmpty {
-      VStack(alignment: .leading, spacing: 0) {
-        ForEach(people, id: \.id) { p in
-          HStack(spacing: 6) {
-            // each with their face (3.0, web #403)
-            if let face = p.face { FacePicture(face: face, size: 22) }
-            Text("\(Text(p.name).bold()) · \(WelcomeWords.side(p.side))")
-              .font(bodyFont(15))
-          }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 6)
-            .overlay(alignment: .bottom) { Rectangle().fill(Color.woodHairline).frame(height: TW.hairline) }
-        }
+      .accessibilityIdentifier("welcome-title")
+    HStack(spacing: 12) {
+      FacePicture(face: model.account.account?.card.map { .card(king: $0.king) } ?? .guest, size: 44)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(mine ?? model.name).font(bodyFont(18, .bold)).foregroundStyle(Color.woodInk)
+        Text(mine == nil ? WelcomeWords.picked : WelcomeWords.yours).font(bodyFont(15))
+          .foregroundStyle(Color.woodMuted)
       }
+      .accessibilityElement(children: .combine)
     }
-    Text(WelcomeWords.kubb).font(bodyFont(17)).fixedSize(horizontal: false, vertical: true)
-    Text(WelcomeWords.youWillBe).labelStyle()
-    PlayerLine(model: model)
-    Button { model.welcomeCode = nil } label: { Text(WelcomeWords.join).frame(maxWidth: .infinity) }
-      .buttonStyle(WoodButton(accent: true))
+    .accessibilityIdentifier("welcome-you")
+    Button { model.welcomeCode = nil } label: {
+      Text(mine == nil ? WelcomeWords.join : WelcomeWords.joinSignedIn).frame(maxWidth: .infinity)
+    }
+    .buttonStyle(WoodButton(accent: true))
+    .accessibilityIdentifier("welcome-join")
+    if mine == nil, model.account.isOn {
+      Button {
+        signing = true
+        Task {
+          // back here, signed in: the pitch hears the card at once
+          if await model.signIn() { online.joinSignedIn() }
+          signing = false
+        }
+      } label: {
+        Text(WelcomeWords.signIn).frame(maxWidth: .infinity)
+      }
+      .buttonStyle(WoodButton())
+      .disabled(signing)
+      .accessibilityIdentifier("welcome-signin")
+      Text(WelcomeWords.why(online.pitchName)).font(bodyFont(15)).foregroundStyle(Color.woodMuted)
+        .fixedSize(horizontal: false, vertical: true)
+    }
     HStack(spacing: 16) {
       QuietButton(WelcomeWords.watch) {
         model.welcomeCode = nil
