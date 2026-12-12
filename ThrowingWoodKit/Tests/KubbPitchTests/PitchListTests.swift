@@ -1,0 +1,242 @@
+import Foundation
+import Testing
+
+@testable import KubbPitch
+
+/// Pick a pitch, the Backyard lineup and Your games (the 3.0 polish; the web's
+/// tests/net/pitch-list.test.mjs, tests/game/backyard.test.mjs and the Your games words
+/// tests, case for case).
+@Suite struct PitchListTests {
+  static let names = ["day": "Park", "beach": "Beach", "mars": "Mars", "tournament": "Tournament", "court": "Court"]
+  static func sceneName(_ id: String) -> String { names[id] ?? id }
+  var cal: Calendar {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = TimeZone(identifier: "America/Chicago")!
+    return c
+  }
+  // noon on Thursday 11 Dec 2026, Central
+  let now = Date(timeIntervalSince1970: 1_765_476_000)
+  func day(_ n: Double) -> Int { Int((now.timeIntervalSince1970 - n * 86_400) * 1000) }
+
+  func row(_ json: String) throws -> PitchRow {
+    let body = json.isEmpty ? "" : ",\(json)"
+    return try #require(PitchRow.read(try JSONNode.parse(#"{"code":"abcdefgh2345""# + body + "}")))
+  }
+  func line(_ json: String, filter: PickFilter? = nil) throws -> String {
+    try row(json).lineText(sceneName: Self.sceneName, now: now, filter: filter)
+  }
+  func q(_ query: PitchListQuery) -> [String: String] {
+    Dictionary(uniqueKeysWithValues: query.items.map { ($0.name, $0.value ?? "") })
+  }
+
+  @Test func theQueryIsOnlyWhatIsSet() throws {
+    #expect(q(PitchListQuery()).isEmpty)
+    #expect(q(PitchListQuery(filter: .need, level: "club")) == ["filter": "need", "level": "club"])
+    #expect(q(PitchListQuery(filter: .scene, scene: "mars")) == ["scene": "mars"])
+    #expect(q(PitchListQuery(filter: .scene, scene: "nowhere")).isEmpty)
+    #expect(q(PitchListQuery(filter: .all, scene: "mars")).isEmpty, "a scene narrows only By scene")
+    #expect(q(PitchListQuery(filter: .need, scene: "mars")) == ["filter": "need"])
+    let point = try #require(PitchPoint(lat: 44.98765, lon: -93.2650))
+    #expect(q(PitchListQuery(filter: .near, point: point)) == ["filter": "near", "lat": "44.99", "lon": "-93.27"])
+    #expect(q(PitchListQuery(filter: .all, point: point)).isEmpty, "a point goes only with Near me")
+    #expect(q(PitchListQuery(q: "  kelp ", cursor: "c2")) == ["q": "kelp", "cursor": "c2"])
+    #expect(PickFilter.tv.contains(.near) == false && PickFilter.tv.count == 9)
+  }
+
+  @Test func anAnswerIsReadRowByRow() throws {
+    let a = PitchListPage.read(
+      try JSONNode.parse(
+        #"{"pitches":[{"code":"abcdefgh23"},{"code":"BAD!"},null],"next":"c2","total":41,"fallback":{"code":"hhhhcccc2222","house":true,"level":"pro","why":"house"}}"#
+      ))
+    #expect(a.pitches.count == 1 && a.next == "c2" && a.total == 41)
+    #expect(a.fallback.count == 1 && a.fallback[0].house == "pro")
+    let older = PitchListPage.read(try JSONNode.parse(#"{"fallback":[{"code":"hhhhcccc2222","house":"club"}]}"#))
+    #expect(older.fallback[0].house == "club")
+    #expect(PitchListPage.read(try JSONNode.parse(#"{"fallback":null}"#)).fallback.isEmpty)
+    #expect(PitchListPage.read(try JSONNode.parse("{}")) == PitchListPage())
+    #expect(try row(#""why":"something-new""#).why == .open)
+  }
+
+  @Test func aPitchIsItsNameElseItsHousesNameElseItsTag() throws {
+    let house = ["club": "Clubhouse Green"]
+    #expect(try row(#""name":"Kelp Cove""#).title(houseNames: house) == ("Kelp Cove", false))
+    #expect(try row(#""house":"club""#).title(houseNames: house) == ("Clubhouse Green", false))
+    #expect(try row(##""tag":"#Q8RT2MXA""##).title(houseNames: house) == ("#Q8RT2MXA", true))
+    #expect(try row("").title(houseNames: house).text == "A pitch")
+  }
+
+  @Test func theLineUnderANameIsTheBoards() throws {
+    #expect(try line(#""scene":"beach","pin":true,"why":"friends","players":2,"friends":[{"name":"Sam"}]"#) == "Beach · PIN · Sam playing")
+    #expect(try line(#""scene":"day","house":"club","why":"house","players":1"#) == "Park · House · Club · 1 playing")
+    #expect(try line(#""scene":"mars","why":"need","free":1,"mode":"open","players":1"#) == "Mars · needs 1 more · Open")
+    #expect(try line(#""scene":"day","why":"played","last":\#(day(2))"#) == "Park · you played here · 2 days ago")
+    #expect(try line(#""scene":"tournament","why":"busy","watchers":40,"players":4"#) == "Tournament · 40 watching")
+    let fades = Int((now.timeIntervalSince1970 + 8.5 * 86_400) * 1000)
+    #expect(try line(#""scene":"mars","why":"yours","mine":true,"fadesAt":\#(fades)"#) == "Mars · fades in 9 days")
+    let iso = ISO8601DateFormatter().string(from: now.addingTimeInterval(8.5 * 86_400))
+    #expect(try line(#""scene":"mars","why":"yours","mine":true,"fadesAt":"\#(iso)""#) == "Mars · fades in 9 days")
+    #expect(try line(#""scene":"court","why":"yours","mine":true"#) == "Court · no games yet")
+    let when = PickDates.when(ms: day(5), now: now)
+    #expect(try line(#""scene":"beach","why":"open","games":9,"last":\#(day(5))"#) == "Beach · 9 games · last game \(when)")
+    #expect(try line(#""scene":"day","why":"open","games":3,"km":3.6"#, filter: .near) == "Park · 3 games · 4 km")
+  }
+
+  @Test func whenWordsAreTheBoards() {
+    #expect(PickDates.when(ms: day(0), now: now, calendar: cal) == "today")
+    #expect(PickDates.when(ms: day(1), now: now, calendar: cal) == "yesterday")
+    #expect(PickDates.when(ms: day(4), now: now, calendar: cal) == "Sunday")
+    #expect(PickDates.when(ms: day(40), now: now, calendar: cal) == "November")
+    #expect(PickDates.when(ms: day(400), now: now, calendar: cal) == "2024")
+    #expect(PickDates.ago(ms: day(3), now: now, calendar: cal) == "3 days ago")
+  }
+
+  @Test func joinWhenASeatIsOpenWatchWhenFullElseTheCard() throws {
+    #expect(try row(#""players":1,"free":1"#).action == .join)
+    #expect(try row(#""house":"club","players":0"#).action == .join)
+    #expect(try row(#""house":"pro","players":12,"free":0"#).action == .open)
+    #expect(try row(#""players":4,"free":0,"state":"playing""#).action == .watch)
+    #expect(try row(#""players":0,"free":2"#).action == .open)
+    #expect(try row(#""players":2,"free":0,"state":"lobby""#).action == .open)
+  }
+
+  @Test func theOneField() throws {
+    #expect(FieldIntent.of("#k7qm3rxt") == .tag("#K7QM3RXT"))
+    #expect(FieldIntent.of("#nope") == .badTag)
+    #expect(FieldIntent.of("https://play.throwingwood.com/t/K7QM3RXT") == .tag("#K7QM3RXT"))
+    #expect(FieldIntent.of("https://play.throwingwood.com/p/abcdefgh2345?x=1") == .code("abcdefgh2345"))
+    #expect(FieldIntent.of("ABCD-EFGH-2345") == .code("abcdefgh2345"))
+    #expect(FieldIntent.of("sandpeak", rows: [try row("")]) == .name("sandpeak"))
+    #expect(FieldIntent.of("sandpeak", rows: []) == .code("sandpeak"))
+    #expect(FieldIntent.of("Kelp Cove") == .name("Kelp Cove"))
+    #expect(FieldIntent.searchText("#K7QM") == "" && FieldIntent.searchText(" kelp ") == "kelp")
+  }
+
+  @Test func emptyListsAndCounts() {
+    #expect(PickEmpty.of(.need) == PickEmpty(title: "No open seats right now.", text: "A house pitch always has one."))
+    #expect(PickEmpty.of(.playing).text == "A house pitch always has a seat.")
+    #expect(PickEmpty.of(.yours).make)
+    #expect(PickEmpty.of(.all, q: "zzq").title == "No pitch called \"zzq\".")
+    for f in [PickFilter.yours, .following, .played] {
+      let e = PickEmpty.of(f, signedIn: false)
+      #expect(e.signIn && e.title.hasPrefix("Sign in"))
+    }
+    #expect(PickEmpty.of(.scene, scene: "mars", sceneName: Self.sceneName).title == "No Mars pitches right now.")
+    #expect(PickEmpty.count(.following, 3) == "3 pitches you follow.")
+    #expect(PickEmpty.count(.all, 4, q: "kelp") == "4 pitches.")
+    #expect(PickEmpty.count(.all, 40) == nil)
+  }
+
+  // MARK: the Backyard
+
+  @Test func theBackyardsLine() {
+    #expect(Backyard.of(computer: "club", a: nil, b: nil).line(sceneName: "Park") == "Park · you vs Club Bot")
+    #expect(Backyard(sides: 2, a: ["club"], b: ["club", "club"]).line(sceneName: "Beach") == "Beach · 2 v 2 with bots")
+    #expect(Backyard(sides: 2, a: [], b: ["pro", "pro"]).line(sceneName: "Park") == "Park · 1 v 2 with bots")
+  }
+
+  @Test func sidesAndBotsAreTheWebs() {
+    var l = Backyard.of(computer: "pro", a: nil, b: nil)
+    #expect(l == Backyard(sides: 1, a: [], b: ["pro"]) && l.isOneOnOne)
+    l = l.withSides(3)
+    #expect(l == Backyard(sides: 3, a: ["pro", "pro"], b: ["pro", "pro", "pro"]))
+    #expect(l.evenSides == 3)
+    l = l.withSides(1)
+    #expect(l == Backyard(sides: 1, a: [], b: ["pro"]))
+    // ADD A BOT: the team with fewer players, you counted on Team A; Team A when even
+    #expect(l.addSide == "A")
+    l = l.addBot("beginner")
+    #expect(l.a == ["beginner"] && l.b == ["pro"] && l.sides == 2 && l.evenSides == nil)
+    #expect(l.addSide == "B")
+    l = l.addBot("club")
+    #expect(l.b == ["pro", "club"] && l.evenSides == 2)
+    l = l.setBot(side: "B", at: 1, level: "pro")
+    #expect(l.names.b == ["Pro Bot", "Pro Bot 2"] && l.names.a == ["Beginner Bot"])
+    var full = Backyard(sides: 6).withSides(6)
+    #expect(!full.canAdd && full.addBot("club") == full)
+    full = full.removeBot(side: "B", at: 0)
+    #expect(full.b.count == 5 && full.canAdd)
+    #expect(Backyard(sides: 1).removeBot(side: "B", at: 0).b.count == 1, "Team B keeps a bot")
+    let kept = Backyard.of(computer: "beginner", a: ["x", "pro"], b: ["club", "nope"])
+    #expect(kept == Backyard(sides: 3, a: ["beginner", "pro"], b: ["club", "beginner"]))
+  }
+
+  @Test func oneOnOneIsTheMatchItAlwaysWas() throws {
+    let you = JS.object([("name", .string("Marta"))])
+    let one = Backyard(sides: 1, a: [], b: ["club"]).teams(you: you)
+    #expect(one.cpu == "B")
+    #expect(
+      one.teams.json.text
+        == #"{"A":{"players":[{"name":"Marta"}]},"B":{"name":"Computer","players":[{"name":"Computer","level":"club"}]}}"#)
+    let two = Backyard(sides: 2, a: ["pro"], b: ["club", "club"]).teams(you: you)
+    #expect(two.cpu == nil)
+    #expect(
+      two.teams.json.text
+        == #"{"A":{"players":[{"name":"Marta"},{"cpu":true,"level":"pro","name":"Pro Bot"}]},"B":{"players":[{"cpu":true,"level":"club","name":"Club Bot"},{"cpu":true,"level":"club","name":"Club Bot 2"}]}}"#
+    )
+  }
+
+  @Test func aLinkMaySkipThePin() {
+    #expect(SharePitch.pin(in: "https://play.throwingwood.com/p/abcdefgh2345#pin=4821") == "4821")
+    #expect(SharePitch.pin(in: "https://play.throwingwood.com/p/abcdefgh2345#pin=48") == nil)
+    #expect(SharePitch.pin(in: "https://play.throwingwood.com/p/abcdefgh2345#pin=48211") == nil)
+    #expect(SharePitch.pin(in: "https://play.throwingwood.com/p/abcdefgh2345") == nil)
+    #expect(SharePitch.link("https://x/p/a", pin: "4821") == "https://x/p/a#pin=4821")
+    #expect(SharePitch.link("https://x/p/a", pin: "48a1") == "https://x/p/a")
+  }
+
+  // MARK: Your games
+
+  func game(_ json: String) throws -> PlayedGame {
+    try #require(PlayedGame.read(try JSONNode.parse(json)))
+  }
+
+  @Test func aGamesRowSaysWhoAndHow() throws {
+    let won = try game(
+      ##"{"tag":"#K7QM3RXT","at":1765400000000,"kind":"pitch","won":true,"pitch":{"name":"Kelp Cove","scene":"beach","code":"abcdefgh2345"},"with":[{"name":"Kai","tag":"#Q8RT2MXA"}],"vs":[{"name":"Jo"},{"name":"Noor"}]}"##
+    )
+    #expect(won.rowWords == "Won with Kai · vs Jo, Noor" && won.pitchTitle == "Kelp Cove")
+    #expect(try game(#"{"at":1,"kind":"pitch","won":false,"vs":[{"name":"Sam"}]}"#).rowWords == "Lost vs Sam")
+    #expect(try game(#"{"at":1,"kind":"pitch","vs":[{"name":"Sam"}]}"#).rowWords == "Played vs Sam")
+    #expect(try game(#"{"at":1,"kind":"device","won":true,"vs":[{"name":"Club Bot","bot":"club"}]}"#).pitchTitle == "Backyard")
+    let watched = try game(
+      #"{"at":1,"kind":"watched","won":true,"vs":[{"name":"Ana"},{"name":"Bo"},{"name":"Lukas"}],"split":1}"#)
+    #expect(watched.rowWords == "Watched · Ana vs Bo, Lukas" && watched.won == nil)
+    #expect(try game(#"{"at":1,"kind":"watched","vs":[{"name":"Ana"},{"name":"Lukas"}]}"#).rowWords == "Watched · Ana vs Lukas")
+    let gone = try game(##"{"at":1,"kind":"pitch","won":true,"vs":[{"name":null,"tag":"#K7QM3RXT","gone":true}]}"##)
+    #expect(gone.rowWords == "Won vs #K7QM3RXT")
+    #expect(PlayedGame.read(try JSONNode.parse(#"{"at":1,"kind":"other"}"#)) == nil)
+    let page = PlayedGamesPage.read(try JSONNode.parse(#"{"games":[{"at":1,"kind":"device"},{"at":0}],"next":"n2"}"#))
+    #expect(page.games.count == 1 && page.next == "n2")
+  }
+
+  @Test func aGamesDayAndLine() throws {
+    #expect(GamesWords.day(ms: day(0), now: now, calendar: cal) == "Today")
+    #expect(GamesWords.day(ms: day(1), now: now, calendar: cal) == "Yesterday")
+    #expect(GamesWords.day(ms: day(2), now: now, calendar: cal) == "Tue")
+    #expect(GamesWords.day(ms: day(9), now: now, calendar: cal) == "2 Dec")
+    let answer = try JSONNode.parse(
+      ##"{"kind":"game","game":{"tag":"#K7QM3RXT","n":2,"at":\##(day(0)),"result":{"winner":"A","turn":11,"how":"king toppled early"},"players":[{"side":"A","name":"Kai"},{"side":"A","name":"Jo"},{"side":"B","name":"Sam"},{"side":"B","name":"Noor"}]},"replay":{}}"##
+    )
+    guard case .game(let g)? = TagAnswer.read(answer) else { Issue.record("not a game"); return }
+    #expect(GamesWords.line(g, now: now, calendar: cal) == "Today at 12:00 PM · 2 v 2 · king down too soon on turn 11.")
+    #expect(GamesWords.result(g, mySide: "A") == "You won" && GamesWords.result(g, mySide: "B") == "You lost")
+    #expect(GamesWords.result(g, mySide: nil) == "Team A won")
+    #expect(GamesWords.guestCome(1) == "Today's game comes with you." && GamesWords.guestCome(3) == "Today's three come with you.")
+  }
+
+  @Test func aPitchCardCarriesItsMakerAndWhoPlayed() throws {
+    let r = try #require(
+      PitchRecord.read(
+        try JSONNode.parse(
+          ##"{"code":"abcdefgh2345","maker":{"name":"Marta","king":"day","tag":"#K7QM3RXT"},"you":{"games":4},"on":3}"##)))
+    #expect(r.maker == PitchRecord.Maker(name: "Marta", king: "day", tag: "#K7QM3RXT") && r.yourGames == 4 && r.on == 3)
+    let none = try #require(PitchRecord.read(try JSONNode.parse(#"{"code":"abcdefgh2345","maker":null}"#)))
+    #expect(none.maker == nil && none.yourGames == nil && none.on == nil)
+    let page = PitchPlayersPage.read(
+      try JSONNode.parse(
+        ##"{"players":[{"name":"Marta","tag":"#K7QM3RXT","games":0,"maker":true},{"name":"","games":2},{"name":"Kai","games":7,"you":true,"last":1765400000000}],"total":28,"next":"c2"}"##
+      ))
+    #expect(page.players.map(\.name) == ["Marta", "Kai"] && page.total == 28 && page.next == "c2")
+    #expect(page.players[0].maker && page.players[1].you && page.players[1].games == 7)
+  }
+}

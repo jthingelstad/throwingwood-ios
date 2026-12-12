@@ -32,7 +32,21 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
   /// Its tag (3.0, "#K7QM3RXT"), a Quick Pitch's too (web #408); nil only for a pitch
   /// the api's backfill has not reached.
   public var tag: String? = nil
+  /// `GET pitch/<code>` only (the 3.0 polish): who made it, from their card; nil for a
+  /// Quick Pitch, a place nobody claimed or a deleted maker.
+  public var maker: Maker? = nil
+  /// `GET pitch/<code>` only: the session's own games there (nil signed out).
+  public var yourGames: Int? = nil
+  /// `GET pitch/<code>` only: how many are on it now (players and watchers), nil with no
+  /// live read.
+  public var on: Int? = nil
   public var id: String { code }
+
+  public struct Maker: Equatable, Sendable {
+    public let name: String
+    public let king: String?
+    public let tag: String?
+  }
   /// What it goes by (web #408): its typed name, else its tag. The api answers a spun
   /// name as none.
   public var title: String? { name ?? tag }
@@ -51,7 +65,7 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
       code: code, name: name, scene: scene, mode: mode, open: open, quick: quick, listed: listed, pin: pin, mine: mine,
       pinCode: pinCode, point: point, made: made, last: last, faded: Int(at.timeIntervalSince1970 * 1000),
       games: games, regulars: regulars, played: played, followed: followed, plays: plays, players: players,
-      tag: tag)
+      tag: tag, maker: maker, yourGames: yourGames, on: on)
   }
 
   /// `needsCode` false: a card that may carry no code (a tag's answer for an Invite only
@@ -74,7 +88,13 @@ public struct PitchRecord: Equatable, Sendable, Identifiable {
         guard p.kind == .object, let name = p["name"]?.string, !name.isEmpty else { return nil }
         return Player(
           name: name, king: p["king"]?.string, games: max(0, p["games"]?.int ?? 0), tag: Tags.read(p["tag"]?.string))
-      }, tag: Tags.read(node["tag"]?.string))
+      }, tag: Tags.read(node["tag"]?.string),
+      maker: node["maker"].flatMap { m in
+        guard m.kind == .object, let name = m["name"]?.string, !name.isEmpty, name.count <= 80 else { return nil }
+        return Maker(name: name, king: m["king"]?.string, tag: Tags.read(m["tag"]?.string))
+      },
+      yourGames: node["you"]?["games"]?.int.map { max(0, $0) },
+      on: (node["on"]?.int ?? node["on"]?["players"]?.int.map { $0 + (node["on"]?["watchers"]?.int ?? 0) }).map { max(0, $0) })
   }
 }
 
@@ -156,11 +176,55 @@ extension AccountAPI {
   public func accountPitches() async throws -> [PitchRecord] {
     (try await send("account/pitches")["pitches"]?.items ?? []).compactMap { PitchRecord.read($0) }
   }
+  /// `GET pitch/<code>/players`: who played here, 20 a page, the maker first whatever the
+  /// sort; `sort` "games" or "last".
+  public func pitchPlayers(code: String, sort: String = "games", cursor: String? = nil) async throws -> PitchPlayersPage {
+    guard OpenGames.isCode(code) else { throw PitchError("bad-pitch") }
+    var query = [URLQueryItem(name: "sort", value: sort == "last" ? "last" : "games")]
+    if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
+    return PitchPlayersPage.read(try await send("pitch/\(code)/players", query: query, notFound: "no-pitch"))
+  }
+  /// `POST pitch/<code>/open-again`: the maker opens a faded pitch again; its record.
+  public func openAgain(code: String) async throws -> PitchRecord? {
+    guard OpenGames.isCode(code) else { throw PitchError("bad-pitch") }
+    return PitchRecord.read(try await send("pitch/\(code)/open-again", method: "POST", body: .object([]))["pitch"])
+  }
   /// `DELETE pitch/<code>`: the owner pulls up stakes; the pitch fades at once and its
   /// games stay.
   public func pullUpStakes(code: String) async throws {
     guard OpenGames.isCode(code) else { throw PitchError("bad-pitch") }
     try await send("pitch/\(code)", method: "DELETE")
+  }
+}
+
+/// Who played on a pitch, a page (`GET pitch/<code>/players`).
+public struct PitchPlayersPage: Equatable, Sendable {
+  public struct Row: Equatable, Sendable, Identifiable {
+    public let name: String
+    public let king: String?
+    public let tag: String?
+    public let games: Int
+    /// Epoch ms of their last game there.
+    public let last: Int?
+    public let maker: Bool
+    public let you: Bool
+    public var id: String { tag ?? name }
+  }
+  public var players: [Row]
+  public var total: Int
+  public var next: String?
+  public init(players: [Row] = [], total: Int = 0, next: String? = nil) {
+    (self.players, self.total, self.next) = (players, total, next)
+  }
+  public static func read(_ a: JSONNode) -> PitchPlayersPage {
+    PitchPlayersPage(
+      players: (a["players"]?.items ?? []).compactMap { p in
+        guard p.kind == .object, let name = p["name"]?.string, !name.isEmpty, name.count <= 80 else { return nil }
+        return Row(
+          name: name, king: p["king"]?.string, tag: Tags.read(p["tag"]?.string), games: max(0, p["games"]?.int ?? 0),
+          last: p["last"]?.int ?? p["last"]?.double.map { Int($0) }, maker: p["maker"]?.bool == true,
+          you: p["you"]?.bool == true)
+      }, total: max(0, a["total"]?.int ?? 0), next: a["next"]?.string.flatMap { $0.isEmpty ? nil : $0 })
   }
 }
 

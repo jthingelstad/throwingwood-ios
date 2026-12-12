@@ -61,12 +61,15 @@ public struct TagGame: Equatable, Sendable {
   /// The kept replay is still served.
   public let replay: Bool
   public let expired: Bool
+  /// How it ended (`result.how`: "king", "king toppled early", "king toppled by a thrown
+  /// kubb", "resigned"), when the result says.
+  public var how: String? = nil
 
   public static func == (l: TagGame, r: TagGame) -> Bool {
     l.tag == r.tag && l.n == r.n && l.at == r.at && l.winner == r.winner && l.turn == r.turn
       && l.botLevel == r.botLevel && l.teams == r.teams && l.players == r.players
       && l.pitch?.tag == r.pitch?.tag && l.pitch?.name == r.pitch?.name && (l.pitch == nil) == (r.pitch == nil)
-      && l.replay == r.replay && l.expired == r.expired
+      && l.replay == r.replay && l.expired == r.expired && l.how == r.how
   }
 
   static func read(_ a: JSONNode) -> TagGame? {
@@ -93,11 +96,13 @@ public struct TagGame: Equatable, Sendable {
       pitch = (Tags.read(p["tag"]?.string), p["name"]?.string.flatMap { $0.isEmpty || $0.count > 80 ? nil : $0 })
     }
     let replay = a["replay"].map { $0.kind == .object } ?? false
-    return TagGame(
+    var game = TagGame(
       tag: Tags.read(g["tag"]?.string ?? a["tag"]?.string), n: whole(g["n"], 10_000),
       at: whole(g["at"], 9_007_199_254_740_992), winner: w == "A" || w == "B" ? w : nil,
       turn: whole(r?["turn"], 100_000), botLevel: r?["computer"]?["level"]?.string, teams: teams,
       players: Array(seats), pitch: pitch, replay: replay, expired: !replay)
+    game.how = r?["how"]?.string.flatMap { $0.isEmpty || $0.count > 40 ? nil : $0 }
+    return game
   }
 }
 
