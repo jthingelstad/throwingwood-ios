@@ -61,9 +61,10 @@ import XCTest
 
   func testAGuestsToday() {
     let app = launch("guest", signedIn: false)
-    XCTAssertEqual(app.buttons.matching(identifier: "games-row").count, 2, "today's two games")
+    XCTAssertEqual(app.buttons.matching(identifier: "games-row").count, 2, "today's two pitch games open their replays")
+    XCTAssertTrue(app.staticTexts["Backyard"].exists, "and the Backyard game kept on this device")
     XCTAssertTrue(any(app, "games-guest").exists, "the wood strip says signing in keeps them")
-    XCTAssertTrue(app.staticTexts["Today's two come with you."].exists)
+    XCTAssertTrue(app.staticTexts["Today's three come with you."].exists)
     XCTAssertTrue(any(app, "games-signin").exists)
     save("games-guest")
   }

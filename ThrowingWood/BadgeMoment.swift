@@ -77,7 +77,50 @@ extension GameModel {
   func matchEnded() {
     countMatchFinished()
     if let w = pitch?.need?.winner?.winner { endOnlineGame(winner: w) }
+    keepGuestGame()
     startBadgeMoment()
+  }
+
+  /// A guest's solo game of today, kept on this device for Your games and to go with
+  /// them when they sign in (`GuestBackyardGames`, the web's `keepSoloGuest`): the result
+  /// from the player's side (Team A's first seat), the bots by name. Only while accounts
+  /// are on and nobody is signed in.
+  private func keepGuestGame() {
+    guard online == nil, sealed == nil, screen == .match, account.isOn, account.account == nil,
+      pitch?.need?.kind == "over", let found = save.finishedMatch(), found.complete, let key = found.finalHash
+    else { return }
+    let won: Bool? = found.winner == "A" ? true : found.winner == "B" ? false : nil
+    let names = lineup.names
+    GuestBackyardGames().keep(
+      GuestBackyardGame(
+        at: Int(Date().timeIntervalSince1970 * 1000), won: won, vs: names.b, with: names.a,
+        scene: pitch?.scene.look, key: key, message: Self.soloGame(found).ascii))
+  }
+
+  /// Signed in now: today's guest games sent once each with the session (the web's
+  /// `sendGuestGames`), then forgotten, sent or not. One sending at a time: a second
+  /// caller waits for the first. How many the api kept.
+  @discardableResult
+  func sendGuestGames() async -> Int {
+    if let guestSending { return await guestSending.value }
+    guard account.isOn, account.account != nil else { return 0 }
+    let list = GuestBackyardGames().takeToSend()
+    guard !list.isEmpty else { return 0 }
+    let api = account.api
+    let sending = Task { @MainActor in
+      var kept = 0
+      for g in list {
+        guard let message = g.message else { continue }
+        let body = JS.object([("g", JS.raw(JSONText(message)))])
+        if (try? await api.send("game", method: "POST", body: body)) != nil { kept += 1 }
+      }
+      return kept
+    }
+    guestSending = sending
+    let kept = await sending.value
+    guestSending = nil
+    if kept > 0 { await account.cards.renew() }  // the next join carries the new counts
+    return kept
   }
 
   /// The match moved on (a new match, the lobby): its row goes with it.
@@ -230,12 +273,16 @@ extension GameModel {
   /// not counted; nothing else waits on it.
   @discardableResult
   private static func sendSoloMatch(_ found: FinishedSoloMatch, through api: AccountAPI) async -> Bool {
-    let g = JS.object([
+    (try? await api.send("game", method: "POST", body: .object([("g", soloGame(found))]))) != nil
+  }
+
+  /// The match's `g` as the api reads it (the web's record.js `matchRecord`).
+  static func soloGame(_ found: FinishedSoloMatch) -> JS {
+    JS.object([
       ("mode", .string("solo")), ("client", .string("ios")), ("engine", .string(found.engine)),
       ("start", .string(found.start)), ("actions", .array(found.actions.map(JS.raw))),
       ("hashes", .array(found.hashes.map(JS.string))),
     ])
-    return (try? await api.send("game", method: "POST", body: .object([("g", g)]))) != nil
   }
 
   /// This seat of match `n` on the pitch kept for the signed-in account, by the proof of

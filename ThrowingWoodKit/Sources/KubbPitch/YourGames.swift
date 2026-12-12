@@ -46,14 +46,17 @@ public struct PlayedGame: Hashable, Sendable, Identifiable {
   public let vs: [Person]
   /// `watched` only: how many of `vs` are side A.
   public let split: Int?
+  /// A game with no pitch (a guest's Backyard game on this device): its scene, for the
+  /// row's picture.
+  public let scene: String?
   public var id: String { "\(tag ?? "")-\(at)" }
 
   public init(
     tag: String?, at: Int, kind: Kind, won: Bool? = nil, pitch: Pitch? = nil, with: [Person] = [], vs: [Person] = [],
-    split: Int? = nil
+    split: Int? = nil, scene: String? = nil
   ) {
-    (self.tag, self.at, self.kind, self.won, self.pitch, self.with, self.vs, self.split) =
-      (tag, at, kind, won, pitch, with, vs, split)
+    (self.tag, self.at, self.kind, self.won, self.pitch, self.with, self.vs, self.split, self.scene) =
+      (tag, at, kind, won, pitch, with, vs, split, scene)
   }
 
   public static func read(_ g: JSONNode) -> PlayedGame? {
