@@ -664,6 +664,25 @@ import KubbEngine
   public func joinTeam(_ side: String?) async throws {
     _ = try await reduce("joinTeam", fields: [("side", side.map(JS.string) ?? .null)])
   }
+  /// The host's MOVE TO TEAM on a player's sheet (the 3.0 polish's LobbySheets board; the
+  /// web's pitch.js `moveMember`): that member to `side`, as their own JOIN would, through
+  /// the engine's `joinTeam`, which decides every rule (six a side, no match running).
+  /// Never yourself (that is JOIN), never as an observer or a member who is not the host.
+  @discardableResult public func moveMember(_ id: String, to side: String) async throws -> Bool {
+    guard !observing, pitch.isHost, id != pitch.you, side == "A" || side == "B" else { return false }
+    return try await pitch.update { [self] doc in
+      guard pitch.isHost else { return nil }
+      let value = try Self.pitchCall(
+        engine, "joinTeam", [("doc", .raw(doc)), ("id", .string(id)), ("side", .string(side))])
+      return value.isNull ? nil : value.raw
+    } != nil
+  }
+  /// Ask the pitch to read its record again now (PROTOCOL.md section 5, `record`, server
+  /// 32): the owner's client, after changing the scene, so the lobby takes it at once.
+  @discardableResult public func askRecord() -> Bool {
+    guard !observing else { return false }
+    return pitch.send("record")
+  }
 
   // MARK: - Computer seats (engine 0.17, docs/PITCH.md "Computer seats"; the web's pitch.js)
 

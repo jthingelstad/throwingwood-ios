@@ -118,11 +118,9 @@ import Testing
       let end = rest.range(of: "\nstruct ")?.lowerBound ?? rest.endIndex
       return String(rest[..<end])
     }
-    for (file, view) in [("OnlineCards.swift", "LobbyCard")] {
-      let text = try body(file, view)
-      #expect(text.contains("PlayerLine(model: model)"), "\(view) shows the player's line")
-      #expect(text.contains("ThrowRow(model: model)"), "\(view) offers the throw")
-    }
+    // the lobby: your name and your throw on the You row (the Lobby board, Easy / Std / Hard)
+    let lobby = try body("PitchLobby.swift", "LobbyCard")
+    #expect(lobby.contains("model.playedName") && lobby.contains("ThrowChoice.choices") && lobby.contains("model.throwLevel"))
     // the Backyard: your throw on your seat, this game's alone (the web's backyard.js)
     let backyard = try body("BackyardLobby.swift", "BackyardLobby")
     #expect(backyard.contains("ThrowChoice.name(throwShown)") && backyard.contains("model.start(throw: throwNow)"))

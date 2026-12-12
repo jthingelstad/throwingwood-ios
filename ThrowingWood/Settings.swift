@@ -303,24 +303,6 @@ enum YouRowWords {
   static let settings = "SETTINGS"
 }
 
-/// The You row of a set-up screen (the solo card, the lobby, the welcome card; the web's
-/// youRow, #395 and #399). Signed in with a profile: the profile's name, plain, and "From
-/// your profile." (it changes only with EDIT PROFILE). A guest: the device's generated
-/// name, plain, with SETTINGS beside it and "Change your name in Settings.": no CHANGE and
-/// no picker here. There is no level for the player to set: from engine 0.13 every person
-/// throws on one meter and a level is the computer's alone.
-struct PlayerLine: View {
-  let model: GameModel
-  var size: CGFloat = 26
-  var body: some View {
-    if let profile = model.profileName {
-      YouName(text: profile, note: YouRowWords.fromProfile, size: size, settings: nil)
-    } else {
-      YouName(text: model.name, note: YouRowWords.inSettings, size: size, settings: model.openSettings)
-    }
-  }
-}
-
 /// A name as plain text (never picked here), the line under it, and SETTINGS where a guest
 /// changes it.
 struct YouName: View {

@@ -10,14 +10,21 @@ import UIKit
 struct TagLine: View {
   let tag: String?
   var id = "tag-line"
+  /// The lobby and its sheets' look (the web's `.lobby .tag-text`): the tag as an ink chip,
+  /// COPY a display word beside it.
+  var chip = false
   @State private var copied = false
   @State private var timer: Task<Void, Never>?
 
   var body: some View {
     if let shown = Tags.read(tag) {
-      HStack(spacing: 6) {
-        Text(shown).font(.system(size: 14, weight: .medium, design: .monospaced))
-          .foregroundStyle(Color.woodMuted)
+      HStack(spacing: chip ? 10 : 6) {
+        Text(shown).font(.system(size: chip ? 15 : 14, weight: chip ? .heavy : .medium, design: .monospaced))
+          .foregroundStyle(chip ? Color.woodInk : Color.woodMuted)
+          .padding(.horizontal, chip ? 8 : 0).padding(.vertical, chip ? 3 : 0)
+          .overlay {
+            if chip { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.woodInk, lineWidth: 2) }
+          }
           .textSelection(.enabled)
           .accessibilityIdentifier(id)
         Button {
@@ -29,7 +36,8 @@ struct TagLine: View {
             if !Task.isCancelled { copied = false }
           }
         } label: {
-          Text(copied ? Tags.copied : Tags.copy).font(bodyFont(14, .bold, relativeTo: .subheadline))
+          Text(copied ? Tags.copied : Tags.copy)
+            .font(chip ? displayFont(16, relativeTo: .subheadline) : bodyFont(14, .bold, relativeTo: .subheadline))
             .underline(true, color: .woodInk).foregroundStyle(Color.woodInk)
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 4).frame(minWidth: TW.touch, minHeight: TW.touch).contentShape(Rectangle())
