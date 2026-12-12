@@ -218,13 +218,15 @@ public struct BadgeCalls: Sendable {
   /// account. `not-yet` (the match not kept whole yet) is asked again a few times, at
   /// `pause(try)` between; `claimed` (the seat is the account's already) is an answer.
   public func claim(
-    pitch: String, n: Int, key: String,
+    pitch: String, n: Int, key: String, forAccount: String? = nil,
     pause: @Sendable (Int) async -> Void = { try? await Task.sleep(for: .milliseconds(1500 * ($0 + 1))) }
   ) async throws -> ClaimAnswer {
-    let body = JS.object([
+    var fields: [(String, JS)] = [
       ("pitch", .string(pitch)), ("n", .int(n)),
       ("proof", .string(Badges.seatProof(code: pitch, n: n, key: key))),
-    ])
+    ]
+    if let forAccount { fields.append(("forAccount", .string(forAccount))) }
+    let body = JS.object(fields)
     var tries = 0
     while true {
       do {
@@ -234,7 +236,7 @@ public struct BadgeCalls: Sendable {
       } catch let error as PitchError where error.code == "not-yet" && tries < 4 {
         await pause(tries)
         tries += 1
-      } catch let error as PitchError where error.code == "claimed" {
+      } catch let error as PitchError where error.code == "claimed" && forAccount == nil {
         return ClaimAnswer(pending: false, badges: nil)
       }
     }

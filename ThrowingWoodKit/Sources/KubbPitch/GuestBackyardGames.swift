@@ -5,7 +5,7 @@ import Foundation
 /// src/net/guest-games.js, its `device` kind). Each solo game this device finished signed
 /// out today is kept here only, shown on Your games as the guest's list, and sent once
 /// someone signs in (`POST game` with the session, the same `g` a signed-in player's game
-/// sends), so the api keeps it for the account. Then the list is forgotten.
+/// sends), so the api keeps it for the account. An interrupted send can resume for the same player today.
 ///
 /// At most `mostKept` a day; a game whose `g` is over `messageMost` bytes is shown but
 /// not kept to send. Pitch games stay with their own claim (Your games' SIGN IN).
@@ -23,6 +23,7 @@ public struct GuestBackyardGame: Codable, Hashable, Sendable {
   public let key: String?
   /// The `g` to send, as ASCII JSON text; nil when it was too big to keep.
   public let message: String?
+  fileprivate var owner: String?
 
   public init(at: Int, won: Bool?, vs: [String], with: [String], scene: String?, key: String?, message: String?) {
     (self.at, self.won, self.vs, self.with, self.scene, self.key) =
@@ -65,6 +66,10 @@ public struct GuestBackyardGames {
 
   /// Today's (this device's day), newest first.
   public func today(now: Date = Date()) -> [GuestBackyardGame] {
+    current(now).filter { $0.owner == nil }
+  }
+
+  private func current(_ now: Date) -> [GuestBackyardGame] {
     all().filter { calendar.isDate(Date(timeIntervalSince1970: Double($0.at) / 1000), inSameDayAs: now) }
       .sorted { $0.at > $1.at }
   }
@@ -80,7 +85,7 @@ public struct GuestBackyardGames {
       defaults.set(Array(seen.suffix(64)), forKey: Self.seenKey)
     }
     let same = { (x: GuestBackyardGame) in game.key != nil ? x.key == game.key : x.at == game.at }
-    let list = [game] + today(now: now).filter { !same($0) }
+    let list = [game] + current(now).filter { !same($0) }
     save(Array(list.prefix(Self.mostKept)))
   }
   static let seenKey = "guestBackyardSeen"
@@ -91,31 +96,51 @@ public struct GuestBackyardGames {
     if let data = try? JSONEncoder().encode(list) { defaults.set(data, forKey: Self.key) }
   }
 
-  /// Signed in now: which of today's pitch games ("<code>#<n>") to claim. Each is tried
-  /// once a day, whether the claim comes to anything or not (the web forgets them once
-  /// sent), so a session restored at every launch does not claim again.
-  public func takePitchClaims(_ keys: [String], now: Date = Date()) -> [String] {
-    let day = Self.dayStamp(now, calendar)
-    var tried = defaults.string(forKey: Self.claimDayKey) == day ? defaults.stringArray(forKey: Self.claimedKey) ?? [] : []
-    let fresh = keys.filter { !tried.contains($0) }
-    tried += fresh
-    defaults.set(day, forKey: Self.claimDayKey)
-    defaults.set(Array(tried.suffix(64)), forKey: Self.claimedKey)
-    return fresh
+  /// Bind a guest game before the first request. A sign-out hides pending games
+  /// from guests, and a different account cannot inherit an unfinished transfer.
+  public func reserve(for owner: String, now: Date = Date()) -> [GuestBackyardGame] {
+    var games = current(now).filter { $0.message != nil }
+    for i in games.indices where games[i].owner == nil { games[i].owner = owner }
+    save(games)
+    return current(now).filter { $0.owner == owner }
   }
+
+  public func finished(_ game: GuestBackyardGame) {
+    guard game.owner != nil else { return }
+    save(all().filter { $0 != game })
+  }
+
+  // The earlier app marked a claim tried before sending. Respect those marks on upgrade.
   static let claimedKey = "guestPitchClaimed"
   static let claimDayKey = "guestPitchClaimedDay"
+  static let pendingKey = "guestPitchOwners"
   static func dayStamp(_ d: Date, _ c: Calendar) -> String {
     let p = c.dateComponents([.year, .month, .day], from: d)
     return "\(p.year ?? 0)-\(p.month ?? 0)-\(p.day ?? 0)"
   }
 
-  /// Signed in now: today's games, each to be sent once. The list is forgotten here,
-  /// before any is sent, so nothing goes twice (the web's `sendGuestGames`); a game that
-  /// fails is dropped all the same.
-  public func takeToSend(now: Date = Date()) -> [GuestBackyardGame] {
-    let list = today(now: now)
-    if !list.isEmpty { forget() }
-    return list
+  /// Pitch proofs stay in the Keychain. Here we keep only the intended account
+  /// for each game in today's list and the keys whose claims have finished.
+  public func reservePitchClaims(_ keys: [String], for owner: String, now: Date = Date()) -> [String] {
+    let day = Self.dayStamp(now, calendar)
+    if defaults.string(forKey: Self.claimDayKey) != day {
+      defaults.removeObject(forKey: Self.claimedKey)
+      defaults.removeObject(forKey: Self.pendingKey)
+      defaults.set(day, forKey: Self.claimDayKey)
+    }
+    let done = Set(defaults.stringArray(forKey: Self.claimedKey) ?? [])
+    var owners = defaults.dictionary(forKey: Self.pendingKey) as? [String: String] ?? [:]
+    for key in keys where !done.contains(key) && owners[key] == nil { owners[key] = owner }
+    defaults.set(owners, forKey: Self.pendingKey)
+    return keys.filter { !done.contains($0) && owners[$0] == owner }
+  }
+
+  public func finishedPitch(_ key: String, for owner: String, now: Date = Date()) {
+    guard defaults.string(forKey: Self.claimDayKey) == Self.dayStamp(now, calendar),
+      defaults.dictionary(forKey: Self.pendingKey)?[key] as? String == owner
+    else { return }
+    var done = defaults.stringArray(forKey: Self.claimedKey) ?? []
+    if !done.contains(key) { done.append(key) }
+    defaults.set(done, forKey: Self.claimedKey)
   }
 }
