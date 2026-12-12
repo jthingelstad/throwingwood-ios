@@ -289,6 +289,8 @@ struct PickAPitch: View {
   init(model: GameModel) {
     self.model = model
     _list = State(initialValue: model.pickList)
+    // the list keeps its search across a match: the field shows what it searches
+    _field = State(initialValue: model.pickList.q)
   }
 
   var body: some View {
@@ -429,7 +431,9 @@ struct PickAPitch: View {
     case .tag(let tag): model.openTag(tag)
     case .code(let code):
       fieldFocused = false
-      model.joinCode(code)
+      // the whole link as pasted, so a watch link (?observe=1) watches and a game's
+      // (#<n>) opens that game; the code alone when the text is not one
+      if !model.joinCode(field) { model.joinCode(code) }
     case nil: break
     }
   }
@@ -593,22 +597,42 @@ struct PickAPitch: View {
   // MARK: the foot
 
   private var foot: some View {
-    HStack(alignment: .firstTextBaseline) {
-      QuietButton(PickWords.yourGames.uppercased()) { model.push(.games) }
-        .accessibilityIdentifier("home-games")
-      if model.offersDisplay {
-        // the Apple TV's pitch display on a spare iPad (docs/ONLINE.md "An iPad as the
-        // pitch display")
-        QuietButton("PITCH DISPLAY", action: model.openDisplay)
-          .accessibilityHint(DisplayWords.offer)
-          .accessibilityIdentifier("home-display")
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline) {
+        footButtons
+        Spacer()
+        version
       }
-      Spacer()
-      if let label = model.pitch?.versionLabel {
-        Text(label.text).font(bodyFont(14, relativeTo: .footnote)).foregroundStyle(Color.woodMuted)
-          .accessibilityLabel("Throwing Wood \(label.text)")
-          .accessibilityIdentifier("home-version")
+      VStack(alignment: .leading, spacing: 6) {
+        ViewThatFits(in: .horizontal) {
+          HStack(alignment: .firstTextBaseline) { footButtons }
+          VStack(alignment: .leading, spacing: 0) { footButtons }
+        }
+        version
       }
+    }
+  }
+
+  @ViewBuilder private var footButtons: some View {
+    QuietButton(PickWords.yourGames.uppercased()) { model.push(.games) }
+      .accessibilityIdentifier("home-games")
+    // the practice pitch, where nothing counts (the web's is /practice/ on its landing)
+    QuietButton("PRACTICE", action: model.openPractice)
+      .accessibilityIdentifier("home-practice")
+    if model.offersDisplay {
+      // the Apple TV's pitch display on a spare iPad (docs/ONLINE.md "An iPad as the
+      // pitch display")
+      QuietButton("PITCH DISPLAY", action: model.openDisplay)
+        .accessibilityHint(DisplayWords.offer)
+        .accessibilityIdentifier("home-display")
+    }
+  }
+
+  @ViewBuilder private var version: some View {
+    if let label = model.pitch?.versionLabel {
+      Text(label.text).font(bodyFont(14, relativeTo: .footnote)).foregroundStyle(Color.woodMuted)
+        .accessibilityLabel("Throwing Wood \(label.text)")
+        .accessibilityIdentifier("home-version")
     }
   }
 }
