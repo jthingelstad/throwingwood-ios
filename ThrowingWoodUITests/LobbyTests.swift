@@ -67,6 +67,17 @@ import XCTest
     save("lobby-foot")
   }
 
+  /// A guest's name changes only in Settings: SETTINGS stands beside it on the You row.
+  func testAGuestReachesSettings() throws {
+    let app = try launch(["REVIEW_ACCOUNT": ""])
+    XCTAssertTrue(any(app, "lobby-pitch-name").waitForExistence(timeout: 20), "the lobby opens")
+    let settings = app.buttons["you-settings"]
+    XCTAssertTrue(settings.exists, "a guest's SETTINGS beside their name")
+    save("lobby-guest")
+    settings.tap()
+    XCTAssertTrue(any(app, "settings-name-row").waitForExistence(timeout: 5), "Settings opens with the guest's name")
+  }
+
   func testEachSheetOpens() throws {
     let app = try launch()
     XCTAssertTrue(any(app, "lobby-pitch-name").waitForExistence(timeout: 20))
