@@ -239,7 +239,7 @@ src/ui/pick-pitch.js and docs/MULTIPLAYER.md "Pick a pitch and the Backyard", th
 polish's Pitches and Filters boards). It is the list on the paper, with no match behind it.
 The background bot match of 1.x and 2.x is gone from the iPhone and iPad (`HomeMatch`
 stays in the kit for the Apple TV's attract match), and so is the old home's card of
-PLAY A BOT, PLAY ONLINE and PRACTICE (Practice stays in each match's menu).
+PLAY A BOT, PLAY ONLINE and PRACTICE (Practice moves to the foot).
 
 - **The head**, left to right: the title on one line (Londrina 30, which gives way and
   shrinks before a button does), NEW PITCH, the gear (Settings, for every player) and your
@@ -257,7 +257,8 @@ PLAY A BOT, PLAY ONLINE and PRACTICE (Practice stays in each match's menu).
   nothing searched, with PLAY. At an accessibility text size the picture goes over the
   words (`PickRowLayout`), so a name never breaks inside a word. Gold hairlines run
   between the rows. SHOW 20 MORE or the count line comes last.
-- **The foot**: YOUR GAMES, PITCH DISPLAY on an iPad, and the version at the right.
+- **The foot**: YOUR GAMES, PRACTICE, PITCH DISPLAY on an iPad, and the version at the
+  right; where they do not fit on one line, the version goes under them.
 - **Pages** are NavigationStack pushes (`PickHome`, `HomePage`, `GameModel.homePath`): the
   pitch card, a tag's page, Your profile, Settings and Your games, each on the list's
   paper with the system's back. Sheets are only for short pickers and confirms.
