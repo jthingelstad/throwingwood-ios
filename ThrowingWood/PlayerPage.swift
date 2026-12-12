@@ -161,7 +161,14 @@ struct PlayerPage: View {
   /// (the web's `mineShape`), newest first.
   private func board(_ card: MemberCard?) -> BadgeBoard? {
     guard let card, let list = BadgeDefs.current else { return nil }
-    let earned = card.earned.mapValues { ["at": Double($0) / 1000] }
+    // the api's one time a badge reached its level, under the level reached ("club", or
+    // "one" for a badge of one level): the shelf orders by it and the detail shows it
+    let earned = Dictionary(uniqueKeysWithValues: card.earned.map { id, ms -> (String, [String: Double]) in
+      let at = Double(ms) / 1000
+      var e = ["one": at]
+      if let level = card.badges?[id]?.level, (1...3).contains(level) { e[Badges.levels[level - 1]] = at }
+      return (id, e)
+    })
     return BadgeBoard(list: list, known: card.badges ?? [:], earned: earned)
   }
 
