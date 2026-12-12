@@ -28,8 +28,8 @@ and visionOS records hold the same. **Attachment**: none.
 - **Age rating**: typed names are text one player writes that others see. Answer the age
   rating questionnaire's user-generated content question **yes** (names only: no chat, no
   messages, no pictures). Every typed name passes a word list and Claude Haiku before
-  anyone sees it, and HOLLER stays a fixed list. Accounts are 13 and over (a checkbox when
-  the account is made). Whether the rating moves from 4+ follows from Apple's answers; it
+  anyone sees it, and HOLLER stays a fixed list. Signing in asks no age (there is no age
+  box). Whether the rating moves from 4+ follows from Apple's answers; it
   could not be checked here.
 
 ## iPhone and iPad: review notes

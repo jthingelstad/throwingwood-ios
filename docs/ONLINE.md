@@ -437,9 +437,7 @@ in its scheme).
   the card's city and country, else the country alone; never where they are now), "Team B
   · 31 levels of badges" and their five highest badges (coin at 48 and pips, level first,
   then the list's order; `PlayerWords.top`), CLOSE and VIEW PROFILE. VIEW PROFILE is their
-  whole profile: PLAYER and DONE over the avatar at 64 on the wood band, then BADGES with
-  "31 of 63 levels" and every badge's coin by name, five across, not-yet ones dashed, and
-  no progress bars (those are your own). A guest's sheet is a grey dashed avatar and
+  page (below, "Another player's page"). A guest's sheet is a grey dashed avatar and
   "Guest · no profile yet"; a bot seat's is "Club Bot" and "Plays like a club player". TAKE
   OFF is never on the sheet: it stays on the row. Not shown yet, as on the web: "Playing
   since" and "You and <name>: 4 games, you won 3", which no answer carries today.
@@ -1248,19 +1246,37 @@ The web's 1.77.0 (`src/ui/playing-now.js`, `src/ui/pitch-card.js`; docs/MULTIPLA
   made, the lock on one with a PIN, "Last game <day> · you played <n>" (or "No games yet";
   the web's `dayWords`), then OPEN, and UNFOLLOW on a followed pitch the player did not
   make, on a line of their own.
-- **A pitch's card**, a sheet from `GET pitch/<code>` (a 404 is no record, whatever its
-  body): the scene's picture, the name, "<Scene> · <Mode>", "<n> games played here",
-  REGULARS (up to 12; none for a Quick Pitch), OPEN at the sheet's foot. The owner alone
-  (`mine`) sees the PIN's digits ("Only you see it.") and PULL UP STAKES, which asks first
-  ("Pull up stakes on <name>?", KEEP IT the go button), then `DELETE pitch/<code>`: the
-  card says it has faded and the list lets it go at once.
-- **On a profile**: your own (Settings' Account rows) shows PITCHES YOU PLAY ON MOST,
-  your top three by your games there (`plays`, the web's `topPlayed`); another player's
-  whole profile shows PLAYS MOST ON from their card's `pitches` (Open pitches only, names
-  only, up to three, read as the web's `cardOf`). A card without it shows no row.
-- Review hook (simulator only): `PITCH_CARD_REVIEW=list|mine|theirs|stakes` with
-  `REVIEW_ACCOUNT` and `SOCIAL=accounts,pitches` shows the list and the card with invented
-  pitches, no api asked.
+- **A pitch's card** (3.0 polish, the PitchCard board; the web's 3.0.9 `src/ui/pitch-card.js`,
+  `PitchCardWords`): a page pushed on Pick a pitch (`HomePage.pitch`), from `GET
+  pitch/<code>` (a 404 is no record, whatever its body). "Pitch" over the scene's picture,
+  the name and "<Scene> · <Mode>" (the lock and PIN on one with a PIN), the tag with COPY
+  and SHARE, then the facts on one line (`PitchCardWords.facts`): "<n> games", "last one
+  <day>" or "you played <n>", "<n> on now" or "nobody on now". **Made by** (someone else's
+  pitch): the maker's face and name, "made it in <month>", a tap opens their page.
+  **Played here** (`GET pitch/<code>/players`, accounts only, the maker first): the top 4
+  by games, then SEE ALL <n>, which pushes the whole list (`PlayedHerePage`: "<name> ·
+  played here", "<n> players · <n> games", Most games or Last played, 20 at a time with
+  SHOW <n> MORE). Every row but yours opens that player's page. **FOLLOW / UNFOLLOW**
+  (signed in only, never on your own pitch): "Following · Find it under Following." The
+  **owner's band** (`mine`), in wood at the foot: the scene with CHANGE SCENE (`PUT
+  pitch/<code>/scene`, "A new scene starts with the next game."), "PIN 4071 · Only you see
+  it.", how it fades, and PULL UP STAKES, which asks first ("Pull up stakes on <name>?",
+  KEEP IT the go button), then `DELETE pitch/<code>`: the card says it has faded and the
+  list lets it go at once. A faded pitch says "This pitch has faded" and offers its maker
+  OPEN AGAIN. OPEN stays at the page's foot.
+- **Another player's page** (the Player board; the web's 3.0.8 profile-page.js for another
+  player, `PlayerPage.swift`, `YouWords`): PLAYER on the wood band, their avatar, name, the
+  king and every city they set (`YouWords.kingLine`), "<n> games with you" when the answer
+  carries `withYou`, the tag with COPY; then Badges, newest first (8 shown, the rest under
+  the count), or "No badges yet"; then Plays on, up to three pitches from their card's
+  `pitchList` with "<Scene> · made it · <n> games" and "you play here too" for one in your
+  own `account/pitches`, each a push to its card. The page opens from a tag, a Played here
+  row, a Made by row, and VIEW PROFILE on the lobby's player sheet (there its pitches do
+  not open: the lobby stays).
+- Review hooks (simulator only): `PITCH_CARD_REVIEW=list|mine|theirs|stakes|faded|few`
+  and `PLAYER_PAGE_REVIEW=regular|new`, with `REVIEW_ACCOUNT` and
+  `SOCIAL=accounts,pitches`, show the card, Played here and a player's page with invented
+  pitches and players, no api asked (`PitchCardPageTests`).
 
 ## Tags (3.0)
 
@@ -1289,7 +1305,7 @@ none on a Quick Pitch), each `games` line's and `share`'s.
   `AccountAPI.lookUpTag` asks `GET tag/<TAG>` (no session; a 404 is "Nothing has that tag."
   by its status alone, `slow-down` and `accounts-off` their sentences, anything else
   "Couldn't look up the tag." with TRY AGAIN) and `TagAnswer` reads the answer. A player
-  opens as their profile (the player sheet, whole), a pitch as its card with each regular's
+  opens as their page ("Another player's page"), a pitch as its card with each regular's
   tag and JOIN only for an Open pitch that has not faded (the answer carries its code then
   alone), and a game as who won (`TagGameWords`, bots by their level), "Game 3 · 14 turns ·
   8 Dec 2026", PLAYERS with their tags, PLAYED ON (the pitch opens its own tag here) or "A
