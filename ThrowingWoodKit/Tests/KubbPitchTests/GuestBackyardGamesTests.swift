@@ -64,6 +64,13 @@ import Testing
     #expect(store.today(now: noon).isEmpty)
   }
 
+  @Test func eachPitchGameIsClaimedOnceADay() {
+    #expect(store.takePitchClaims(["k7mpq2rstwxz#2", "b4cdf6ghjk2m#5"], now: noon).count == 2)
+    #expect(store.takePitchClaims(["k7mpq2rstwxz#2", "b4cdf6ghjk2m#6"], now: noon) == ["b4cdf6ghjk2m#6"])
+    let tomorrow = noon.addingTimeInterval(86_400)
+    #expect(store.takePitchClaims(["k7mpq2rstwxz#2"], now: tomorrow) == ["k7mpq2rstwxz#2"])
+  }
+
   @Test func namesAsTheWebKeepsThem() {
     let g = GuestBackyardGame(
       at: 1, won: nil, vs: ["  Pro Bot ", "", String(repeating: "x", count: 60)] + Array(repeating: "Club Bot", count: 6),

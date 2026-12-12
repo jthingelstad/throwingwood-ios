@@ -82,6 +82,25 @@ public struct GuestBackyardGames {
     if let data = try? JSONEncoder().encode(list) { defaults.set(data, forKey: Self.key) }
   }
 
+  /// Signed in now: which of today's pitch games ("<code>#<n>") to claim. Each is tried
+  /// once a day, whether the claim comes to anything or not (the web forgets them once
+  /// sent), so a session restored at every launch does not claim again.
+  public func takePitchClaims(_ keys: [String], now: Date = Date()) -> [String] {
+    let day = Self.dayStamp(now, calendar)
+    var tried = defaults.string(forKey: Self.claimDayKey) == day ? defaults.stringArray(forKey: Self.claimedKey) ?? [] : []
+    let fresh = keys.filter { !tried.contains($0) }
+    tried += fresh
+    defaults.set(day, forKey: Self.claimDayKey)
+    defaults.set(Array(tried.suffix(64)), forKey: Self.claimedKey)
+    return fresh
+  }
+  static let claimedKey = "guestPitchClaimed"
+  static let claimDayKey = "guestPitchClaimedDay"
+  static func dayStamp(_ d: Date, _ c: Calendar) -> String {
+    let p = c.dateComponents([.year, .month, .day], from: d)
+    return "\(p.year ?? 0)-\(p.month ?? 0)-\(p.day ?? 0)"
+  }
+
   /// Signed in now: today's games, each to be sent once. The list is forgotten here,
   /// before any is sent, so nothing goes twice (the web's `sendGuestGames`); a game that
   /// fails is dropped all the same.

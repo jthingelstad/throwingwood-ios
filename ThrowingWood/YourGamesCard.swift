@@ -240,14 +240,12 @@ struct YourGamesPage: View {
 
   private func passes(_ name: String) -> Bool { model.offline?.names.teamPasses(name, players: 1) ?? false }
 
-  /// SIGN IN, then each of today's games kept for the account by its seat's proof; the
-  /// log follows.
+  /// SIGN IN, then today's games kept for the account (`sendGuestGames`: the Backyard's
+  /// sent, the pitches' claimed by their seats' proof); the log follows.
   private func signInAndKeep() async {
     keeping = true
     defer { keeping = false }
-    let today = guest
     guard await model.signIn() else { return }
-    for g in today { _ = try? await model.claimSeat(code: g.code, n: g.n) }
     await model.sendGuestGames()
     backyard = GuestGames.backyard()
     await more(first: true)
