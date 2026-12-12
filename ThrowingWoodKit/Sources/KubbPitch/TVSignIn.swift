@@ -82,7 +82,7 @@ extension AccountAPI {
     task = Task { [weak self] in await self?.run() }
   }
 
-  #if DEBUG
+  #if DEBUG || targetEnvironment(simulator)
     /// Review pictures only (the simulator's `TV_REVIEW=signin`): a code shown, no api.
     public func review(code: String) {
       task?.cancel()

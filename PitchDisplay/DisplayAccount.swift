@@ -44,7 +44,7 @@ import SwiftUI
     signIn = model
     model.begin()
   }
-  #if DEBUG
+  #if DEBUG || targetEnvironment(simulator)
     func reviewSignIn(_ model: TVSignInModel) { signIn = model }
   #endif
   /// A fresh code once the last one ran out.
