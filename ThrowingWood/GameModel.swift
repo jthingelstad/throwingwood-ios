@@ -461,6 +461,10 @@ import UIKit
           name = "Brave Birch"  // a generated name for the pictures (the fixtures' own say "You")
           if mode == "home" { return }
           if mode == "options" || mode == "scenes" {
+            #if DEBUG
+              // Start each review with an empty review save, even on a reused simulator.
+              try save.clear()
+            #endif
             // `scenes`: the options as PLAY A BOT opens them, on the scene picker
             sceneFirst = mode == "scenes"
             screen = .options

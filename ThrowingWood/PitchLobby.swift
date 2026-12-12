@@ -484,7 +484,7 @@ struct LobbyCard: View {
       thisGame
     }
     TonightLine(online: online)
-    PitchGamesButton(online: online)
+    PitchGamesButton(online: online, record: record)
   }
 
   /// The notes over PLAY (the web's `.lobby-tail`).

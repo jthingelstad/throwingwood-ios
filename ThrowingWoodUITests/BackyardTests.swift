@@ -27,6 +27,29 @@ import XCTest
 
   private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id] }
 
+  func testSetupAsksBeforeReplacingAnUnfinishedMatch() {
+    let app = launch()
+    let start = app.buttons["start"]
+    start.tap()
+    for choice in ["Cancel", "Resume", "New Match"] {
+      if choice != "Resume" {
+        let menu = app.buttons["Menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        menu.tap()
+        app.buttons["HOME"].tap()
+        let backyard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Backyard,")).firstMatch
+        XCTAssertTrue(backyard.waitForExistence(timeout: 5))
+        backyard.tap()
+      }
+      start.tap()
+      let alert = app.alerts.firstMatch
+      XCTAssertTrue(alert.waitForExistence(timeout: 5))
+      save("backyard-resume")
+      alert.buttons[choice].tap()
+    }
+    XCTAssertTrue(app.buttons["Menu"].waitForExistence(timeout: 10))
+  }
+
   func testYouAndABot() {
     let app = launch()
     XCTAssertTrue(app.staticTexts["Backyard"].exists)

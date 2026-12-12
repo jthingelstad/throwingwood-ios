@@ -74,7 +74,8 @@ import Testing
     #expect(PitchGames.who(g) { $0 == "Computer" ? "Club Bot" : $0 } == "Brave Birch v Club Bot · 1 turn")
     #expect(PitchGames.title("Quiet Fjord") == "Quiet Fjord's games")
     #expect(PitchGames.title(nil) == "This pitch's games")
-    #expect(PitchGames.head(scene: "Snow", [g]).hasPrefix("Snow · open until "))
-    #expect(PitchGames.head(scene: "Snow", []) == "Snow")
+    #expect(PitchGames.head(scene: "Snow", quick: false, fadesAt: t).hasPrefix("Snow · open until "))
+    #expect(PitchGames.head(scene: "Snow", quick: true, fadesAt: nil) == "Snow · today only")
+    #expect(PitchGames.head(scene: "Snow", quick: false, fadesAt: nil) == "Snow")
   }
 }

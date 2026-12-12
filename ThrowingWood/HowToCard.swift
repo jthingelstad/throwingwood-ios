@@ -4,7 +4,7 @@ import SwiftUI
 /// HOW TO THROW (the web's src/ui/howto.js, web 3.0.15): the one throw in four short
 /// steps on a card, "1 OF 4" over each step's title and words, beside a picture of the
 /// game's own heads-up bar and the ghost of the gesture (`HowToThrow`), each step playing
-/// its part. CLOSE (quiet), BACK and NEXT; the last step's NEXT is PLAY. Any of them
+/// its part. CLOSE (quiet), BACK and NEXT; the last step says DONE when returning to a menu. Any of them
 /// closing goes back where the card was opened from.
 struct HowToCard: View {
   let model: GameModel
@@ -14,6 +14,11 @@ struct HowToCard: View {
 
   private var current: HowToThrow.Step { HowToThrow.steps[step] }
   private var last: Bool { step == HowToThrow.steps.count - 1 }
+
+  private var nextTitle: String {
+    guard last else { return HowToThrow.next }
+    return model.howToReturn == .match ? HowToThrow.play : "DONE"
+  }
 
   var body: some View {
     CardScreen(width: screen.wide ? 600 : 400) {
@@ -37,7 +42,7 @@ struct HowToCard: View {
             .buttonStyle(WoodButton())
             .disabled(step == 0)
             .accessibilityIdentifier("howto-back")
-          Button { go(step + 1) } label: { Text(last ? HowToThrow.play : HowToThrow.next).frame(minWidth: 96).contentTransition(.identity) }
+          Button { go(step + 1) } label: { Text(nextTitle).frame(minWidth: 96).contentTransition(.identity) }
             .buttonStyle(WoodButton(accent: true))
             .accessibilityIdentifier("howto-next")
         }
@@ -57,8 +62,11 @@ struct HowToCard: View {
   }
 
   private var picture: some View {
-    HowToPicture(part: current.part, opened: opened, dial: HowToThrow.dial(model.pitch?.dial))
-      .frame(width: 240, height: 260)
+    // Leave room for the heading, the pinned buttons and the card's margins.
+    let available = screen.size.height - screen.safe.top - screen.safe.bottom
+    let height = screen.wide ? min(260, max(140, available - 194)) : 260
+    return HowToPicture(part: current.part, opened: opened, dial: HowToThrow.dial(model.pitch?.dial))
+      .frame(width: 240, height: height)
       .accessibilityHidden(true)
       .accessibilityIdentifier("howto-picture")
   }
@@ -74,7 +82,7 @@ struct HowToCard: View {
 
 /// The step's part of the ghost, looping: the pitch's green, the game's bar fitted to the
 /// picture, the fingertip beside it and the bar's own words (HUD words, BoardView's).
-/// Under Reduce Motion the ghost's one still picture.
+/// Reduce Motion gives each step a still picture.
 struct HowToPicture: View {
   let part: HowToThrow.Part
   let opened: Date
@@ -94,8 +102,20 @@ struct HowToPicture: View {
     cg.setFillColor(HowToThrow.green)
     cg.addPath(CGPath(roundedRect: CGRect(origin: .zero, size: size), cornerWidth: 10, cornerHeight: 10, transform: nil))
     cg.fillPath()
+    if reduced && part == .all {
+      let center = CGPoint(x: size.width / 2, y: size.height / 2)
+      cg.setStrokeColor(UIColor.white.cgColor)
+      cg.setLineWidth(3)
+      cg.strokeEllipse(in: CGRect(x: center.x - 48, y: center.y - 24, width: 96, height: 48))
+      cg.strokeLineSegments(between: [
+        CGPoint(x: center.x - 16, y: center.y), CGPoint(x: center.x + 16, y: center.y),
+        CGPoint(x: center.x, y: center.y - 12), CGPoint(x: center.x, y: center.y + 12),
+      ])
+      return
+    }
     let bar = HowToThrow.geometry(size, dial)
-    let f = ThrowHud.ghostAt(HowToThrow.time(part, t, dial), dial, reduced: reduced)
+    let time = reduced ? HowToThrow.stillTime(part, dial) : HowToThrow.time(part, t, dial)
+    let f = ThrowHud.ghostAt(time, dial)
     cg.saveGState()
     // the ghost's own fainter look is for over a match; here it is the picture
     ThrowHud.drawGhost(cg, bar, dial, f, alpha: 1 / ThrowHud.ghostTune.alpha, tune: HowToThrow.tune)

@@ -71,6 +71,19 @@ public enum HowToThrow {
     }
   }
 
+  /// Freeze the gesture just before the pull ends, during the hold, or at the mark.
+  /// The final step has its own still of the aim circle.
+  public static func stillTime(_ part: Part, _ d: DialState) -> Double {
+    let g = ThrowHud.ghostTune
+    let pulled = g.fadeIn + g.pull
+    switch part {
+    case .pull: return pulled - 0.05
+    case .letGo: return pulled + g.hold / 2
+    case .tap: return pulled + g.hold + (ThrowHud.ghostBack(d) + ThrowHud.ghostRelease(d)) / TimedThrow.tune.sweep - 0.01
+    case .all: return 0
+    }
+  }
+
   /// The ghost's time for a step `t` s after it opened (the web's ghostTime): the last
   /// step loops the whole gesture; the others play their span, hold, and start again.
   public static func time(_ part: Part, _ t: Double, _ d: DialState, sweep: Double = TimedThrow.tune.sweep) -> Double {

@@ -21,13 +21,14 @@ struct TonightLine: View {
 /// THIS PITCH'S GAMES, from one game (in place of the web's WATCH THE LAST MATCH).
 struct PitchGamesButton: View {
   let online: OnlinePitch
+  var record: PitchRecord? = nil
   @State private var open = false
   var body: some View {
     if !online.games.isEmpty {
       Button(PitchGames.open) { open = true }
         .buttonStyle(WoodButton())
         .accessibilityIdentifier("pitch-games-open")
-        .fullScreenCover(isPresented: $open) { PitchGamesSheet(online: online) { open = false } }
+        .fullScreenCover(isPresented: $open) { PitchGamesSheet(online: online, record: record) { open = false } }
         .onAppear {
           // the review pictures' sheet (simulator only)
           #if targetEnvironment(simulator)
@@ -45,12 +46,15 @@ struct PitchGamesButton: View {
 /// app has no replay viewer; the coordinator, 2026-12-09); SHARE shares that link.
 struct PitchGamesSheet: View {
   let online: OnlinePitch
+  let record: PitchRecord?
   let close: () -> Void
   @State private var replay: WebReplay?
   var body: some View {
     let now = Int(Date().timeIntervalSince1970 * 1000)
     let marks = PitchGames.streaks(online.games)
-    let head = PitchGames.head(scene: online.lobbySceneName, online.games)
+    let head = PitchGames.head(
+      scene: online.lobbySceneName, quick: record?.quick == true && record?.faded == nil,
+      fadesAt: record?.faded == nil ? record?.fadesAt : nil)
     CardScreen(width: 520) {
       VStack(alignment: .leading, spacing: 10) {
         HStack(alignment: .firstTextBaseline) {

@@ -23,6 +23,17 @@ struct HowToThrowTests {
     #expect([d.powerLo, d.powerHi, d.releaseLo, d.releaseHi] == [100, 116, 52, 66])
   }
 
+  @Test func reducedMotionShowsTheCurrentGesture() {
+    let dial = HowToThrow.dial()
+    func frame(_ part: HowToThrow.Part) -> ThrowHud.GhostFrame {
+      ThrowHud.ghostAt(HowToThrow.stillTime(part, dial), dial)
+    }
+    #expect(frame(.pull).step == .pull)
+    #expect(frame(.letGo).step == .letGo)
+    #expect(frame(.tap).step == .tap)
+    #expect(abs(frame(.tap).arm - ThrowHud.ghostRelease(dial)) < 5)
+  }
+
   @Test func eachStepPlaysItsWindow() {
     // the web's ghostWindow at the Standard bands and a 400 degree a second sweep:
     // pulled = 0.45 + 1.1, swing = (108 + 59) / 400

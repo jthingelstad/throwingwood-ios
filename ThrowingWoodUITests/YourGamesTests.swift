@@ -8,6 +8,7 @@ import XCTest
   private func launch(_ mode: String, signedIn: Bool = true) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchEnvironment["SOCIAL"] = "accounts,pitches"
+    app.launchEnvironment["MATCH_REVIEW"] = "home"
     app.launchEnvironment["GAMES_REVIEW"] = mode
     if signedIn { app.launchEnvironment["REVIEW_ACCOUNT"] = "Brave Birch" }
     for service in ["PITCH_DEV_PORT", "API_DEV_PORT", "REELS_DEV_PORT"] {
@@ -50,6 +51,18 @@ import XCTest
     XCTAssertTrue(any(app, "games-again").exists, "PLAY HERE AGAIN for a pitch that lasts")
     XCTAssertEqual(app.buttons.matching(identifier: "games-person-B").count, 2, "both of the other team open their pages")
     save("games-one")
+  }
+
+  func testGameLookupErrors() {
+    for mode in ["gone", "offline"] {
+      let app = launch(mode)
+      app.buttons.matching(identifier: "games-row").firstMatch.tap()
+      let status = app.staticTexts["games-status"]
+      XCTAssertTrue(status.waitForExistence(timeout: 5))
+      XCTAssertEqual(app.buttons["games-retry"].exists, mode == "offline")
+      if mode == "gone" { XCTAssertEqual(status.label, "That game is not kept any more.") }
+      app.terminate()
+    }
   }
 
   func testNoGamesYet() {

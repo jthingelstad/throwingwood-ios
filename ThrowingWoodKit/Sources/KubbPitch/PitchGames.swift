@@ -35,8 +35,6 @@ public enum PitchGames {
   public static let eveningGap = 60 * 60 * 1000
   /// A side's run of this many wins in an evening is a streak.
   public static let streakFrom = 3
-  /// A pitch is kept 30 days after its last change (PROTOCOL.md section 4a).
-  public static let keptDays = 30
   /// Asking again while a result is being verified: every 5 s, at most 12 times.
   public static let resultLook: Duration = .seconds(5)
   public static let resultLooks = 12
@@ -57,15 +55,11 @@ public enum PitchGames {
   public static func streak(_ run: Int) -> String { "STREAK \(run)" }
   /// "Tonight: Team A 2 · Team B 1".
   public static func tonightWords(_ t: (a: Int, b: Int)) -> String { "Tonight: Team A \(t.a) · Team B \(t.b)" }
-  /// "open until 8 Jan": 30 days after the last game.
-  public static func until(lastEnd v: Int) -> String {
-    let at = Date(timeIntervalSince1970: Double(v) / 1000 + Double(keptDays) * 86_400)
-    return "open until \(day(at, weekday: false))"
-  }
-  /// The sheet's line under its title: "Snow · open until 8 Jan".
-  public static func head(scene: String?, _ lines: [GameLine]) -> String {
-    let last = lines.compactMap(\.v).max()
-    return [scene, last.map { until(lastEnd: $0) }].compactMap { $0 }.joined(separator: " · ")
+  /// The pitch record owns availability. A replay can outlive the pitch.
+  public static func head(scene: String?, quick: Bool, fadesAt: Int?) -> String {
+    let until = fadesAt.map { day(Date(timeIntervalSince1970: Double($0) / 1000), weekday: false) }
+    let availability = quick ? "today only" : until.map { "open until \($0)" }
+    return [scene, availability].compactMap { $0 }.joined(separator: " · ")
   }
 
   // MARK: - Reading the answer (the web's gameLines)
