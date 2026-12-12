@@ -28,6 +28,8 @@ import Observation
   /// EVERYWHERE): the one plain line home and the account card show until the next
   /// sign-in (`AccountWords.endedElsewhere`).
   public private(set) var endedElsewhere = false
+  // The same player can sign back in while a previous request is still running.
+  @ObservationIgnored private var generation = 0
 
   public init(api: AccountAPI) {
     self.api = api
@@ -44,6 +46,7 @@ import Observation
   func sessionEnded() {
     guard account != nil else { return }
     endedElsewhere = true
+    checked = true
     set(nil)
   }
   /// The line was read (the account card closed, or a sign-in).
@@ -61,16 +64,22 @@ import Observation
       checked = true
       return
     }
+    let current = generation
     do {
       let before = account?.card
-      set(try await api.me())
+      let refreshed = try await api.me()
+      guard generation == current else { return }
+      set(refreshed)
       unreachable = false
       // a card changed elsewhere (the web) is signed again now, and one made since the
       // api last said `no-card` is asked for (Codex on #204)
       if let card = account?.card {
         if card != before { await cards.renew() } else { await cards.ensure() }
       }
+    } catch is CancellationError {
+      return
     } catch {
+      guard generation == current else { return }
       unreachable = true
     }
     checked = true
@@ -78,7 +87,9 @@ import Observation
 
   /// A sign-in the sheet finished: kept, the card asked for, the hooks told.
   public func signedIn(_ account: Account) {
+    generation += 1
     endedElsewhere = false
+    unreachable = false
     cards.allow()
     set(account)
     checked = true
@@ -94,25 +105,42 @@ import Observation
   }
 
   public func saveCard(name: String, king: String, city: AccountCity?) async throws {
-    update(try await api.saveCard(name: name, king: king, city: city))
+    let current = generation
+    let saved = try await api.saveCard(name: name, king: king, city: city)
+    guard generation == current else { throw CancellationError() }
+    update(saved)
   }
 
   public func setNewsletter(_ on: Bool) async throws {
-    update(try await api.setNewsletter(on))
+    let current = generation
+    let saved = try await api.setNewsletter(on)
+    guard generation == current else { throw CancellationError() }
+    update(saved)
   }
 
   public func signOut(everywhere: Bool = false) async throws {
-    for hook in willSignOut { await hook() }
+    let current = generation
+    for hook in willSignOut {
+      await hook()
+      guard generation == current else { throw CancellationError() }
+    }
     defer {
-      set(nil)
-      endedElsewhere = false  // this device signed out: nothing to tell
+      if generation == current {
+        set(nil)
+        endedElsewhere = false
+      }
     }
     try await api.signOut(everywhere: everywhere)
   }
 
   public func remove() async throws {
-    for hook in willSignOut { await hook() }
+    let current = generation
+    for hook in willSignOut {
+      await hook()
+      guard generation == current else { throw CancellationError() }
+    }
     try await api.remove()
+    guard generation == current else { return }
     set(nil)
     endedElsewhere = false
   }
@@ -131,7 +159,10 @@ import Observation
   private func set(_ next: Account?) {
     let before = account?.card
     account = next
-    if next == nil { cards.forget() }
+    if next == nil {
+      generation += 1
+      cards.forget()
+    }
     if next?.card != before { for hook in cardChanged { hook(next?.card) } }
   }
 }
