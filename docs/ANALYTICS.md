@@ -100,7 +100,7 @@ menu, a sheet or a card over a match and back is the same screen.
 | action | `pitch_hosted` | START A PITCH HERE. |
 | action | `match_started_online` | The TV's START, or a kiosk lobby's countdown, once the match on the TV's own pitch has started (`tv_match_started` until 1.11). |
 | action | `match_finished_online` | The winner card of a match on the TV's own pitch (`tv_match_finished` until 1.11). |
-| action | `play_again` | NEXT GAME (PLAY AGAIN HERE before 2.1.2). |
+| action | `play_again` | PLAY AGAIN on the end card (NEXT GAME in 2.1.2, PLAY AGAIN HERE before). |
 | action | `computer_added` | ADD COMPUTER in the TV's lobby, once it is added. |
 | action | `attract_started` | The start menu fades and the screensaver begins (each time; `KioskEvents`). |
 | action | `kiosk_joined` | Someone scans the screensaver's code and the TV takes them to the pitch's lobby (`KioskEvents`). |

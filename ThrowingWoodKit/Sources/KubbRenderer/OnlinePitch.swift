@@ -282,6 +282,42 @@ public enum LobbyEntry: Identifiable, Equatable {
     }
   }
 
+  /// The sides of the match on screen as the end card shows them (the web's `endSides`):
+  /// each player's name and face, a bot "<Level> Bot", an account's first name for the
+  /// headline. `me` is this device's side (nil for a watcher).
+  public func endSides() -> EndSides {
+    var out = EndSides()
+    let m = controller.match
+    let you = pitch.you
+    for side in ["A", "B"] {
+      let ps = m?["players"]?[side]?.items ?? []
+      for p in ps {
+        let id = p["id"]?.string
+        let bot = (p["cpu"]?.bool == true && id == nil) || m?["cpu"]?.string == side || controller.isSeat(id)
+        let level = p["level"]?.string ?? faceBotLevel
+        if bot {
+          let raw = id.map(controller.seatName) ?? p["name"]?.string ?? ""
+          let name = SeatWords.saysBot(raw) ? raw : SeatWords.botName(level)
+          out.people[side, default: []].append(
+            EndPerson(name: name, face: .bot(level: level), kind: .bot(level: level)))
+          continue
+        }
+        let member = pitch.members.first { $0["id"]?.string == id }
+        let card = pitch.speaksCards ? member.flatMap(MemberCard.of) : nil
+        let name = controller.nameOf(id)
+        let short = card != nil ? String(name.split(separator: " ").first ?? Substring(name)) : nil
+        if id == you, out.me == nil { out.me = side }
+        out.people[side, default: []].append(
+          EndPerson(
+            name: name, short: short, face: faceOf(id, level: p["level"]?.string) ?? .guest,
+            kind: id == you ? .me : .member(id: id ?? "", card: card)))
+      }
+      out.names[side] = matchSideName(side)
+    }
+    if observing { out.me = nil }
+    return out
+  }
+
   /// Whether this lobby names pitches (2.1, versions.json's `social` accounts and names,
   /// the web's `namesOn`): false shows no pitch name and no tag.
   /// Set once, as the pitch is joined.

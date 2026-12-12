@@ -441,6 +441,13 @@ struct MatchScreen: View {
   @State private var following = false
   /// Why FOLLOW failed (WatchWords.refusal): the ask stays, to try again or say NOT NOW.
   @State private var followSaid: String?
+  /// The end card's sides of a solo match, read once from the finished match.
+  @State private var soloSides: EndSides?
+  /// The end card's head on a pitch, once its record says whether it is a Quick Pitch.
+  @State private var endHead: String?
+  @State private var endFollow: EndFollow?
+  /// A face tapped on the end card: that player's sheet.
+  @State private var endPlayer: PlayerWho?
   @Environment(\.screenGeometry) private var screen
   var body: some View {
     if let n = pitch.need {
@@ -457,6 +464,18 @@ struct MatchScreen: View {
             }
           }
           .accessibilitySortPriority(10)
+        } else {
+          // MENU stays above the end card (the MatchEnd board): HOME and the score sheet
+          // are in it
+          header(n, nameSize: 24)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
+              if model.headerBottom != $0 { model.headerBottom = $0 }
+            }
+            .frame(maxWidth: screen.wide ? (EndPlace.beside(screen) ? EndPlace.headerWidth(screen) : 420) : .infinity)
+            .padding(.horizontal, 12)
+            .padding(.top, screen.wide ? WideLayout.edge : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .accessibilitySortPriority(10)
         }
         // VoiceOver's order: the header, the prompt and distance, the meter, the tray,
         // the minimap (the build list's)
@@ -490,13 +509,8 @@ struct MatchScreen: View {
           }
         }
         if let w = n.winner {
-          // the badge moment first, then the winner card (the MatchEnd board): the winner
-          // card waits while the moment is worked out, up to 8 s (BadgeMoment.swift)
-          if let moment = model.badgeMoment {
-            BadgeMomentCard(model: model, moment: moment).accessibilitySortPriority(20)
-          } else if model.winnerHold == nil {
-            winner(n, w)
-          }
+          // the end card at once; its badge row fills when the facts are in (BadgeMoment.swift)
+          winner(n, w).accessibilitySortPriority(20)
         } else if let banner = model.online?.watchHandoff {
           watchBanner(banner.handoff)
         } else if let c = pitch.cue {
@@ -504,8 +518,8 @@ struct MatchScreen: View {
         }
       }
       .accessibilityElement(children: .contain)
-      // the match's end, once: the badge moment, then the winner card; a match moving on
-      // (a new match, the lobby) takes a moment still up away quietly
+      // the match's end, once: the end card and its badge row; a match moving on (a new
+      // match, the lobby) takes the row away
       .onChange(of: n.winner != nil, initial: true) { _, over in
         if over { model.matchEnded() } else { model.dropMoment() }
       }
@@ -1158,36 +1172,22 @@ struct MatchScreen: View {
     .accessibilityElement(children: .combine)
   }
 
-  /// The winner card (the 1.0 design): PLAY AGAIN as go; SCORE SHEET plain (the app has
-  /// no replay viewer, so no WATCH REPLAY); one SHARE button, which opens the share card
-  /// and then the reel; HOME quiet.
+  /// The end card (the MatchEnd board, EndCard.swift): the head, the result, the sides
+  /// and the badge row, then SHARE and LOBBY quiet and PLAY AGAIN the go. HOME and the
+  /// score sheet are on MENU. iOS has no replay player of its own, so no REPLAY.
   private func winner(_ n: MatchNeed, _ w: MatchNeed.Winner) -> some View {
-    CardScreen(width: 400) {
-      VStack(alignment: .leading, spacing: 10) {
-        Text(n.short ?? "GAME").labelStyle().foregroundStyle(Color.woodMuted)
-        // the winning side's faces (3.0, web #403), kept from the match's START
-        if let faces = model.online?.winnerFaces(w.winner), !faces.isEmpty {
-          HStack(spacing: 6) {
-            ForEach(Array(faces.enumerated()), id: \.offset) { FacePicture(face: $0.element, size: 40) }
-          }
-          .accessibilityIdentifier("winner-faces")
-        }
-        Text("\(SeatWords.shown(w.winnerName, level: model.botLevel)) wins").cardTitle(40)
-        if let how = n.how { Text(how).font(bodyFont(17)).fixedSize(horizontal: false, vertical: true) }
-        // the match's figures as chips, wrapping where one line does not hold them: one
-        // layout, measured once (a ViewThatFits here measured a hair taller than it drew,
-        // so the card's fade fell on the chips; QA 2026-12-10)
-        FlowRow(spacing: 8) { turns(w); hits(w); minutes(w) }
-          .padding(.bottom, 2)
-          .accessibilityElement(children: .combine)
-      }
-    } buttons: {
+    EndCard(
+      model: model, need: n, sides: model.online?.endSides() ?? soloSides ?? fallbackSides(n),
+      head: model.online == nil ? EndWords.backyard : endHead,
+      follow: endFollow, onFollow: followPitch, open: openPerson
+    ) {
       if let go = leaving {
         alertsAsk(go)
       } else {
-        winnerButtons
+        endFoot
       }
     }
+    .sheet(item: $endPlayer) { who in PlayerSheet(model: model, who: who) { endPlayer = nil } }
     // signed out (or in) or a profile renamed while the card shows: an unsent share
     // takes the new identity (Codex on #250)
     .onChange(of: model.profileName) { model.prepareShare() }
@@ -1196,11 +1196,115 @@ struct MatchScreen: View {
       model.prepareShare()
       model.countMatchFinished()
       model.endOnlineGame(winner: w.winner)
+      if model.online == nil, let found = model.save.finishedMatch() {
+        soloSides = EndSides.solo(start: found.start, name: model.playedName, face: myFace)
+      }
       #if targetEnvironment(simulator)
         // the review picture of the alerts ask (MATCH_REVIEW=moment with ALERTS_ASK=1)
         if ProcessInfo.processInfo.environment["ALERTS_ASK"] != nil { leaving = {} }
       #endif
     }
+    .task(id: model.online?.link.code) { await lookAtPitch() }
+  }
+
+  /// Your face: your profile's king signed in, else a guest's mark.
+  private var myFace: PitchFace {
+    model.account.account?.card.map { .card(king: $0.king) } ?? .guest
+  }
+
+  /// The sides when the finished match could not be read: you on A, the bot on B.
+  private func fallbackSides(_ n: MatchNeed) -> EndSides {
+    var out = EndSides()
+    let level = model.botLevel ?? "club"
+    out.me = "A"
+    out.people["A"] = [EndPerson(name: model.playedName, face: myFace, kind: .me)]
+    out.people["B"] = [EndPerson(name: SeatWords.botName(level), face: .bot(level: level), kind: .bot(level: level))]
+    out.names = ["A": model.playedName, "B": SeatWords.botName(level)]
+    return out
+  }
+
+  /// A face or name on the end card: that player's sheet.
+  private func openPerson(_ p: EndPerson) {
+    let side = (model.online?.endSides() ?? soloSides)?.people.first { $0.value.contains(p) }?.key
+    switch p.kind {
+    case .bot(let level): endPlayer = .bot(id: "end-bot-\(level)", level: level, team: side)
+    case .member(let id, let card):
+      endPlayer = card.map { .player(id: id, name: p.name, card: $0, team: side) } ?? .guest(id: id, name: p.name, team: side)
+    case .me:
+      if let a = model.account.account, let c = a.card {
+        let card = MemberCard(
+          name: c.name, king: c.king, country: c.city?.country ?? "", city: c.city?.name, tag: a.tag)
+        endPlayer = .player(id: "end-me", name: p.name, card: card, team: side)
+      } else {
+        endPlayer = .guest(id: "end-me", name: p.name, team: side)
+      }
+    }
+  }
+
+  /// The head on a pitch (the web's winnerCard): "Quick Pitch · today only" on a Quick
+  /// Pitch, else the pitch's name or tag; FOLLOW for a signed-in player on a lasting
+  /// pitch they do not follow (never a house pitch, a Quick Pitch or one that faded).
+  private func lookAtPitch() async {
+    guard let online = model.online else { return }
+    let code = online.link.code
+    let title = online.pitchTitle
+    var record: PitchRecord?
+    if model.socialOn(.pitches), online.houseLevel == nil {
+      record = (try? await model.account.api.pitchRecord(code: code)) ?? nil
+    }
+    guard model.online?.link.code == code else { return }
+    endHead = record?.quick == true ? EndWords.quick : title
+    guard model.account.signedIn, let record, !record.quick, record.faded == nil, title != nil,
+      let list = try? await WatchCalls(send: model.account.api.sendCall).watching(),
+      model.online?.link.code == code
+    else { return }
+    if !list.contains(where: { $0.code == code }) { endFollow = .offered }
+  }
+
+  private func followPitch() {
+    guard let code = model.online?.link.code else { return }
+    endFollow = .sending
+    Task {
+      do {
+        try await WatchCalls(send: model.account.api.sendCall).watch(code)
+        endFollow = .done
+      } catch {
+        endFollow = .offered
+      }
+    }
+  }
+
+  /// The foot: SHARE (and LOBBY on a pitch) quiet, PLAY AGAIN the go; a watcher's line.
+  private var endFoot: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 8) {
+        if let share = shareAction { QuietButton(EndWords.share, action: share).accessibilityIdentifier("winner-share") }
+        if let online = model.online, !online.observing {
+          QuietButton("LOBBY") { leave { model.runOnline { try await online.playAgain(false) } } }
+            .accessibilityIdentifier("winner-lobby")
+        }
+        Spacer(minLength: 8)
+        if let again = againAction {
+          Button(action: again) { Text(EndWords.again).padding(.horizontal, 12) }
+            .buttonStyle(WoodButton(accent: true))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .accessibilityIdentifier("rematch")
+        }
+      }
+      if let online = model.online, online.observing {
+        Text("The players start the next game.")
+          .font(bodyFont(15)).foregroundStyle(Color.woodMuted)
+      }
+    }
+  }
+
+  /// PLAY AGAIN: on a pitch every player's (the host's device starts the match); against
+  /// bots back to the Backyard lobby; none for a watcher or a sealed pitch opened by its code.
+  private var againAction: (() -> Void)? {
+    if let online = model.online {
+      return online.observing ? nil : { leave { model.runOnline { try await online.playAgain(true) } } }
+    }
+    return model.sealed == nil ? { model.screen = .options } : nil
   }
 
   /// Leaves the winner card, through the alerts ask the first time it is due.
@@ -1245,91 +1349,22 @@ struct MatchScreen: View {
     }
   }
 
-  @ViewBuilder private var winnerButtons: some View {
-      VStack(alignment: .leading, spacing: 10) {
-        if screen.wide {
-          // on its side a phone is about 390 pt tall: the buttons share one row, REMATCH
-          // last in it (the one go colour), so the figures above are not scrolled away
-          HStack(spacing: 12) {
-            Button(action: model.showSheet) { Text("SCORE SHEET").frame(maxWidth: .infinity) }
-            shareButton
-            lobbyButton
-            rematchButton
-          }
-          .buttonStyle(WoodButton()).lineLimit(1).minimumScaleFactor(0.7)
-        } else {
-          rematchButton
-          HStack(spacing: 12) {
-            Button(action: model.showSheet) { Text("SCORE SHEET").frame(maxWidth: .infinity) }
-            shareButton
-            lobbyButton
-          }
-          .buttonStyle(WoodButton()).lineLimit(1).minimumScaleFactor(0.7)
-        }
-        if let online = model.online, online.observing {
-          Text("The players start the next game.")
-            .font(bodyFont(15)).foregroundStyle(Color.woodMuted)
-        }
-        QuietButton("HOME") { leave(model.home) }
-      }
-  }
-
-  /// The winner card's go: on a pitch NEXT GAME (2.1.2, No Games setting; the Words
-  /// board), every player's since engine 1.13.1 (the host's device starts the match);
-  /// against a bot PLAY AGAIN (REMATCH before the 2.1.2 Words board), back to the options; none for a watcher or a sealed
-  /// pitch opened by its code.
-  @ViewBuilder private var rematchButton: some View {
-    if let online = model.online {
-      if !online.observing {
-        Button { leave { model.runOnline { try await online.playAgain(true) } } } label: {
-          Text("NEXT GAME").frame(maxWidth: .infinity)
-        }.buttonStyle(WoodButton(accent: true))
-      }
-    } else if model.sealed == nil {
-      Button { model.screen = .options } label: { Text("PLAY AGAIN").frame(maxWidth: .infinity) }
-        .buttonStyle(WoodButton(accent: true))
+  /// The end card's one SHARE (the web's word, its src/ui/cards.js): a finished pitch
+  /// with its replay (the web's docs/REEL.md); a match against bots (the share card first,
+  /// ShareCard.swift); a shared match opened by its code, whose reel is of its kept match.
+  /// The card it opens says how the reel stands. versions.json's switches hide it (the
+  /// web's docs/VERSIONS.md): `reels` off, every SHARE here (each is a reel's); `share`
+  /// off, the solo match's. A Kid match (a kept one from before 2.1) has none:
+  /// `prepareShare` makes no share for it.
+  private var shareAction: (() -> Void)? {
+    if !model.isOn(.reels) { return nil }
+    if let sealed = model.sealed { return { model.openReel(code: sealed.code, match: sealed.match) } }
+    if model.online == nil, model.share != nil, model.isOn(.share) { return model.openShare }
+    if let code = model.onlineReelCode {
+      return { model.openReel(code: code, match: model.online?.controller.finishedReplay) }
     }
+    return nil
   }
-
-  /// LOBBY, plain beside SCORE SHEET and SHARE (every player's online, engine 1.13.1):
-  /// back to the pitch's lobby without starting, to change teams or options.
-  @ViewBuilder private var lobbyButton: some View {
-    if let online = model.online, !online.observing {
-      Button { leave { model.runOnline { try await online.playAgain(false) } } } label: {
-        Text("LOBBY").frame(maxWidth: .infinity)
-      }
-    }
-  }
-
-  private func turns(_ w: MatchNeed.Winner) -> some View { Text("\(w.turns) turns").modifier(Chip()) }
-  private func hits(_ w: MatchNeed.Winner) -> some View {
-    Text("\(w.hits ?? 0) of \(w.thrown ?? 0) batons hit").modifier(Chip())
-  }
-  /// The match's length only when it is known (MatchClock.shown, the web's cards.js): a
-  /// match no action stamped has no minutes (engine 0.18.0), and none is "under a minute".
-  @ViewBuilder private func minutes(_ w: MatchNeed.Winner) -> some View {
-    if let minutes = MatchClock.shown(w.minutes) { Text("\(minutes) min").modifier(Chip()) }
-  }
-
-  /// The winner card's one SHARE (the web's word, its src/ui/cards.js): a finished pitch
-  /// with its replay (the web's docs/REEL.md); a match against the computer (the share
-  /// card first, ShareCard.swift); a shared match opened by its code, whose reel is of
-  /// its kept match. The card it opens says how the reel stands.
-  /// versions.json's switches hide it (the web's docs/VERSIONS.md): `reels` off, every
-  /// SHARE here (each is a reel's); `share` off, the computer match's. A Kid match (a kept
-  /// one from before 2.1) has none: `prepareShare` makes no share for it.
-  @ViewBuilder private var shareButton: some View {
-    if !model.isOn(.reels) {
-      EmptyView()
-    } else if let sealed = model.sealed {
-      Button { model.openReel(code: sealed.code, match: sealed.match) } label: { share }
-    } else if model.online == nil, model.share != nil, model.isOn(.share) {
-      Button(action: model.openShare) { share }
-    } else if let code = model.onlineReelCode {
-      Button { model.openReel(code: code, match: model.online?.controller.finishedReplay) } label: { share }
-    }
-  }
-  private var share: some View { Text("SHARE").frame(maxWidth: .infinity) }
 }
 
 /// The menu's Raising: By hand or Automatic, for the rest of this match, a segmented
