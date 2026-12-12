@@ -338,11 +338,7 @@ struct DisplayStart: View {
 
   /// The TV never types a PIN, so a pitch with one is left off, unless it is this
   /// account's own to host (its PIN is carried as the maker's).
-  private func shown(_ row: PitchRow) -> Bool { !row.pin || host(row) != nil }
-  /// The account's own lasting pitch a row names, which this TV hosts.
-  private func host(_ row: PitchRow) -> PitchRecord? {
-    row.mine ? model.account.pitches.first { $0.code == row.code } : nil
-  }
+  private func shown(_ row: PitchRow) -> Bool { !row.pin || row.mine }
 
   private func stateText(_ title: String, _ text: String?) -> some View {
     VStack(alignment: .leading, spacing: 6) {
@@ -353,17 +349,28 @@ struct DisplayStart: View {
     .padding(.vertical, 10)
   }
 
+  /// HOST on one of the owner's lasting pitches: its record (the fields and the PIN), from
+  /// the kept list, or asked again when the pitch is newer than it (made on a phone while
+  /// this screen showed, or the first ask failed).
+  private func host(_ row: PitchRow) async {
+    var own = model.account.pitches.first { $0.code == row.code }
+    if own == nil {
+      await model.account.loadPitches()
+      own = model.account.pitches.first { $0.code == row.code }
+    }
+    if let own { model.hostOwn(own) } else { model.notice = TVHomeWords.cannotHost }
+  }
+
   /// A pitch's row: WATCH, or HOST for one of the owner's own lasting pitches (signed in).
   /// Never JOIN: the TV is a screen, not a player.
   private func pitchRow(_ r: PitchRow) -> some View {
-    let own = host(r)
     let title = r.title(houseNames: model.houseNames).text
     return PickRowButton(
       scene: r.scene, scenery: model.attract?.board.scene.scenery, title: title,
       line: r.lineText(sceneName: sceneName, filter: list.filter),
-      word: own == nil ? TVHomeWords.watch : TVHomeWords.hostOwn
+      word: r.mine ? TVHomeWords.hostOwn : TVHomeWords.watch
     ) {
-      if let own { model.hostOwn(own) } else { model.watch(r.code) }
+      if r.mine { Task { await host(r) } } else { model.watch(r.code) }
     }
     .focused($focus, equals: .row(r.code))
     .accessibilityIdentifier("pick-row-\(r.code)")
