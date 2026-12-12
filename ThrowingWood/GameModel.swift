@@ -359,7 +359,17 @@ import UIKit
       refresh()
     }
   }
-  let save = MatchSave(file: URL.applicationSupportDirectory.appending(path: "solo-match.json"))
+  let save = MatchSave(file: GameModel.keptMatchFile)
+  /// The kept solo match's file. A review launch (`MATCH_REVIEW`, Debug only) keeps its
+  /// match apart, so a match a UI test starts there is never carried on by the next launch.
+  private static var keptMatchFile: URL {
+    #if DEBUG
+      if ProcessInfo.processInfo.environment["MATCH_REVIEW"] != nil {
+        return URL.temporaryDirectory.appending(path: "review-kept-match.json")
+      }
+    #endif
+    return URL.applicationSupportDirectory.appending(path: "solo-match.json")
+  }
 
   init() {
     // the site's served name words kept from the last launch, before any engine is asked
