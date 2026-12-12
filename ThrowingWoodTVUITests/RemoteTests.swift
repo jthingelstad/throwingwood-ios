@@ -1,8 +1,8 @@
 import XCTest
 
 /// Everything the remote did before attract mode still works from it (docs/TVOS.md
-/// "Attract mode"): hosting by hand (the screensaver's pitch, with no countdown), the open
-/// games list, and watching a pitch by its code. Needs tools/tv-crossplay.mjs.
+/// "Attract mode"): hosting by hand (the screensaver's pitch, with no countdown), and
+/// watching a pitch by its code from Enter a code. Needs tools/tv-crossplay.mjs.
 final class RemoteTests: XCTestCase {
   struct Peer: Decodable { let port: Int }
   struct Hosted: Decodable { let code: String }
@@ -89,13 +89,13 @@ final class RemoteTests: XCTestCase {
     XCUIRemote.shared.press(.select)
     XCTAssertTrue(host.waitForExistence(timeout: 20), "LEAVE PITCH: the start menu")
 
-    // the open games list, and a pitch watched by its code
-    let watch = app.buttons["display-watch-code"]
-    XCTAssertTrue(focus(app, on: watch))
+    // a pitch watched by its code: Enter a code, twelve boxes and the TV's keyboard
+    let enter = app.buttons["tv-enter-code"]
+    XCTAssertTrue(focus(app, on: enter))
     XCUIRemote.shared.press(.select)
-    let field = app.textFields.firstMatch
+    let field = app.textFields["tv-code-field"]
     XCTAssertTrue(field.waitForExistence(timeout: 20))
-    shot("12-open-games")
+    shot("12-enter-a-code")
     let hosted = try JSONDecoder().decode(Hosted.self, from: try await post("host"))
     XCTAssertTrue(focus(app, on: field))
     XCUIRemote.shared.press(.select)

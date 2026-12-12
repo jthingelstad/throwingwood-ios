@@ -67,7 +67,7 @@ import SwiftUI
     pitches = []
   }
 
-  /// The pitches this account made and that have not faded, for YOUR PITCHES.
+  /// The pitches this account made and that have not faded: Pick a pitch's HOST rows.
   func loadPitches() async {
     pitchesState = .looking
     do {
@@ -134,46 +134,5 @@ struct TVSignInCard: View {
   }
   private func line(_ text: String) -> some View {
     Text(text).font(bigText(28)).foregroundStyle(Color.displayInk).fixedSize(horizontal: false, vertical: true)
-  }
-}
-
-/// YOUR PITCHES (signed in): the lasting pitches this account made, each a row; SELECT
-/// hosts it on this TV (its PIN carried, the owner's).
-struct TVYourPitchesCard: View {
-  let account: DisplayAccount
-  let host: (PitchRecord) -> Void
-  let close: () -> Void
-  @FocusState private var focused: String?
-  var body: some View {
-    ZStack {
-      Color.displayInk.opacity(0.5).ignoresSafeArea()
-      DisplayPlate {
-        VStack(alignment: .leading, spacing: 18) {
-          Text(TVSignInWords.yourPitches.capitalized).font(bigDisplay(64)).foregroundStyle(Color.displayInk)
-          if account.pitches.isEmpty {
-            Text(
-              account.pitchesState == .looking
-                ? TVSignInWords.loading : account.pitchesState == .failed ? TVSignInWords.failedPitches : TVSignInWords.noPitches
-            )
-            .font(bigText(28)).foregroundStyle(Color.displayInk).fixedSize(horizontal: false, vertical: true)
-          }
-          ForEach(account.pitches.prefix(6)) { p in
-            DisplayButton(title: p.name ?? p.code, line: SceneID.entry(p.scene).name, wide: true) { host(p) }
-              .focused($focused, equals: p.code)
-              .accessibilityIdentifier("tv-pitch-\(p.code)")
-          }
-          DisplayButton(title: TVSignInWords.close, action: close)
-            .focused($focused, equals: "close")
-            .accessibilityIdentifier("tv-pitches-close")
-        }
-        .frame(width: 1000, alignment: .leading)
-      }
-    }
-    .task {
-      await account.loadPitches()
-      focused = account.pitches.first?.code ?? "close"
-    }
-    .onAppear { focused = "close" }
-    .onRemoteExit(close)
   }
 }

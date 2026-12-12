@@ -40,6 +40,8 @@ enum DisplayDevice {
     func remoteFocusScope(_ namespace: Namespace.ID) -> some View { focusScope(namespace) }
     func remoteDefaultFocus(in namespace: Namespace.ID) -> some View { prefersDefaultFocus(true, in: namespace) }
     func onRemoteExit(_ action: @escaping () -> Void) -> some View { onExitCommand(perform: action) }
+    /// Menu does this while it is set; nil leaves Menu to the system (the app's start).
+    func onRemoteExitIf(_ action: (() -> Void)?) -> some View { onExitCommand(perform: action) }
     func onRemotePlayPause(_ action: @escaping () -> Void) -> some View { onPlayPauseCommand(perform: action) }
     func onRemoteMove(_ action: @escaping () -> Void) -> some View { onMoveCommand { _ in action() } }
     /// The screens are drawn for the TV's 1920 by 1080 points: as they are.
@@ -52,6 +54,7 @@ enum DisplayDevice {
     func remoteFocusScope(_ namespace: Namespace.ID) -> some View { self }
     func remoteDefaultFocus(in namespace: Namespace.ID) -> some View { self }
     func onRemoteExit(_ action: @escaping () -> Void) -> some View { self }
+    func onRemoteExitIf(_ action: (() -> Void)?) -> some View { self }
     func onRemotePlayPause(_ action: @escaping () -> Void) -> some View { self }
     func onRemoteMove(_ action: @escaping () -> Void) -> some View { self }
     /// The TV's screens, drawn for 1920 by 1080 points, scaled whole to the iPad's window
