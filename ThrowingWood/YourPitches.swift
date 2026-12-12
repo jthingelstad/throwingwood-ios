@@ -353,8 +353,14 @@ struct PitchCardSheet: View {
 
   private func load() async {
     if let given {
+      // the tag's answer is the record; whether you follow it is still asked (a card with
+      // no code, an Invite only pitch's, has nothing to follow)
       p = given
       stage = .shown
+      if model.account.signedIn, !given.code.isEmpty, !given.quick, given.faded == nil {
+        let list = try? await WatchCalls(send: model.account.api.sendCall).watching()
+        follows = list.map { $0.contains { $0.code == given.code } }
+      }
       return
     }
     if p == nil { stage = .loading }
