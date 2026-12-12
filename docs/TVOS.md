@@ -23,25 +23,31 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
 
 ## The screens
 
-- **Start** (2.1.2, the Devices board). Two plates over a match of the computer against
-  the computer. On the left, Throwing Wood, START A PITCH HERE (the go button), then, on a
-  TV only, PLAY A BOT and PRACTICE ("Playing on the TV", below), and two quiet links: CHECK
-  THE REMOTE (with the lag it last measured) and SETTINGS (the kiosk's two settings, "Attract
-  mode" below, and SOUND). On the right, PLAYING NOW · WATCH ON THE TV: up to four rows,
-  each the scene's picture, a bold name and a muted line ("Mars · 3 · 2", "Park · Club
-  Bots"), and WATCH WITH A CODE under them, which opens the code field and the older open
-  games list. The rows are the api's `/open` (`TVHomeWords.rows`, every 30 s while the
-  menu shows): games being played first, then the house pitches with someone on them.
-  `/open` carries no pitch names, so a game's row is named by its scene ("Snow"); a house
-  pitch by its house name. A game with a PIN is left off the TV's list (the TV never asks
-  for a PIN). Before `social.pitches` is on, the rows are the older open games. The remote
-  moves the focus; SELECT presses. After 20 s with no press the menu fades to the
-  screensaver (and an open scene picker closes with it).
-- **Scene first.** START A PITCH HERE, PLAY A BOT and PRACTICE each open the scene picker
+- **Start: Pick a pitch** (3.0, the TV's Pick a pitch board). One plate over a match of
+  the computer against the computer. The head says "Pick a pitch" big; on its right, with
+  no box, your face and name when signed in (it opens Settings) or a plain "Sign in"
+  (the code card, "Signing in" below), both only while `social.accounts` is on, then the
+  gear, which opens Settings (the kiosk's two settings, "Attract mode" below, SOUND, and on
+  a TV CHECK THE REMOTE with the lag it last measured). The left column is the filters as a
+  list (`PickFilter.tv`: All, By scene and the rest; Yours, Following and Played on only
+  when signed in; never Near me), the chosen one an ink pill, then NEW PITCH (the go
+  button, focused first), "Enter a code" and, on a TV, PRACTICE. On the right, the list:
+  the Backyard row first (a TV only; PLAY, you against the bot at the level kept on the
+  TV, "Playing on the TV" below), then the api's pitches (`PickList`, the iPhone's, owned
+  by `DisplayModel` and polled only while the menu shows), couch-size rows, each the
+  scene's picture, a bold name, a muted line and its word: HOST on a pitch you made
+  (signed in, one of the account's lasting pitches), WATCH on every other. The TV never
+  joins a pitch as a player from the list. SHOW 20 MORE pages on; loading, failed (Try
+  again), empty and signed-out states say so in the list. By scene shows the scenes as
+  tiles. There is no search field on the TV. Focus lifts a row: a white fill, a thick ink
+  line, a hard shadow and a slight scale. The remote moves the focus; SELECT presses.
+  After 20 s with no press the menu fades to the screensaver (and an open scene picker
+  closes with it). The older Playing now plate and WATCH WITH A CODE are gone.
+- **Scene first.** NEW PITCH, the Backyard's PLAY and PRACTICE each open the scene picker
   before anything else: the nine scenes as pictures in three labelled rows (Everyday,
   Demanding, Unreal), the last scene picked on this TV focused, the scene's line beside them
-  and the go button with its name ("START ON SNOW", "PLAY SNOW", "PRACTICE ON SNOW"). PLAY A
-  BOT carries WHO YOU PLAY, the bot's level (Beginner, Club, Pro Bot; kept on the TV, Club at
+  and the go button with its name ("START ON SNOW", "PLAY SNOW", "PRACTICE ON SNOW"). PLAY
+  carries WHO YOU PLAY, the bot's level (Beginner, Club, Pro Bot; kept on the TV, Club at
   first; a Kid level kept by an older build reads as Club). SELECT on a picture goes on with
   it; Menu goes back to the start. A pitch started here takes the picked scene as soon as
   its lobby is the TV's (`DisplayModel.pendingScene`).
@@ -72,11 +78,11 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
   revision 3 only (`OnlinePitch.setPin` sends nothing on revision 2). The TV never asks for a
   PIN: a pitch with one that it is asked to watch says "This pitch has a PIN. Watch it from
   a phone." and goes back.
-- **No sign-in on the TV.** The TV has no account and nothing to sign in with. On a
-  revision 3 pitch (only once `social.pitches` is on, `DisplayModel.socialOn`) it joins as a
-  guest that carries no card (`PitchCards` that never return one), so it can read the
-  pitch's name, the players' cards and the PIN. With the switch off it joins as revision 2,
-  byte for byte as 2.0.0 does.
+- **The TV joins as a guest.** Even signed in, the TV is a screen, not a player: on a
+  revision 3 pitch (only once `social.pitches` is on, `DisplayModel.socialOn`) it joins
+  with no card (`PitchCards` that never return one), so it can read the pitch's name, the
+  players' cards and the PIN. With the switch off it joins as revision 2, byte for byte as
+  2.0.0 does.
 - **The match.** The pitch full screen through the engine's own cameras: the thrower's
   view, which follows each throw from the thrower's end to where it lands, and the end and
   raise cameras between throws (Play/Pause on the remote switches to the engine's wide view
@@ -106,10 +112,11 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
   answers with its START; docs/ONLINE.md "Play again, and a pitch's games"). A phone's PLAY AGAIN
   or NEXT GAME does the same. The lobby shows tonight's score; there is no games list or
   REPLAY on the TV, which has no browser.
-- **Watch with a code.** A field for a code, and under it the older open games list
-  ("Playing now", a WATCH row each). The TV joins as
-  an observer (`role: "observer"`, a member id of its own), sees the lobby read-only
-  between matches and the match as above.
+- **Enter a code.** Twelve boxes in three fours over a hidden field (the TV keyboard comes
+  up underneath), "The twelve letters on a friend's pitch card.", and WATCH, which lights
+  once the code reads (`JoinCode.read`). There is no PIN step; Menu closes it. WATCH, here
+  or on a row, joins as an observer (`role: "observer"`, a member id of its own), sees the
+  lobby read-only between matches and the match as above.
 
 Scenes look and sound as the other Apple clients draw them (the renderer's scene, skin and
 effects; Black & White one bit). The TV draws no wear, craters or footprints of its own.
@@ -184,7 +191,7 @@ its words beside it. A faint idle bar stands there on the player's turn.
 
 **The latency check** (`LatencyCheck`). A TV shows the picture late, and a click judged
 on the meter as it is drawn would always be late by that much. Before the first throw on
-a TV the check runs by itself; CHECK THE REMOTE runs it again from the start menu. The arm
+a TV the check runs by itself; CHECK THE REMOTE in Settings runs it again. The arm
 sweeps past the solid mark 8 times at the throw's 400 degrees a second, and the player
 clicks as it crosses. The correction is the median of the last 6 clicks' lateness (the
 first two are for the feel), never under 0 or over 250 ms. When the clicks' middle spread
@@ -309,12 +316,12 @@ session of its own, kept in the Keychain (`DisplayAccount`, `TVSignInModel`). A 
 ten minutes; SHOW A NEW CODE asks for another. SETTINGS then says whom it is signed in as,
 with SIGN OUT (this TV only).
 
-Signed in, the start menu has YOUR PITCHES: the lasting pitches the account made that have
-not faded. SELECT hosts one here: the TV joins first, so it hosts, with the pitch's fields
+Signed in, Pick a pitch shows Yours, Following and Played on, and a lasting pitch the
+account made that has not faded is a HOST row. SELECT hosts one here: the TV joins first, so it hosts, with the pitch's fields
 fixed and its PIN carried as the maker's (PROTOCOL.md 4d). The TV still joins as a guest
 (no card: it is a screen, not a player), and it makes only Quick Pitches. Hosting a Quick
 Pitch signs the TV out first, since a Quick Pitch is anyone's in the room; hosting one of
-YOUR PITCHES keeps it signed in (Jamie, 2026-12-10). One sign-in at a time: a TV signed in
+your own keeps it signed in (Jamie, 2026-12-10). One sign-in at a time: a TV signed in
 somewhere else ends this one's session, and its next call (`401 signed-out`) signs it out.
 An iPad's pitch display never shows any of this: the iPad app signs in its own way.
 
@@ -494,8 +501,9 @@ Regenerate the layered icon and the Top Shelf picture with
 ### Review pictures (simulator only)
 
 A Debug simulator build reads `TV_REVIEW` and makes a screen with invented names, sending
-nothing it would not send anyway: `home` (three Playing now rows), `picker` (PLAY A BOT's
-scene picker), `lobby` (START A PITCH HERE on Snow with two people on Team A, a pitch name
+nothing it would not send anyway: `home` (Pick a pitch with five invented
+pitches, the first row focused), `code` (Enter a code with "K7M" typed), `picker` (PLAY's
+scene picker), `lobby` (NEW PITCH on Snow with two people on Team A, a pitch name
 and PIN 4827; needs a local pitch server through `PITCH_DEV_PORT` and `SOCIAL=pitches`) and
 `hollers` (two pops and the Crowd line over the attract match). For example:
 
@@ -531,7 +539,7 @@ are in its asset catalog (`App Icon & Top Shelf Image`), and its Info.plist is
 About fifteen minutes. One Apple TV with the TestFlight build, two iPhones with the iPhone
 app (or one phone and a laptop browser).
 
-1. On the TV, choose **Start a pitch here**, then a scene. Check from the couch that the QR code,
+1. On the TV, choose **New pitch**, then a scene. Check from the couch that the QR code,
    the code and the address are readable. (The TV's lobby does not list the TV itself; the
    phones' lobbies show it as a member with no team.)
 2. Scan the QR code with the first phone. It opens the pitch in the app; pick Team A. Watch

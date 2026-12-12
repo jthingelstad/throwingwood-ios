@@ -7,20 +7,12 @@ import KubbPitch
 /// app, so the kit's tests hold them.
 public enum TVHomeWords {
   public static let title = "Throwing Wood"
-  public static let host = "START A PITCH HERE"
-  public static let playBot = "PLAY A BOT"
   public static let practice = "PRACTICE"
   public static let checkRemote = "CHECK THE REMOTE"
   /// The kiosk's two switches, behind a quiet link beside CHECK THE REMOTE (the board's
   /// home has no room for them).
   public static let settings = "SETTINGS"
-  /// The list's head: "PLAYING NOW · WATCH ON THE TV".
-  public static func playingNow(screen: String) -> String { "PLAYING NOW · WATCH ON THE \(screen.uppercased())" }
   /// A pitch not on the list (its code read out, or the list switched off).
-  public static let watchCode = "WATCH WITH A CODE"
-  public static let nothingOn = "Nothing is playing right now. Start a pitch here, or play a bot."
-  public static let loading = PlayingNow.looking
-  public static let failed = PlayingNow.offline
   /// The scene picker's go button from START A PITCH HERE and PRACTICE (PLAY A BOT's is
   /// SceneWords.play: "PLAY SNOW").
   public static func startOn(_ name: String) -> String { "START ON \(name.uppercased())" }
@@ -28,54 +20,18 @@ public enum TVHomeWords {
   /// The picker's bot level row, from PLAY A BOT.
   public static let whoYouPlay = "WHO YOU PLAY"
 
-  /// One row of Playing now on the TV: the scene's picture, a name and a line. The TV
-  /// watches and never joins, so a pitch with a PIN is left off (it would ask for one).
-  public struct Row: Equatable, Identifiable, Sendable {
-    public let pitch: String
-    public let scene: String
-    public let title: String
-    public let line: String
-    public let house: Bool
-    public var id: String { pitch }
-    public init(pitch: String, scene: String, title: String, line: String, house: Bool) {
-      (self.pitch, self.scene, self.title, self.line, self.house) = (pitch, scene, title, line, house)
-    }
-  }
+  // Pick a pitch on the TV (3.0 polish, the TV board; PickWords has the rest)
+  /// The one boxed button under the filters: a Quick Pitch hosted here, scene first.
+  public static let newPitch = "NEW PITCH"
+  /// A row's word: the TV watches any pitch and hosts its owner's own; it never joins.
+  public static let watch = "WATCH"
+  public static let hostOwn = "HOST"
+  public static let play = "PLAY"
+  /// Enter a code: twelve boxes and the TV's keyboard, then WATCH (no PIN step: the TV
+  /// never asks for one).
+  public static let codeLabel = "CODE"
+  public static let codeLine = "The twelve letters on a friend's pitch card. The TV keyboard comes up underneath."
 
-  /// A bot side's words in a list: "Club Bots" (the Words board's "<Level> Bot").
-  public static func bots(_ level: String?) -> String? {
-    guard let level, SeatWords.seatLevels.contains(level) else { return level == "mixed" ? "Bots" : nil }
-    return SeatWords.botName(level) + "s"
-  }
-  /// "3 · 2", the score so far as the board writes it.
-  public static func score(_ s: (a: Int, b: Int)?) -> String? { s.map { "\($0.a) · \($0.b)" } }
-
-  /// What Playing now lists on the TV, at most `limit` rows: the games under way first
-  /// (no PIN), then each house pitch somebody is on. `/open` names no pitch, so a game is
-  /// called by its scene ("Mars", the line "3 · 2"); a house pitch by the engine's house
-  /// name ("Park · Club Bots").
-  public static func rows(_ list: OpenList, houseNames: [String: String], limit: Int = 4) -> [Row] {
-    var out: [Row] = []
-    for g in list.watch ?? [] where !g.pin {
-      let scene = g.scene.flatMap { id in SceneID.catalogue.contains { $0.id == id } ? id : nil }
-      let title = scene.map { SceneID.entry($0).name } ?? PlayingNow.aPitch
-      let line = [score(g.score), bots(g.level), PlayingNow.players(g.players)].compactMap { $0 }
-      out.append(Row(pitch: g.pitch, scene: scene ?? "day", title: title, line: line.joined(separator: " · "), house: false))
-    }
-    for h in list.house ?? [] where h.players > 0 || h.playing {
-      let title = houseNames[h.level] ?? "\(PlayingNow.level(h.level)) House"
-      let line = [SceneID.entry("day").name, bots(h.level)].compactMap { $0 }.joined(separator: " · ")
-      out.append(Row(pitch: h.pitch, scene: "day", title: title, line: line, house: true))
-    }
-    return Array(out.prefix(limit))
-  }
-  /// The older list (`games`, a server before 2.1, or no 2.1 section sent): each open game.
-  public static func rows(older games: [OpenGame], limit: Int = 4) -> [Row] {
-    Array(
-      games.prefix(limit).map {
-        Row(pitch: $0.pitch, scene: "day", title: PlayingNow.aPitch, line: PlayingNow.players($0.players), house: false)
-      })
-  }
 }
 
 /// The TV lobby's words (the Devices board's "Apple TV · the lobby").

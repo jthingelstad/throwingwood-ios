@@ -8,16 +8,8 @@ import SwiftUI
 // and marigold at television sizes, every control a big focus target for the remote.
 
 @MainActor enum DisplayWords {
-  /// The way in to watch a pitch by its code (the start screen's WATCH WITH A CODE), and
-  /// the list there from a server without Playing now.
-  static let watchCode = "Watch with a code"
   /// The announcement's close on the TV's start screen.
   static let closeAnnouncement = "CLOSE"
-  static let watchCodeLine = "Type a pitch's code and watch it here."
-  static let watchThis = "WATCH"
-  /// The open games list's line on a TV, which watches and never joins (OpenGames.intro is
-  /// the phone's: "Join one and pick a side, or watch a match.").
-  static let gamesIntro = "These pitches are open to anyone. Pick one to watch it here."
   static let scan = "Scan to join"
   /// The winner card's next match on a pitch (the Words board: NEXT GAME on a pitch).
   static let playAgain = "NEXT GAME"
@@ -184,7 +176,6 @@ struct DisplayRoot: View {
       Color(SceneSkin.day.field).ignoresSafeArea()
       switch model.screen {
       case .start: DisplayAttract(model: model)
-      case .games: DisplayGames(model: model).displayScaled()
       case .pitch: DisplayPitch(model: model)
       case .play:
         #if os(tvOS)
@@ -195,69 +186,6 @@ struct DisplayRoot: View {
       }
     }
   }
-}
-
-/// The open games list (the pitch server's `GET /open`), a row each, and a code for a
-/// pitch that is not listed.
-struct DisplayGames: View {
-  @Bindable var model: DisplayModel
-  @State private var code = ""
-  var body: some View {
-    VStack(alignment: .leading, spacing: 28) {
-      if !model.isOn(.openGames) {
-        // versions.json's `openGames` off: the list is hidden, a code still watches
-        Text(DisplayWords.watchCode).font(bigDisplay(80)).foregroundStyle(Color.displayInk)
-        Text(DisplayWords.watchCodeLine).font(bigText(30)).foregroundStyle(Color.displayInk)
-        Spacer(minLength: 0)
-      } else {
-      Text(PlayingNow.title).font(bigDisplay(80)).foregroundStyle(Color.displayInk)
-      Text(DisplayWords.gamesIntro).font(bigText(30)).foregroundStyle(Color.displayInk)
-      ScrollView {
-        VStack(alignment: .leading, spacing: 24) {
-          switch model.gamesState {
-          case .looking: Text(OpenGames.looking).font(bigText(30))
-          case .failed where model.games.isEmpty: Text(OpenGames.failed).font(bigText(30))
-          default:
-            if model.games.isEmpty { Text(OpenGames.empty).font(bigText(30)) }
-          }
-          ForEach(model.games) { g in
-            DisplayButton(title: PlayingNow.watch + " · " + DisplayWords.spaced(g.pitch), line: OpenGames.line(g, now: model.gamesNow)) {
-              model.watch(g.pitch)
-            }
-            .focused($spot, equals: .game(g.id))
-          }
-        }
-        .padding(24)
-      }
-      }
-      HStack(spacing: 30) {
-        TextField("Pitch code or link", text: $code).font(bigText(30)).frame(width: 600)
-          .textInputAutocapitalization(.never).autocorrectionDisabled()
-          .focused($spot, equals: .code)
-          .onSubmit { model.watch(code) }
-        DisplayButton(title: DisplayWords.watchThis) { model.watch(code) }.disabled(code.isEmpty)
-        Spacer()
-        DisplayButton(title: DisplayWords.back) { model.backToStart() }
-      }
-      if !model.notice.isEmpty { Text(model.notice).font(bigText(28, .bold)) }
-    }
-    .foregroundStyle(Color.displayInk)
-    .padding(80)
-    .onRemoteExit { model.backToStart() }
-    // the first game takes the focus when the list has one, not the code field (where
-    // SELECT opens the keyboard), unless the remote is already somewhere in the list or
-    // the field
-    .onChange(of: model.games.first?.id, initial: true) { _, first in
-      guard let first else { return }
-      switch spot {
-      case .code?: return
-      case .game(let id)? where model.games.contains(where: { $0.id == id }): return
-      default: spot = .game(first)
-      }
-    }
-  }
-  private enum Spot: Hashable { case game(String), code }
-  @FocusState private var spot: Spot?
 }
 
 /// A pitch: its lobby (the room's join card when this TV made it), the match, or what

@@ -1,30 +1,59 @@
 import XCTest
 
 final class StartTests: XCTestCase {
-  /// The start screen (the Devices board): a pitch here, a bot, practice, the remote, and
-  /// what is playing now, read from a couch.
+  /// The start screen is Pick a pitch (the 3.0 polish, the TV board): the filters down the
+  /// left with NEW PITCH, Enter a code and PRACTICE under them; the Backyard to play a bot
+  /// first in the list; the gear. CHECK THE REMOTE is in Settings.
   @MainActor func testStartScreen() {
     let app = XCUIApplication()
     app.launch()
     XCTAssertTrue(app.buttons["display-host"].waitForExistence(timeout: 20))
-    XCTAssertEqual(app.buttons["display-host"].label, "START A PITCH HERE")
+    XCTAssertEqual(app.buttons["display-host"].label, "NEW PITCH")
+    XCTAssertTrue(app.staticTexts["pick-title"].exists)
+    XCTAssertTrue(app.buttons["pick-filter-all"].exists)
+    XCTAssertFalse(app.buttons["pick-filter-near"].exists, "Near me is never on a TV")
     XCTAssertTrue(app.buttons["tv-play-computer"].exists)
     XCTAssertTrue(app.buttons["tv-practice"].exists)
-    XCTAssertTrue(app.buttons["tv-check-remote"].exists)
-    XCTAssertTrue(app.buttons["display-watch-code"].exists)
+    XCTAssertTrue(app.buttons["tv-enter-code"].exists)
+    XCTAssertFalse(app.buttons["tv-check-remote"].exists, "CHECK THE REMOTE is in Settings")
+    let gear = app.buttons["display-settings"]
+    XCTAssertTrue(focus(app, on: gear))
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.buttons["tv-check-remote"].waitForExistence(timeout: 10))
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(eventually(10) { !app.buttons["tv-check-remote"].exists })
   }
 
-  /// Scene first: PLAY A BOT opens the scene picker with the bot's level; Menu closes it.
-  @MainActor func testPlayABotOpensTheScenePicker() {
+  /// The review list (TV_REVIEW=home, invented pitches): the filters, the Backyard's PLAY,
+  /// a WATCH row and no JOIN anywhere; then Enter a code takes twelve letters and no more,
+  /// and WATCH waits for a whole code.
+  @MainActor func testPickAPitchAndEnterACode() {
     let app = XCUIApplication()
+    app.launchEnvironment["TV_REVIEW"] = "home"
     app.launch()
-    let play = app.buttons["tv-play-computer"].firstMatch
-    XCTAssertTrue(play.waitForExistence(timeout: 20))
-    XCTAssertTrue(focus(app, on: play))
+    XCTAssertTrue(app.buttons["pick-filter-playing"].waitForExistence(timeout: 20))
+    XCTAssertTrue(app.buttons["pick-filter-house"].exists && app.buttons["pick-filter-scene"].exists)
+    XCTAssertFalse(app.buttons["pick-filter-yours"].exists, "Yours only signed in")
+    let yard = app.buttons["tv-play-computer"]
+    XCTAssertTrue(yard.label.hasPrefix("Play, Backyard"), yard.label)
+    let row = app.buttons["pick-row-cpfn6uwazzzz"]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    XCTAssertTrue(row.label.hasPrefix("Watch, Cup Final"), row.label)
+    XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Join'")).count, 0, "the TV never joins")
+
+    let enter = app.buttons["tv-enter-code"]
+    XCTAssertTrue(focus(app, on: enter))
     XCUIRemote.shared.press(.select)
-    XCTAssertTrue(app.buttons["scene-go"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.buttons["level-club"].exists)
-    XCUIRemote.shared.press(.menu)
-    XCTAssertTrue(eventually(10) { !app.buttons["scene-go"].exists && play.exists })
+    let field = app.textFields["tv-code-field"]
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    let watch = app.buttons["tv-code-watch"]
+    XCTAssertTrue(watch.waitForExistence(timeout: 10))
+    XCTAssertFalse(watch.isEnabled, "no code yet")
+    XCTAssertTrue(eventually(5) { field.hasFocus })
+    XCUIRemote.shared.press(.select)
+    field.typeText("k7mp q2rs twxy abcd")
+    XCTAssertTrue(eventually(10) { (field.value as? String) == "k7mpq2rstwxy" }, String(describing: field.value))
+    // a whole code: WATCH is ready (its return would watch it, as RemoteTests does)
+    XCTAssertTrue(eventually(5) { watch.isEnabled })
   }
 }

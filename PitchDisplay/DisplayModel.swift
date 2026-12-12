@@ -14,14 +14,14 @@ import SwiftUI
 /// the iPhone and the headset.
 @MainActor @Observable final class DisplayModel {
   /// `play`: the TV's own practice or match against the computer (TVPlay.swift), on a TV only.
-  enum Screen: Equatable { case start, games, pitch, play }
-  enum GamesState: Equatable { case looking, shown, failed }
+  enum Screen: Equatable { case start, pitch, play }
 
   static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
   /// A Debug build's UI test reads the board's last action and hash (`pitch-probe`).
   static let probing = ProcessInfo.processInfo.environment["TV_PITCH_PROBE"] == "1"
   /// The review pictures (simulator only, docs/TVOS.md "Review pictures"): TV_REVIEW=home
-  /// lists invented pitches under Playing now; picker opens PLAY A BOT's scene picker;
+  /// lists invented pitches on Pick a pitch; code opens Enter a code with "K7M" typed;
+  /// picker opens PLAY A BOT's scene picker;
   /// lobby hosts a pitch on the local server on Snow and shows invented players with
   /// kings and the PIN 4827 under the code; hollers shows the pops and the Crowd line over
   /// the attract match. Nothing invented is ever sent.
@@ -33,11 +33,20 @@ import SwiftUI
     #endif
   }()
   #if targetEnvironment(simulator)
-    static let reviewRows: [TVHomeWords.Row] = [
-      .init(pitch: "REVIEW000001", scene: "mars", title: "Red Dust Kubb", line: "Mars · 3 · 2", house: false),
-      .init(pitch: "REVIEW000002", scene: "snow", title: "Frosty Lantern", line: "Snow · 1 · 0", house: false),
-      .init(pitch: "REVIEW000003", scene: "day", title: "Club House", line: "Park · Club Bots", house: true),
-    ]
+    /// TV_REVIEW=home's list in place of the api: invented pitches only.
+    nonisolated static func reviewPage(_ query: PitchListQuery) -> PitchListPage {
+      let all = """
+        [
+         {"code":"cbhs4uwazzzz","scene":"day","name":"Clubhouse Green","house":true,"level":"club","players":1,"why":"house"},
+         {"code":"rdds5uwazzzz","scene":"mars","name":"Red Dust Club","mode":"open","players":1,"free":1,"why":"need"},
+         {"code":"cpfn6uwazzzz","scene":"tournament","name":"Cup Final","players":4,"free":0,"watchers":40,"state":"playing","why":"busy"},
+         {"code":"fr2stkxazzzz","scene":"snow","name":"Frosty Lantern","players":2,"free":2,"why":"open"},
+         {"code":"kpcv3eqazzzz","scene":"beach","name":"Kelp Cove","games":12,"why":"open"}
+        ]
+        """
+      let text = query.filter == .all ? "{\"pitches\":\(all),\"next\":\"2\"}" : "{\"pitches\":\(all),\"total\":5}"
+      return (try? JSONNode.parse(text)).map(PitchListPage.read) ?? PitchListPage()
+    }
     @ObservationIgnored private var lobbyReviewed = false
     private func reviewLobby(_ game: OnlinePitch) {
       guard Self.review == "lobby", !lobbyReviewed, game.stage == .lobby, game.isHost, pendingScene == nil else { return }
@@ -82,10 +91,6 @@ import SwiftUI
   /// The engine's wide view instead of the thrower's (the remote's Play/Pause).
   var wide = false
 
-  private(set) var games: [OpenGame] = []
-  private(set) var gamesNow = 0
-  private(set) var gamesState = GamesState.looking
-  @ObservationIgnored private var gamesTask: Task<Void, Never>?
 
   /// What the broadcast shows over the pitch, read from the board after each frame.
   private(set) var show = Broadcast()
@@ -132,7 +137,7 @@ import SwiftUI
   private func reportError(_ error: Error, fileID: String = #fileID, line: Int = #line) {
     let mode: ErrorMode =
       switch screen {
-      case .start, .games: .home
+      case .start: .home
       case .pitch: online?.observing == true ? .observe : .pitch
       case .play: .solo
       }
@@ -219,11 +224,7 @@ import SwiftUI
     #endif
     settings = updates.settings
     announcement = ClosedAnnouncements.shown(updates.settings?.announcement)
-    updates.onSettings = { [weak self] in
-      self?.settings = $0
-      // the switch turned off while the list was open: no more asks (a code still watches)
-      if !$0.isOn(.openGames) { self?.stopOpenGames() }
-    }
+    updates.onSettings = { [weak self] in self?.settings = $0 }
     #if os(tvOS)
       ErrorReporter.shared.isOn = { [weak self] in self?.isOn(.errorReports) ?? true }
     #endif
@@ -365,7 +366,6 @@ import SwiftUI
     _ link: PitchLink?, create: Bool, quickScene: String? = nil, given: PitchMade? = nil, pin: String? = nil
   ) {
     request?.cancel()
-    stopGames()
     let previous = online
     online = nil
     pinState = TVPinState()
@@ -476,7 +476,6 @@ import SwiftUI
   /// who scanned its code (`kiosk`), or taken over by START A PITCH.
   private func show(_ game: OnlinePitch, kiosk: Bool) {
     request?.cancel()
-    stopGames()
     kioskPitch = nil
     kioskCode = nil
     online = game
@@ -569,91 +568,33 @@ import SwiftUI
     }
   }
 
-  // MARK: - The open games list
-
-  /// The open games list's asks stop, and what it showed goes.
-  private func stopOpenGames() {
-    gamesTask?.cancel()
-    gamesTask = nil
-    games = []
-  }
-
-  func openGames() {
-    remote()
-    screen = .games
-    notice = ""
-    gamesTask?.cancel()
-    // versions.json's `openGames` off: no list and no ask, a code still watches
-    guard isOn(.openGames) else {
-      games = []
-      return
-    }
-    gamesState = games.isEmpty ? .looking : .shown
-    gamesTask = Task {
-      while !Task.isCancelled, isOn(.openGames) {
-        do {
-          let list = try await PitchAPI.openGames(server: server, appVersion: Self.version)
-          games = list.games
-          gamesNow = list.now
-          gamesState = .shown
-        } catch {
-          if !Task.isCancelled { gamesState = .failed }
-        }
-        try? await Task.sleep(for: OpenGames.every)
-      }
-    }
-  }
-
-  func stopGames() {
-    gamesTask?.cancel()
-    gamesTask = nil
-  }
-
   func backToStart() {
     remote()
-    stopGames()
     menuShown = true
     screen = .start
   }
 
-  // MARK: - Playing now on the start screen (the Devices board's "Watch on the TV")
+  // MARK: - Pick a pitch on the start screen (3.0 polish, the TV board)
 
-  enum PlayingState: Equatable { case looking, shown, failed }
-  /// What the start screen lists to watch (`TVHomeWords.rows`), newest answer.
-  private(set) var playingNow: [TVHomeWords.Row] = []
-  private(set) var playingState = PlayingState.looking
-
-  /// Asks the pitch server's `GET /open` every 30 s while the start menu shows (the view's
-  /// task: it ends with the start screen). versions.json's `openGames` off: no list, no ask.
-  func pollPlayingNow() async {
+  /// The start screen's list (the iPhone's PickList, the api's `GET pitches/list`), asked
+  /// while the menu shows. A TV is always taken to be online (a failed ask says so) and
+  /// never offers Near me, so it has no place to give.
+  @ObservationIgnored lazy var pickList: PickList = {
+    let list = PickList(
+      api: { [weak self] in self?.account.api }, online: { true }, locate: { throw PitchError("bad-place") })
     #if targetEnvironment(simulator)
-      if Self.review == "home" {
-        playingNow = Self.reviewRows
-        playingState = .shown
-        return
-      }
+      if Self.review == "home" || Self.review == "code" { list.review = Self.reviewPage }
     #endif
-    while !Task.isCancelled {
-      guard isOn(.openGames) else {
-        playingNow = []
-        playingState = .shown
-        return
-      }
-      if menuShown, screen == .start {
-        do {
-          let list = try await PitchAPI.openGames(server: server, appVersion: Self.version)
-          guard !Task.isCancelled else { return }
-          let names = attract.map { PitchNaming.houseNames($0.board.engine) } ?? [:]
-          playingNow =
-            socialOn(.pitches) && list.isPlayingNow
-            ? TVHomeWords.rows(list, houseNames: names) : TVHomeWords.rows(older: list.games)
-          playingState = .shown
-        } catch {
-          if !Task.isCancelled, playingNow.isEmpty { playingState = .failed }
-        }
-      }
-      try? await Task.sleep(for: OpenGames.every)
-    }
+    return list
+  }()
+  /// The engine's house pitch names by level, read once from the attract match's engine.
+  @ObservationIgnored private var keptHouseNames: [String: String]?
+  var houseNames: [String: String] {
+    if let keptHouseNames { return keptHouseNames }
+    guard let attract else { return [:] }
+    let names = PitchNaming.houseNames(attract.board.engine)
+    if !names.isEmpty { keptHouseNames = names }
+    return names
   }
 
   // MARK: - Scene first (the Devices board: PLAY A BOT and START A PITCH HERE open the picker)
@@ -747,7 +688,7 @@ import SwiftUI
     kioskLoop?.cancel()
     kioskLoop = nil
     dropKioskPitch()
-    stopGames()
+    pickList.stop()
     attract = nil
     attractReplay = nil
     attractRecorder.clear()
@@ -1186,7 +1127,7 @@ import SwiftUI
     let shown: CountedScreen? =
       switch screen {
       case .start: DisplayDevice.startScreen
-      case .games, .play: nil
+      case .play: nil
       case .pitch:
         // nothing from a Kid match (docs/ANALYTICS.md)
         online?.stage == .match
