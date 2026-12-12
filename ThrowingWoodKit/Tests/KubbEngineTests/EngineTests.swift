@@ -5,6 +5,28 @@ import Testing
 @testable import KubbEngine
 
 @Suite struct EngineTests {
+  @Test func pairedSnapshotWhenAdvertisedAndOnOlderEngines() throws {
+    let engine = try Engine(appVersion: testAppVersion)
+    _ = try engine.call("new", json: #"{"mode":"match","seed":4001}"#)
+    let head = try engine.snapshotWithHash()
+    let expected = try engine.call("snapshot")
+    let hash = try engine.hash()
+    #expect(head.snap.utf8.elementsEqual(expected.utf8))
+    #expect(head.hash == hash)
+
+    let next = try Engine(appVersion: testAppVersion)
+    try next.run("""
+      function kubbCall(method)
+        if method == "engineVersion" then return '{"features":["snapshotWithHash"]}' end
+        assert(method == "snapshotWithHash")
+        return tw.web.json.encode {snap = '{"value":1.0}', hash = "abcdef12"}
+      end
+      """, name: "paired-reply")
+    let pair = try next.snapshotWithHash()
+    #expect(pair.snap == #"{"value":1.0}"#)
+    #expect(pair.hash == "abcdef12")
+  }
+
   /// The vendored Lua is what engine.json says, byte for byte
   /// (scripts/vendor-engine.sh check does the same from the shell).
   @Test func vendoredFilesMatchTheManifest() throws {

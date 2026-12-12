@@ -366,6 +366,14 @@ public final class Engine {
     return pitch
   }
 
+  /// Keep the exact snapshot text, including the original number spellings.
+  public func snapshotWithHash() throws -> (snap: String, hash: String) {
+    guard features.contains("snapshotWithHash") else { return (try call("snapshot"), try hash()) }
+    struct Head: Decodable { let snap, hash: String }
+    let head = try JSONDecoder().decode(Head.self, from: Data(call("snapshotWithHash").utf8))
+    return (head.snap, head.hash)
+  }
+
   /// The match's hash (FNV-1a 32 of its snapshot, 8 hex digits): equal hashes
   /// mean equal matches, here and on the web.
   public func hash() throws -> String {
