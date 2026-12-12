@@ -39,7 +39,16 @@ import Testing
   @Test func theSameGameOnce() {
     store.keep(game(5, key: "same"), now: noon)
     store.keep(game(4, key: "same"), now: noon)
-    #expect(store.today(now: noon).count == 1)
+    let kept = store.today(now: noon)
+    #expect(kept.count == 1)
+    #expect(kept.first?.at == game(5).at, "not redated by its end card shown again")
+  }
+
+  @Test func aGameThatWentWithASignInDoesNotComeBack() {
+    store.keep(game(5, key: "gone"), now: noon)
+    #expect(store.takeToSend(now: noon).count == 1)
+    store.keep(game(1, key: "gone"), now: noon)
+    #expect(store.today(now: noon).isEmpty)
   }
 
   @Test func todaysOnly() {

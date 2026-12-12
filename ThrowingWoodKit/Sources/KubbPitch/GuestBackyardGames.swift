@@ -69,12 +69,21 @@ public struct GuestBackyardGames {
       .sorted { $0.at > $1.at }
   }
 
-  /// After a guest's game ends: first in the list, the same game once, today's only.
+  /// After a guest's game ends: first in the list, today's only. A game is kept once
+  /// ever (by its key, remembered apart from the list): its end card shown again, after
+  /// midnight or after the list went with a sign-in, neither redates nor brings it back.
   public func keep(_ game: GuestBackyardGame, now: Date = Date()) {
+    if let key = game.key {
+      var seen = defaults.stringArray(forKey: Self.seenKey) ?? []
+      if seen.contains(key) { return }
+      seen.append(key)
+      defaults.set(Array(seen.suffix(64)), forKey: Self.seenKey)
+    }
     let same = { (x: GuestBackyardGame) in game.key != nil ? x.key == game.key : x.at == game.at }
     let list = [game] + today(now: now).filter { !same($0) }
     save(Array(list.prefix(Self.mostKept)))
   }
+  static let seenKey = "guestBackyardSeen"
 
   public func forget() { defaults.removeObject(forKey: Self.key) }
 

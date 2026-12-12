@@ -114,15 +114,20 @@ extension GameModel {
     let claims = pitches.filter { fresh.contains("\($0.code)#\($0.n)") }
     guard !list.isEmpty || !claims.isEmpty else { return 0 }
     let api = account.api
+    // bound to the account that signed in: once it signs out or another signs in, the
+    // rest is not sent (the session is shared and read at each request)
+    let who = account.account?.id
     let sending = Task { @MainActor [weak self] in
       var kept = 0
       for g in list {
         guard let message = g.message else { continue }
+        guard let self, self.account.account?.id == who else { return kept }
         let body = JS.object([("g", JS.raw(JSONText(message)))])
         if (try? await api.send("game", method: "POST", body: body)) != nil { kept += 1 }
       }
       for g in claims {
-        if (try? await self?.claimSeat(code: g.code, n: g.n)) != nil { kept += 1 }
+        guard let self, self.account.account?.id == who else { return kept }
+        if (try? await self.claimSeat(code: g.code, n: g.n)) != nil { kept += 1 }
       }
       return kept
     }
