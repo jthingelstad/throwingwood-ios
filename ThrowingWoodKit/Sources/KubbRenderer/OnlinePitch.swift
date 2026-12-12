@@ -922,7 +922,7 @@ public enum LobbyEntry: Identifiable, Equatable {
     isOpen = l["open"]?.bool == true
     pitchName = reviewedName ?? (pitchNames ? PitchNaming.shown(controller.engines.newest, doc: doc) : nil)
     // only a tag in its one form: a document is anyone's to write
-    pitchTag = pitchNames ? Tags.read(l["pitchTag"]?.string).flatMap { $0 == l["pitchTag"]?.string ? $0 : nil } : nil
+    pitchTag = reviewedTag ?? (pitchNames ? Tags.read(l["pitchTag"]?.string).flatMap { $0 == l["pitchTag"]?.string ? $0 : nil } : nil)
     // every option, the engine's own (computer, scene) too, on the engine the next
     // match would run on (PitchController.roomOptions)
     options = try controller.roomOptions(pitch.document)
@@ -945,10 +945,14 @@ public enum LobbyEntry: Identifiable, Equatable {
             down: i < ids.count - 1 ? doc.firstIndex(of: ids[i + 1]) : nil))
       }
     }
-    // the review pictures' people (`reviewLobby`, simulator only), first on their sides
-    for m in reviewedPeople {
+    // the review pictures' people (`reviewLobby`, simulator only), after the sides'
+    // own people and before their bots, as if they had joined after the host
+    for m in reviewedPeople.reversed() {
       members.append(m)
-      if let side = m.side { next[side, default: []].insert(.member(m), at: 0) }
+      guard let side = m.side else { continue }
+      let row = next[side, default: []]
+      let at = row.lastIndex { if case .member = $0 { true } else { false } }.map { $0 + 1 } ?? 0
+      next[side, default: []].insert(.member(m), at: at)
     }
     roster = next
     computerRow = SeatWords.computerRow(
@@ -1194,6 +1198,24 @@ public enum LobbyEntry: Identifiable, Equatable {
       say(seat.name, .remove)
     }
   }
+  /// The host's MOVE TO TEAM on a player's sheet (the LobbySheets board): another member
+  /// to `side`, through the engine's `joinTeam`.
+  public func moveMember(_ id: String, to side: String) async throws {
+    guard isHost, !observing else { return }
+    let name = members.first { $0.id == id }?.name ?? ""
+    let full = players(side).count >= teamMax
+    if try await controller.moveMember(id, to: side) {
+      try refreshPitch()
+      say(name, .across(side))
+    } else if full {
+      note = "Team \(side) is full."
+      changed?()
+    }
+  }
+  /// Ask the pitch to read its record again (the owner changed its scene).
+  public func askRecord() { controller.askRecord() }
+  /// Everyone on the pitch with no seat but you (the lobby's Watching line).
+  public var watchers: [PitchMember] { members.filter { $0.side == nil && !$0.you } }
   private func say(_ name: String, _ change: SeatWords.Change) {
     seatNews = ((seatNews?.count ?? 0) + 1, SeatWords.says(name, change))
     changed?()
@@ -1868,14 +1890,16 @@ public enum LobbyEntry: Identifiable, Equatable {
   /// teams as if they had joined, with their cards where they have one, so a picture
   /// shows kings without a signed card from a local pitch server. Nothing is sent, and
   /// the pitch's own members stay as they are.
-  public func reviewLobby(_ people: [PitchMember], name: String? = nil) {
+  public func reviewLobby(_ people: [PitchMember], name: String? = nil, tag: String? = nil) {
     reviewedPeople = people
     reviewedName = name
+    reviewedTag = tag
     try? refreshPitch()
     changed?()
   }
   private var reviewedPeople: [PitchMember] = []
   private var reviewedName: String?
+  private var reviewedTag: String?
   /// The review pictures' games (the app's GAMES_REVIEW, simulator only), shown as if
   /// the api had sent them.
   public func reviewGames(_ lines: [GameLine]) {

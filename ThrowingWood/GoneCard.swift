@@ -120,8 +120,15 @@ struct GoneCard: View {
   private func openAgain() async {
     opening = true
     failed = false
+    // the pitch this card stands on: if the player left it while the api answered, the
+    // pitch is open again for anyone and nothing here moves them
+    let origin = model.online
     do {
       _ = try await model.account.api.openAgain(code: code)
+      guard let origin, model.online === origin, origin.link.code == code else {
+        opening = false
+        return
+      }
       // in again: the pitch as anyone arriving finds it
       guard let link = PitchLink(code) else { return }
       model.leaveOnline()

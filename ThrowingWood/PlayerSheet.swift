@@ -153,7 +153,7 @@ struct PlayerSheet: View {
               }
               .frame(width: 56)
               .accessibilityElement(children: .ignore)
-              .accessibilityLabel(BadgeWords.title(b.name, b.levelName ?? ""))
+              .accessibilityLabel(BadgeWords.title(b.name, BadgeWords.level(b)))
               if b.id != top.last?.id { Spacer(minLength: 0) }
             }
           }

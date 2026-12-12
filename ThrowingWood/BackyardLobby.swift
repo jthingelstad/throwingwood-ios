@@ -332,14 +332,22 @@ private struct OptionRows: View {
 struct TeamBox<Seats: View>: View {
   let side: String
   let title: String
+  /// "6 of 6" at the band's right (a pitch's lobby).
+  var count: String? = nil
+  var id: String? = nil
   @ViewBuilder let seats: () -> Seats
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text(title).font(displayFont(20, relativeTo: .headline))
+      HStack(alignment: .firstTextBaseline) {
+        Text(title).font(displayFont(20, relativeTo: .headline))
+        Spacer(minLength: 4)
+        if let count { Text(count).font(bodyFont(15, .bold, relativeTo: .subheadline)) }
+      }
         .foregroundStyle(Color(side == "A" ? skin.onTeamA : skin.onTeamB))
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
         .background(Color(side == "A" ? skin.teamA : skin.teamB))
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
       Rectangle().fill(Color.woodInk).frame(height: TW.line)
       VStack(alignment: .leading, spacing: 0) { seats() }
@@ -349,7 +357,7 @@ struct TeamBox<Seats: View>: View {
     .clipShape(RoundedRectangle(cornerRadius: TW.controlRadius))
     .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.line))
     .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("by-team-\(side)")
+    .accessibilityIdentifier(id ?? "by-team-\(side)")
   }
 }
 

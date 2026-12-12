@@ -153,7 +153,11 @@ struct OnlineCards: View {
     ButtonRow {
       // Join with a code has its own CANCEL, as the board draws it
       // a dead link has BACK at its top (GoneCard), as the board draws it
-      if model.screen != .join, !goneShown { QuietButton("HOME", action: model.home) }
+      if model.screen != .join, !goneShown {
+        // the pitch lobby's BACK (the Lobby board), else HOME
+        QuietButton(lobbyShown ? LobbyWords.back : "HOME", action: model.home)
+          .accessibilityIdentifier(lobbyShown ? "lobby-home" : "home")
+      }
     } trailing: {
       if model.screen == .onlineEntry, model.update.blocksOnline {
         UpdateButton(model: model, accent: true)
@@ -167,8 +171,19 @@ struct OnlineCards: View {
         online.isHost
       {
         LobbyStart(model: model, online: online)
+      } else if lobbyShown, let online = model.online {
+        // everyone else waits for the host (the Lobby board's foot)
+        Text(LobbyWords.waiting(online.members.first(where: \.host)?.name))
+          .font(bodyFont(15)).foregroundStyle(Color.woodInk)
+          .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+          .accessibilityIdentifier("waiting")
       }
     }
+  }
+  /// The pitch lobby is up (not the welcome, a watcher's card, or a dead link).
+  private var lobbyShown: Bool {
+    guard model.screen == .pitch, let online = model.online, online.stage == .lobby, !online.observing else { return false }
+    return !goneShown
   }
 
   @ViewBuilder private func connection(_ stage: OnlinePitch.Stage) -> some View {
@@ -258,389 +273,6 @@ struct OnlineCards: View {
       Text("Connecting").cardTitle()
       Text("Joining the pitch…")
     }
-  }
-}
-
-struct LobbyCard: View {
-  let model: GameModel, online: OnlinePitch
-  @State private var copied = false
-  /// The share sheet is up (SharePitchSheet.swift).
-  @State private var sharing = false
-  /// The member the host is asked about taking off this pitch.
-  @State private var takingOff: PitchMember?
-  /// The player whose sheet is up (2.1.2, the Player board).
-  @State private var player: PlayerWho?
-  /// A window at least 1100 by 600: the card is the lobby's own `ColumnsCard`, with these
-  /// buttons at its foot (OnlineCards' row); else its rows go in OnlineCards' card.
-  var columnsButtons: AnyView? = nil
-  var body: some View {
-    if let buttons = columnsButtons {
-      // 2.1.2, the Desktop and iPad boards' lobby (the web's `.lobby-cols`): the pitch, its
-      // name, SHARE, You are, Throw, the teams, the hollers and Watching at the left; this
-      // pitch's games, the match's options and About this pitch at the right; the notes
-      // across the foot over START. Each column scrolls on its own, so START is in reach.
-      ColumnsCard(split: .lobby) {
-        main
-      } side: {
-        side(columns: true)
-      } tail: {
-        tail
-      } buttons: {
-        buttons
-      }
-    } else {
-      main
-      side(columns: false)
-      tail
-    }
-  }
-
-  /// The pitch and its people (the web's `.lobby-main`).
-  @ViewBuilder private var main: some View {
-    Text("Pitch lobby").cardTitle()
-      // a name opens that player's sheet (PlayerSheet.swift)
-      .sheet(item: $player) { who in PlayerSheet(model: model, who: who, mute: muteHollers(who)) { player = nil } }
-      .sheet(isPresented: $sharing) {
-        SharePitchSheet(model: model, online: online) { sharing = false }
-          .presentationDetents([.medium, .large])
-          .presentationBackground(Color.woodPaper)
-      }
-      .onAppear {
-        #if targetEnvironment(simulator)
-          if ProcessInfo.processInfo.environment["SHARE_REVIEW"] != nil { sharing = true }
-          // the review pictures' sheets (the Player board), invented players
-          if let kind = ProcessInfo.processInfo.environment["PLAYER_REVIEW"] {
-            // REVIEW_MUTED: the person's hollers muted (the Hollers board's frame 6)
-            if ProcessInfo.processInfo.environment["REVIEW_MUTED"] != nil { online.mute(PlayerWho.review(kind).id, true) }
-            player = PlayerWho.review(kind)
-          }
-        #endif
-      }
-      // each change the host makes to a seat is said once (SeatWords.says)
-      .onChange(of: online.seatNews?.count) {
-        if let text = online.seatNews?.text { AccessibilityNotification.Announcement(text).post() }
-      }
-    // what the pitch goes by (3.0, web #408): a house pitch's fixed name and its level,
-    // a typed name, else its tag; never a spun name (the web's lobby.js)
-    if let title = online.pitchTitle ?? (online.houseLevel != nil ? "" : nil) {
-      HStack(spacing: 8) {
-        if !title.isEmpty {
-          Text(title).font(displayFont(22, relativeTo: .title3))
-            .accessibilityIdentifier("lobby-pitch-name")
-        }
-        if let level = online.houseLevel {
-          Text(PlayingNow.houseTag(level)).modifier(Tag())
-        }
-        Spacer(minLength: 4)
-      }
-      // its tag under its name, with COPY; a pitch with no name shows its tag once, above
-      TagLine(tag: online.pitchName == nil ? nil : online.pitchTag, id: "lobby-pitch-tag")
-    }
-    // tonight's running score (2.1.2, No Games setting)
-    TonightLine(online: online)
-    Text(online.link.url.absoluteString).font(.system(size: 14, design: .monospaced)).textSelection(.enabled)
-    HStack {
-      // the Join board's share sheet: the message, and the owner's "Let the link skip the PIN"
-      Button { sharing = true } label: { Label(SharePitch.share, systemImage: "square.and.arrow.up") }
-        .accessibilityIdentifier("lobby-share")
-      Button(copied ? "COPIED" : "COPY") {
-        UIPasteboard.general.string = online.link.url.absoluteString
-        copied = true
-      }
-    }.buttonStyle(WoodButton())
-    // Follow a pitch (PushAlerts.swift): signed in only, never a house pitch (never
-    // followed); in About this pitch where it shows
-    if online.houseLevel == nil, !aboutShown { WatchPitchButton(model: model, code: online.link.code) }
-    // the name is the device's (Settings): the pitch hears a change at once
-    PlayerLine(model: model)
-    // the person's throw (engine 1.3), where the lobby's engine has one: told to the
-    // pitch at once (`me.throw`) and shown beside each player's name
-    if online.members.contains(where: { $0.you && $0.throwLevel != nil }) { ThrowRow(model: model) }
-    // the two teams (2.1.2 "Fewer boxes", the web's .teams): side by side with a hairline
-    // between them; with a bot on the pitch one over the other, the hairline across, so a
-    // seat's row has the card's width
-    if online.players("A").contains(where: { $0.seat != nil }) || online.players("B").contains(where: { $0.seat != nil }) {
-      VStack(alignment: .leading, spacing: 8) {
-        team("A")
-        Rule()
-        team("B")
-      }
-    } else {
-      HStack(alignment: .top, spacing: 10) {
-        team("A").frame(maxWidth: .infinity, alignment: .topLeading)
-        Rectangle().fill(Color.woodHairline).frame(width: TW.hairline).accessibilityHidden(true)
-        team("B").frame(maxWidth: .infinity, alignment: .topLeading)
-      }
-      .fixedSize(horizontal: false, vertical: true)
-    }
-    // hollers between games (the Hollers board): READY!, ONE MORE?, GOOD GAME!, HANG ON,
-    // each shown on its sender's row for four seconds; never an observer's, nor with
-    // Hollers off
-    if !online.observing, online.hollersOn, model.holler != nil {
-      LobbyHollers(online: online)
-    }
-    let watching = online.members.filter { $0.side == nil }
-    HStack {
-      Text("Watching").labelStyle()
-      Spacer()
-      if online.members.contains(where: { $0.you && $0.side != nil }) {
-        Button("SIT OUT") { model.runOnline { try await online.team(nil) } }.buttonStyle(WoodButton())
-      }
-    }
-    if watching.isEmpty {
-      // the web's #409: plain words where nobody is off the teams
-      Text(LobbyWords.noneWatching).font(bodyFont(15)).foregroundStyle(Color.woodMuted)
-        .accessibilityIdentifier("watch-none")
-    }
-    ForEach(watching) { row($0) }
-  }
-
-  /// This pitch's games, the match's options and About this pitch (the web's
-  /// `.lobby-side`); in columns no rule at the column's head.
-  @ViewBuilder private func side(columns: Bool) -> some View {
-    // the pitch's games, from one (2.1.2: THIS PITCH'S GAMES)
-    PitchGamesButton(online: online)
-    if !columns || !online.games.isEmpty { Rule() }
-    // Who can join, until About this pitch shows Who can find it (2.1.2, the web's #340)
-    if !aboutShown {
-    FormRow("Who can join") { full in
-      // 3.0: who can join is the pitch's, fixed when it was made
-      if online.isHost, online.houseLevel == nil, !online.pitchFixed {
-        Segmented(
-          label: "Who can join", choices: [(false, "Invite only"), (true, "Open")],
-          value: Binding(
-            get: { online.isOpen },
-            set: { on in model.runOnline { try await online.access(open: on) } }),
-          full: full)
-      } else {
-        Text(online.isOpen ? "Open" : "Invite only").font(bodyFont(15, .bold))
-      }
-    }
-    .hairlineRow()
-    // the PIN under it (2.1.2): About this pitch carries it where that shows
-    if online.pinRowNote != nil { PinRow(model: model, online: online).hairlineRow() }
-    }
-    // a house pitch's bots stay at its level (PROTOCOL.md 4b): no Bot level row there
-    ForEach(online.optionRows.filter { $0.id != "computer" || (online.computerRow != nil && online.houseLevel == nil) }) { option in
-      // a scene this build does not draw shows as the day it is drawn as, and is
-      // kept in the room until the host picks another
-      let value = option.id == "scene" ? SceneID.shown(online.options["scene"]) : online.options[option.id] ?? ""
-      let pick = Binding(get: { value }, set: { v in model.runOnline { try await online.option(option.id, v) } })
-      if option.id == "scene" {
-        // the Scene's plate for every player; the host's CHANGE opens the picker, never
-        // on a house pitch (2.1.2, the web's lobby)
-        Text(option.label).labelStyle().accessibilityHidden(true)
-        SceneChoice(
-          scenery: online.board.scene.scenery, row: option, value: pick,
-          canChange: online.isHost && online.houseLevel == nil && !online.pitchFixed)
-      } else if option.id == "computer", let form = online.computerRow {
-        ComputerRow(model: model, online: online, option: option, form: form).hairlineRow()
-      } else {
-      FormRow(option.label) { full in
-        if !online.isHost {
-          Text(option.choices.first { $0[0] == value }?.last ?? "").font(bodyFont(15, .bold))
-        } else if option.choices.count <= 4 {
-          Segmented(label: option.label, choices: option.choices.map { ($0[0], $0[1]) }, value: pick, full: full)
-        } else {
-          ChoiceList(label: option.label, choices: option.choices.map { ($0[0], $0[1]) }, value: pick)
-        }
-      }
-      .hairlineRow()
-      }
-    }
-    // About this pitch (2.1, signed-in parts while accounts and `social.pitches` are on;
-    // a house pitch has none), near the end as the Lobby board orders it
-    if aboutShown {
-      Rule()
-      PitchPlacePanel(model: model, online: online)
-    }
-  }
-
-  /// The notes over START (the web's `.lobby-tail`).
-  @ViewBuilder private var tail: some View {
-    if let line = online.engineLine, line != online.note { Text(line).font(bodyFont(16, .bold)) }
-    if !online.note.isEmpty { Text(online.note).font(bodyFont(16, .bold)) }
-    if !online.isHost {
-      Text("Waiting for \(online.members.first(where: \.host)?.name ?? "the host") to start.").font(bodyFont(15))
-    }
-  }
-  /// About this pitch shows (and with it Who can find it and FOLLOW).
-  private var aboutShown: Bool { model.account.isOn && model.socialOn(.pitches) && online.houseLevel == nil }
-  /// A team (the web's lobby.js section.team): its label a band of its colour with the
-  /// count, the side's name, its people and bots in throwing order, JOIN and the host's
-  /// ADD BOT at its foot. No box: the hairline between the teams is the lobby's.
-  private func team(_ side: String) -> some View {
-    // the team in throwing order: its people and its computer seats (engine 0.17)
-    let players = online.players(side)
-    let other = side == "A" ? "B" : "A"
-    let full = players.count >= online.teamMax
-    return VStack(alignment: .leading, spacing: 6) {
-      HStack(alignment: .firstTextBaseline) {
-        Text("Team \(side)").font(displayFont(22, relativeTo: .title3))
-        Spacer(minLength: 4)
-        Text(SeatWords.count(players.count, of: online.teamMax)).font(bodyFont(14, .heavy, relativeTo: .subheadline))
-      }
-      .foregroundStyle(Color(side == "A" ? skin.onTeamA : skin.onTeamB))
-      .padding(.horizontal, 10).padding(.vertical, 4)
-      .background(Color(side == "A" ? skin.teamA : skin.teamB), in: RoundedRectangle(cornerRadius: 4))
-      .accessibilityElement(children: .combine)
-      .accessibilityAddTraits(.isHeader)
-      if players.count > 1 {
-        // a side of several plays under a team name, the host's to pick (a side of one
-        // plays under its player's name)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(NameWords.playsAs).labelStyle()
-          if let row = online.teamRow(side) {
-            NameRowView(row: row, size: 22)
-          } else {
-            Text(online.teamNames[side] ?? "Team \(side)").font(displayFont(22, relativeTo: .title3))
-          }
-        }
-      }
-      ForEach(Array(players.enumerated()), id: \.element.id) { i, entry in
-        switch entry {
-        case .member(let m): row(m)
-        case .seat(let seat):
-          SeatRow(
-            model: model, online: online, seat: seat, other: other,
-            otherFull: online.players(other).count >= online.teamMax, top: i > 0,
-            open: namesOpen ? { player = .bot(id: seat.id, level: seat.shownLevel, team: seat.side) } : nil)
-        }
-      }
-      if online.kidPitch, players.contains(where: { $0.seat != nil }) {
-        Text(SeatWords.kidNote).helperText()
-      }
-      if players.isEmpty {
-        Text(SeatWords.emptySide(otherHasPlayers: !online.players(other).isEmpty))
-          .font(bodyFont(14)).foregroundStyle(Color.woodMuted).fixedSize(horizontal: false, vertical: true)
-      }
-      if !players.contains(where: { $0.member?.you == true }) {
-        Button("JOIN \(side)") {
-          profile()
-          model.runOnline { try await online.team(side) }
-        }
-        .buttonStyle(WoodButton())
-        .disabled(full)
-      }
-      if online.isHost {
-        // the host's: a bot last in this team's order, at Club (a house pitch's at its level)
-        Button(SeatWords.add) { model.runOnline { try await online.addComputer(side, level: online.houseLevel ?? "club") } }
-          .buttonStyle(WoodButton())
-          .disabled(full)
-          .accessibilityLabel(SeatWords.addLabel(side))
-      }
-    }
-  }
-  /// Names open their sheets while the pitches part is on (the web's `this.pitches`).
-  private var namesOpen: Bool { model.account.isOn && model.socialOn(.pitches) }
-  private func memberName(_ m: PitchMember) -> some View {
-    HStack(spacing: 6) {
-      // a name wraps between its words rather than being cut; a button opening the
-      // player's sheet (the Player board)
-      let name = Text(m.name).font(bodyFont(16, .semibold)).lineLimit(2).minimumScaleFactor(0.7)
-        .fixedSize(horizontal: false, vertical: true)
-      if namesOpen {
-        PlayerNameButton(name: m.name, open: { player = .of(m) }) { name }
-      } else {
-        name
-      }
-      if m.card != nil { Text("✓").font(bodyFont(14, .bold)).accessibilityLabel(PlayingNow.signedIn) }
-    }
-  }
-  @ViewBuilder private func memberTags(_ m: PitchMember) -> some View {
-    if m.you || m.host {
-      HStack(spacing: 6) {
-        if m.you { Text("YOU").modifier(Tag(you: true)) }
-        if m.host { Text("HOST").modifier(Tag()) }
-      }
-      .fixedSize()
-    }
-  }
-  private func row(_ m: PitchMember) -> some View {
-    // the name and its tags on one line, what else is known under it in the muted
-    // colour (the web's .member wraps the same way), so a row fits a team's column
-    // (3.0, web #403) with faces on, the avatar stands before the name in place of the
-    // "<Scene> king" words
-    let face = online.faceOf(m.id)
-    let words = (m.card.map { card in
-      [face == nil ? Art.avatarName(card.king) : nil, card.country.isEmpty ? nil : card.country].compactMap { $0 }
-    } ?? []) + (m.throwLevel.map { ["\(ThrowChoice.name($0)) throw"] } ?? []) + (m.connected ? [] : ["Away"])
-    let who = HStack(alignment: .center, spacing: 6) {
-      Image(systemName: m.connected ? "circle.fill" : "circle").font(.caption2)
-        .accessibilityLabel(m.connected ? "Connected" : "Away")
-      if let face {
-        // a card's avatar, or a guest's grey mark (3.0, the web's faceImg)
-        FacePicture(face: face, size: 24)
-      } else if let card = m.card, !card.king.isEmpty {
-        // a signed-in player's card (2.1, revision 3; the web's lobby.js memberRow)
-        AvatarPicture(king: card.king, size: 24).accessibilityHidden(true)
-      }
-      VStack(alignment: .leading, spacing: 0) {
-        // in a team's narrow column the tags go under the name
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 6) {
-            memberName(m)
-            memberTags(m)
-          }
-          VStack(alignment: .leading, spacing: 2) {
-            memberName(m)
-            memberTags(m)
-          }
-        }
-        if !words.isEmpty {
-          // the web's roster words: "Easy throw" (Standard shows nothing), the king, the country
-          Text(words.joined(separator: " · ")).font(bodyFont(14, .bold)).foregroundStyle(Color.woodMuted)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-      }
-      // a lobby holler on its sender's row, for four seconds (the Hollers board)
-      if let said = online.lobbyHoller(m.id) {
-        Spacer(minLength: 4)
-        LobbyHollerTag(text: said, name: m.name)
-      }
-    }
-    // nobody is taken off a house pitch (Jamie, 2026-12-08; PROTOCOL.md 4b)
-    let takesOff = online.isHost && !online.observing && !m.you && online.houseLevel == nil
-    // the host's: take a member off this pitch (the pitch protocol's revision 2, `kick`),
-    // asked first (the web's lobby)
-    let takeOff = QuietButton(TrustWords.takeOffButton) { takingOff = m }
-      .accessibilityLabel(TrustWords.takeOffLabel(m.name))
-    return Group {
-      if takesOff {
-        // beside the name where the whole name fits, else under it (a team's narrow
-        // column: Codex on #213), so a name is never cut
-        ViewThatFits(in: .horizontal) {
-          HStack(alignment: .center, spacing: 6) {
-            who
-            Spacer(minLength: 4)
-            takeOff
-          }
-          VStack(alignment: .leading, spacing: 2) {
-            who
-            takeOff
-          }
-        }
-      } else {
-        who
-      }
-    }
-    .frame(minHeight: 28)
-    .confirmationDialog(
-      TrustWords.takeOffQuestion, isPresented: Binding(get: { takingOff?.id == m.id }, set: { if !$0 { takingOff = nil } }),
-      titleVisibility: .visible
-    ) {
-      Button(TrustWords.takeOffButton, role: .destructive) {
-        online.takeOff(m.id)
-        takingOff = nil
-      }
-      Button(TrustWords.cancel, role: .cancel) { takingOff = nil }
-    } message: {
-      Text(TrustWords.takeOffDetail(m.name))
-    }
-  }
-  /// The device's name (Settings), as the room knows it.
-  private func profile() {
-    model.perform { try online.profile(name: model.name) }
   }
 }
 
@@ -758,7 +390,7 @@ struct ComputerRow: View {
   }
 }
 
-/// The host's START, go, in the lobby card's pinned button row.
+/// The host's PLAY, go, in the lobby card's pinned button row.
 struct LobbyStart: View {
   let model: GameModel, online: OnlinePitch
   var body: some View {
@@ -770,7 +402,7 @@ struct LobbyStart: View {
         try await online.start(seed: Int.random(in: 0..<2_147_483_648), at: MatchClock.start().json)
       }
     } label: {
-      Text("START").frame(minWidth: 110)
+      Text(LobbyWords.play).frame(minWidth: 110)
     }
     .buttonStyle(WoodButton(accent: true)).disabled(!online.canStart)
   }
@@ -994,15 +626,5 @@ struct LobbyHollerTag: View {
       .transition(.scale(scale: 0.6).combined(with: .opacity))
       .accessibilityLabel("\(name): \(text.capitalized)")
       .accessibilityIdentifier("lobby-holler")
-  }
-}
-
-extension LobbyCard {
-  /// MUTE HOLLERS on a person's sheet: never a bot's or this device's own, and only
-  /// while hollers show here (the web's pitch.js `mute`).
-  func muteHollers(_ who: PlayerWho) -> MuteHollers? {
-    if case .bot = who { return nil }
-    guard who.id != online.pitch.you, online.hollerShown, model.holler != nil else { return nil }
-    return MuteHollers(on: online.isMuted(who.id)) { [online] on in online.mute(who.id, on) }
   }
 }

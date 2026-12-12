@@ -58,8 +58,6 @@ import Testing
     // Your profile is a page of its own, with nothing from Settings on it (web 3.0.8)
     let profile = try body("ProfilePage.swift", "ProfilePage")
     #expect(profile.contains("AccountRows(") && !profile.contains("DeviceRows("))
-    let line = try body("Settings.swift", "PlayerLine")
-    #expect(!line.contains("NameRowView(") && line.contains("model.openSettings") && line.contains("model.profileName"))
     for name in files where name != "Settings.swift" {
       // the player card's name is picked the same way (Account.swift: the web's card)
       // (read first: #expect's || takes its right side as a closure that cannot throw)
@@ -71,7 +69,9 @@ import Testing
     }
     // the Backyard shows your name on your seat, the name a match is played under
     #expect(try body("BackyardLobby.swift", "BackyardLobby").contains("name: model.playedName"))
-    #expect(try body("OnlineCards.swift", "LobbyCard").contains("PlayerLine(model: model)"))
+    // the lobby's You row: the name played under, plain, never picked there (the Lobby board)
+    let lobby = try body("PitchLobby.swift", "LobbyCard")
+    #expect(lobby.contains("model.playedName") && !lobby.contains("GuestNameRow(") && !lobby.contains("shuffle"))
   }
 
   /// No name is typed anywhere but the one typed-name field (the owner, 2026-11-21; 3.0's
@@ -95,7 +95,7 @@ import Testing
       fields.sorted()
         == [
           #""""#, "AccountText.cityPrompt", "AccountText.code", "AccountText.email", "JoinWords.label",
-          "PickWords.field", "PinWords.none", "PinWords.none", "PlaceWords.townPrompt", "PlaceWords.townPrompt",
+          "PickWords.field", "PinWords.none", "PlaceWords.townPrompt",
           "TagWords.findPlaceholder", "TypedWords.placeholder(model.kind)",
         ])
     #expect(try file("ThrowReport.swift").contains(#"TextField("", text: $value"#))

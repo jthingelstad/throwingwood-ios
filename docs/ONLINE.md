@@ -61,9 +61,28 @@ docs/UNIVERSAL-LINKS.md), and the web game in a browser where it is not.
   joined again). A link that is no pitch at all keeps the not-found card and JOIN
   ANOTHER. Review: `GONE_REVIEW=closed|quick|mine`.
 
-CHANGE, Who can join and Who can find it are words, there is no SET ITS PLACE,
-and the PIN row is None or •••• with SHOW / HIDE only on the device that made it
-(`PinWords.fixedRowNote`). A pitch on the 1.13 engine keeps the 2.1 lobby. A join refused
+### The lobby (3.0 polish, the Lobby and LobbySheets boards; the web's src/ui/lobby.js and lobby-sheets.js)
+
+`LobbyCard` (PitchLobby.swift), its words `LobbyWords`, the web's. The head is the pitch:
+its scene's picture (opening the pitch's card while it has a lasting record), its name or
+tag, "Beach · Nearby · 🔒 PIN" (a Quick Pitch: "Quick Pitch", today only), the tag as a
+chip with COPY, and SHARE. The owner's CHANGE SCENE (the 3x3 picker) keeps the scene in
+the api and asks the pitch to read its record again (`{ t: "record" }`). Then You (your
+name, "· guest" for a made name, your throw Easy / Std / Hard), the two teams (one 44 pt
+line a player: face, name, host, throw; a bot "Club Bot" with the host's LEVEL; "n of 6";
+JOIN X or TEAM X IS FULL, and the host's ADD BOT), Watching (the list opens), SIT OUT, the
+hollers, and "This game": the options in one line, the host's OPTIONS opening them (open
+beside the teams on a wide screen). BACK and PLAY at the foot; anyone else reads
+"Waiting for <host> to start." Who can join and the PIN are fixed when the pitch is made;
+they and FOLLOW are on the pitch's card, not in the lobby.
+
+Every name opens a short sheet (LobbySheets.swift): a player's face, card line, tag, top
+three badges, VIEW PROFILE and MUTE HOLLERS; a guest's "No profile yet."; a bot's level and
+how it plays. The host's band adds MOVE TO TEAM X (`OnlinePitch.moveMember`, the engine's
+`joinTeam`) and REMOVE FROM PITCH after a question. Review: `LOBBY_REVIEW=1` (or
+`options`, `watchers`, `player`, `guest`, `bot`) beside `ONLINE_REVIEW=host`, against the
+web's local pitch server; `LobbyTests` takes the pictures with
+`TEST_RUNNER_PITCH_DEV_PORT=8797`. A pitch on the 1.13 engine shows the same lobby. A join refused
 `faded` (pulled up, or long unplayed) ends on the dead link's card ("Arriving"), `Stage.faded`
 with the pitch's scene where the engine takes it. The pitch
 display (`PitchDisplay`) still starts its pitch the 2.1 way; it moves with the Apple TV app.
@@ -171,16 +190,11 @@ and the PIN to play or watch. A member already on the pitch is never asked. Revi
 only (`speaksCards`: accounts and `social.pitches` on); a revision 2 app sends and reads
 nothing of it, and a revision 2 newcomer at a pitch with one is told to update.
 
-- **The host sets it** in the lobby (`PinRow`, PinViews.swift), under Who can find it in
-  About this pitch, or under Who can join where that panel is hidden: "PIN to get in
-  (optional)", a four-number field ("None" when empty), SAVE and CLEAR, with the web's note
-  under it (`PinWords.rowNote`). SAVE is `OnlinePitch.setPin` (`PitchClient.setPin`,
-  `{ t: "pin", pin }`). The digits are kept in `OnlinePitch`'s memory only, shown once the
-  pitch says it has a PIN (`shownPinDigits`), and forgotten when it has none, when another
-  member sets one, or after a reconnect (a PIN set meanwhile would not be known here).
-  Everyone else reads "This pitch has a PIN. Ask the host."; a host without the digits
-  reads "This pitch has a PIN. Type four numbers to change it, or CLEAR." Never on a house
-  pitch or for a watcher.
+- **The maker sets it** when the pitch is made (the making card, MakePitch.swift: "PIN
+  (optional)", four numbers), sent as the pitch is first joined (`madePin`,
+  `PitchClient.setPin`, `{ t: "pin", pin }`), and it stays: the lobby's head says "🔒 PIN",
+  the owner's pitch card shows the digits from the record (`pinCode`), and the owner's SHARE
+  can send the link with them. Never on a house pitch.
 - **Arriving** (`PinGate`, `PinGateCard`; the 3.0 polish's Join board, "The PIN, when the
   link has none"): a join refused `pin` makes no member, and the pitch screen shows the PIN
   card instead of its lobby: BACK (home), the pitch's head (`ArrivingHead`: the refusal's
@@ -216,16 +230,9 @@ pitch's place is a point (Jamie, 2026-12-09), never a town.
   asked only when the player taps USE MY LOCATION (or used at once where iOS already
   allows it), rounded to 0.01 degree (`PitchPoint`) before anything sees it. Without it,
   a town from the api's city search gives its point, and Near me uses the card's city.
-- **About this pitch** (`PitchPlacePanel`, in the lobby for a signed-in player, never on
-  a house pitch; 2.1.2, the web's #340): the place's name, then **Who can find it**, one
-  choice for the host (`PitchVisibility`: Invite only, Open, Open, nearby), its words for
-  everyone else, then FOLLOW. Open is the pitch's `access`; nearby is the place's
-  `listed`, which needs a place and is never left on for a pitch that is not open. Writes
-  run one after another; a failed one says the web's words and the choice shows what is
-  true. With the panel shown the lobby has no Who can join row of its own. SET ITS PLACE:
-  a name from the scene's words with SHUFFLE, USE MY LOCATION or a town. The api takes it
-  only from the pitch's maker, proved by `PitchClient.makerProof()` (sha256 of the member
-  key's sentence; the key never leaves the device).
+- **Who can find it** (`PitchVisibility`: Invite only, Open, Open, nearby) and the place
+  are picked when the pitch is made (MakePitch.swift) and shown on its card; the lobby's
+  head names the choice. Open is the pitch's `access`; nearby is the place's `listed`.
 - **Pitches near me** (in Playing now): listed pitches nearest the device's point, else
   the card's city ("Kelp Cove · 3 km · 1 regular · 1 game", OPEN); with neither, USE MY
   LOCATION alone.
@@ -320,16 +327,16 @@ sealed pitch or to a watcher.
 the words since 2.1.2, Jamie, 2026-12-09: "watch" means watching live; the api's routes
 and records keep `watch`). Every pitch a signed-in player plays on is followed for them, but the house pitches (Jamie, 2026-12-09;
 the web's API.md "Watching on its own": the api adds the watch from the match's keep or a
-claimed seat, `auto` on the list). FOLLOWING ✓ in the lobby (never on a house pitch) and
+claimed seat, `auto` on the list). FOLLOWING on the pitch's card (never on a house pitch) and
 UNFOLLOW in Your pitches (3.0, below; 2.1's "Pitches you follow" before it) stop a pitch for good; FOLLOW follows
-it again; signed out, the lobby says "Sign in to follow this pitch." The list is the account's (`account/watch`), at most 50. Alerts are asked
+it again; a guest sees neither. The list is the account's (`account/watch`), at most 50. Alerts are asked
 for after a signed-in player's first finished online match that is not on a house pitch
 (the MatchEnd board's third panel, once a device, `pitch.alertsAsked`): when the player
 leaves the winner card by NEXT GAME, LOBBY or HOME, "Want a ping when <pitch> plays?"
 (NOT NOW, FOLLOW) takes the place of its buttons, and either answer carries on to where
 they were going; iOS's own question comes only after FOLLOW, which follows the pitch as
-the lobby's FOLLOW does. The web has no such card until it has web push. A tap of FOLLOW
-in the lobby asks too; nothing asks at launch; a player who says no still watches and is told alerts are off. With alerts
+the card's FOLLOW does. The web has no such card until it has web push. A tap of FOLLOW
+on the card asks too; nothing asks at launch; a player who says no still watches and is told alerts are off. With alerts
 allowed and signed in, the device's APNs token goes to the account (`PUT account/device {
 token, platform: "ios", sandbox? }`), at most once per account and token, and again at a
 launch that brings a new one; `sandbox` is true only for a build whose embedded profile
