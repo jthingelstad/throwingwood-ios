@@ -5,7 +5,7 @@ import Testing
 
 /// A guest's Backyard games of today (the web's src/net/guest-games.js, its `device`
 /// kind): kept on this device, at most eight, today's only, the same game once, a big
-/// game shown but not kept to send, and taken once to send at sign-in.
+/// game shown but not kept to send, and reserved for the first player to sign in.
 @MainActor @Suite struct GuestBackyardGamesTests {
   let defaults: UserDefaults
   let store: GuestBackyardGames
@@ -46,7 +46,7 @@ import Testing
 
   @Test func aGameThatWentWithASignInDoesNotComeBack() {
     store.keep(game(5, key: "gone"), now: noon)
-    #expect(store.takeToSend(now: noon).count == 1)
+    #expect(store.reserve(for: "A", now: noon).count == 1)
     store.keep(game(1, key: "gone"), now: noon)
     #expect(store.today(now: noon).isEmpty)
   }
@@ -65,19 +65,29 @@ import Testing
     #expect(kept.first?.message == nil)
   }
 
-  @Test func takenOnceToSend() {
+  @Test func onlyTheSamePlayerCanResumeAnInterruptedSend() {
     store.keep(game(5), now: noon)
     store.keep(game(9), now: noon)
-    #expect(store.takeToSend(now: noon).count == 2)
-    #expect(store.takeToSend(now: noon).isEmpty)
+    let list = store.reserve(for: "A", now: noon)
+    #expect(list.count == 2)
     #expect(store.today(now: noon).isEmpty)
+    store.keep(game(1), now: noon)
+    store.finished(list[0])
+    #expect(store.reserve(for: "B", now: noon).map(\.key) == ["k1"])
+    #expect(store.reserve(for: "A", now: noon) == [list[1]])
+    store.finished(list[1])
+    #expect(store.reserve(for: "A", now: noon).isEmpty)
+    #expect(store.reserve(for: "B", now: noon.addingTimeInterval(86_400)).isEmpty)
   }
 
-  @Test func eachPitchGameIsClaimedOnceADay() {
-    #expect(store.takePitchClaims(["k7mpq2rstwxz#2", "b4cdf6ghjk2m#5"], now: noon).count == 2)
-    #expect(store.takePitchClaims(["k7mpq2rstwxz#2", "b4cdf6ghjk2m#6"], now: noon) == ["b4cdf6ghjk2m#6"])
+  @Test func aPitchClaimRetriesOnlyForItsOwnerToday() {
+    let keys = ["k7mpq2rstwxz#2", "b4cdf6ghjk2m#5"]
+    #expect(store.reservePitchClaims(keys, for: "A", now: noon) == keys)
+    store.finishedPitch(keys[0], for: "A", now: noon)
+    #expect(store.reservePitchClaims(keys, for: "B", now: noon).isEmpty)
+    #expect(store.reservePitchClaims(keys, for: "A", now: noon) == [keys[1]])
     let tomorrow = noon.addingTimeInterval(86_400)
-    #expect(store.takePitchClaims(["k7mpq2rstwxz#2"], now: tomorrow) == ["k7mpq2rstwxz#2"])
+    #expect(store.reservePitchClaims(keys, for: "B", now: tomorrow) == keys)
   }
 
   @Test func namesAsTheWebKeepsThem() {

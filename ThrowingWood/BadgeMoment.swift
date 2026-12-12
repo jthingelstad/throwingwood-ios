@@ -97,44 +97,49 @@ extension GameModel {
         scene: pitch?.scene.look, key: key, message: Self.soloGame(found).ascii))
   }
 
-  /// Signed in now, by any door (the web's `sendGuestGames` on every sign-in): today's
-  /// guest games go to the account. A Backyard game's `g` is sent once with the session,
-  /// then the list is forgotten, sent or not; each of today's pitch games is claimed by
-  /// its seat's proof (`claimSeat`, the member key read from the Keychain now), tried
-  /// once a day, and one with no key or a refused claim is skipped without a word. One
-  /// sending at a time: a second caller waits for the first. How many the api kept.
+  /// Reserve both kinds before waiting on the network. A later sign-in by the
+  /// same player retries unfinished games, once per sign-in and only today.
   @discardableResult
   func sendGuestGames() async -> Int {
-    if let guestSending { return await guestSending.value }
-    guard account.isOn, account.account != nil else { return 0 }
+    guard account.isOn, let who = account.account?.id else { return 0 }
+    if let sending = guestSending[who] { return await sending.value }
     let store = GuestBackyardGames()
-    let list = store.takeToSend()
+    let list = store.reserve(for: who)
     let pitches = GuestGames.today()
-    let fresh = Set(store.takePitchClaims(pitches.map { "\($0.code)#\($0.n)" }))
+    let fresh = Set(store.reservePitchClaims(pitches.map { "\($0.code)#\($0.n)" }, for: who))
     let claims = pitches.filter { fresh.contains("\($0.code)#\($0.n)") }
     guard !list.isEmpty || !claims.isEmpty else { return 0 }
     let api = account.api
-    // bound to the account that signed in: once it signs out or another signs in, the
-    // rest is not sent (the session is shared and read at each request)
-    let who = account.account?.id
     let sending = Task { @MainActor [weak self] in
       var kept = 0
       for g in list {
         guard let message = g.message else { continue }
-        guard let self, self.account.account?.id == who else { return kept }
-        let body = JS.object([("g", JS.raw(JSONText(message)))])
-        if (try? await api.send("game", method: "POST", body: body)) != nil { kept += 1 }
+        guard self?.account.account?.id == who else { return kept }
+        let body = JS.object([("g", JS.raw(JSONText(message))), ("forAccount", .string(who))])
+        if (try? await api.send("game", method: "POST", body: body)) != nil {
+          store.finished(g)
+          kept += 1
+        }
       }
       for g in claims {
         guard let self, self.account.account?.id == who else { return kept }
-        if (try? await self.claimSeat(code: g.code, n: g.n)) != nil { kept += 1 }
+        do {
+          guard try await self.claimSeat(code: g.code, n: g.n, forAccount: who) != nil else { continue }
+          kept += 1
+        } catch let error as PitchError where ["claimed", "expired", "not-yours", "bad-proof"].contains(error.code) {
+          // A refused seat is finished too, but never count it as a new save.
+        } catch {
+          continue
+        }
+        store.finishedPitch("\(g.code)#\(g.n)", for: who)
       }
       return kept
     }
-    guestSending = sending
+    guestSending[who] = sending
     let kept = await sending.value
-    guestSending = nil
-    if kept > 0 { await account.cards.renew() }  // the next join carries the new counts
+    guestSending[who] = nil
+    guard account.account?.id == who else { return 0 }
+    if kept > 0 { await account.cards.renew() }
     return kept
   }
 
@@ -302,9 +307,9 @@ extension GameModel {
 
   /// This seat of match `n` on the pitch kept for the signed-in account, by the proof of
   /// the member key this device holds for the pitch (never sent).
-  func claimSeat(code: String, n: Int) async throws -> ClaimAnswer? {
+  func claimSeat(code: String, n: Int, forAccount: String? = nil) async throws -> ClaimAnswer? {
     guard let key = KeychainPitchIdentities.shared.load(pitch: code, observing: false)?.key else { return nil }
-    return try await BadgeCalls(send: account.api.sendCall).claim(pitch: code, n: n, key: key)
+    return try await BadgeCalls(send: account.api.sendCall).claim(pitch: code, n: n, key: key, forAccount: forAccount)
   }
 
   /// "Sign in to keep these": the sign-in sheet, then the match kept. The words to say

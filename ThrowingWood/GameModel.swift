@@ -47,7 +47,7 @@ import UIKit
   var endBadges: EndBadges?
   @ObservationIgnored var momentFor: String?
   /// A guest's Backyard games going to the account (BadgeMoment.swift `sendGuestGames`).
-  @ObservationIgnored var guestSending: Task<Int, Never>?
+  @ObservationIgnored var guestSending: [String: Task<Int, Never>] = [:]
   #if targetEnvironment(simulator)
     /// The review pictures' hollers over a solo match (MATCH_REVIEW holler, hollered,
     /// hollermoment, hollerquiet, crowdaim, crowdwatch).

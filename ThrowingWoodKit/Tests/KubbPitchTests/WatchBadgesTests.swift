@@ -156,6 +156,11 @@ import Testing
     #expect(claims.allSatisfy { $0.body?.contains("k3y") == false })
 
     door.refusals = [PitchError("claimed")]
+    await #expect(throws: PitchError("claimed")) {
+      try await calls.claim(pitch: "23456789ab", n: 3, key: "k3y", forAccount: "A")
+    }
+    #expect(door.sent.last?.body?.contains(#""forAccount":"A""#) == true)
+    door.refusals = [PitchError("claimed")]
     #expect(try await calls.claim(pitch: "23456789ab", n: 3, key: "k3y", pause: { _ in }).pending == false)
     door.refusals = [PitchError("not-yours")]
     await #expect(throws: PitchError("not-yours")) {
