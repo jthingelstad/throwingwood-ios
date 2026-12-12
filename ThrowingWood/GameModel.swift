@@ -128,9 +128,13 @@ import UIKit
 
   var screen = Screen.home {
     didSet {
-      if screen != .match {
-        hollerOpen = false
-        endBadges = nil
+      if screen != .match { hollerOpen = false }
+      // the end card's badge row stays through a visit to MENU, the score sheet, Settings
+      // or a share (Codex on #261); a new match drops it (`dropMoment`), and so does
+      // leaving the game
+      switch screen {
+      case .match, .menu, .sheet, .settings, .share, .reel, .report: break
+      default: endBadges = nil
       }
       if screen == .home || screen == .onlineEntry, oldValue != .home && oldValue != .onlineEntry { checkForUpdate() }
       feedback.onPitch = screen.usesFeedback

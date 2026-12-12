@@ -60,4 +60,13 @@ import Testing
     #expect(s.names["A"] == "Marta & Club Bot")
     #expect(s.names["B"] == "Pro Bot")
   }
+
+  @Test func aSharedMatchHasNoYou() {
+    let sides = EndSides.watched(teams: ["A": "Mossy Fern", "B": "Pro Bot"])
+    #expect(sides.me == nil)
+    #expect(sides.order == ["A", "B"])
+    #expect(sides.people["A"]?.first?.name == "Mossy Fern")
+    #expect(sides.people["B"]?.first?.kind == .bot(level: "pro"))
+    #expect(EndWords.title(winner: "A", me: sides.me, sides: sides.people, names: sides.names) != EndWords.youWin)
+  }
 }

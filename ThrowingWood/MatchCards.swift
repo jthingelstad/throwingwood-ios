@@ -1177,8 +1177,9 @@ struct MatchScreen: View {
   /// score sheet are on MENU. iOS has no replay player of its own, so no REPLAY.
   private func winner(_ n: MatchNeed, _ w: MatchNeed.Winner) -> some View {
     EndCard(
-      model: model, need: n, sides: model.online?.endSides() ?? soloSides ?? fallbackSides(n),
-      head: model.online == nil ? EndWords.backyard : endHead,
+      model: model, need: n, sides: endSides(n),
+      // a shared match opened by its code is nobody's Backyard
+      head: model.online != nil ? endHead : model.sealed == nil ? EndWords.backyard : nil,
       follow: endFollow, onFollow: followPitch, open: openPerson
     ) {
       if let go = leaving {
@@ -1196,7 +1197,7 @@ struct MatchScreen: View {
       model.prepareShare()
       model.countMatchFinished()
       model.endOnlineGame(winner: w.winner)
-      if model.online == nil, let found = model.save.finishedMatch() {
+      if model.online == nil, model.sealed == nil, let found = model.save.finishedMatch() {
         soloSides = EndSides.solo(start: found.start, name: model.playedName, face: myFace)
       }
       #if targetEnvironment(simulator)
@@ -1205,6 +1206,14 @@ struct MatchScreen: View {
       #endif
     }
     .task(id: model.online?.link.code) { await lookAtPitch() }
+  }
+
+  /// The end card's sides: the pitch's members, a shared match's own teams (nobody is
+  /// you; Codex on #261), or your Backyard game's start.
+  private func endSides(_ n: MatchNeed) -> EndSides {
+    if let online = model.online { return online.endSides() }
+    if model.sealed != nil { return EndSides.watched(teams: n.teams) }
+    return soloSides ?? fallbackSides(n)
   }
 
   /// Your face: your profile's king signed in, else a guest's mark.
@@ -1225,7 +1234,7 @@ struct MatchScreen: View {
 
   /// A face or name on the end card: that player's sheet.
   private func openPerson(_ p: EndPerson) {
-    let side = (model.online?.endSides() ?? soloSides)?.people.first { $0.value.contains(p) }?.key
+    let side = model.pitch?.need.map(endSides)?.people.first { $0.value.contains(p) }?.key
     switch p.kind {
     case .bot(let level): endPlayer = .bot(id: "end-bot-\(level)", level: level, team: side)
     case .member(let id, let card):

@@ -136,4 +136,23 @@ public struct EndSides: Equatable, Sendable {
     }
     return out
   }
+
+  /// A shared match opened by its code (a sealed pitch): its sides by the match's own
+  /// team names, a bot by its name, and nobody is you.
+  public static func watched(teams: [String: String]?) -> EndSides {
+    var out = EndSides()
+    for side in ["A", "B"] {
+      let name = teams?[side].flatMap { $0.isEmpty ? nil : $0 } ?? SeatWords.team(side)
+      let level = ["beginner", "club", "pro"].first { name.lowercased().hasPrefix($0 + " bot") }
+      if let level {
+        out.people[side] = [EndPerson(name: name, face: .bot(level: level), kind: .bot(level: level))]
+      } else if name == "Computer" {
+        out.people[side] = [EndPerson(name: SeatWords.botName("club"), face: .bot(level: "club"), kind: .bot(level: "club"))]
+      } else {
+        out.people[side] = [EndPerson(name: name, face: .guest, kind: .member(id: "shared-\(side)", card: nil))]
+      }
+      out.names[side] = out.people[side]?.first?.name ?? name
+    }
+    return out
+  }
 }
