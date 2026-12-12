@@ -158,8 +158,8 @@ Read the doc before changing the part it covers. Keep the web's numbers and word
   (`CouchThrow`, docs/TVOS.md "Playing on the TV").
   docs/RENDER.md "The meter".
 - **Renderer, layout and input** (`KubbRenderer`, `PitchSession`, `WideLayout`, the tray,
-  the minimap, the verdict, a phone on its side, an iPad and its windows, home's
-  background match, the drive, scenes, the app icon): docs/RENDER.md. Keep physics,
+  the minimap, the verdict, a phone on its side, an iPad and its windows, Pick a pitch,
+  the drive, scenes, the app icon): docs/RENDER.md. Keep physics,
   cameras, slow motion and verdicts in the engine's session. Lay out from the window's
   size, never the device's; keep every frame in the safe area (`WideLayoutTests`).
 - **Solo flow, raising, the throw to go, the computer's speed, persistence, feedback,
@@ -244,9 +244,10 @@ web's profile.js, Jamie, 2026-12-10: "we ONLY use generated names for anonymous 
 no picker, CHANGE or SHUFFLE anywhere, the name changes only with EDIT PROFILE. A guest's
 name shows plain with SETTINGS beside it and changes only in Settings (`YouName`). Every other
 player and team name comes from the engine's word lists through `names.*` (`Names`,
-`PlayerName`, `NameRowModel`), the web's behaviour and words: the name picker
-(`NamePickerModel`: a button per word, four names to take, SHUFFLE THESE) in a guest's
-Settings and the player card, and CHANGE only on a host's team name. What comes from someone else is judged by the engine, whole:
+`PlayerName`, `NameRowModel`), the web's behaviour and words: a guest's Settings shows
+"Your name for now" with SHUFFLE (`GuestNameRow`, web 3.0.8), the player card the name
+picker (`NamePickerModel`: a button per word, four names to take, SHUFFLE THESE), and CHANGE
+only on a host's team name. What comes from someone else is judged by the engine, whole:
 snapshots through `restore`'s strict door, replays and shares through `names.check`, the
 lobby through `names.check({ document, members })`. Never read a snapshot's fields to judge
 names, and never show a refusal's text. Every name is measured in the app's fonts
@@ -254,12 +255,13 @@ names, and never show a refusal's text. Every name is measured in the app's font
 
 ## Where a setting lives
 
-Device settings (a guest's name, sound, haptics, Hollers, app icon) are on one Settings
-card, reached from home and every match menu. Signed in, that card is "Your profile": the
-account's rows first (name, king, city, tag, badges, pitches, newsletter, sign out, sign out
-everywhere after a question, download, delete), then a "Settings" heading over the device's
-rows (Jamie, 2026-12-10; the web's settings.js). The home chip opens it; signed out, the
-chip goes straight to SIGN IN and Settings has the account's rows under its own. Game settings are the match options (the solo card,
+Device settings (a guest's name, sound, haptics, Hollers, the throw, app icon) are
+Settings, the device's alone (web 3.0.8): a page pushed from the gear on Pick a pitch's
+head for every player, and a card from every match menu. Your profile is a page of its own,
+pushed from the face on Pick a pitch's head (signed out, SIGN IN stands there): the
+account's rows (name, king, city, tag, badges, pitches, newsletter, sign out, sign out
+everywhere after a question, download, delete), nothing from Settings (Jamie, 2026-12-11).
+Game settings are the match options (the solo card,
 the practice menu, the lobby), scene first from the engine's `pitch.optionRows`; a scene
 decides its surface, kubb set and sounds, and no screen offers those separately.
 `SettingsScopesTests` checks this.
