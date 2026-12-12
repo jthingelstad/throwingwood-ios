@@ -333,7 +333,7 @@ The online and observer pictures (`docs/review/online`, `docs/review/observer`) 
 
 ### The solo screens
 
-The release set (app 1.0.0 on engine 1.0.0, the build submitted to the App Store; retaken 2026-11-22). SIDE VIEW, the old plan block, the level rows and the typed-name fields are gone from the app, and their pictures with them; the side view is ARC open.
+The release set (app 1.0.0 on engine 1.0.0, the build submitted to the App Store; retaken 2026-11-22; the phones upright retaken 2026-12-11 on 3.0.0 with the 3.0 polish: Pick a pitch is the home shot). SIDE VIEW, the old plan block, the level rows and the typed-name fields are gone from the app, and their pictures with them; the side view is ARC open.
 
 | Screen | Small iPhone | Large iPhone |
 | --- | --- | --- |
