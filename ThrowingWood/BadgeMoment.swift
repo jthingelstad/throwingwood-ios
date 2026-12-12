@@ -97,22 +97,32 @@ extension GameModel {
         scene: pitch?.scene.look, key: key, message: Self.soloGame(found).ascii))
   }
 
-  /// Signed in now: today's guest games sent once each with the session (the web's
-  /// `sendGuestGames`), then forgotten, sent or not. One sending at a time: a second
-  /// caller waits for the first. How many the api kept.
+  /// Signed in now, by any door (the web's `sendGuestGames` on every sign-in): today's
+  /// guest games go to the account. A Backyard game's `g` is sent once with the session,
+  /// then the list is forgotten, sent or not; each of today's pitch games is claimed by
+  /// its seat's proof (`claimSeat`, the member key read from the Keychain now), tried
+  /// once a day, and one with no key or a refused claim is skipped without a word. One
+  /// sending at a time: a second caller waits for the first. How many the api kept.
   @discardableResult
   func sendGuestGames() async -> Int {
     if let guestSending { return await guestSending.value }
     guard account.isOn, account.account != nil else { return 0 }
-    let list = GuestBackyardGames().takeToSend()
-    guard !list.isEmpty else { return 0 }
+    let store = GuestBackyardGames()
+    let list = store.takeToSend()
+    let pitches = GuestGames.today()
+    let fresh = Set(store.takePitchClaims(pitches.map { "\($0.code)#\($0.n)" }))
+    let claims = pitches.filter { fresh.contains("\($0.code)#\($0.n)") }
+    guard !list.isEmpty || !claims.isEmpty else { return 0 }
     let api = account.api
-    let sending = Task { @MainActor in
+    let sending = Task { @MainActor [weak self] in
       var kept = 0
       for g in list {
         guard let message = g.message else { continue }
         let body = JS.object([("g", JS.raw(JSONText(message)))])
         if (try? await api.send("game", method: "POST", body: body)) != nil { kept += 1 }
+      }
+      for g in claims {
+        if (try? await self?.claimSeat(code: g.code, n: g.n)) != nil { kept += 1 }
       }
       return kept
     }
