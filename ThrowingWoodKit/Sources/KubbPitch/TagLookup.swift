@@ -16,11 +16,18 @@ public enum TagAnswer: Equatable, Sendable {
     case "player":
       guard let p = a["player"], p.kind == .object else { return nil }
       let name = p["name"]?.string.flatMap { $0.isEmpty || $0.count > 80 ? nil : $0 }
-      return .player(
-        MemberCard(
-          name: name ?? TagWords.aPlayer, king: p["king"]?.string ?? "", country: p["country"]?.string ?? "",
-          badges: MemberCard.badgesOf(p["badges"]), pitches: MemberCard.pitchesOf(p["pitches"]),
-          tag: Tags.read(p["tag"]?.string ?? a["tag"]?.string)))
+      var card = MemberCard(
+        name: name ?? TagWords.aPlayer, king: p["king"]?.string ?? "", country: p["country"]?.string ?? "",
+        city: MemberCard.cityOf(p["city"]), badges: MemberCard.badgesOf(p["badges"]),
+        pitches: MemberCard.pitchesOf(p["pitches"]), tag: Tags.read(p["tag"]?.string ?? a["tag"]?.string))
+      card.region = p["city"]?["region"]?.string.flatMap { $0.isEmpty || $0.count > 80 ? nil : $0 }
+      card.earned = (p["earned"]?.members ?? []).reduce(into: [:]) { out, e in
+        if let ms = e.value.int ?? e.value.double.map({ Int($0) }) { out[e.key] = ms }
+      }
+      card.pitchList = Array((p["pitchList"]?.items ?? []).compactMap(PlayerPitch.read).prefix(3))
+      card.pitchesTotal = max(card.pitchList.count, p["pitchesTotal"]?.int ?? 0)
+      card.withYou = max(0, p["withYou"]?.int ?? 0)
+      return .player(card)
     case "pitch":
       guard var card = PitchRecord.read(a["pitch"], needsCode: false) else { return nil }
       if card.tag == nil { card.tag = Tags.read(a["tag"]?.string) }
