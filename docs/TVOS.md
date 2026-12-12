@@ -317,7 +317,9 @@ ten minutes; SHOW A NEW CODE asks for another. SETTINGS then says whom it is sig
 with SIGN OUT (this TV only).
 
 Signed in, Pick a pitch shows Yours, Following and Played on, and a lasting pitch the
-account made that has not faded is a HOST row. SELECT hosts one here: the TV joins first, so it hosts, with the pitch's fields
+account made is a HOST row (a PIN does not leave it off). SELECT takes its record from the
+account's pitches, asking for them again when the pitch is newer than the TV's copy (made
+on a phone while the screen showed, or the first ask failed), and hosts it here: the TV joins first, so it hosts, with the pitch's fields
 fixed and its PIN carried as the maker's (PROTOCOL.md 4d). The TV still joins as a guest
 (no card: it is a screen, not a player), and it makes only Quick Pitches. Hosting a Quick
 Pitch signs the TV out first, since a Quick Pitch is anyone's in the room; hosting one of

@@ -26,6 +26,8 @@ public enum TVHomeWords {
   /// A row's word: the TV watches any pitch and hosts its owner's own; it never joins.
   public static let watch = "WATCH"
   public static let hostOwn = "HOST"
+  /// HOST on a pitch whose record could not be had (no network, or it faded meanwhile).
+  public static let cannotHost = "Can't open that pitch here right now. Try again in a moment."
   public static let play = "PLAY"
   /// Enter a code: twelve boxes and the TV's keyboard, then WATCH (no PIN step: the TV
   /// never asks for one).
