@@ -1240,13 +1240,25 @@ display (`PitchDisplay`) still starts its pitch the 2.1 way; it moves with the A
 The web's 1.77.0 (`src/ui/playing-now.js`, `src/ui/pitch-card.js`; docs/MULTIPLAYER.md
 "Your pitches"), word for word (KubbPitch `PitchCard.swift`, the app's `YourPitches.swift`):
 
-- **Your pitches**, signed in, in Playing now after Pitches near me: one list from
-  `GET account/pitches` (`AccountAPI.accountPitches`), the latest game first; faded
-  pitches are not in it. It took the place of 2.1's "Pitches you follow". Each row: the
-  scene's picture, the name (a button that opens the card), YOURS on the ones the player
-  made, the lock on one with a PIN, "Last game <day> · you played <n>" (or "No games yet";
-  the web's `dayWords`), then OPEN, and UNFOLLOW on a followed pitch the player did not
-  make, on a line of their own.
+- **Your profile** (3.0 polish, the Profile board with Settings taken out; the web's
+  3.0.9 `src/ui/profile-page.js` over `you.js`): `ProfilePage`, pushed from your face on
+  Pick a pitch's head. "What players see" with EDIT (MAKE YOUR PROFILE before there is a
+  card) on the wood band: your face, name, "<Scene> king · <city>", the tag with COPY and
+  SHARE. Then your badges, newest first with ALL (`BadgeShelf`), the three pitches you
+  play on most (`YouWords.playedMost`: your games there, then the newest game) with SEE
+  ALL <n>, and Account (`AccountRows`: who is signed in, the newsletter, SIGN OUT, SIGN OUT
+  EVERYWHERE, DOWNLOAD MY DATA, DELETE ACCOUNT). Signing out pops it.
+- **Your pitches** (3.0 polish, the YourPitches board; the web's `you.js` `yourPitches`):
+  `YourPitchesPage`, pushed from the profile's SEE ALL (`HomePage.yourPitches`), from `GET
+  account/pitches` (`AccountPitches.load`). "<n> pitches. The ones you made come first.",
+  then Made by you, Played on and Following, each label with its count and held at the top
+  while its group scrolls. A pitch is in one group only (made beats played, played beats
+  following; `YouWords.group`). Each group shows 10, then SHOW <n> MORE. A row's line is
+  `YouWords.yourLine`: a made pitch "<Scene> · Last game <day> · <mode> · PIN", or within
+  14 days of its 90 without a game (`fadesAt`) "Fades in <n> days without a game" with the
+  days in ink; played on, "You played <n> · <day>"; followed, "Last game <day>". Rows carry
+  no buttons: a row opens the pitch's card, which has OPEN, UNFOLLOW, the scene and PULL UP
+  STAKES.
 - **A pitch's card** (3.0 polish, the PitchCard board; the web's 3.0.9 `src/ui/pitch-card.js`,
   `PitchCardWords`): a page pushed on Pick a pitch (`HomePage.pitch`), from `GET
   pitch/<code>` (a 404 is no record, whatever its body). "Pitch" over the scene's picture,
@@ -1434,11 +1446,24 @@ n's replay on that link; the api's `GET replay?pitch=&n=`).
   as the match showed them, a series' length and place, the winner. UserDefaults
   `pitch.onlineGames`, at most 200, newest first. Observers keep nothing. Nothing new is
   sent, so the App Privacy answers do not change.
-- **Shown**: Pick a pitch's YOUR GAMES pushes Your games (`YourGamesPage`,
-  `YourGamesSection`): each game with its
-  sides (this device's first; a kept name is judged again by the engine's
-  `teamPasses`, else the side's default), when, the series and the result, WATCH and
-  SHARE (its link). The page's back returns to Pick a pitch.
+- **Shown** (3.0 polish, the Games board; the web's 3.0.9 `src/ui/your-games.js`,
+  `GamesWords` word for word): Pick a pitch's YOUR GAMES pushes Your games
+  (`YourGamesPage`). Signed in, it is the account's log (`GET account/games`, 20 a page
+  with SHOW 20 MORE): a row is the pitch (its scene's picture, faded with the pitch; its
+  name, a Quick Pitch's tag, "Backyard" for a game on a device), the people ("Won with Kai
+  · vs Jo, Noor", "Lost vs Sam", "Watched · Ana vs Lukas") and the day. A row pushes the
+  one game (`OneGamePage`, `HomePage.game`): the game's tag answer and its pitch's record;
+  the pitch at the top (a tap opens its card; FOLLOW for a lasting pitch you do not follow),
+  "You won", "Today at 7:40 PM · 2 v 2 · king down on turn 11.", the players by team ("You",
+  "<n> games with you"; a tap opens a player's page; a guest, a bot or a deleted account
+  has no chevron), REPLAY while the replay is kept, SHARE (the game's tag link) and PLAY
+  HERE AGAIN (the pitch's lobby). A pitch that faded has no FOLLOW and no PLAY HERE AGAIN.
+  No games yet: one line and the Backyard row with PLAY. A guest sees this device's pitch
+  games that ended today (`GuestGames`, from the kept list above) and the wood strip
+  "Sign in to keep your games." with SIGN IN, which signs in and then keeps each of those
+  games for the account by its seat's proof (`claimSeat`, `POST account/claim`, as the
+  badge moment's SIGN IN does). A guest's Backyard games are not in that list: the app
+  keeps no list of them (the web's `guest-games.js` does).
 - **WATCH** (the owner, 2026-12-04: the web's replay in the app until the app has a
   replay viewer): the game's replay alone, the web's embed `/e/<code>#<n>` on
   `PitchEndpoints.game` (play.throwingwood.com; this machine's preview on a simulator)
