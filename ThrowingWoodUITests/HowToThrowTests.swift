@@ -1,0 +1,49 @@
+import XCTest
+
+/// HOW TO THROW (the web's src/ui/howto.js): four steps, each with its moving picture,
+/// opened from the practice menu and closed back to it. `TEST_RUNNER_TW_SHOTS_DIR=<folder>`
+/// in the xcodebuild environment also saves the pictures.
+@MainActor final class HowToThrowTests: XCTestCase {
+  private func launch() -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchEnvironment["MATCH_REVIEW"] = "practicemenu"
+    app.launchEnvironment["REVIEW_SCENE"] = "day"
+    for service in ["PITCH_DEV_PORT", "API_DEV_PORT", "REELS_DEV_PORT"] {
+      app.launchEnvironment[service] = "1"
+    }
+    app.launch()
+    return app
+  }
+
+  private func shot(_ name: String) {
+    guard let dir = ProcessInfo.processInfo.environment["TW_SHOTS_DIR"], !dir.isEmpty else { return }
+    let device = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] ?? "device"
+    let file = "\(dir)/\(device.replacingOccurrences(of: " ", with: "-"))-\(name).png"
+    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: file))
+  }
+
+  func testTheFourStepsThenPlay() {
+    let app = launch()
+    let open = app.buttons["HOW TO THROW"]
+    XCTAssertTrue(open.waitForExistence(timeout: 15))
+    open.tap()
+    let count = app.staticTexts["howto-count"]
+    XCTAssertTrue(count.waitForExistence(timeout: 5))
+    let back = app.buttons["howto-back"]
+    let next = app.buttons["howto-next"]
+    XCTAssertFalse(back.isEnabled)
+    for step in 1...4 {
+      XCTAssertEqual(count.label, "\(step) OF 4")
+      XCTAssertGreaterThanOrEqual(next.frame.height, 44)
+      shot("howto-\(step)")
+      XCTAssertEqual(next.label, step == 4 ? "PLAY" : "NEXT")
+      if step < 4 { next.tap() }
+    }
+    XCTAssertTrue(back.isEnabled)
+    back.tap()
+    XCTAssertEqual(count.label, "3 OF 4")
+    app.buttons["howto-close"].tap()
+    XCTAssertTrue(open.waitForExistence(timeout: 5))
+  }
+}

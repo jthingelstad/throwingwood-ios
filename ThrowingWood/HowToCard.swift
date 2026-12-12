@@ -1,0 +1,109 @@
+import KubbRenderer
+import SwiftUI
+
+/// HOW TO THROW (the web's src/ui/howto.js, web 3.0.15): the one throw in four short
+/// steps on a card, "1 OF 4" over each step's title and words, beside a picture of the
+/// game's own heads-up bar and the ghost of the gesture (`HowToThrow`), each step playing
+/// its part. CLOSE (quiet), BACK and NEXT; the last step's NEXT is PLAY. Any of them
+/// closing goes back where the card was opened from.
+struct HowToCard: View {
+  let model: GameModel
+  @State private var step = 0
+  @State private var opened = Date()
+  @Environment(\.screenGeometry) private var screen
+
+  private var current: HowToThrow.Step { HowToThrow.steps[step] }
+  private var last: Bool { step == HowToThrow.steps.count - 1 }
+
+  var body: some View {
+    CardScreen(width: screen.wide ? 600 : 400) {
+      VStack(alignment: .leading, spacing: TW.rowGap) {
+        Text(HowToThrow.title).cardTitle().accessibilityAddTraits(.isHeader)
+        if screen.wide {
+          HStack(alignment: .top, spacing: 20) { picture; words }
+        } else {
+          VStack(alignment: .leading, spacing: 14) {
+            picture.frame(maxWidth: .infinity)
+            words
+          }
+        }
+      }
+    } buttons: {
+      ButtonRow {
+        QuietButton(HowToThrow.close) { done() }.accessibilityIdentifier("howto-close")
+      } trailing: {
+        HStack(spacing: 12) {
+          Button(HowToThrow.back) { go(step - 1) }
+            .buttonStyle(WoodButton())
+            .disabled(step == 0)
+            .accessibilityIdentifier("howto-back")
+          Button { go(step + 1) } label: { Text(last ? HowToThrow.play : HowToThrow.next).frame(minWidth: 96).contentTransition(.identity) }
+            .buttonStyle(WoodButton(accent: true))
+            .accessibilityIdentifier("howto-next")
+        }
+      }
+    }
+  }
+
+  private var words: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(HowToThrow.count(step)).labelStyle().foregroundStyle(Color.woodMuted)
+        .accessibilityIdentifier("howto-count")
+      Text(current.title).font(displayFont(26, relativeTo: .title2)).foregroundStyle(Color.woodInk)
+        .accessibilityIdentifier("howto-title")
+      Text(current.text).font(bodyFont(17)).foregroundStyle(Color.woodInk)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  private var picture: some View {
+    HowToPicture(part: current.part, opened: opened, dial: HowToThrow.dial(model.pitch?.dial))
+      .frame(width: 240, height: 260)
+      .accessibilityHidden(true)
+      .accessibilityIdentifier("howto-picture")
+  }
+
+  private func go(_ n: Int) {
+    if n >= HowToThrow.steps.count { return done() }
+    step = max(0, n)
+    opened = Date()
+  }
+
+  private func done() { model.screen = model.howToReturn }
+}
+
+/// The step's part of the ghost, looping: the pitch's green, the game's bar fitted to the
+/// picture, the fingertip beside it and the bar's own words (HUD words, BoardView's).
+/// Under Reduce Motion the ghost's one still picture.
+struct HowToPicture: View {
+  let part: HowToThrow.Part
+  let opened: Date
+  let dial: DialState
+  @Environment(\.accessibilityReduceMotion) private var reduced
+
+  var body: some View {
+    TimelineView(.animation(paused: reduced)) { tl in
+      Canvas { ctx, size in
+        let t = tl.date.timeIntervalSince(opened)
+        ctx.withCGContext { cg in draw(cg, size: size, t: max(0, t)) }
+      }
+    }
+  }
+
+  private func draw(_ cg: CGContext, size: CGSize, t: Double) {
+    cg.setFillColor(HowToThrow.green)
+    cg.addPath(CGPath(roundedRect: CGRect(origin: .zero, size: size), cornerWidth: 10, cornerHeight: 10, transform: nil))
+    cg.fillPath()
+    let bar = HowToThrow.geometry(size, dial)
+    let f = ThrowHud.ghostAt(HowToThrow.time(part, t, dial), dial, reduced: reduced)
+    cg.saveGState()
+    // the ghost's own fainter look is for over a match; here it is the picture
+    ThrowHud.drawGhost(cg, bar, dial, f, alpha: 1 / ThrowHud.ghostTune.alpha, tune: HowToThrow.tune)
+    UIGraphicsPushContext(cg)
+    PracticeHUD(context: cg, size: size).hudWords(
+      bar, ThrowHud.ghostDial(dial, f), lines: [f.step.words].compactMap { $0 }, width: size.width,
+      alpha: CGFloat(f.alpha))
+    UIGraphicsPopContext()
+    cg.restoreGState()
+  }
+}

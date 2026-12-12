@@ -412,28 +412,6 @@ struct PracticeMenu: View {
   }
 }
 
-/// How to throw, from a menu's grid: the words the match menu said before 1.0, for the
-/// meter this device shows, on a card of their own. DONE goes back to the menu.
-struct HowToCard: View {
-  let model: GameModel
-  var body: some View {
-    CardScreen(width: 400) {
-      VStack(alignment: .leading, spacing: TW.rowGap) {
-        Text("How to throw").cardTitle()
-        Text(MeterPlace.howTo)
-        .font(bodyFont(17)).fixedSize(horizontal: false, vertical: true)
-      }
-    } buttons: {
-      ButtonRow {
-        EmptyView()
-      } trailing: {
-        Button { model.screen = model.howToReturn } label: { Text("DONE").frame(minWidth: 96) }
-          .buttonStyle(WoodButton(accent: true))
-      }
-    }
-  }
-}
-
 struct MatchScreen: View {
   let model: GameModel, pitch: PitchSession, revision: Int, playing: Bool
   /// Where the winner card was going when the alerts ask took its buttons' place.
