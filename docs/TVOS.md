@@ -43,6 +43,9 @@ what differs (the device's name in the words, the remote's commands, the iPad's 
   line, a hard shadow and a slight scale. The remote moves the focus; SELECT presses.
   After 20 s with no press the menu fades to the screensaver (and an open scene picker
   closes with it). The older Playing now plate and WATCH WITH A CODE are gone.
+  versions.json's `openGames` switch off hides the filters and the list and stops its
+  requests (the web's docs/VERSIONS.md): the Backyard, NEW PITCH, Enter a code and
+  PRACTICE stay, and a code still watches.
 - **Scene first.** NEW PITCH, the Backyard's PLAY and PRACTICE each open the scene picker
   before anything else: the nine scenes as pictures in three labelled rows (Everyday,
   Demanding, Unreal), the last scene picked on this TV focused, the scene's line beside them

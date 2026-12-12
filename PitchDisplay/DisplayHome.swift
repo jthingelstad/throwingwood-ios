@@ -25,6 +25,9 @@ struct DisplayStart: View {
   private var list: PickList { model.pickList }
   private var covered: Bool { model.picking != nil || settingsOpen || signingIn }
   private var signedIn: Bool { model.accountsOn && model.account.signedIn }
+  /// versions.json's openGames switch: off, the list asks nothing and shows nothing (the
+  /// Backyard, NEW PITCH, Enter a code and PRACTICE stay)
+  private var listOn: Bool { model.isOn(.openGames) }
 
   var body: some View {
     ZStack {
@@ -84,6 +87,7 @@ struct DisplayStart: View {
       #endif
     }
     .onDisappear { list.stop() }
+    .onChange(of: listOn) { _, _ in listShown(model.menuShown) }
     .onChange(of: signedIn) { _, on in
       list.setSignedIn(on)
       if !on, list.filter.needsSignIn { list.press(.all) }
@@ -93,7 +97,7 @@ struct DisplayStart: View {
   /// The list asks only while the menu shows (an Apple TV may sit on its screensaver for
   /// weeks).
   private func listShown(_ shown: Bool) {
-    if shown {
+    if shown && listOn {
       #if os(tvOS)
         list.level = model.playLevel
       #endif
@@ -192,7 +196,7 @@ struct DisplayStart: View {
 
   // MARK: the left column
 
-  private var filters: [PickFilter] { PickFilter.tv.filter { !$0.needsSignIn || signedIn } }
+  private var filters: [PickFilter] { listOn ? PickFilter.tv.filter { !$0.needsSignIn || signedIn } : [] }
 
   private var left: some View {
     VStack(alignment: .leading, spacing: 6) {
@@ -250,9 +254,9 @@ struct DisplayStart: View {
     ScrollView(.vertical) {
       VStack(alignment: .leading, spacing: 14) {
         notices
-        if list.filter == .scene { sceneTiles }
+        if listOn && list.filter == .scene { sceneTiles }
         #if os(tvOS)
-          if list.showsBackyard {
+          if list.showsBackyard || !listOn {
             PickRowButton(
               scene: model.lastScene, scenery: model.attract?.board.scene.scenery, title: PickWords.backyard,
               line: sceneName(model.lastScene) + " · " + PickWords.youVs(SeatWords.botName(model.playLevel)),
@@ -261,7 +265,7 @@ struct DisplayStart: View {
             .accessibilityIdentifier("tv-play-computer")
           }
         #endif
-        states
+        if listOn { states }
       }
       .padding(.horizontal, 18).padding(.vertical, 14)
     }
