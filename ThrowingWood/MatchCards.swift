@@ -1241,9 +1241,27 @@ struct MatchScreen: View {
       endPlayer = card.map { .player(id: id, name: p.name, card: $0, team: side) } ?? .guest(id: id, name: p.name, team: side)
     case .me:
       if let a = model.account.account, let c = a.card {
-        let card = MemberCard(
-          name: c.name, king: c.king, country: c.city?.country ?? "", city: c.city?.name, tag: a.tag)
-        endPlayer = .player(id: "end-me", name: p.name, card: card, team: side)
+        // your badges: this game's counts after it when the end card has them, else the
+        // api's (the profile's load), so the sheet never says none for a player with some
+        func mine(_ badges: [String: BadgeCount]?) -> PlayerWho {
+          .player(
+            id: "end-me", name: p.name,
+            card: MemberCard(
+              name: c.name, king: c.king, country: c.city?.country ?? "", city: c.city?.name, badges: badges,
+              tag: a.tag),
+            team: side)
+        }
+        if let b = model.endBadges, !b.guest {
+          endPlayer = mine(b.after)
+        } else {
+          endPlayer = mine(nil)
+          Task {
+            guard let known = (try? await BadgesRow.load(model))??.known, endPlayer?.id == "end-me",
+              model.account.account?.id == a.id
+            else { return }
+            endPlayer = mine(known)
+          }
+        }
       } else {
         endPlayer = .guest(id: "end-me", name: p.name, team: side)
       }
