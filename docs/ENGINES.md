@@ -89,7 +89,7 @@ continued.", the web's words) instead (`VersionWords.oldKept`).
   snapshot (`engine.match`, engine 1.5 on); a snapshot that names none was made by 1.4 or
   older (`PitchSession.engineOf`). Not carried: `restore` throws `OldMatch` and changes
   nothing, the app drops the save and its trail and says the sentence, and PLAY THE
-  COMPUTER opens the options card for a fresh match.
+  COMPUTER opens the Backyard lobby for a fresh match.
 - **A shared match by its code or link** (a sealed pitch): the kept replay's `engine`;
   not carried shows the sealed card with the sentence and HOME.
 - **A pitch's match on an engine not carried** (a rejoin, or a peer on an older build):

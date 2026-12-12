@@ -32,10 +32,9 @@ extension GameModel {
     join(watch ? link.observing(true) : link)
   }
 
-  /// The Backyard row: its options (the scene first, then the bots).
+  /// The Backyard row: its lobby (you and the bots, the scene at the top).
   func openBackyard() {
     homePath = []
-    sceneFirst = true
     screen = .options
   }
   /// PLAY on the Backyard row: the kept match carried on, else a new one as chosen.

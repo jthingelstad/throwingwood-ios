@@ -104,7 +104,7 @@ struct GameView: View {
               // Pick a pitch, the one first screen (3.0 polish; PickAPitch.swift), with the
               // pages it pushes
               PickHome(model: model)
-            case .options: MatchOptionsCard(model: model)
+            case .options: BackyardLobby(model: model)
             case .settings: SettingsCard(model: model)
             case .howTo: HowToCard(model: model)
             case .practiceMenu: PracticeMenu(model: model)

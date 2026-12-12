@@ -620,7 +620,7 @@ struct PickAPitch: View {
   /// the rest of the row opens the Backyard.
   private var backyardRow: some View {
     let scene = SceneID.shown(model.selections["scene"])
-    let yard = Backyard(b: [model.selections["computer"] ?? "club"])
+    let yard = model.lineup
     return HStack(spacing: 12) {
       Button(action: model.openBackyard) {
         PickRowLayout.of(type).callAsFunction {

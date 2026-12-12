@@ -45,9 +45,13 @@ extension PitchSession {
   /// player entry). The person's entry carries their throw (engine 1.3: Easy or Hard, the
   /// width of the meter's bars; Standard goes as nothing), `ThrowChoice`.
   /// `seed`: a test's fixed pitch (nil: a random one, as a player's match always has).
+  /// `lineup`: the Backyard's teams (3.0 polish, the web's `matchTeams`): 1 v 1 (or nil)
+  /// is the match against the computer as it always was; bigger sides seat each bot as a
+  /// computer player on its team, you first on Team A, and leave the team names to the
+  /// engine.
   public func startSolo(
     name: String, selections chosen: [String: String], throw level: String? = nil, save: MatchSave?,
-    seed: Int? = nil
+    lineup: Backyard? = nil, seed: Int? = nil
   ) throws {
     // the set is the scene's (the card has no Kubbs row): never one kept from before
     let selections = options.starting(chosen)
@@ -57,7 +61,7 @@ extension PitchSession {
     let player =
       names.valid(.player, name).ok || (typed.ok && typed.text == name)
       ? name : ((try? names.roll(.player))?.text ?? Names.playerDefault(1))
-    let computer = selections["computer"] ?? options.defaults["computer"]!
+    let computer = lineup?.computer ?? selections["computer"] ?? options.defaults["computer"]!
     // the start on the device's clock with its UTC offset, which every stamp is on
     let start = try JSONSerialization.jsonObject(with: Data(MatchClock.start(clockNow()).ascii.utf8))
     var setup: [String: Any] = selections.filter { options.rows.map(\.id).contains($0.key) }
@@ -67,15 +71,26 @@ extension PitchSession {
     if !options.takesComputer {
       setup["computer"] = nil
       cpu["level"] = computer
+    } else {
+      setup["computer"] = computer
+    }
+    var teams: [String: Any] = [
+      "A": ["name": player, "players": [person]],
+      "B": ["name": "Computer", "players": [cpu]],
+    ]
+    var side: String? = "B"
+    if let lineup, !lineup.isOneOnOne {
+      var you: [(String, JS)] = [("name", .string(player))]
+      if let t = sentThrow(level) { you.append(("throw", .string(t))) }
+      let made = lineup.teams(you: .object(you))
+      teams = try JSONSerialization.jsonObject(with: Data(made.teams.json.text.utf8)) as? [String: Any] ?? teams
+      side = made.cpu
     }
     setup.merge([
-      "mode": "match", "cpu": "B", "first": "A", "seed": seed ?? Int.random(in: 0..<2_147_483_648),
-      "teams": [
-        "A": ["name": player, "players": [person]],
-        "B": ["name": "Computer", "players": [cpu]],
-      ],
-      "start": start,
+      "mode": "match", "first": "A", "seed": seed ?? Int.random(in: 0..<2_147_483_648),
+      "teams": teams, "start": start,
     ]) { _, new in new }
+    setup["cpu"] = side
     let data = try JSONSerialization.data(withJSONObject: setup)
     try useEngine(minor: nil)  // a new match is always on the newest
     try openMatch("new", json: String(decoding: data, as: UTF8.self), save: save)
