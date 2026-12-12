@@ -17,6 +17,18 @@
 - **An App Store build needs `--external` on every platform.** Apple TV and Vision Pro 564
   were uploaded without it, came back `INTERNAL_ONLY` and could not be put on a version,
   hence 565.
+- **TestFlight 3.0.0 build 751 (2026-12-12)**: iPhone and iPad, Apple TV and Vision Pro,
+  from `71048ab`, each uploaded with `scripts/testflight.sh --external` (`--tvos`,
+  `--visionos`) at the owner's word ("Approved: when the 3.0 polish is merged, upload the
+  3.0 build of every Apple app to TestFlight with --external, add it to the Beta group, and
+  submit it to Beta App Review"); the full suite passed for each. The 3.0 polish: Pick a
+  pitch as the home (one list, scene pictures, filters, one field for a name, tag or code),
+  the Backyard with bots, Profile and Settings as pages, pitch cards, HOW TO THROW, a
+  guest's games of the day kept at sign-in; on Apple TV, Pick a pitch as the start screen.
+  What to Test set, added to the Beta group and submitted to Beta App Review with
+  `scripts/asc.swift` at 12:44 AM (iPhone and iPad), 12:55 AM (Apple TV) and 1:06 AM
+  (Vision Pro) Central. The first try, from `9ae6149`, stopped in the local check on 13 UI
+  tests that opened into a match a Backyard test had kept (PR 269) and uploaded nothing.
 - **TestFlight 3.0.0 build 696 (2026-12-10)**: iPhone and iPad, Apple TV and Vision Pro,
   from `9dbaf1f`, each uploaded with `scripts/testflight.sh --external` (`--tvos`,
   `--visionos`) at the owner's word ("Approved: upload Throwing Wood 3.0 from
