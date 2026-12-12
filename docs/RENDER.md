@@ -69,20 +69,12 @@ two-column card: a title across the top, two columns each scrolling on its own w
 hairline between them, and the buttons across the foot. Its widths are the web's grid tracks
 (`WideColumns.Split`): a card up to 1120 pt, home up to 1180.
 
-- **Home** (`HomeCard.spread`): the masthead is a bar across the top, and under it PRACTICE
-  and PLAY A BOT (left, 360 to 440 pt) stand beside the Play online card (`HomeOnline`: the
-  online entry's rows, `OnlineEntryRows`, with Playing now and Pitches near me). The bottom
-  of both is the safe bottom, as home's card is. PLAY ONLINE is gone from the menu: the card
-  is right there. YOUR ONLINE GAMES opens in the same place (`.onlineGames`; BACK returns,
-  where the web has the browser's back), and so does the update card while online is
-  blocked. `GameModel.homeSpread` keeps the background match moving behind the two.
+- **Pick a pitch** (`PickAPitch`, the home): one column, at most 640 pt wide, centred; its
+  pages (the pitch card, a tag's page, Your profile, Settings, Your games) push over it in
+  the same column, as the web's do.
 - **Play a bot** (`MatchOptionsCard.wide`): the nine scene tiles in their three groups and
   the scene's line at the left, the scene's plate (no CHANGE), your name, Throw and the
   match's options at the right. No picker opens: a tile shows on the pitch behind at once.
-- **Settings** (`SettingsCard.page`, while accounts are on and Settings was opened from home
-  or the online screens): signed out, the device's rows at the left and Account at the right
-  (`AccountRows`, SIGN IN); signed in, "Your profile" at the left and its Settings section at
-  the right. From a match's menu Settings stays the one card.
 - **The lobby** (`LobbyCard` with `columnsButtons`, a host's or a player's lobby, never a
   watcher's or the welcome): the link, your name, Throw and the teams at the left; the scene,
   the match's options, who can find it, the PIN and About this pitch at the right; the engine
@@ -91,7 +83,7 @@ hairline between them, and the buttons across the foot. Its widths are the web's
 What the boards draw and the app does not, after the web: no third "you" column, no top-bar
 HOW TO THROW or CHANGELOG, no head-to-head line, no hover preview, no keyboard 1 2 3. The
 cards stand at the top edge (`WideLayout.edge`), as every card in the app, where the web
-centres them; Play online's buttons keep their own widths, as on the phone's online card.
+centres them.
 
 Review hooks for them (simulator only): `MATCH_REVIEW=home|scenes|settings`,
 `ONLINE_REVIEW=share` (the lobby), `ONLINE_REVIEW=games` (YOUR ONLINE GAMES), and
@@ -240,18 +232,37 @@ not yet the web's positions. `MoreSceneryTests` holds the tables to the web's
 `tests/fixtures/scenery.json` (copied to the test fixtures) and draws each with and
 without; `NeighbourTests.theCourtsNeighboursPlayLive` opens the Court's row.
 
-## Home
+## Home: Pick a pitch
 
-The owner (2026-11-27): "Instead of a static image, I'd like to have the Kubb Engine playing a game in the background. Pick the standard 'Park' scene so it looks 'normal'. If we can have the game minimize idle time it would be good." Behind home a real match plays: the computer against the computer (`cpu: "both"`, the web's watch mode's `newMatch`), Pro on both sides, raising automatic, no wind, the Park scene, a random seed, the first side alternating, at most 40 turns. When it ends the next starts with no card.
+From 3.0 the first screen is Pick a pitch (`PickAPitch.swift`; the web's
+src/ui/pick-pitch.js and docs/MULTIPLAYER.md "Pick a pitch and the Backyard", the 3.0
+polish's Pitches and Filters boards). It is the list on the paper, with no match behind it.
+The background bot match of 1.x and 2.x is gone from the iPhone and iPad (`HomeMatch`
+stays in the kit for the Apple TV's attract match), and so is the old home's card of
+PLAY A BOT, PLAY ONLINE and PRACTICE (Practice stays in each match's menu).
 
-- **Its own engine, off the main thread** (`HomeMatch`, HomeMatch.swift), as the neighbours run: a Lua state of its own (`Engine(appVersion:)`, the newest carried engine) on a serial utility queue of its own, never the player's engine and never waited on by a frame. The queue plays each throw headless: `frame({ dt: 0.1, speed: 8 })` until the release (the computer's 0.9 s think and 0.6 s swing are never shown), then the flight's camera from `showAt` every 1/30 s of real time at the throw's own pace (its slow motion round a hit kept), then `need`. The main thread gets a finished throw (the pitch as aimed, the aim camera, the recording, the camera samples) and only plays it back through `Playback`, mixing the two nearest camera samples, and draws it with `PitchRenderer.draw` in the day. Two throws are made ahead at most; a release build makes the first in about 70 ms on a Mac, and letting it go (`want(.off)`) takes microseconds whatever the queue is doing, so a solo match starts as fast beside it (`HomeMatchTests.leavingHomeIsAtOnce`).
-- **The camera** is the thrower's, as a solo match shows it: the aim camera, then the flight camera following the baton in and round the hit, the far baseline at 41% of a tall screen (`farFrameY`) and the aim's focus (`focusX`), so it reads as the game on every screen. The watcher's wide view was the other choice; its pieces are a few points tall on a phone, too small to sell anything behind the buttons.
-- **Little idle time** (`HomeTune`): after a throw rests 0.5 s (a match's 0.8) the next throw's aim shows at once, the kubbs the engine raised rising into place from where the last throw left them (turned round when the other end throws now; `Calm.rises`, the neighbours' 0.6 s each, 0.15 s apart), then holds 0.35 s (the same thrower) or 0.8 s (the other end, the camera turned round) and throws. A finished match rests 2.2 s; the next one's kubbs stand up (`Calm`'s setup) and its first throw holds 0.4 s (home's very first match opens already set out, thrown at after 0.4 s). In a half minute of play about 11 throws are shown and 3 frames in 4 move.
-- **Scenery only.** No sound, no haptics, no verdict, burst, card or HUD, no names; nothing kept (it never touches the kept solo match, the options, the name, `pitch.throwsMade` or the coach's counts) and nothing sent (`HomeMatchTests.itKeepsNothing`).
-- **When.** `GameModel.syncHome` on every screen change, the app's phase and a Reduce Motion change: on while home shows; paused while the app is in the background on home (the match and its Lua state kept, its clock still, nothing made); off everywhere else, which lets the Lua state go, so a second one exists only while home shows. Under Reduce Motion it is never started and home shows the still pitch under it, as before.
-- **Drawing.** `HomeBackdropView` (Home.swift) is its own view and display link over the pitch board (which stays still on home), at most 60 frames a second, drawing again only when the picture changed; nothing until the first throw has come (about 0.2 s), the still pitch showing through. Simulator, `HOME_TIMING=1` logs its main-thread cost every 600 frames: on the 16e (iOS 27.2 simulator, release) a tick takes 0.02 to 0.03 ms and a draw 0.3 to 0.5 ms (p95 under 1), with 1 frame in 1,200 late.
-- **The controls** never stand on the grass: the masthead (KUBB over THROWING WOOD) is the match header's plate across the top with a quiet settings gear in its top right corner (the owner, 2026-11-27: "The settings button is way too prominent and notable in the top."): the gear alone in the skin's muted colour (7.9:1 on the masthead's baton plate in the day), no word, border, plate or shadow, the whole 48 pt square its touch target, read "Settings" (until then it was the header's own button, a gear and SETTINGS, as MENU is), and the three ways to play are one card at the foot (the card face: paper, 3 pt line, radius 8, 5 pt shadow): upright PLAY ONLINE and PRACTICE side by side over PLAY THE COMPUTER, the screen's one go button, last; on a wide screen the three in one row, go at the right. The masthead and the card share one width and one centre line in every layout (on a wide screen 600 pt, on an iPad upright 520), so their edges line up. The card's foot line is the version (`VersionLabel.text`). At the accessibility sizes the card stacks and the screen scrolls. VoiceOver: the title (a header), PLAY THE COMPUTER, PLAY ONLINE, PRACTICE, Settings, the version; the pitch is hidden from it.
-- **Review pictures** (`--only home`): `MATCH_REVIEW=home` plays the match of seed 7 headless to its third throw, 15% through its flight (`HomeReview`; `SIMCTL_CHILD_HOME_THROW` and `SIMCTL_CHILD_HOME_AT` choose another moment), draws it once and holds it, then signals the tool, so the picture is the same every time (`HomeMatchTests.aSeedIsTheSameMatch`).
+- **The head**, left to right: the title on one line (Londrina 30, which gives way and
+  shrinks before a button does), NEW PITCH, the gear (Settings, for every player) and your
+  face (Your profile) or SIGN IN. The head's buttons are the board's smaller ones
+  (Londrina 16), so all four fit at 390 pt. At an accessibility text size they go under
+  the title, and NEW PITCH goes over the other two where one row is too wide. The face
+  shows a first name beside it from 430 pt wide.
+- **Under it**: the App Store's newer version (`HomeUpdateLine`), then the file's
+  announcement (`HomeAnnouncementLine`), as quiet lines. Then the one field ("Name, #tag or
+  code"), the filter chips, the 3x3 scene tiles under By scene, and a 3 pt ink rule.
+- **The rows** (`PitchListRow`): the scene's picture (86 by 50, framed in ink), the name
+  (Londrina 22, one line, or the tag as a mono chip), and the line under it (Inter 14:
+  the scene, the lock and PIN, then why the row is here). On the right is JOIN, WATCH or
+  a chevron, as underlined display words. The Backyard row is first under All with
+  nothing searched, with PLAY. At an accessibility text size the picture goes over the
+  words (`PickRowLayout`), so a name never breaks inside a word. Gold hairlines run
+  between the rows. SHOW 20 MORE or the count line comes last.
+- **The foot**: YOUR GAMES, PITCH DISPLAY on an iPad, and the version at the right.
+- **Pages** are NavigationStack pushes (`PickHome`, `HomePage`, `GameModel.homePath`): the
+  pitch card, a tag's page, Your profile, Settings and Your games, each on the list's
+  paper with the system's back. Sheets are only for short pickers and confirms.
+- **Review pictures** (simulator): `PICK_REVIEW=list|empty` answers the list with the
+  Pitches board's invented pitches in place of the api (`PickReview`).
 
 ## The app icon
 

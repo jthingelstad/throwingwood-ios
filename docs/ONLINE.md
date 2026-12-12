@@ -1,7 +1,8 @@
 # A pitch is a link
 
-Home → Play online → Start a pitch makes a random code (from 3.0, the api makes it:
-"Making a pitch" below). The lobby displays the
+Pick a pitch → NEW PITCH makes a random code (from 3.0, the api makes it:
+"Making a pitch" below). Pick a pitch (3.0 polish) is the home: the Backyard and one
+ranked list of pitches; docs/RENDER.md "Home: Pick a pitch" and "Pick a pitch" below. The lobby displays the
 canonical HTTPS link, Copy and the system share sheet. JOIN WITH A CODE accepts
 the same link or its code. Both paths pass a PitchLink to the same entry point.
 A pitch link (`https://play.throwingwood.com/p/<code>`, the game's host since the owner's
@@ -12,8 +13,9 @@ docs/UNIVERSAL-LINKS.md), and the web game in a browser where it is not.
 
 ### Arriving (2.1.2, the Arriving board; the web's #342)
 
-- **Join with a code** (`JoinCodeRows`, `JoinCode`, `JoinWords`): Play online's JOIN WITH A
-  CODE, under START A PITCH, opens one screen that takes the whole code as the host read it
+- **Join with a code** (`JoinCodeRows`, `JoinCode`, `JoinWords`): from 3.0 polish a code
+  or link typed in Pick a pitch's field joins at once (`FieldIntent`); JOIN WITH A CODE
+  stays where a pitch is not found, one screen that takes the whole code as the host read it
   out ("k7q2 xbm4 9hft": spaces, dashes and capitals left out) or a pasted link (the code
   after `/p/`, whatever text comes with it). It shows "Pitch K7Q2XBM49HFT" as soon as it
   reads as one, and JOIN opens that pitch. A pitch link with more (`?observe=1`, one game's
@@ -399,9 +401,9 @@ no birth date. Shown only while `/versions.json`'s `social.accounts` is exactly 
 in its scheme).
 
 - **Home shows who you are** (Jamie, 2026-12-09: "I want sign in status to be visible on
-  the main screen not hidden in options"): `HomeAccountChip` in the masthead, beside the
-  gear: SIGN IN when signed out, the card's avatar and name when signed in (MAKE YOUR CARD
-  before there is one). Settings has the same as an Account row.
+  the main screen not hidden in options"): `PickAccount` in Pick a pitch's head, beside the
+  gear: SIGN IN when signed out, your face when signed in, which pushes Your profile (web
+  3.0.8: a page of its own, `ProfilePage`; Settings is the device's alone).
 - **Signing in** is the email and the six-digit code typed in the app (`SignInCardView`).
   The mail's link opens the web's /signin/ and signs in that browser, not the app: the
   association file keeps to `/p/*`, so a link never pulls a web player into the app. No
@@ -461,7 +463,7 @@ owner sets it). Builds before 1.2.0 (1.0.0 and 1.1.0) have no such check, and no
 prompt of any kind: what they show today is what they will show.
 
 - **The ask** (`UpdateCheck`, KubbPitch AppUpdate.swift): at launch, on returning to the
-  app and on PLAY ONLINE, at most every six hours after an answer it could read and 30
+  app and on Pick a pitch, at most every six hours after an answer it could read and 30
   minutes after one it could not, a plain GET of `PitchConfiguration.versions`
   (`https://throwingwood.com/versions.json`; on the simulator the web's preview on
   127.0.0.1, as reels) in an ephemeral session: no cookies, no cache, nothing about the
@@ -472,10 +474,10 @@ prompt of any kind: what they show today is what they will show.
   network (`AppUpdateTests`).
 - **Three states** (`UpdateState.of`, this build's `CFBundleShortVersionString`), each in
   the app's voice (`UpdateWords`), taught where it matters (UpdateCards.swift):
-  - older than `appStore`: home's play card leads with one quiet line, "A new version is
-    out.", and a plain UPDATE; never in the way of play (a TestFlight
+  - older than `appStore`: Pick a pitch has one quiet line under its head, "A new version
+    is out.", and a plain UPDATE; never in the way of play (a TestFlight
     build newer than the store's says nothing);
-  - older than `onlinePlay`: PLAY ONLINE, and a pitch link, open one card, "Update to play
+  - older than `onlinePlay`: joining from Pick a pitch, and a pitch link, open one card, "Update to play
     online": "This version of Throwing Wood can no longer play online. Update Throwing
     Wood to keep playing with friends. You can still play the computer and practice.",
     UPDATE as go and HOME quiet; the computer and practice play on; a pitch already open
@@ -519,8 +521,8 @@ the Apple apps mirror"), and nothing else:
   `RemoteSettingsTests`, `BestOfTests.theLobbyOffersOneGame`.
 - **The announcement**: 1 to 120 characters, not blank, no control character or line
   break; shown as plain text (`Text(verbatim:)`, no Markdown, no link detection) in the
-  update line's quiet place, under it when both show: home's play card on the iPhone and
-  iPad, the start screen on the Apple TV, Home on Vision Pro. Its close (VoiceOver "Close
+  update line's quiet place, under it when both show: under Pick a pitch's head on the
+  iPhone and iPad, the start screen on the Apple TV, Home on Vision Pro. Its close (VoiceOver "Close
   this note"; CLOSE on the TV) hides that exact text on the device for good
   (`ClosedAnnouncements`, the last 20 kept); a different text shows afresh.
 
@@ -1156,25 +1158,16 @@ would otherwise come back as a host that never acts, and the pitch would stall
   HOME. The web's WATCH THE LAST MATCH is not here: the app has no replay viewer.
 - **An empty pitch**: the observer's join made the room, so it leaves at once and
   shows No game here (`Stage.noGame`) with JOIN THIS PITCH and HOME. The words point
-  to the Play online screen, where the app lists open games, not the web's page.
-- **Playing now** (2.1, `PlayingNow`, `PlayingNowSection`; the web's
-  src/ui/playing-now.js and its words): under START A PITCH and JOIN WITH A CODE, the pitch
-  server's `GET /open` (`PitchAPI.openGames`, 10 s deadline, read by `PlayingNow.read`
-  as the web's `readOpen` reads it). House pitches first, Beginner, Club and Pro, each
-  "Clubhouse Green · Club · 2 on now" (the name the engine's `pitch.houseNames`) with
-  JOIN, which goes to the copy the list names; then Join a pitch ("Club bots · 8 seats
-  free", JOIN) and Watch a pitch ("3 to 1 · Pro bots · 2 players", WATCH as an
-  observer). A row whose pitch the server lists with a `scene` the app knows shows its
-  picture first and its name before the words ("Snow · Club bots · 8 seats free"); house
-  rows are the day (2.1.2, scene first). A look every 30 s while the screen shows and the app is in front; rows out
-  of shape are left out. The States board's lines (2.1.2, the web's, `PlayingNow.listState`):
-  three grey rows until the first answer; "Nobody is on a pitch right now. The house
-  pitches always have bots." with START A PITCH when nobody is on a pitch to join or
-  watch; "You're offline. Practice and bots still work." with TRY AGAIN when the device
-  has no connection (`PitchAPI.openGames` throws `offline`); "Couldn't load pitches."
-  with TRY AGAIN when a load fails, the last good list kept, dimmed, with its time;
-  "No pitches set near you yet. Start one and set its place." with START A PITCH under
-  Pitches near me. A join refused says the board's words too: "No such pitch" with
+  to Pick a pitch, where the app lists pitches, not the web's page.
+- **Pick a pitch** (3.0 polish, `PickAPitch`, `PickList`; the web's src/ui/pick-pitch.js,
+  docs/MULTIPLAYER.md "Pick a pitch and the Backyard"): the Backyard row first under All
+  with nothing searched, then the api's one ranked list (`GET /api/pitches/list`,
+  `AccountAPI.pitchList`), asked again every 30 s on the first page while it shows and the
+  app is in front, and 300 ms after typing. Its states are the web's (`PickEmpty`,
+  `PickWords`): loading, failed (TRY AGAIN), offline (the Backyard still works), Near
+  me's ask, a filter that needs sign-in, and a bad tag. 2.1's Playing now
+  (`PlayingNowSection`, the pitch server's `GET /open`) is gone from the iPhone and iPad;
+  the TV keeps `PlayingNow` for its own start screen. A join refused says the board's words too: "No such pitch" with
   START A PITCH, full with WATCH as the go, "Taken off this pitch" with HOME alone,
   "Update needed" ("This pitch plays on a newer Throwing Wood.") with UPDATE.
 - **"<Level> Bot"** (2.1.2, the web's `botName`): the side the game plays is named by its
@@ -1424,10 +1417,11 @@ n's replay on that link; the api's `GET replay?pitch=&n=`).
   as the match showed them, a series' length and place, the winner. UserDefaults
   `pitch.onlineGames`, at most 200, newest first. Observers keep nothing. Nothing new is
   sent, so the App Privacy answers do not change.
-- **Shown**: PLAY ONLINE, YOUR ONLINE GAMES (`YourGamesSection`): each game with its
+- **Shown**: Pick a pitch's YOUR GAMES pushes Your games (`YourGamesPage`,
+  `YourGamesSection`): each game with its
   sides (this device's first; a kept name is judged again by the engine's
   `teamPasses`, else the side's default), when, the series and the result, WATCH and
-  SHARE (its link). BACK returns to PLAY ONLINE.
+  SHARE (its link). The page's back returns to Pick a pitch.
 - **WATCH** (the owner, 2026-12-04: the web's replay in the app until the app has a
   replay viewer): the game's replay alone, the web's embed `/e/<code>#<n>` on
   `PitchEndpoints.game` (play.throwingwood.com; this machine's preview on a simulator)
@@ -1546,11 +1540,11 @@ copy: the TV app's screens and model are in `PitchDisplay/` at the top of the re
 a folder built into both the TV app and the iPhone and iPad app (`DisplayModel`, the views,
 the attract match's board), and `DisplayPlatform.swift` holds what differs.
 
-- **Where it is.** Play online, on an iPad only, has PITCH DISPLAY under JOIN WITH A CODE, with
+- **Where it is.** Pick a pitch's foot, on an iPad only, has PITCH DISPLAY beside YOUR GAMES, with
   one line on what it does (`DisplayWords.offer`). It leaves any pitch the iPad is on and
   covers the game with the display (`GameModel.openDisplay`, `DisplayHost` over
   `GameView`). HOME on the display's start screen closes it (`DisplayModel.close`: every
-  pitch and the kiosk pitch left, the attract match let go) and Play online is back. A
+  pitch and the kiosk pitch left, the attract match let go) and Pick a pitch is back. A
   pitch link opened while it shows closes it first.
 - **What it shows.** Everything the TV's does, in the TV's words with "iPad" for "TV": the
   start menu over the computer's attract match, START A PITCH FOR THIS IPAD and WATCH AN

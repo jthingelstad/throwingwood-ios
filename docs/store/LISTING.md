@@ -160,7 +160,7 @@ gone). Promotional text and keywords stay.
 | Typed names, checked | `TypedNameField` (PR 242); `/versions.json` `social.typedNames` on since web 1.80.0 |
 | Tags with COPY, Find by tag | `TagLine`, `TagSheet` (PRs 240, 241, 247) |
 | Badges from the server; Win streak | `BadgeBoard` (PR 239); engine 2.1.2 |
-| Playing now, pitches near me, Follow a pitch | `PlayingNowSection`, `BoardView`, `PushAlerts` |
+| Pick a pitch, pitches near me, Follow a pitch | `PickAPitch`, `BoardView`, `PushAlerts` |
 | New home, Play a bot scene first, iPad two columns | PRs 232, 233 |
 | TV: signs in by a code confirmed on play.throwingwood.com/tv in a phone's browser | `TVSignIn` (PR 244); the web's /tv/ (web PR 389) |
 | TV: practice and solo with the Siri Remote or a controller | docs/TVOS.md "Playing on the TV" (`CouchThrow`) |
