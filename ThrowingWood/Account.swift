@@ -142,7 +142,7 @@ extension GameModel {
     #if targetEnvironment(simulator)
       // the review pictures' signed-in player (REVIEW_ACCOUNT=<an invented name>), Snow king
       // of an invented city: no api asked
-      if let name = ProcessInfo.processInfo.environment["REVIEW_ACCOUNT"] {
+      if let name = ProcessInfo.processInfo.environment["REVIEW_ACCOUNT"], !name.isEmpty {
         let city = AccountCity.read(try? JSONNode.parse(#"{"name":"Duluth","region":"Minnesota","country":"US"}"#))
         account.review(
           Account(

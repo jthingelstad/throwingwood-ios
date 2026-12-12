@@ -201,8 +201,21 @@ struct LobbyCard: View {
         Text(LobbyWords.you).labelStyle().foregroundStyle(Color.woodMuted)
         (Text(you?.name ?? model.playedName).font(bodyFont(17, .bold)).foregroundStyle(Color.woodInk)
           + Text(guest ? " · \(LobbyWords.guest)" : "").font(bodyFont(15)).foregroundStyle(Color.woodMuted))
-          .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+          .lineLimit(3).fixedSize(horizontal: false, vertical: true)
           .accessibilityIdentifier("lobby-you-name")
+        // a guest's name changes only in Settings (YouName's rule): SETTINGS under it,
+        // drawn as the tag's COPY so the row keeps its width on a small phone
+        if guest {
+          Button(action: model.openSettings) {
+            Text(YouRowWords.settings).font(displayFont(16, relativeTo: .subheadline))
+              .underline(true, color: .woodInk).foregroundStyle(Color.woodInk)
+              .lineLimit(1).fixedSize()
+              .frame(minWidth: TW.touch, minHeight: TW.touch, alignment: .leading).contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Change your name in Settings")
+          .accessibilityIdentifier("you-settings")
+        }
         if let said = you.flatMap({ online.lobbyHoller($0.id) }) {
           LobbyHollerTag(text: said, name: you?.name ?? "")
         }
