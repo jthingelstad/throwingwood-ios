@@ -54,6 +54,9 @@ struct YourGamesPage: View {
   @State private var status = ""
   @State private var guest: [OnlineGame] = []
   @State private var keeping = false
+  /// A first page asked for while another load is out (the refresh after SIGN IN's
+  /// claims): asked again once that load ends, so the log is never the one from before.
+  @State private var again = false
 
   private var signedIn: Bool { model.account.signedIn && model.socialOn(.accounts) }
 
@@ -115,9 +118,18 @@ struct YourGamesPage: View {
   }
 
   private func more(first: Bool) async {
-    guard !asking else { return }
+    guard !asking else {
+      if first { again = true }
+      return
+    }
     asking = true
-    defer { asking = false }
+    defer {
+      asking = false
+      if again {
+        again = false
+        Task { await more(first: true) }
+      }
+    }
     if first { status = "" }
     do {
       let page: PlayedGamesPage
@@ -176,7 +188,7 @@ struct YourGamesPage: View {
   }
 
   @ViewBuilder private var guestLog: some View {
-    let rows = guest.map(GuestGames.row)
+    let rows = guest.map { GuestGames.row($0, passes: passes) }
     if rows.isEmpty {
       empty
     } else {
@@ -208,6 +220,8 @@ struct YourGamesPage: View {
     }
   }
 
+  private func passes(_ name: String) -> Bool { model.offline?.names.teamPasses(name, players: 1) ?? false }
+
   /// SIGN IN, then each of today's games kept for the account by its seat's proof; the
   /// log follows.
   private func signInAndKeep() async {
@@ -233,10 +247,12 @@ struct YourGamesPage: View {
     }
   }
 
-  /// A kept game as a Your games row: "Won vs Brave Birch" (the other side's team name).
-  static func row(_ g: OnlineGame) -> PlayedGame {
+  /// A kept game as a Your games row: "Won vs Brave Birch" (the other side's team name,
+  /// judged again by the engine's `passes`; one that fails is the side's default,
+  /// "Team B", as `OnlineGameWords.teams` says it).
+  static func row(_ g: OnlineGame, passes: (String) -> Bool) -> PlayedGame {
     let other = g.side == "A" ? "B" : g.side == "B" ? "A" : nil
-    let them = other.flatMap { g.names[$0] }.map { [PlayedGame.Person(name: $0)] } ?? []
+    let them = other.map { k in [PlayedGame.Person(name: g.names[k].flatMap { passes($0) ? $0 : nil } ?? "Team \(k)")] } ?? []
     let won: Bool? = g.winner == nil || g.side == nil ? nil : g.winner == g.side
     return PlayedGame(tag: nil, at: g.end ?? g.at, kind: .pitch, won: won, vs: them)
   }
@@ -549,7 +565,7 @@ struct OneGamePage: View {
           code: "k7mpq2rstwxz", n: 2, at: now - 3_000_000, side: "A", names: ["A": "Salty Moss", "B": "Brave Birch"],
           winner: "A", end: now - 2_400_000),
         OnlineGame(
-          code: "b4cdf6ghjk2m", n: 5, at: now - 7_000_000, side: "B", names: ["A": "Kai Halvorsen", "B": "Salty Moss"],
+          code: "b4cdf6ghjk2m", n: 5, at: now - 7_000_000, side: "B", names: ["A": "Lucky Larch", "B": "Salty Moss"],
           winner: "A", end: now - 6_000_000),
       ]
     }
