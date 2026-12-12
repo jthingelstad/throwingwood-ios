@@ -72,9 +72,9 @@ hairline between them, and the buttons across the foot. Its widths are the web's
 - **Pick a pitch** (`PickAPitch`, the home): one column, at most 640 pt wide, centred; its
   pages (the pitch card, a tag's page, Your profile, Settings, Your games) push over it in
   the same column, as the web's do.
-- **Play a bot** (`MatchOptionsCard.wide`): the nine scene tiles in their three groups and
-  the scene's line at the left, the scene's plate (no CHANGE), your name, Throw and the
-  match's options at the right. No picker opens: a tile shows on the pitch behind at once.
+- **The Backyard** (`BackyardLobby`, 3.0 polish): the head across the top, the two teams at
+  the left, SIDES and This game's rows open at the right (the web's `.by-wide`), PLAY at the
+  foot. CHANGE SCENE opens the same 3 by 3 picker as on a phone.
 - **The lobby** (`LobbyCard` with `columnsButtons`, a host's or a player's lobby, never a
   watcher's or the welcome): the link, your name, Throw and the teams at the left; the scene,
   the match's options, who can find it, the PIN and About this pitch at the right; the engine

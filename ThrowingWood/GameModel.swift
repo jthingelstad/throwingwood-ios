@@ -192,9 +192,11 @@ import UIKit
   var revision = 0
   var sheet: ScoreSheet?
   var selections = [String: String]()
-  /// PLAY A BOT opens the options on the scene picker (2.1.2, scene first; the web's
-  /// `sceneFirst`): set by `solo()`, cleared once the picker closes. A review's options
-  /// and PLAY AGAIN go straight to the card.
+  /// The Backyard's lineup (3.0 polish; `Backyard`, the web's src/game/backyard.js): you
+  /// and the bots on each team, kept on the device with the options.
+  var lineup = Backyard()
+  /// The scene picker opened over the Backyard lobby as it shows (the review pictures'
+  /// `scenes`, the scene picker's UI tests); cleared once the picker opens.
   var sceneFirst = false
   /// The level of the side the game plays, which shows as "Club Bot" (the 2.1.2 Words
   /// board, `SeatWords.botName`): the pitch's `computer` option online, else the solo
@@ -393,6 +395,7 @@ import UIKit
       defaults.set(practiceScene, forKey: "pitch.practiceScene")
     }
     selections = pitch.options.load(defaults)
+    lineup = Backyard.load(computer: selections["computer"], from: defaults)
     name = PlayerName.load(defaults, names: pitch.names)
     // a signed-in card's name is the device's name (the web's device.setName)
     account.cardChanged.append { [weak self] card in self?.followCard(card) }
@@ -432,6 +435,7 @@ import UIKit
         }
         if let mode = ProcessInfo.processInfo.environment["MATCH_REVIEW"] {
           selections = pitch.options.defaults
+          lineup = Backyard(b: [selections["computer"] ?? "club"])
           // the solo options' Scene row picked (the review tools' --scene), with its ground
           if let look = ProcessInfo.processInfo.environment["REVIEW_SCENE"] {
             selections = pitch.options.choosing(scene: look, selections)
@@ -845,26 +849,31 @@ import UIKit
       screen = .home
     }
   }
-  /// PLAY THE COMPUTER: the kept match carried on, else the options card. A kept Kid
+  /// PLAY THE COMPUTER: the kept match carried on, else the Backyard lobby. A kept Kid
   /// match is never carried on (Kid mode is gone from the apps, Jamie, 2026-12-09:
-  /// `PitchSession.isKidMatch`): the options card, and the next match replaces it.
+  /// `PitchSession.isKidMatch`): the lobby, and the next match replaces it.
   func solo() {
     perform {
       if let pitch, let text = try save.read(), !PitchSession.isKidMatch(text), try resumeKept(text, on: pitch) {
         screen = .match
       } else {
-        sceneFirst = true
         screen = .options
       }
     }
   }
-  func start() {
+  /// PLAY in the Backyard lobby: the lineup's match, with this game's throw (`play`, from
+  /// the lobby; else the device's). The options and the lineup are kept for next time,
+  /// the throw is not (the web's backyard.js).
+  func start(throw play: String? = nil) {
     share = nil
     perform {
       // the match plays the scene's set (startSolo), and that is what is kept
       guard let pitch else { return }
-      try pitch.startSolo(name: playedName, selections: selections, throw: throwLevel, save: save)
+      selections["computer"] = lineup.computer
+      try pitch.startSolo(
+        name: playedName, selections: selections, throw: play ?? throwLevel, save: save, lineup: lineup)
       countMatchStarted()
+      lineup.keep(in: .standard)
       pitch.options.keep(selections, in: .standard)
       selections = pitch.options.starting(selections)
       screen = .match

@@ -42,6 +42,16 @@ public struct Backyard: Equatable, Sendable, Codable {
     return Backyard(sides: 1, a: [], b: [c])
   }
 
+  /// The lineup kept on the device beside the solo options (the web keeps `bots` in its
+  /// prefs "solo"), else a 1 v 1 against the kept computer level.
+  public static func load(computer: String?, from defaults: UserDefaults) -> Backyard {
+    of(computer: computer, a: defaults.stringArray(forKey: "solo.bots.A"), b: defaults.stringArray(forKey: "solo.bots.B"))
+  }
+  public func keep(in defaults: UserDefaults) {
+    defaults.set(a, forKey: "solo.bots.A")
+    defaults.set(b, forKey: "solo.bots.B")
+  }
+
   /// One against one bot: the match against the computer as it always was.
   public var isOneOnOne: Bool { a.isEmpty && b.count == 1 }
   /// The computer level the match is kept with (Team B's first bot).
@@ -75,14 +85,6 @@ public struct Backyard: Equatable, Sendable, Codable {
     var out = self
     if side == "A", a.indices.contains(i) { out.a[i] = Self.level(lvl, a[i]) }
     if side == "B", b.indices.contains(i) { out.b[i] = Self.level(lvl, b[i]) }
-    return out
-  }
-  /// A bot taken off its seat; Team B keeps at least one.
-  public func removeBot(side: String, at i: Int) -> Backyard {
-    var out = self
-    if side == "A", a.indices.contains(i) { out.a.remove(at: i) }
-    if side == "B", b.indices.contains(i), b.count > 1 { out.b.remove(at: i) }
-    out.sides = max(out.a.count + 1, out.b.count)
     return out
   }
   /// SIDES shows a choice only while the teams are even and on one of `sides`.
@@ -162,6 +164,18 @@ public enum BackyardWords {
   public static let yourThrow = "Your throw"
   public static func raise(_ v: String) -> String { "raise \(v.lowercased())" }
   public static func wind(_ v: String) -> String { "wind \(v.lowercased())" }
+  /// "Easy has wider bars on the meter. Hard has narrow ones. This game only."
+  public static let throwNote = "Easy has wider bars on the meter. Hard has narrow ones. This game only."
+  /// The match's rows This game shows, in order, with the Pickers board's words over the
+  /// engine's labels.
+  public static let optionKeys = ["opening", "raising", "wind", "togo"]
+  public static let optionLabel = [
+    "opening": "First turns", "raising": "Raise kubbs", "wind": "Wind", "togo": "Throw for first",
+  ]
+  public static let optionNote = [
+    "opening": "The first team throws 2 batons, the next 4, then 6 each.",
+    "togo": "A throw at the king picks who goes first.",
+  ]
   /// The three bots as the Add a bot sheet says them (the Pickers board).
   public static let bots: [(level: String, name: String, line: String)] = [
     ("beginner", "Beginner Bot", "Tosses its kubbs and misses plenty. Good for learning."),

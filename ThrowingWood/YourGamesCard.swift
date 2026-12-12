@@ -163,7 +163,7 @@ struct YourGamesPage: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("games-empty")
       let scene = SceneID.shown(model.selections["scene"])
-      let yard = Backyard(b: [model.selections["computer"] ?? "club"])
+      let yard = model.lineup
       HStack(spacing: 12) {
         Button(action: model.openBackyard) {
           HStack(spacing: 12) {

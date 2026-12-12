@@ -153,11 +153,16 @@ import Testing
     #expect(l.names.b == ["Pro Bot", "Pro Bot 2"] && l.names.a == ["Beginner Bot"])
     var full = Backyard(sides: 6).withSides(6)
     #expect(!full.canAdd && full.addBot("club") == full)
-    full = full.removeBot(side: "B", at: 0)
-    #expect(full.b.count == 5 && full.canAdd)
-    #expect(Backyard(sides: 1).removeBot(side: "B", at: 0).b.count == 1, "Team B keeps a bot")
+    #expect(Backyard(sides: 1).withSides(6).withSides(2) == Backyard(sides: 2, a: ["club"], b: ["club", "club"]))
     let kept = Backyard.of(computer: "beginner", a: ["x", "pro"], b: ["club", "nope"])
     #expect(kept == Backyard(sides: 3, a: ["beginner", "pro"], b: ["club", "beginner"]))
+  }
+
+  @Test func theLineupIsKept() throws {
+    let d = try #require(UserDefaults(suiteName: "backyard-\(UUID())"))
+    #expect(Backyard.load(computer: "pro", from: d) == Backyard(sides: 1, a: [], b: ["pro"]))
+    Backyard(sides: 2, a: ["beginner"], b: ["pro", "club"]).keep(in: d)
+    #expect(Backyard.load(computer: "pro", from: d) == Backyard(sides: 2, a: ["beginner"], b: ["pro", "club"]))
   }
 
   @Test func oneOnOneIsTheMatchItAlwaysWas() throws {

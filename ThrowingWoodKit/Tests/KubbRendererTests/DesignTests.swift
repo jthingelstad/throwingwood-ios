@@ -182,20 +182,19 @@ import Testing
     #expect(model.contains("pitch.options.load(defaults)") && model.contains("pitch.options.keep(selections"))
   }
 
-  /// The card in the app draws its rows in that order and its buttons as the design
-  /// does: the scene's plate first (2.1.2, scene first), HOME quiet at the left, START go
-  /// at the right.
-  @Test func theAppsCardFollowsTheOrder() throws {
-    let text = try String(contentsOf: Self.app.appending(path: "MatchCards.swift"), encoding: .utf8)
-    let start = try #require(text.range(of: "struct MatchOptionsCard: View"))
-    let body = String(text[start.upperBound...].prefix(9000))
-    #expect(body.contains("options.cardRows(model.selections)") && body.contains("ScenePlate("))
-    #expect(body.contains("PickAScene("))
-    // a wide window (WideColumns) draws the tiles beside the options: no picker
-    #expect(body.contains("ColumnsCard(split: .solo"))
-    let home = try #require(body.range(of: "QuietButton(\"HOME\""))
-    let go = try #require(body.range(of: "\"START\""))
-    #expect(home.lowerBound < go.lowerBound)
+  /// The Backyard lobby (3.0 polish, the Backyard board) draws the head, the teams, SIDES,
+  /// This game and PLAY in that order, the game's rows from the engine's card.
+  @Test func theBackyardLobbyFollowsTheBoard() throws {
+    let text = try String(contentsOf: Self.app.appending(path: "BackyardLobby.swift"), encoding: .utf8)
+    let start = try #require(text.range(of: "struct BackyardLobby: View"))
+    let body = String(text[start.upperBound...].prefix(4000))
+    #expect(text.contains("options.cardRows(model.selections)") && text.contains("PickAScene("))
+    let order = ["        head\n", "          teams\n", "          sides\n", "          thisGame\n"].map {
+      body.range(of: "\n" + $0)?.lowerBound
+    }
+    #expect(order.allSatisfy { $0 != nil })
+    #expect(zip(order, order.dropFirst()).allSatisfy { $0! < $1! })
+    #expect(body.contains("BackyardWords.play.uppercased()") && body.contains("WoodButton(accent: true)"))
   }
 
   @Test func sceneColumnsFollowTheCardWidthAndSceneCount() {

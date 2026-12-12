@@ -69,7 +69,8 @@ import Testing
         "\(name) shows the whole name picker outside Settings")
       #expect(!source.contains("model.namePicker"), "\(name) uses the device's picker outside Settings")
     }
-    #expect(try body("MatchCards.swift", "MatchOptionsCard").contains("PlayerLine(model: model)"))
+    // the Backyard shows your name on your seat, the name a match is played under
+    #expect(try body("BackyardLobby.swift", "BackyardLobby").contains("name: model.playedName"))
     #expect(try body("OnlineCards.swift", "LobbyCard").contains("PlayerLine(model: model)"))
   }
 
