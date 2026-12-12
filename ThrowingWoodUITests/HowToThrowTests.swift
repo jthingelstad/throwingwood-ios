@@ -23,7 +23,7 @@ import XCTest
     try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: file))
   }
 
-  func testTheFourStepsThenPlay() {
+  func testTheFourStepsThenDone() {
     let app = launch()
     let open = app.buttons["HOW TO THROW"]
     XCTAssertTrue(open.waitForExistence(timeout: 15))
@@ -37,13 +37,23 @@ import XCTest
       XCTAssertEqual(count.label, "\(step) OF 4")
       XCTAssertGreaterThanOrEqual(next.frame.height, 44)
       shot("howto-\(step)")
-      XCTAssertEqual(next.label, step == 4 ? "PLAY" : "NEXT")
+      XCTAssertEqual(next.label, step == 4 ? "DONE" : "NEXT")
       if step < 4 { next.tap() }
     }
     XCTAssertTrue(back.isEnabled)
     back.tap()
     XCTAssertEqual(count.label, "3 OF 4")
-    app.buttons["howto-close"].tap()
+    next.tap()
+    XCUIDevice.shared.orientation = .landscapeLeft
+    defer { XCUIDevice.shared.orientation = .portrait }
+    let window = app.windows.firstMatch
+    for _ in 0..<20 where window.frame.width < window.frame.height {
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+    }
+    XCTAssertGreaterThan(window.frame.width, window.frame.height)
+    XCTAssertTrue(next.isHittable)
+    shot("howto-landscape")
+    next.tap()
     XCTAssertTrue(open.waitForExistence(timeout: 5))
   }
 }

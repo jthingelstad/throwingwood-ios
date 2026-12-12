@@ -296,6 +296,7 @@ struct OneGamePage: View {
   @Bindable var model: GameModel
   let game: PlayedGame
   @State private var found: TagGame?
+  @State private var attempt = 0
   @State private var record: PitchRecord?
   @State private var status = ""
   @State private var follows: Bool?
@@ -322,6 +323,14 @@ struct OneGamePage: View {
           acts(found)
         } else if !status.isEmpty {
           Text(status).helperText().accessibilityIdentifier("games-status")
+          if status == GamesWords.failed {
+            Button(GamesWords.tryAgain) {
+              status = ""
+              attempt += 1
+            }
+            .buttonStyle(WoodButton())
+            .accessibilityIdentifier("games-retry")
+          }
         }
       }
       .padding(.horizontal, PickLayout.side).padding(.vertical, 12)
@@ -331,7 +340,7 @@ struct OneGamePage: View {
     .background(Color.woodPaper.ignoresSafeArea())
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("games-one")
-    .task { await load() }
+    .task(id: attempt) { await load() }
   }
 
   /// The pitch at the top: a tap opens its card, FOLLOW at the right.
@@ -473,7 +482,7 @@ struct OneGamePage: View {
     #endif
     if outcome == nil { outcome = await model.account.api.lookUpTag(tag) }
     guard case .found(.game(let g))? = outcome else {
-      status = outcome == .none ? GamesWords.gone : GamesWords.failed
+      status = outcome == TagOutcome.none ? GamesWords.gone : GamesWords.failed
       return
     }
     if let code = game.pitch?.code {
@@ -566,6 +575,8 @@ struct OneGamePage: View {
 
     static func lookUp(_ tag: String) -> TagOutcome? {
       guard mode != nil else { return nil }
+      if mode == "gone" { return TagOutcome.none }
+      if mode == "offline" { return .failed }
       let text = ##"""
         {"kind":"game","game":{"tag":"\##(tag)","n":3,"at":\##(now - 3_600_000),
         "pitch":{"tag":"#PB4CDF6G","name":"Frosty Lantern"},
