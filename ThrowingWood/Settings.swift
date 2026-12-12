@@ -294,7 +294,7 @@ enum SettingsWords {
 }
 
 /// The words of the You row (the web's SETTINGS_TEXT).
-enum YouWords {
+enum YouRowWords {
   /// Under a signed-in player's name, where a guest's would be changed.
   static let fromProfile = "From your profile."
   /// Under a guest's name where it is shown, not picked (Jamie, 2026-12-10: a guest
@@ -314,9 +314,9 @@ struct PlayerLine: View {
   var size: CGFloat = 26
   var body: some View {
     if let profile = model.profileName {
-      YouName(text: profile, note: YouWords.fromProfile, size: size, settings: nil)
+      YouName(text: profile, note: YouRowWords.fromProfile, size: size, settings: nil)
     } else {
-      YouName(text: model.name, note: YouWords.inSettings, size: size, settings: model.openSettings)
+      YouName(text: model.name, note: YouRowWords.inSettings, size: size, settings: model.openSettings)
     }
   }
 }
@@ -358,7 +358,7 @@ struct YouName: View {
 
   @ViewBuilder private var button: some View {
     if let settings {
-      Button(YouWords.settings, action: settings).buttonStyle(WoodButton())
+      Button(YouRowWords.settings, action: settings).buttonStyle(WoodButton())
         .lineLimit(1).fixedSize()
         .accessibilityHint("Change your name in Settings")
         .accessibilityIdentifier("you-settings")
