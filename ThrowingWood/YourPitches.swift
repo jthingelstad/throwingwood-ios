@@ -11,14 +11,19 @@ struct PitchCardCode: Identifiable, Equatable {
   var id: String { code }
 }
 
+/// A pitch's card (the 3.0 polish's PitchCard board; the web's src/ui/pitch-card.js), a
+/// page pushed over Pick a pitch: the head (picture, name, "Beach · Nearby · PIN", the tag
+/// with COPY and SHARE, the facts), a faded pitch's box, Made by, Played here (the top 4,
+/// SEE ALL), Following (signed in only), the owner's band (CHANGE SCENE, the PIN, PULL UP
+/// STAKES, asking first) and OPEN, or OPEN AGAIN on a faded pitch for its maker.
 struct PitchCardSheet: View {
   @Bindable var model: GameModel
   let code: String
-  /// A card already had (a tag's answer, 3.0): shown as it is, nothing asked. Its foot is
-  /// JOIN for `joinCode` (an Open pitch that has not faded), else nothing.
+  /// A card already had (a tag's answer): shown as it is, the record not asked again.
+  /// Its foot is OPEN for `joinCode` (an Open pitch that has not faded), else nothing.
   var given: PitchRecord? = nil
   var joinCode: String? = nil
-  /// Pushed as a page over Pick a pitch (3.0 polish): the page's back closes it, no DONE.
+  /// Pushed as a page over Pick a pitch: the page's back closes it, no DONE.
   var page = false
   /// The pitch has faded (pulled up here): the list lets it go.
   var faded: (String) -> Void = { _ in }
@@ -26,38 +31,47 @@ struct PitchCardSheet: View {
 
   private enum Stage: Equatable {
     case loading, none, failed
-    case shown(PitchRecord, said: String?)
-    case asking(PitchRecord)
+    case shown
   }
   @State private var stage = Stage.loading
+  @State private var p: PitchRecord?
+  @State private var first: PitchPlayersPage?
+  /// Whether the player follows it: nil for a guest (or not known).
+  @State private var follows: Bool?
+  @State private var said = ""
+  @State private var sceneSaid = ""
+  @State private var followSaid = ""
   @State private var busy = false
-  @State private var stakesSaid = ""
+  @State private var asking = false
+  @State private var picking = false
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 14) {
+      VStack(alignment: .leading, spacing: 0) {
         HStack {
-          Text(PitchCardWords.kicker).labelStyle()
+          Text(PitchCardWords.kicker).font(bodyFont(16, .semibold)).foregroundStyle(Color.woodMuted)
           Spacer()
           if !page { QuietButton(PitchCardWords.done, action: close).accessibilityIdentifier("pitch-card-done") }
         }
+        .padding(.bottom, 12)
         switch stage {
         case .loading:
-          Text(PitchCardWords.loading).helperText()
+          Text(PitchCardWords.loading).helperText().accessibilityIdentifier("pitch-card-said")
         case .none:
           Text(PitchCardWords.none).fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("pitch-card-said")
         case .failed:
-          Text(PitchCardWords.failed).accessibilityIdentifier("pitch-card-said")
-          Button { Task { await load() } } label: { Text(PitchCardWords.tryAgain) }.buttonStyle(WoodButton())
-        case .shown(let p, let said):
-          shown(p, said: said)
-        case .asking(let p):
-          asking(p)
+          VStack(alignment: .leading, spacing: 12) {
+            Text(PitchCardWords.failed).accessibilityIdentifier("pitch-card-said")
+            Button { Task { await load() } } label: { Text(PitchCardWords.tryAgain) }.buttonStyle(WoodButton())
+              .accessibilityIdentifier("pitch-card-again")
+          }
+        case .shown:
+          if let p { shown(p) }
         }
       }
-      .padding(.horizontal, 18).padding(.top, 24).padding(.bottom, 18)
-      .frame(maxWidth: 520, alignment: .leading)
+      .padding(.horizontal, 18).padding(.top, page ? 8 : 24).padding(.bottom, 18)
+      .frame(maxWidth: PickLayout.width, alignment: .leading)
       .frame(maxWidth: .infinity)
     }
     .safeAreaInset(edge: .bottom, spacing: 0) { foot }
@@ -65,186 +79,481 @@ struct PitchCardSheet: View {
     .presentationDetents([.medium, .large])
     .presentationDragIndicator(.visible)
     .presentationCornerRadius(20)
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("pitch-card")
     .task { await load() }
+    .sheet(isPresented: $asking) {
+      if let p {
+        AskFirst(
+          title: PitchCardWords.stakesTitle(name(p)),
+          lines: [PitchCardWords.stakesStops, PitchCardWords.stakesStays(p.games)],
+          act: PitchCardWords.stakes, test: "stakes"
+        ) {
+          try await pullUp(p)
+        } sayFail: { error in
+          (error as? PitchError)?.code == "not-owner" ? PitchCardWords.stakesNotOwner : PitchCardWords.stakesFailed
+        }
+      }
+    }
+    .fullScreenCover(isPresented: $picking) {
+      if let p, let row = sceneRow, let scenery = model.pitch?.scene.scenery {
+        PickAScene(scenery: scenery, row: row, value: p.scene ?? "day", go: { _ in SceneWords.done }) { picked in
+          picking = false
+          if let picked, picked != p.scene { Task { await setScene(picked) } }
+        }
+      }
+    }
+  }
+
+  private var sceneRow: MatchOption? {
+    GameModel.newestOptions?.cardRows([:]).first { $0.id == "scene" }
   }
 
   private func name(_ p: PitchRecord) -> String { p.title ?? YourPitchesWords.aPitch }
 
-  private func sceneName(_ p: PitchRecord) -> String? {
-    guard let s = p.scene, SceneWords.info[s] != nil else { return nil }
-    return SceneID.entry(s).name
+  private func sceneName(_ id: String?) -> String? {
+    guard let id, SceneWords.info[id] != nil else { return nil }
+    return SceneID.entry(id).name
   }
 
-  @ViewBuilder private func shown(_ p: PitchRecord, said: String?) -> some View {
+  // MARK: the card
+
+  @ViewBuilder private func shown(_ p: PitchRecord) -> some View {
     let isFaded = p.faded != nil
-    HStack(spacing: 12) {
-      if let scene = p.scene, SceneWords.info[scene] != nil, let scenery = model.pitch?.scene.scenery {
-        ScenePostcard(scenery: scenery, id: scene)
-          .frame(width: 112, height: 65)
-          .clipShape(RoundedRectangle(cornerRadius: 4))
-          .accessibilityHidden(true)
+    VStack(alignment: .leading, spacing: 12) {
+      HStack(spacing: 14) {
+        PitchPicture(model: model, scene: p.scene ?? "day", size: CGSize(width: 96, height: 66))
+        VStack(alignment: .leading, spacing: 2) {
+          if p.name == nil, let tag = p.tag {
+            TagChip(tag: tag).accessibilityIdentifier("pitch-card-name")
+          } else {
+            Text(name(p)).font(displayFont(30, relativeTo: .title)).foregroundStyle(Color.woodInk)
+              .lineLimit(2).minimumScaleFactor(0.6)
+              .accessibilityAddTraits(.isHeader)
+              .accessibilityIdentifier("pitch-card-name")
+          }
+          lineText(p).font(bodyFont(15)).foregroundStyle(Color.woodMuted)
+            .accessibilityIdentifier("pitch-card-line")
+        }
       }
-      VStack(alignment: .leading, spacing: 3) {
-        Text(name(p)).font(displayFont(28, relativeTo: .title)).foregroundStyle(Color.woodInk)
-          .lineLimit(2).minimumScaleFactor(0.6)
-          .accessibilityAddTraits(.isHeader)
-          .accessibilityIdentifier("pitch-card-name")
-        let line = PitchCardWords.line(p, sceneName: sceneName(p))
-        if !line.isEmpty { Text(line).font(bodyFont(15)) }
-        Text(PitchCardWords.games(p.games)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
-      }
-    }
-    .accessibilityElement(children: .combine)
-    // its tag with COPY, under a name only: with none the tag is its title (web #408)
-    TagLine(tag: p.name == nil ? nil : p.tag, id: "pitch-card-tag")
-    if isFaded {
-      (Text(FadedWords.title).bold() + Text(" " + (said ?? FadedWords.text)))
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityIdentifier("pitch-card-faded")
-    }
-    // the owner's PIN: theirs alone to read
-    if p.mine, let digits = p.pinCode {
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Image(systemName: "lock.fill").font(.system(size: 15, weight: .bold)).accessibilityHidden(true)
-        Text(PitchCardWords.pin).labelStyle()
-        Text(digits).font(displayFont(24)).accessibilityIdentifier("pitch-card-pin")
-      }
-      Text(PitchCardWords.pinNote).helperText()
-    }
-    if p.mine { Text(PitchCardWords.yours).helperText() }
-    if !p.quick {
-      Rule()
-      Text(PitchCardWords.regulars).labelStyle()
-      if p.players.isEmpty {
-        Text(PitchCardWords.regularsNone).helperText()
-      } else {
-        VStack(alignment: .leading, spacing: 0) {
-          ForEach(Array(p.players.enumerated()), id: \.offset) { n, r in
-            HStack(spacing: 10) {
-              AvatarPicture(king: r.king, size: 32).accessibilityHidden(true)
-              VStack(alignment: .leading, spacing: 0) {
-                Text(r.name).font(bodyFont(16, .bold))
-                // a regular's tag, where the answer carries one (a tag's page)
-                TagLine(tag: r.tag, id: "tag-page-regular-tag")
-              }
-              Spacer(minLength: 4)
-              Text(PitchCardWords.regularGames(r.games)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
+      .accessibilityElement(children: .combine)
+      // the tag with COPY under a name, and SHARE (the pitch's link); a Quick Pitch
+      // shows no tag, a faded pitch no SHARE
+      if !p.quick, let tag = p.tag, !isFaded || p.name != nil {
+        HStack(spacing: 8) {
+          if p.name != nil { TagCopy(tag: tag, id: "pitch-card-tag") }
+          Spacer(minLength: 0)
+          if !isFaded, !p.code.isEmpty {
+            ShareLink(item: PitchEndpoints.link(p.code), subject: Text(name(p))) {
+              Text(PitchCardWords.share).font(displayFont(16, relativeTo: .callout)).underline()
+                .foregroundStyle(Color.woodInk)
+                .frame(minWidth: TW.touch, minHeight: TW.touch).contentShape(Rectangle())
             }
-            .accessibilityElement(children: .combine)
-            .hairlineRow(last: n == p.players.count - 1)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("pitch-card-share")
           }
         }
-        .accessibilityIdentifier("pitch-card-regulars")
+      }
+      let facts = PitchCardWords.facts(p)
+      (Text(facts.games).bold() + Text(facts.rest.map { " · " + $0 }.joined()))
+        .font(bodyFont(16)).foregroundStyle(Color.woodInk)
+        .accessibilityIdentifier("pitch-card-games")
+      if isFaded {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(PitchCardWords.fadedTitle).font(displayFont(20)).foregroundStyle(Color.woodInk)
+          Text(said.isEmpty ? PitchCardWords.fadedText : said).font(bodyFont(15))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.woodHeader, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pitch-card-faded")
+      }
+    }
+    .padding(.bottom, 14)
+    if !p.mine, let maker = p.maker {
+      section {
+        SectionHead(PitchCardWords.madeBy)
+        personLink(
+          name: maker.name, king: maker.king, tag: maker.tag,
+          line: PitchCardWords.madeIt(p.made.map { YouWords.ago(ms: $0) } ?? ""), id: "pitch-card-maker-row")
+      }
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("pitch-card-maker")
+    }
+    if !p.quick { playedHere(p) }
+    if let follows, model.account.signedIn, !p.mine, !p.quick, !isFaded { followBand(follows, p) }
+    if p.mine, !isFaded { ownerBand(p) }
+  }
+
+  /// "Beach · Nearby · 🔒 PIN"
+  private func lineText(_ p: PitchRecord) -> Text {
+    var t = Text(PitchCardWords.line(p, sceneName: sceneName(p.scene)))
+    if p.pin {
+      t = t + Text(" · ") + Text(Image(systemName: "lock.fill")) + Text(" " + PitchCardWords.pin)
+    }
+    return t
+  }
+
+  @ViewBuilder private func section<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+    VStack(alignment: .leading, spacing: 4) { content() }
+      .padding(.vertical, 12)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .overlay(alignment: .top) { Rectangle().fill(Color.woodHairline).frame(height: 2) }
+  }
+
+  /// A player's row: opens their page when they have a tag (never your own).
+  @ViewBuilder private func personLink(
+    name: String, king: String?, tag: String?, line: String? = nil, note: String? = nil, you: Bool = false,
+    chevron: Bool = true, id: String
+  ) -> some View {
+    let row = PersonRow(name: name, king: king, line: line, note: note, chevron: chevron && !you && tag != nil)
+    if !you, let tag {
+      Button { model.push(.tag(tag)) } label: { row }.buttonStyle(.plain).accessibilityIdentifier(id)
+    } else {
+      row.accessibilityIdentifier(id)
+    }
+  }
+
+  // Played here: the top 4, the maker first, then SEE ALL
+  @ViewBuilder private func playedHere(_ p: PitchRecord) -> some View {
+    let rows: [PitchPlayersPage.Row] =
+      first?.players
+      ?? p.players.map { PitchPlayersPage.Row(name: $0.name, king: $0.king, tag: $0.tag, games: $0.games, last: nil, maker: false, you: false) }
+    let total = first?.total ?? rows.count
+    section {
+      SectionHead(PitchCardWords.playedHere, right: total > 0 ? PitchCardWords.players(total) : nil)
+      if rows.isEmpty {
+        Text(PitchCardWords.playedNone).helperText()
+      } else {
+        VStack(spacing: 0) {
+          let shown = Array(rows.prefix(PitchCardWords.cardPlayers))
+          ForEach(Array(shown.enumerated()), id: \.offset) { n, r in
+            personLink(
+              name: r.you ? PitchCardWords.you : r.name, king: r.king, tag: r.tag,
+              note: PitchCardWords.games(r.games), you: r.you, chevron: false, id: "pitch-card-regular")
+              .hairlineRow(last: n == shown.count - 1)
+          }
+        }
+      }
+      if total > PitchCardWords.cardPlayers {
+        QuietButton(PitchCardWords.seeAll(total)) {
+          model.push(.played(PlayedHere(code: p.code, title: name(p), games: p.games)))
+        }
+        .accessibilityIdentifier("pitch-card-players-all")
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("pitch-card-regulars")
+  }
+
+  // Following: signed in only; a guest sees nothing here
+  private func followBand(_ on: Bool, _ p: PitchRecord) -> some View {
+    section {
+      HStack(alignment: .center, spacing: 12) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(on ? PitchCardWords.following : PitchCardWords.notFollowing).font(bodyFont(16, .bold))
+          Text(on ? PitchCardWords.followingNote : PitchCardWords.notFollowingNote).helperText()
+          if !followSaid.isEmpty { Text(followSaid).helperText().accessibilityIdentifier("pitch-card-follow-said") }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Button { Task { await follow(!on, p) } } label: { Text(on ? PitchCardWords.unfollow : PitchCardWords.follow) }
+          .buttonStyle(WoodButton())
+          .disabled(busy)
+          .accessibilityIdentifier("pitch-card-follow")
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier(on ? "pitch-card-following" : "pitch-card-not-following")
+  }
+
+  // The owner's wood band: the scene with CHANGE SCENE, the PIN, what is fixed, PULL UP
+  // STAKES
+  private func ownerBand(_ p: PitchRecord) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(PitchCardWords.yours).font(bodyFont(16, .bold)).foregroundStyle(Color.woodInk)
+      if !p.quick, p.made != nil, let scene = sceneName(p.scene), sceneRow != nil {
+        HStack(alignment: .top, spacing: 12) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(PitchCardWords.scene(scene)).font(bodyFont(16, .bold))
+            Text(PitchCardWords.sceneNote).font(bodyFont(14)).fixedSize(horizontal: false, vertical: true)
+            if !sceneSaid.isEmpty {
+              Text(sceneSaid).font(bodyFont(14, .semibold)).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("pitch-card-scene-said")
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          Button { picking = true } label: { Text(PitchCardWords.changeScene) }
+            .buttonStyle(WoodButton(side: 10))
+            .accessibilityIdentifier("pitch-card-scene")
+        }
+      }
+      if let digits = p.pinCode {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(PitchCardWords.pinDigits(digits)).font(bodyFont(16, .bold))
+          Text(PitchCardWords.pinNote).font(bodyFont(14))
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pitch-card-pin")
+      }
+      Text(PitchCardWords.fixed).font(bodyFont(14)).fixedSize(horizontal: false, vertical: true)
+      QuietButton(PitchCardWords.stakes) { asking = true }
+        .accessibilityIdentifier("pitch-card-stakes")
+    }
+    .foregroundStyle(Color.woodInk)
+    .padding(18)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Color.woodHeader)
+    .overlay(alignment: .top) { Rectangle().fill(Color.woodInk).frame(height: TW.line) }
+    .padding(.horizontal, -18)
+    .padding(.top, 4)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("pitch-card-owner")
+  }
+
+  /// OPEN, the go button; on a faded pitch OPEN AGAIN for its maker alone, and nothing
+  /// for anyone else. A tag's card opens only an Open pitch (`joinCode`).
+  @ViewBuilder private var foot: some View {
+    if let p, stage == .shown {
+      let faded = p.faded != nil
+      let openCode = given != nil ? joinCode : (faded ? nil : p.code)
+      if faded && p.mine && given == nil {
+        footBar {
+          if !said.isEmpty { Text(said).helperText().frame(maxWidth: .infinity, alignment: .leading) }
+          Spacer(minLength: 0)
+          Button { Task { await openAgain(p) } } label: { Text(PitchCardWords.openAgain).frame(minWidth: 120) }
+            .buttonStyle(WoodButton(accent: true))
+            .disabled(busy)
+            .accessibilityIdentifier("pitch-card-reopen")
+        }
+      } else if let openCode, !openCode.isEmpty {
+        footBar {
+          Spacer(minLength: 0)
+          Button { open(openCode) } label: { Text(PitchCardWords.open).frame(minWidth: 120) }
+            .buttonStyle(WoodButton(accent: true))
+            .accessibilityIdentifier(given != nil ? "tag-page-join" : "pitch-card-open")
+        }
       }
     }
   }
 
-  /// OPEN, and the owner's PULL UP STAKES: kept at the sheet's foot, in reach at half
-  /// height however many regulars there are. A faded pitch has neither.
-  @ViewBuilder private var foot: some View {
-    if given != nil {
-      if let joinCode {
-        HStack(spacing: 12) {
-          Spacer(minLength: 0)
-          Button { open(joinCode) } label: { Text(TagWords.join).frame(minWidth: 120) }
-            .buttonStyle(WoodButton(accent: true))
-            .accessibilityIdentifier("tag-page-join")
-        }
-        .padding(.horizontal, 18).padding(.vertical, 10)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .background(alignment: .top) {
-          Color.woodPaper.ignoresSafeArea(edges: .bottom).overlay(alignment: .top) { Rule() }
-        }
-      }
-    } else if case .shown(let p, _) = stage, p.faded == nil {
-      HStack(spacing: 12) {
-        if p.mine {
-          QuietButton(PitchCardWords.stakes) {
-            stakesSaid = ""
-            stage = .asking(p)
-          }
-          .accessibilityIdentifier("pitch-card-stakes")
-        }
-        Spacer(minLength: 0)
-        Button { open(p.code) } label: { Text(PitchCardWords.open).frame(minWidth: 120) }
-          .buttonStyle(WoodButton(accent: true))
-          .accessibilityIdentifier("pitch-card-open")
-      }
+  private func footBar<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+    HStack(spacing: 12) { content() }
       .padding(.horizontal, 18).padding(.vertical, 10)
-      .frame(maxWidth: 520)
+      .frame(maxWidth: PickLayout.width)
       .frame(maxWidth: .infinity)
       .background(alignment: .top) {
-        Color.woodPaper.ignoresSafeArea(edges: .bottom).overlay(alignment: .top) { Rule() }
+        Color.woodPaper.ignoresSafeArea(edges: .bottom)
+          .overlay(alignment: .top) { Rectangle().fill(Color.woodInk).frame(height: TW.line) }
       }
-    }
   }
 
-  // PULL UP STAKES asks first: KEEP IT is the go button, PULL UP STAKES quiet
-  @ViewBuilder private func asking(_ p: PitchRecord) -> some View {
-    Text(PitchCardWords.stakesTitle(name(p))).cardTitle()
-      .accessibilityIdentifier("stakes-title")
-    Text(PitchCardWords.stakesLead).fixedSize(horizontal: false, vertical: true)
-    if !stakesSaid.isEmpty { Text(stakesSaid).helperText().accessibilityIdentifier("stakes-said") }
-    HStack(spacing: 12) {
-      QuietButton(PitchCardWords.stakes) { pullUp(p) }
-        .disabled(busy)
-        .accessibilityIdentifier("stakes-yes")
-      Spacer(minLength: 0)
-      // not while the DELETE is out: it could not keep the pitch any more
-      Button { stage = .shown(p, said: nil) } label: { Text(PitchCardWords.keep).frame(minWidth: 120) }
-        .buttonStyle(WoodButton(accent: true))
-        .disabled(busy)
-        .accessibilityIdentifier("stakes-no")
-    }
-    .padding(.top, 6)
-  }
+  // MARK: asking the api
 
   private func load() async {
     if let given {
-      stage = .shown(given, said: nil)
+      p = given
+      stage = .shown
       return
     }
-    stage = .loading
+    if p == nil { stage = .loading }
     #if targetEnvironment(simulator)
       if let review = PitchCardReview.record(code) {
-        stage = PitchCardReview.mode == "stakes" ? .asking(review) : .shown(review, said: nil)
+        p = review
+        first = PitchCardReview.players(code)
+        follows = PitchCardReview.follows(code)
+        stage = .shown
+        if PitchCardReview.mode == "stakes" { asking = true }
         return
       }
     #endif
+    let api = model.account.api
+    let rec: PitchRecord?
     do {
-      if let p = try await model.account.api.pitchRecord(code: code) {
-        stage = .shown(p, said: nil)
-      } else {
-        stage = .none
-      }
+      rec = try await api.pitchRecord(code: code)
     } catch {
-      stage = .failed
+      if p == nil { stage = .failed }
+      return
+    }
+    guard let rec else {
+      stage = .none
+      return
+    }
+    // who played here and whether you follow it, side by side; either may fail and the
+    // card still draws from the record
+    async let players = rec.quick ? nil : try? await api.pitchPlayers(code: code)
+    async let watching: Bool? =
+      model.account.signedIn
+      ? (try? await WatchCalls(send: api.sendCall).watching()).map { $0.contains { $0.code == rec.code } } : nil
+    let (got, follow) = await (players, watching)
+    p = rec
+    first = got
+    follows = follow
+    stage = .shown
+  }
+
+  private func follow(_ on: Bool, _ p: PitchRecord) async {
+    busy = true
+    followSaid = ""
+    defer { busy = false }
+    do {
+      let calls = WatchCalls(send: model.account.api.sendCall)
+      if on { try await calls.watch(p.code) } else { try await calls.unwatch(p.code) }
+      follows = on
+    } catch {
+      followSaid = (error as? PitchError)?.code == "too-many" ? PitchCardWords.followTooMany : PitchCardWords.followFailed
     }
   }
 
-  private func pullUp(_ p: PitchRecord) {
+  private func setScene(_ scene: String) async {
+    guard let p else { return }
+    sceneSaid = ""
+    do {
+      let got = try await model.account.api.setScene(code: p.code, scene: scene)
+      self.p = got.map { r in r.code.isEmpty ? p : r } ?? p.withScene(scene)
+      if self.p?.scene != scene { self.p = self.p?.withScene(scene) }
+      sceneSaid = PitchCardWords.sceneChanged(sceneName(scene) ?? scene)
+    } catch {
+      sceneSaid = (error as? PitchError)?.code == "not-owner" ? PitchCardWords.sceneNotOwner : PitchCardWords.sceneFailed
+    }
+  }
+
+  private func pullUp(_ p: PitchRecord) async throws {
+    try await model.account.api.pullUpStakes(code: p.code)
+    faded(p.code)
+    model.pickList.forget(p.code)
+    self.p = p.fadedNow()
+    said = PitchCardWords.stakesDone
+  }
+
+  private func openAgain(_ p: PitchRecord) async {
     busy = true
-    stakesSaid = ""
-    Task {
-      defer { busy = false }
-      do {
-        try await model.account.api.pullUpStakes(code: p.code)
-        faded(p.code)
-        stage = .shown(p.fadedNow(), said: PitchCardWords.stakesDone(name(p)))
-      } catch {
-        stakesSaid =
-          (error as? PitchError)?.code == "not-owner" ? PitchCardWords.stakesNotOwner : PitchCardWords.stakesFailed
-      }
+    defer { busy = false }
+    do {
+      let got = try await model.account.api.openAgain(code: p.code)
+      self.p = got ?? p.openedAgain()
+      said = ""
+    } catch {
+      said = PitchCardWords.againFailed
     }
   }
 
   private func open(_ code: String) {
     guard let link = PitchLink(code) else { return }
-    close()
+    model.homePath = []
     model.join(link)
   }
+}
+
+/// Who played here, all of them (the board's "See all"): a page under the card, Most
+/// games or Last played, 20 at a time.
+struct PlayedHere: Hashable {
+  let code: String
+  let title: String
+  let games: Int
+}
+
+struct PlayedHerePage: View {
+  let model: GameModel
+  let of: PlayedHere
+  @State private var sort = "games"
+  @State private var rows: [PitchPlayersPage.Row] = []
+  @State private var next: String?
+  @State private var total = 0
+  @State private var status = ""
+  @State private var asked = 0
+  @State private var loading = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      VStack(alignment: .leading, spacing: 10) {
+        Text(PitchCardWords.playedTitle(of.title)).font(bodyFont(16, .semibold)).foregroundStyle(Color.woodMuted)
+          .accessibilityIdentifier("pitch-players-title")
+        Text(PitchCardWords.playedFacts(players: total, games: of.games)).font(bodyFont(16, .bold))
+        Segmented(
+          label: PitchCardWords.playedHere,
+          choices: [("games", PitchCardWords.sortGames), ("last", PitchCardWords.sortLast)], value: $sort, full: true)
+      }
+      .padding(.horizontal, 18).padding(.vertical, 12)
+      .frame(maxWidth: PickLayout.width, alignment: .leading)
+      .frame(maxWidth: .infinity)
+      .overlay(alignment: .bottom) { Rectangle().fill(Color.woodInk).frame(height: TW.line) }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(Array(rows.enumerated()), id: \.offset) { n, r in
+            let row = PersonRow(
+              name: r.you ? PitchCardWords.you : r.name, king: r.king, line: PitchCardWords.playerLine(r),
+              chevron: !r.you && r.tag != nil)
+            Group {
+              if !r.you, let tag = r.tag {
+                Button { model.push(.tag(tag)) } label: { row }.buttonStyle(.plain)
+              } else {
+                row
+              }
+            }
+            .accessibilityIdentifier("pitch-players-row")
+            .hairlineRow(last: n == rows.count - 1)
+          }
+          if !status.isEmpty { Text(status).helperText().padding(.vertical, 10) }
+          if next != nil {
+            Button { Task { await page(reset: false) } } label: {
+              Text(PitchCardWords.showMore(min(20, max(0, total - rows.count)).nonZero ?? 20)).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(WoodButton())
+            .disabled(loading)
+            .padding(.top, 12)
+            .accessibilityIdentifier("pitch-players-more")
+          }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 8)
+        .frame(maxWidth: PickLayout.width, alignment: .leading)
+        .frame(maxWidth: .infinity)
+      }
+    }
+    .background(Color.woodPaper)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("pitch-players")
+    .task { await page(reset: true) }
+    .onChange(of: sort) { Task { await page(reset: true) } }
+  }
+
+  // a newer sort wins: an answer for an older ask is dropped
+  private func page(reset: Bool) async {
+    asked += 1
+    let ask = asked
+    if reset {
+      rows = []
+      next = nil
+    }
+    status = PitchCardWords.loading
+    loading = true
+    defer { if ask == asked { loading = false } }
+    #if targetEnvironment(simulator)
+      if let review = PitchCardReview.players(of.code) {
+        rows = review.players
+        total = review.total
+        next = review.next
+        status = ""
+        return
+      }
+    #endif
+    do {
+      let got = try await model.account.api.pitchPlayers(code: of.code, sort: sort, cursor: reset ? nil : next)
+      guard ask == asked else { return }
+      rows += got.players
+      next = got.next
+      total = got.total
+      status = ""
+    } catch {
+      guard ask == asked else { return }
+      status = PitchCardWords.failed
+    }
+  }
+}
+
+extension Int {
+  fileprivate var nonZero: Int? { self == 0 ? nil : self }
 }
 
 #if targetEnvironment(simulator)
@@ -252,6 +561,10 @@ struct PitchCardSheet: View {
   /// Your pitches and the card with invented pitches, no api asked. `list`: the list
   /// alone; `mine`: the owner's card with its PIN; `theirs`: someone else's; `stakes`: the
   /// owner's, asked to pull up.
+  extension PitchRecord {
+    fileprivate func faded(_ on: Bool) -> PitchRecord { on ? fadedNow() : self }
+  }
+
   enum PitchCardReview {
     static var mode: String? { ProcessInfo.processInfo.environment["PITCH_CARD_REVIEW"] }
     static let day = 86_400_000
@@ -259,7 +572,8 @@ struct PitchCardSheet: View {
     static func list() -> [PitchRecord]? {
       guard mode != nil else { return nil }
       return [
-        fake("k7mpq2rstwxz", "Kelp Cove", "beach", .nearby, mine: true, pin: "4071", last: now - 3_600_000, plays: 9),
+        fake("k7mpq2rstwxz", "Kelp Cove", "beach", .nearby, mine: true, pin: "4071", last: now - 3_600_000, plays: 9)
+          .faded(mode == "faded"),
         fake("b4cdf6ghjk2m", "Frosty Lantern", "snow", .open, last: now - day, plays: 4, followed: true),
         fake("x9rtv3wqpm7n", "Salty Moss", "day", .invite, last: now - 9 * day, plays: 1, followed: true),
       ]
@@ -267,6 +581,28 @@ struct PitchCardSheet: View {
     static func record(_ code: String) -> PitchRecord? {
       list()?.first { $0.code == code }
     }
+    /// Who played on an invented pitch: six invented players, you among them, the maker first.
+    static func players(_ code: String) -> PitchPlayersPage? {
+      guard let p = record(code) else { return nil }
+      let names: [(String, String, Int, Bool, Bool)] = [
+        ("Jolly Pine", "snow-king", 14, true, false), ("Brave Birch", "day-king", 9, false, true),
+        ("Mighty Maple", "mars-king", 6, false, false), ("Quick Fern", "beach-king", 4, false, false),
+        ("Sunny Alder", "night-king", 2, false, false), ("Calm Heron", "day-king", 1, false, false),
+      ]
+      let rows = names.enumerated().map { n, r in
+        JS.object([
+          ("name", .string(r.0)), ("king", .string(r.1)), ("games", .int(r.2)), ("maker", .bool(r.3 && !p.mine)),
+          ("you", .bool(r.4)), ("last", .int(now - n * day)),
+          ("tag", .string("#Q" + String(r.0.uppercased().filter { Tags.alphabet.contains($0) }.prefix(5)) + "2345".prefix(2))),
+        ])
+      }
+      let total = mode == "few" ? 2 : rows.count
+      return (try? JSONNode.parse(
+        ASCIIJSON.encode(JS.object([("players", .array(Array(rows.prefix(total)))), ("total", .int(total))]))))
+        .map(PitchPlayersPage.read)
+    }
+    /// Whether you follow an invented pitch.
+    static func follows(_ code: String) -> Bool? { record(code)?.followed }
     /// The card the review opens at once: the owner's, or someone else's for `theirs`.
     static var opened: String? {
       guard let mode, mode != "list", let list = list() else { return nil }
@@ -283,6 +619,14 @@ struct PitchCardSheet: View {
             ("mine", .bool(mine)), ("pin", .bool(pin != nil)), ("pinCode", pin.map(JS.string) ?? .null),
             ("last", .int(last)), ("games", .int(plays * 3)), ("plays", .int(plays)),
             ("played", .bool(true)), ("followed", .bool(followed)), ("regulars", .int(3)),
+            ("made", .int(now - 40 * day)), ("on", .int(mine ? 2 : 0)),
+            ("you", .object([("games", .int(plays))])),
+            (
+              "maker",
+              mine
+                ? .object([("name", .string("Brave Birch")), ("king", .string("day-king"))])
+                : .object([("name", .string("Jolly Pine")), ("king", .string("snow-king")), ("tag", .string("#QJ7MYP23"))])
+            ),
             // an invented tag, from the pitch's code
             ("tag", .string("#P" + code.uppercased().filter { Tags.alphabet.contains($0) }.prefix(7))),
             (

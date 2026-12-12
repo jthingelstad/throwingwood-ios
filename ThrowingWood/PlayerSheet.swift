@@ -75,6 +75,8 @@ struct MuteHollers {
 }
 
 struct PlayerSheet: View {
+  /// For VIEW PROFILE: the player's page, asking their tag.
+  let model: GameModel
   let who: PlayerWho
   /// nil: no MUTE HOLLERS (a bot's, your own, or hollers off).
   var mute: MuteHollers? = nil
@@ -88,8 +90,8 @@ struct PlayerSheet: View {
 
   var body: some View {
     Group {
-      if full, case .player(_, let name, let card, _) = who {
-        profile(name: name, card: card)
+      if full, case .player(_, _, let card, _) = who {
+        PlayerPage(model: model, tag: card.tag, given: card, opensPitches: false, close: close)
       } else {
         sheet
       }
@@ -245,74 +247,5 @@ struct PlayerSheet: View {
       .accessibilityAddTraits(on ? .isSelected : [])
       .accessibilityIdentifier("player-mute")
     }
-  }
-
-  // MARK: their profile
-
-  private func profile(name: String, card: MemberCard) -> some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        VStack(alignment: .leading, spacing: 14) {
-          HStack {
-            Text(PlayerWords.kicker).labelStyle()
-            Spacer()
-            QuietButton(PlayerWords.done, action: close).accessibilityIdentifier("player-done")
-          }
-          HStack(spacing: 14) {
-            AvatarPicture(king: card.king.isEmpty ? "day" : card.king, size: 64).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-              Text(name).font(displayFont(28, relativeTo: .title)).foregroundStyle(Color.woodInk)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .accessibilityAddTraits(.isHeader)
-              let line = PlayerWords.cardLine(avatar: Art.avatarName(card.king), card: card)
-              if !line.isEmpty { Text(line).font(bodyFont(15)).foregroundStyle(Color.woodInk) }
-            }
-            .accessibilityElement(children: .combine)
-          }
-          TagLine(tag: card.tag, id: "player-tag").padding(.leading, 78)
-        }
-        .padding(18)
-        .background(Color.woodHeader)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.woodInk).frame(height: 3) }
-        if let board {
-          VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-              Text(PlayerWords.badges).labelStyle()
-              Spacer()
-              Text(PlayerWords.levelsOf(board.levels, board.of)).font(bodyFont(14)).foregroundStyle(Color.woodMuted)
-                .accessibilityIdentifier("player-levels")
-            }
-            // four to a row: every name at 14 pt, the app's least (the board draws five)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .top), count: 4), spacing: 10) {
-              ForEach(board.badges) { b in
-                VStack(spacing: 3) {
-                  BadgeCoin(badge: b.id, level: b.level, size: 52, steps: b.steps)
-                  Text(b.name).font(bodyFont(14, .bold)).multilineTextAlignment(.center)
-                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(
-                  b.level > 0 ? BadgeWords.title(b.name, b.levelName ?? "") : "\(b.name), \(BadgeWords.notYet)")
-              }
-            }
-          }
-          .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 24)
-        }
-        // the pitches they play on most (3.0): Open pitches only, from their card
-        if !card.pitches.isEmpty {
-          VStack(alignment: .leading, spacing: 0) {
-            Text(YourPitchesWords.mostTheirs).labelStyle().padding(.bottom, 4)
-            ForEach(Array(card.pitches.enumerated()), id: \.offset) { n, name in
-              Text(name).font(bodyFont(16, .bold)).frame(maxWidth: .infinity, alignment: .leading)
-                .hairlineRow(last: n == card.pitches.count - 1)
-            }
-          }
-          .accessibilityElement(children: .contain)
-          .accessibilityIdentifier("player-pitches")
-          .padding(.horizontal, 18).padding(.bottom, 24)
-        }
-      }
-    }
-    .accessibilityIdentifier("player-profile")
   }
 }

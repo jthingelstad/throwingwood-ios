@@ -269,7 +269,7 @@ struct LobbyCard: View {
   @ViewBuilder private var main: some View {
     Text("Pitch lobby").cardTitle()
       // a name opens that player's sheet (PlayerSheet.swift)
-      .sheet(item: $player) { who in PlayerSheet(who: who, mute: muteHollers(who)) { player = nil } }
+      .sheet(item: $player) { who in PlayerSheet(model: model, who: who, mute: muteHollers(who)) { player = nil } }
       .onAppear {
         #if targetEnvironment(simulator)
           // the review pictures' sheets (the Player board), invented players

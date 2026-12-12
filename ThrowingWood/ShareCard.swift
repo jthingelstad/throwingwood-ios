@@ -231,7 +231,7 @@ struct ShareCard: View {
         if let p = share.profile {
           YouName(text: p.name, note: p.typed ? ShareWords.madeForProfile : ShareWords.fromProfile, size: 24)
         } else {
-          YouName(text: share.name, note: YouWords.inSettings, size: 24, settings: model.openSettings)
+          YouName(text: share.name, note: YouRowWords.inSettings, size: 24, settings: model.openSettings)
         }
       }
       Text(ShareWords.sides).fixedSize(horizontal: false, vertical: true)

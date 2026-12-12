@@ -22,7 +22,13 @@ enum HomePage: Hashable {
   case profile
   case settings
   case games
+  /// Everyone who played on a pitch (the card's SEE ALL).
+  case played(PlayedHere)
 }
+
+#if targetEnvironment(simulator)
+  @MainActor enum PickReviewOpen { static var done = false }
+#endif
 
 /// The list's asking, drawing and paging (the web's mountPickPitch), apart from the view.
 @MainActor @Observable final class PickList {
@@ -65,8 +71,9 @@ enum HomePage: Hashable {
     self.locate = locate
   }
 
-  /// The Backyard row shows: All, nothing searched.
-  var showsBackyard: Bool { filter == .all && q.isEmpty }
+  /// The Backyard row shows: All, nothing searched, or offline whatever the filter (the
+  /// filters and the field are off then, and the Backyard is the one game left).
+  var showsBackyard: Bool { (filter == .all && q.isEmpty) || state == .offline }
 
   func start() {
     guard stopped else { return }
@@ -114,6 +121,12 @@ enum HomePage: Hashable {
       await ask(cursor: next)
       loadingMore = false
     }
+  }
+
+  /// A pitch pulled up from its card leaves the list at once (the next ask agrees).
+  func forget(_ code: String) {
+    rows.removeAll { $0.code == code }
+    fallback.removeAll { $0.code == code }
   }
 
   /// Typing searches the filter that is on, 300 ms after the last letter.
@@ -270,6 +283,7 @@ struct HomePageView: View {
       case .games: YourGamesPage(model: model)
       case .pitch(let code): PitchCardSheet(model: model, code: code, page: true) { model.popPage() }
       case .tag(let tag): TagSheet(model: model, start: tag, page: true) { model.popPage() }
+      case .played(let of): PlayedHerePage(model: model, of: of)
       }
     }
     .background(Color.woodPaper.ignoresSafeArea())
@@ -320,6 +334,18 @@ struct PickAPitch: View {
       list.level = model.selections["computer"]
       list.setSignedIn(model.account.isOn && model.account.signedIn)
       list.start()
+      #if targetEnvironment(simulator)
+        // the review pictures: the card (PITCH_CARD_REVIEW) or a player's page
+        // (PLAYER_PAGE_REVIEW) pushed once over the list, as a tap would
+        if !PickReviewOpen.done {
+          PickReviewOpen.done = true
+          if let code = PitchCardReview.opened {
+            model.push(.pitch(code))
+          } else if PlayerPageReview.mode != nil {
+            model.push(.tag("#K7QM3RXT"))
+          }
+        }
+      #endif
     }
     .onDisappear { list.stop() }
     .onChange(of: model.account.signedIn) { _, on in list.setSignedIn(model.account.isOn && on) }

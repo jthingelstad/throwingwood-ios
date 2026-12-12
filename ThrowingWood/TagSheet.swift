@@ -77,7 +77,7 @@ struct TagSheet: View {
     Group {
       switch stage {
       case .found(.player(let card)):
-        PlayerSheet(who: .player(id: "tag", name: card.name, card: card, team: nil), opensFull: true, close: close)
+        PlayerPage(model: model, tag: card.tag ?? tag, given: card, whole: true, opensPitches: page, close: page ? nil : close)
       case .found(.pitch(let p, let join)):
         PitchCardSheet(model: model, code: p.code, given: p, joinCode: join, page: page, close: close)
       default:
@@ -201,6 +201,12 @@ struct TagSheet: View {
 
   private func load() async {
     guard !tag.isEmpty else { return }
+    #if targetEnvironment(simulator)
+      if let review = TagReview.answer(tag) {
+        stage = review
+        return
+      }
+    #endif
     guard model.account.isOn else {
       stage = .said(TagWords.off, again: false, find: false)
       return
@@ -210,12 +216,6 @@ struct TagSheet: View {
       return
     }
     stage = .loading
-    #if targetEnvironment(simulator)
-      if let review = TagReview.answer(tag) {
-        stage = review
-        return
-      }
-    #endif
     switch await model.account.api.lookUpTag(tag) {
     case .found(let a): stage = .found(a)
     case .none: stage = .said(TagWords.none, again: false, find: true)
@@ -229,6 +229,7 @@ struct TagSheet: View {
     /// The review pictures' answers (TAG_REVIEW game, nothing), invented: no api asked.
     private enum TagReview {
       static func answer(_ tag: String) -> Stage? {
+        if let card = PlayerPageReview.card(tag) { return .found(.player(card)) }
         guard let mode = ProcessInfo.processInfo.environment["TAG_REVIEW"] else { return nil }
         if mode == "nothing" { return .said(TagWords.none, again: false, find: true) }
         let text = ##"{"kind":"game","game":{"tag":"#G4MEZ7WX","n":3,"at":1765400000000,"pitch":{"tag":"#PK7MPQ2R","name":"Kelp Cove"},"result":{"winner":"A","turn":14,"computer":{"level":"club"},"teams":{"A":"Brave Birch","B":"Computer"}},"players":[{"side":"A","name":"Brave Birch","tag":"#B4CDF6GH"},{"side":"A","name":"Salty Moss","tag":"#M4RS8BTQ"},{"side":"B","name":"Computer","bot":true}]},"replay":{"v":1}}"##

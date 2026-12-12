@@ -24,7 +24,6 @@ enum AccountText {
   static let sheetTitle = "Sign in"
   static let sheetLead = "We will send a six-digit code to your email. No other player ever sees it."
   static let email = "Email"
-  static let over13 = "I'm 13 or older"
   static let newsletter = "Send me the Throwing Wood newsletter"
   static let send = "SEND"
   static let back = "BACK"
@@ -509,12 +508,11 @@ struct SignOutAllCard: View {
 
 // MARK: - Signing in
 
-/// Email, "I'm 13 or older" (unticked: SEND stays off until it is ticked and the address
-/// looks right), the newsletter (unticked), then the six-digit code.
+/// Email (SEND stays off until the address looks right), the newsletter (unticked), then
+/// the six-digit code.
 struct SignInCardView: View {
   let model: GameModel
   @State private var email = ""
-  @State private var over13 = false
   @State private var newsletter = false
   @State private var code = ""
   @State private var stage = Stage.email
@@ -539,7 +537,6 @@ struct SignInCardView: View {
             .submitLabel(.send).onSubmit(send)
             .focused($focus, equals: .email)
             .accessibilityIdentifier("signin-email")
-          CheckRow(label: AccountText.over13, on: $over13, id: "signin-13")
           CheckRow(label: AccountText.newsletter, on: $newsletter, id: "signin-newsletter")
         case .code:
           Text(AccountText.codeTitle).cardTitle()
@@ -577,7 +574,7 @@ struct SignInCardView: View {
         case .email:
           Button(action: send) { Text(AccountText.send).frame(minWidth: 96) }
             .buttonStyle(WoodButton(accent: true))
-            .disabled(busy || !AccountInput.canSend(email: email, over13: over13))
+            .disabled(busy || !AccountInput.canSend(email: email))
             .accessibilityIdentifier("signin-send")
         case .code:
           Button(action: verify) { Text(AccountText.verify).frame(minWidth: 96) }
@@ -591,13 +588,13 @@ struct SignInCardView: View {
   }
 
   private func send() {
-    guard !busy, AccountInput.canSend(email: email, over13: over13) else { return }
+    guard !busy, AccountInput.canSend(email: email) else { return }
     busy = true
     said = "Sending..."
     Task { @MainActor in
       defer { busy = false }
       do {
-        try await model.account.api.start(email: email, over13: over13, newsletter: newsletter)
+        try await model.account.api.start(email: email, newsletter: newsletter)
         said = ""
         code = ""
         stage = .code
