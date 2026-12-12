@@ -4,8 +4,9 @@ import SwiftUI
 
 // Pick a pitch, the first screen (Throwing Wood 3.0 polish; the web's src/ui/pick-pitch.js
 // and src/site/landing.mjs homeScreen, the Pitches, Filters, Kinds and States boards;
-// Jamie, 2026-12-11). The title on one line, NEW PITCH, the gear (Settings, every player)
-// and your face (the profile) or SIGN IN; the one field "Name, #tag or code"; the filters;
+// Jamie, 2026-12-11). The title on one line with your face and name (the profile) or a
+// plain "Sign in"; the one field "Name, #tag or code" with NEW PITCH and the gear
+// (Settings, every player) beside it; the filters;
 // then the list: your Backyard first (All only, nothing typed), then the api's ranked rows
 // (`GET pitches/list`, KubbPitch PitchList.swift), never reordered, 20 a page with SHOW 20
 // MORE, asked again every 30 s while the first page shows. At the foot YOUR GAMES and the
@@ -297,6 +298,8 @@ struct PickAPitch: View {
   @State private var list: PickList
   @State private var field = ""
   @FocusState private var fieldFocused: Bool
+  /// The field's width: the magnifier shows only where the words still fit beside it.
+  @State private var fieldWidth: CGFloat = 400
   @Environment(\.scenePhase) private var phase
   @Environment(\.dynamicTypeSize) private var type
 
@@ -315,7 +318,7 @@ struct PickAPitch: View {
         // under the head, never in the way of play (UpdateCards.swift)
         if model.update == .available { HomeUpdateLine(model: model).padding(.bottom, 10) }
         if let text = model.announcement { HomeAnnouncementLine(model: model, text: text).padding(.bottom, 6) }
-        fieldBox.padding(.bottom, 12)
+        searchRow.padding(.bottom, 12)
         filters.padding(.bottom, 4)
         if list.filter == .scene { sceneTiles.padding(.vertical, 8) }
         Rectangle().fill(Color.woodInk).frame(height: TW.line)
@@ -358,58 +361,70 @@ struct PickAPitch: View {
 
   // MARK: the head
 
-  /// Left to right: the title on one line, NEW PITCH, the gear, your face or SIGN IN
-  /// (web 3.0.8). At an accessibility text size the buttons take a row under the title.
+  /// Two rows (Jamie, 2026-12-11: "Only "New Pitch" would be a button… put "New Pitch" as
+  /// a button to the right of the search box… Settings could go there too and leave the
+  /// profile by itself at the top"): the title with your face and name, plain, or a plain
+  /// "Sign in"; then the field, NEW PITCH (the one boxed button) and a plain gear. At an
+  /// accessibility text size the profile goes under the title and the buttons under the field.
   private var head: some View {
-    // the head's buttons are the board's smaller ones (Londrina 16), so all four fit
-    // beside the title at 390 pt wide
-    let newPitch = Button {
-      model.startPitch()
-    } label: {
-      Text(PickWords.newPitch.uppercased()).font(displayFont(16, relativeTo: .callout))
-    }
-    .buttonStyle(WoodButton(side: 8))
-    .accessibilityIdentifier("pick-new")
-    let gear = Button(action: model.openSettings) {
-      Image(systemName: "gearshape.fill").font(.system(size: 18, weight: .semibold))
-        .frame(width: TW.touch - 14, height: TW.touch - 8)
-    }
-    .buttonStyle(WoodButton(side: 0))
-    .accessibilityLabel(SettingsWords.title)
-    .accessibilityIdentifier("home-settings")
-    let row = HStack(spacing: 6) {
-      newPitch
-      gear
-      PickAccount(model: model)
-    }
-    .fixedSize()
-    return Group {
+    Group {
       if type.isAccessibilitySize {
-        // the buttons under the title; where one row is too wide, NEW PITCH over the rest
         VStack(alignment: .leading, spacing: 10) {
           title
-          ViewThatFits(in: .horizontal) {
-            row
-            VStack(alignment: .leading, spacing: 8) {
-              newPitch.fixedSize()
-              HStack(spacing: 8) {
-                gear
-                PickAccount(model: model)
-              }
-              .fixedSize()
-            }
-          }
+          PickAccount(model: model)
         }
       } else {
-        // the title gives way (it shrinks, on one line) before a button does
+        // the title gives way (it shrinks, on one line) before the profile does
         HStack(alignment: .center, spacing: 8) {
           title.layoutPriority(-1)
           Spacer(minLength: 0)
-          row
+          PickAccount(model: model)
         }
       }
     }
     .padding(.top, 6)
+  }
+
+  private var newPitch: some View {
+    Button {
+      model.startPitch()
+    } label: {
+      Text(PickWords.newPitch.uppercased()).font(displayFont(17, relativeTo: .callout))
+    }
+    .buttonStyle(WoodButton(side: 8))
+    .fixedSize()
+    .accessibilityIdentifier("pick-new")
+  }
+
+  /// The gear, plain: no box, the full touch target.
+  private var gear: some View {
+    Button(action: model.openSettings) {
+      Image(systemName: "gearshape.fill").font(.system(size: 24, weight: .semibold))
+        .foregroundStyle(Color.woodInk)
+        .frame(width: 44, height: TW.touch)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(SettingsWords.title)
+    .accessibilityIdentifier("home-settings")
+  }
+
+  /// The field, then NEW PITCH and the gear beside it (under it at an accessibility size).
+  private var searchRow: some View {
+    Group {
+      if type.isAccessibilitySize {
+        VStack(alignment: .leading, spacing: 10) {
+          fieldBox
+          HStack(spacing: 8) { newPitch; gear }
+        }
+      } else {
+        HStack(spacing: 6) {
+          fieldBox
+          newPitch
+          gear
+        }
+      }
+    }
   }
 
   private var title: some View {
@@ -424,10 +439,12 @@ struct PickAPitch: View {
   private var offline: Bool { list.state == .offline }
 
   private var fieldBox: some View {
-    HStack(spacing: 10) {
-      Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .bold)).accessibilityHidden(true)
+    HStack(spacing: 8) {
+      if fieldWidth >= 200 || type.isAccessibilitySize {
+        Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .bold)).accessibilityHidden(true)
+      }
       TextField(PickWords.field, text: $field)
-        .font(bodyFont(17, relativeTo: .body))
+        .font(bodyFont(16, relativeTo: .body))
         .textInputAutocapitalization(.never).autocorrectionDisabled()
         .submitLabel(.go)
         .focused($fieldFocused)
@@ -444,8 +461,9 @@ struct PickAPitch: View {
       }
     }
     .foregroundStyle(Color.woodInk)
-    .padding(.horizontal, 12)
+    .padding(.horizontal, 10)
     .frame(minHeight: TW.touch)
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { fieldWidth = $0 }
     .background(Color.woodPaper, in: RoundedRectangle(cornerRadius: TW.controlRadius))
     .overlay(RoundedRectangle(cornerRadius: TW.controlRadius).strokeBorder(Color.woodInk, lineWidth: TW.line))
     .opacity(offline ? 0.45 : 1)
@@ -829,11 +847,10 @@ struct TagChip: View {
   }
 }
 
-/// Your face (signed in), opening Your profile, or SIGN IN (signed out), in the head.
-/// Nothing while accounts are off.
+/// Your face and full name (signed in), opening Your profile, or a plain "Sign in" (signed
+/// out), alone at the head's right, with no box. Nothing while accounts are off.
 struct PickAccount: View {
   let model: GameModel
-  @Environment(\.screenGeometry) private var screen
   var body: some View {
     let store = model.account
     if store.isOn, store.checked || store.signedIn {
@@ -841,28 +858,32 @@ struct PickAccount: View {
         Button {
           model.push(.profile)
         } label: {
-          HStack(spacing: 6) {
-            AvatarPicture(king: store.account?.card?.king, size: 32)
-            // at 390 wide the face shows alone; wider, the first name beside it
-            if screen.size.width >= 430, let name = store.account?.card?.name {
-              Text(name.split(separator: " ").first.map(String.init) ?? name)
-                .font(bodyFont(16, .bold, relativeTo: .callout)).lineLimit(1)
+          HStack(spacing: 8) {
+            AvatarPicture(king: store.account?.card?.king, size: 36)
+            if let name = store.account?.card?.name {
+              Text(name).font(bodyFont(17, .bold, relativeTo: .callout))
+                .lineLimit(1).minimumScaleFactor(0.8)
             }
           }
-          .frame(minHeight: TW.touch - 8)
+          .foregroundStyle(Color.woodInk)
+          .frame(minHeight: TW.touch)
+          .contentShape(Rectangle())
         }
-        .buttonStyle(WoodButton(side: 6))
+        .buttonStyle(.plain)
         .accessibilityLabel(store.account?.card.map { "Your profile, \($0.name)" } ?? "Your profile")
         .accessibilityIdentifier("home-account")
       } else {
         Button {
           model.accountSheet = .signIn
         } label: {
-          Text(PickWords.signIn.uppercased()).font(displayFont(16, relativeTo: .callout))
+          Text(PickWords.signIn).font(bodyFont(17, .bold, relativeTo: .callout))
+            .foregroundStyle(Color.woodInk)
+            .frame(minHeight: TW.touch)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(WoodButton(side: 8))
-          .accessibilityHint("Optional. Keeps your profile.")
-          .accessibilityIdentifier("home-signin")
+        .buttonStyle(.plain)
+        .accessibilityHint("Optional. Keeps your profile.")
+        .accessibilityIdentifier("home-signin")
       }
     }
   }

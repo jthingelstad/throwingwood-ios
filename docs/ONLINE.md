@@ -401,8 +401,9 @@ no birth date. Shown only while `/versions.json`'s `social.accounts` is exactly 
 in its scheme).
 
 - **Home shows who you are** (Jamie, 2026-12-09: "I want sign in status to be visible on
-  the main screen not hidden in options"): `PickAccount` in Pick a pitch's head, beside the
-  gear: SIGN IN when signed out, your face when signed in, which pushes Your profile (web
+  the main screen not hidden in options"): `PickAccount` alone at the right of Pick a pitch's
+  head, with no box: a plain "Sign in" when signed out, your face and full name when signed
+  in, which pushes Your profile (web
   3.0.8: a page of its own, `ProfilePage`; Settings is the device's alone).
 - **Signing in** is the email and the six-digit code typed in the app (`SignInCardView`).
   The mail's link opens the web's /signin/ and signs in that browser, not the app: the

@@ -241,15 +241,17 @@ The background bot match of 1.x and 2.x is gone from the iPhone and iPad (`HomeM
 stays in the kit for the Apple TV's attract match), and so is the old home's card of
 PLAY A BOT, PLAY ONLINE and PRACTICE (Practice moves to the foot).
 
-- **The head**, left to right: the title on one line (Londrina 30, which gives way and
-  shrinks before a button does), NEW PITCH, the gear (Settings, for every player) and your
-  face (Your profile) or SIGN IN. The head's buttons are the board's smaller ones
-  (Londrina 16), so all four fit at 390 pt. At an accessibility text size they go under
-  the title, and NEW PITCH goes over the other two where one row is too wide. The face
-  shows a first name beside it from 430 pt wide.
+- **The head**, two rows (Jamie, 2026-12-11: "Only "New Pitch" would be a button… put
+  "New Pitch" as a button to the right of the search box… Settings could go there too and
+  leave the profile by itself at the top"). Row one: the title on one line (Londrina 30,
+  which shrinks before the profile does) and, alone at the right with no box, your face and
+  full name (Your profile) or a plain "Sign in". Row two: the one field ("Name, #tag or
+  code"), NEW PITCH, the head's one boxed button, and a plain gear (Settings, for every
+  player). The magnifier shows only while the field is 200 pt wide or more, so the
+  field's words fit at 390 pt. At an accessibility text size the profile goes under the
+  title and the buttons under the field.
 - **Under it**: the App Store's newer version (`HomeUpdateLine`), then the file's
-  announcement (`HomeAnnouncementLine`), as quiet lines. Then the one field ("Name, #tag or
-  code"), the filter chips, the 3x3 scene tiles under By scene, and a 3 pt ink rule.
+  announcement (`HomeAnnouncementLine`), as quiet lines. Then the field's row, the filter chips, the 3x3 scene tiles under By scene, and a 3 pt ink rule.
 - **The rows** (`PitchListRow`): the scene's picture (86 by 50, framed in ink), the name
   (Londrina 22, one line, or the tag as a mono chip), and the line under it (Inter 14:
   the scene, the lock and PIN, then why the row is here). On the right is JOIN, WATCH or
