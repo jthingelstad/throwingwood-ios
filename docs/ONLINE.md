@@ -304,8 +304,16 @@ n's replay on that link; the api's `GET replay?pitch=&n=`).
   games that ended today (`GuestGames`, from the kept list above) and the wood strip
   "Sign in to keep your games." with SIGN IN, which signs in and then keeps each of those
   games for the account by its seat's proof (`claimSeat`, `POST account/claim`, as the
-  badge moment's SIGN IN does). A guest's Backyard games are not in that list: the app
-  keeps no list of them (the web's `guest-games.js` does).
+  badge moment's SIGN IN does). Beside them, newest first, are the guest's Backyard
+  games of today (`GuestBackyardGames`, the web's `guest-games.js` `device` kind): a solo
+  game finished while accounts are on and nobody is signed in is kept on this device
+  only, at most eight, today's only, the same game once (its last hash), with its result
+  from Team A's side, the bots by name, its scene and the `g` a signed-in player's game
+  sends (`soloGame`; over 300 KB it is shown but not kept to send). A Backyard row opens
+  nothing. Whenever someone signs in (the account's id appears, or Your games' SIGN IN),
+  `sendGuestGames` takes the list, forgets it, and sends each `g` once with the session
+  (`POST game`), one sending at a time; a game that fails is dropped, as on the web. Pitch
+  games keep their own claim above.
 - **WATCH** (the owner, 2026-12-04: the web's replay in the app until the app has a
   replay viewer): the game's replay alone, the web's embed `/e/<code>#<n>` on
   `PitchEndpoints.game` (play.throwingwood.com; this machine's preview on a simulator)

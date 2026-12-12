@@ -46,6 +46,8 @@ import UIKit
   /// last worked out for (a pitch's `code#n`, a solo match's final hash): once a match.
   var endBadges: EndBadges?
   @ObservationIgnored var momentFor: String?
+  /// A guest's Backyard games going to the account (BadgeMoment.swift `sendGuestGames`).
+  @ObservationIgnored var guestSending: Task<Int, Never>?
   #if targetEnvironment(simulator)
     /// The review pictures' hollers over a solo match (MATCH_REVIEW holler, hollered,
     /// hollermoment, hollerquiet, crowdaim, crowdwatch).

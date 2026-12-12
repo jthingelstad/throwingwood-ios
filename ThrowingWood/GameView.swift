@@ -188,6 +188,8 @@ struct GameView: View {
     // a session restored at launch (or any change of account): the token again, sent once
     .onChange(of: model.account.account?.id) { _, id in
       if id != nil { Task { await PushAlerts.shared.refresh() } }
+      // a guest's games of today go with them (GuestBackyardGames)
+      if id != nil { Task { await model.sendGuestGames() } }
     }
     .sheet(item: $model.webReplay) { WebReplaySheet(url: $0.url).ignoresSafeArea() }
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in

@@ -23,7 +23,7 @@ struct GameRow: View {
   let game: PlayedGame
   var body: some View {
     HStack(spacing: 12) {
-      PitchPicture(model: model, scene: game.pitch?.scene ?? "day", size: CGSize(width: 64, height: 40))
+      PitchPicture(model: model, scene: game.pitch?.scene ?? game.scene ?? "day", size: CGSize(width: 64, height: 40))
         .opacity(game.pitch?.faded == true ? 0.45 : 1)
       VStack(alignment: .leading, spacing: 2) {
         if game.pitch?.name == nil, let tag = game.pitch?.tag {
@@ -53,6 +53,8 @@ struct YourGamesPage: View {
   @State private var asking = false
   @State private var status = ""
   @State private var guest: [OnlineGame] = []
+  /// A guest's Backyard games of today (GuestBackyardGames), beside the pitch games.
+  @State private var backyard: [GuestBackyardGame] = []
   @State private var keeping = false
   /// A first page asked for while another load is out (the refresh after SIGN IN's
   /// claims): asked again once that load ends, so the log is never the one from before.
@@ -79,6 +81,7 @@ struct YourGamesPage: View {
     // the list again from its first page each time the page opens or the account changes
     .task(id: model.account.account?.id) {
       guest = GuestGames.today()
+      backyard = GuestGames.backyard()
       if signedIn { await more(first: true) }
     }
   }
@@ -187,16 +190,31 @@ struct YourGamesPage: View {
     }
   }
 
+  /// Today's guest games, newest first: a pitch game opens its replay, a Backyard game
+  /// (kept on this device) opens nothing, as on the web.
+  private var guestRows: [(id: String, game: PlayedGame, open: (() -> Void)?)] {
+    let pitches = guest.map { g in
+      (id: "p-\(g.id)", game: GuestGames.row(g, passes: passes), open: Optional { model.openGame(code: g.code, n: g.n) })
+    }
+    let yard = backyard.map { g in (id: "d-\(g.at)", game: g.row, open: (() -> Void)?.none) }
+    return (pitches + yard).sorted { $0.game.at > $1.game.at }
+  }
+
   @ViewBuilder private var guestLog: some View {
-    let rows = guest.map { GuestGames.row($0, passes: passes) }
+    let rows = guestRows
     if rows.isEmpty {
       empty
     } else {
-      ForEach(Array(zip(guest, rows).enumerated()), id: \.element.0.id) { n, pair in
-        Button { model.openGame(code: pair.0.code, n: pair.0.n) } label: { GameRow(model: model, game: pair.1) }
-          .buttonStyle(.plain)
-          .accessibilityIdentifier("games-row")
-          .hairlineRow(last: n == rows.count - 1)
+      ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in
+        Group {
+          if let open = r.open {
+            Button(action: open) { GameRow(model: model, game: r.game) }.buttonStyle(.plain)
+          } else {
+            GameRow(model: model, game: r.game)
+          }
+        }
+        .accessibilityIdentifier("games-row")
+        .hairlineRow(last: n == rows.count - 1)
       }
     }
     // signing in keeps them: shown only while accounts are on
@@ -230,6 +248,8 @@ struct YourGamesPage: View {
     let today = guest
     guard await model.signIn() else { return }
     for g in today { _ = try? await model.claimSeat(code: g.code, n: g.n) }
+    await model.sendGuestGames()
+    backyard = GuestGames.backyard()
     await more(first: true)
   }
 }
@@ -245,6 +265,14 @@ struct YourGamesPage: View {
       guard let end = g.end else { return false }
       return calendar.isDate(Date(timeIntervalSince1970: Double(end) / 1000), inSameDayAs: now)
     }
+  }
+
+  /// Today's Backyard games played as a guest on this device.
+  static func backyard(now: Date = Date()) -> [GuestBackyardGame] {
+    #if targetEnvironment(simulator)
+      if let review = GamesReview.backyard() { return review }
+    #endif
+    return GuestBackyardGames().today(now: now)
   }
 
   /// A kept game as a Your games row: "Won vs Brave Birch" (the other side's team name,
@@ -487,7 +515,7 @@ struct OneGamePage: View {
 #if targetEnvironment(simulator)
   /// GAMES_REVIEW (simulator only, with REVIEW_ACCOUNT and SOCIAL=accounts,pitches): Your
   /// games with invented games and people, no api asked. `log`: the log and its games;
-  /// `empty`: no games yet; `guest`: a guest's two games of today.
+  /// `empty`: no games yet; `guest`: a guest's games of today, two on pitches and one in the Backyard.
   enum GamesReview {
     static var mode: String? { ProcessInfo.processInfo.environment["GAMES_REVIEW"] }
     static let day = 86_400_000
@@ -567,6 +595,15 @@ struct OneGamePage: View {
         OnlineGame(
           code: "b4cdf6ghjk2m", n: 5, at: now - 7_000_000, side: "B", names: ["A": "Lucky Larch", "B": "Salty Moss"],
           winner: "A", end: now - 6_000_000),
+      ]
+    }
+    /// Beside them, a Backyard game played as the guest (GuestBackyardGames).
+    static func backyard() -> [GuestBackyardGame]? {
+      guard mode == "guest" else { return nil }
+      return [
+        GuestBackyardGame(
+          at: now - 4_500_000, won: false, vs: ["Pro Bot", "Pro Bot 2"], with: ["Club Bot"], scene: "night",
+          key: nil, message: nil)
       ]
     }
   }
