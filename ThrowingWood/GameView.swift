@@ -97,17 +97,13 @@ struct GameView: View {
             VersionNotice(version: version, watch: { model.online?.watch() }, update: model.openAppStore)
           } else {
             switch model.screen {
-            case .home:
-              // the match behind home (Home.swift); under Reduce Motion the still pitch
-              if model.homeMoving { HomeBackdrop(match: model.homeMatch).ignoresSafeArea() }
-              HomeCard(model: model)
-            case let s where (s == .onlineEntry || s == .onlineGames) && screen(geometry).columns
-              && !typeSize.isAccessibilitySize:
-              // a window at least 1100 by 600: Play online and your online games stand
-              // beside the menu on the home itself (Home.swift, HomeOnline); at an
-              // accessibility text size the home is one column, so they keep their cards
-              if model.homeMoving { HomeBackdrop(match: model.homeMatch).ignoresSafeArea() }
-              HomeCard(model: model)
+            case .onlineEntry where model.update.blocksOnline:
+              // too old to play online (versions.json): one card, why and UPDATE
+              OnlineCards(model: model)
+            case .home, .onlineEntry:
+              // Pick a pitch, the one first screen (3.0 polish; PickAPitch.swift), with the
+              // pages it pushes
+              PickHome(model: model)
             case .options: MatchOptionsCard(model: model)
             case .settings: SettingsCard(model: model)
             case .howTo: HowToCard(model: model)
@@ -127,7 +123,7 @@ struct GameView: View {
               if let gate = model.pinGate {
                 PinGateCard(model: model, gate: gate, watch: model.pinGateWatch)
               }
-            case .onlineEntry, .join, .pitch, .invalidLink, .onlineGames: OnlineCards(model: model)
+            case .join, .pitch, .invalidLink, .onlineGames: OnlineCards(model: model)
             case .makePitch:
               if let making = model.making { MakePitchCard(model: model, state: making) }
             case .report:
@@ -157,8 +153,6 @@ struct GameView: View {
           AccountLayer(model: model, sheet: sheet).environment(\.screenGeometry, screen(geometry))
         }
       }
-      // the wide home keeps its match playing behind Play online (GameModel.syncHome)
-      .onChange(of: screen(geometry).columns, initial: true) { _, on in model.homeSpread = on }
       .environment(\.reportViewport, geometry.size)
       .environment(\.meterRoom, meterRoom(geometry))
       .environment(\.screenGeometry, screen(geometry))
@@ -203,7 +197,6 @@ struct GameView: View {
       model.feedback.setActive(phase == .active)
       // a throw being computed lands before anything else (engine 1.7.0's sliced throws)
       if phase != .active { model.finishFlights() }
-      model.inBackground = phase == .background
       if phase == .background {
         model.online?.background()
         model.reel?.hide()  // no asking in the background
@@ -220,7 +213,6 @@ struct GameView: View {
       NotificationCenter.default.publisher(for: UIAccessibility.reduceMotionStatusDidChangeNotification).receive(on: RunLoop.main)
     ) { _ in
       model.syncNeighbours()
-      model.syncHome()
     }
     .onReceive(NotificationCenter.default.publisher(for: NetworkPath.online).receive(on: RunLoop.main)) { _ in
       model.online?.pitch.retryNow()

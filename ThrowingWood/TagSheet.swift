@@ -52,18 +52,16 @@ struct FindTagForm: View {
   }
 }
 
-/// What a tag names, opened by Find by tag (3.0; the web's /t/<TAG>, src/ui/tag-page.js):
-/// a player opens as their profile, a pitch as its card (JOIN only for an Open one), a
-/// game as who won, its players by name and tag, the pitch it was played on, and WATCH
-/// while the replay is kept. Nothing found is "Nothing has that tag." with Find by tag.
-struct TagOpen: Identifiable, Equatable {
-  let tag: String
-  var id: String { tag }
-}
-
+/// What a tag names (3.0; the web's /t/<TAG>, src/ui/tag-page.js): a player opens as
+/// their profile, a pitch as its card (JOIN only for an Open one), a game as who won, its
+/// players by name and tag, the pitch it was played on, and WATCH while the replay is
+/// kept. Nothing found is "Nothing has that tag." with Find by tag. A sheet over a match's
+/// screens, or a page pushed over Pick a pitch (`page`, 3.0 polish).
 struct TagSheet: View {
   @Bindable var model: GameModel
   let start: String
+  /// Pushed as a page over Pick a pitch (3.0 polish): the page's back closes it, no DONE.
+  var page = false
   let close: () -> Void
 
   private enum Stage: Equatable {
@@ -81,7 +79,7 @@ struct TagSheet: View {
       case .found(.player(let card)):
         PlayerSheet(who: .player(id: "tag", name: card.name, card: card, team: nil), opensFull: true, close: close)
       case .found(.pitch(let p, let join)):
-        PitchCardSheet(model: model, code: p.code, given: p, joinCode: join, close: close)
+        PitchCardSheet(model: model, code: p.code, given: p, joinCode: join, page: page, close: close)
       default:
         own
       }
@@ -97,7 +95,7 @@ struct TagSheet: View {
         HStack {
           if case .found(.game) = stage { Text(TagWords.kicker["game"] ?? "").labelStyle() }
           Spacer()
-          QuietButton(PitchCardWords.done, action: close).accessibilityIdentifier("tag-page-done")
+          if !page { QuietButton(PitchCardWords.done, action: close).accessibilityIdentifier("tag-page-done") }
         }
         switch stage {
         case .loading:

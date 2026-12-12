@@ -46,7 +46,7 @@ extension GameModel {
   /// CANCEL: back where START A PITCH was pressed.
   func cancelMaking() {
     making = nil
-    screen = makingReturn == .makePitch ? .onlineEntry : makingReturn
+    screen = makingReturn == .makePitch ? .home : makingReturn
   }
 
   /// MAKE THE PITCH: the api makes it, then its code is joined as its maker's, carrying

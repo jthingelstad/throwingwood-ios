@@ -75,8 +75,8 @@ struct UpdateButton: View {
   }
 }
 
-/// Home's quiet line at the head of the play card: the words in the card's muted body type,
-/// UPDATE plain beside them (the card's go stays PLAY THE COMPUTER).
+/// Pick a pitch's quiet line under its head: the words in the muted body type, UPDATE
+/// plain beside them.
 struct HomeUpdateLine: View {
   let model: GameModel
   var body: some View {
